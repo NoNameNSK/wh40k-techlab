@@ -1,0 +1,11 @@
+{
+  "basedOn": "E0B83DCAB5",
+  "tactic": "late-shadow",
+  "hypothesis": "Shadow in the Warp в R4 помешает Knights довести Secure Asset до лимита и вернёт Tyranids большинство.",
+  "measure": "Прирост первичных VP каждой стороны в R4 и число поражённых Battle-shock носителей OC.",
+  "baseline": {
+    "tyranids": 9,
+    "knights": 45,
+    "knightsR4": 12
+  }
+}

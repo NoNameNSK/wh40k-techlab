@@ -1,0 +1,176 @@
+import { MissionName } from './mission-name';
+import { playerLabel } from './player-label';
+import { deploymentEdges, deploymentOrder } from './deployment-edges';
+import { useEffect, useState } from 'react';
+import { DecisionPrompt } from './decision-prompt';
+import { secondaryAreas, type SecondaryAreaSelection } from './secondary-areas';
+import { canGainExtraCp, hasSecondaryTarget, phases, primaryPair, tacticalPool, type Command, type MissionPack, type Room, type Seat } from '@techlab/protocol';
+
+type Props = { room: Room; me: Seat; connected: boolean; compact?: boolean; act: (action: Command['action']) => void;
+  highlighted?: SecondaryAreaSelection; onToggleArea?: (selection: SecondaryAreaSelection) => void };
+
+export function Missions({ room, me, connected, act, compact, highlighted, onToggleArea }: Props) {
+  const [pack, setPack] = useState<MissionPack>();
+  const [disposition, setDisposition] = useState('');
+  const [mode, setMode] = useState<'tactical' | 'fixed'>('tactical');
+  const [fixed, setFixed] = useState<string[]>([]);
+  const [discardSelection, setDiscardSelection] = useState<{ turn: number; cards: string[] }>();
+  const [scoreReasons, setScoreReasons] = useState<Record<string, string>>({});
+  const { missions, phase, active, round, pending, firstPlayer, finished, finalScoring } = room.snapshot;
+  const deck = missions?.pack ?? pack;
+  const choices = missions?.players;
+  const idle = connected && !pending && !finished;
+  const myTurn = active === me;
+  const clock = finalScoring ? 0 : round * 2 + active;
+  const discard = discardSelection?.turn === clock ? discardSelection.cards : [];
+  useEffect(() => {
+    if (compact) return;
+    const controller = new AbortController();
+    fetch('/api/rooms/' + room.code + '/mission-pack', { signal: controller.signal }).then(response => response.json())
+      .then(result => setPack(result.pack ?? undefined)).catch(() => {});
+    return () => controller.abort();
+  }, [room.code, compact]);
+
+  if (!deck) return null;
+  const pair = primaryPair(missions);
+  const staged = deck.stagedSelection;
+  const lockedDisposition = missions?.dispositions?.[me];
+  const registered = room.snapshot.armyDispositions?.[me];
+  const available = deck.dispositions.filter(name => !registered || registered.some(entry => entry === name));
+  const chosen = lockedDisposition ?? (available.includes(disposition) ? disposition : available.length === 1 ? available[0] : '');
+  const dispositionCards = <fieldset>
+    <legend>Force Disposition</legend>
+    {!registered && <p>В импортированном ростере нет вариантов. Выберите указанный в вашем ростере.</p>}
+    {available.length === 0 && <p>В паке миссий нет вариантов из этого ростера.</p>}
+    <div className="disposition-cards">{available.map(name => <label key={name} className="disposition-card">
+      <input type="radio" name="force-disposition" checked={chosen === name} onChange={() => setDisposition(name)} />
+      {name}
+    </label>)}</div>
+  </fieldset>;
+  const toggle = (list: string[], key: string) => list.includes(key) ? list.filter(item => item !== key) : [...list, key];
+  return <div className={compact ? "mission-panel mission-panel-compact" : "mission-panel"} aria-label={compact ? "Вторичные миссии" : undefined}>
+    {!compact && <h2>{deck.source ? <a href={deck.source.url} target="_blank" rel="noreferrer">{deck.name} · {deck.source.version}</a> : deck.name}</h2>}
+    {staged && !missions?.dispositions && room.snapshot.armies?.[me] && <DecisionPrompt title="Выберите Force Disposition"
+      active={idle && !missions?.dispositionQueued?.includes(me)}><form onSubmit={event => {
+      event.preventDefault();
+      if (chosen) act({ type: 'chooseDisposition', disposition: chosen });
+    }}>
+      {dispositionCards}
+      <button disabled={!idle || !chosen}>Подтвердить Force Disposition</button>
+      <p>Подтвердили {missions?.dispositionQueued?.length ?? 0}/2</p>
+    </form></DecisionPrompt>}
+    {staged && pair && !choices && <p>Основные миссии · {playerLabel(1, me)} — {pair[0]} · {playerLabel(2, me)} — {pair[1]}</p>}
+    {!compact && lockedDisposition && <p className="disposition-card">Ваша Force Disposition · <strong>{lockedDisposition}</strong></p>}
+    {!choices && !firstPlayer && room.snapshot.armies?.[me] && (!staged || !!lockedDisposition && !!room.snapshot.setup?.defender) &&
+      <DecisionPrompt title="Выберите Tactical или Fixed" detail="При выборе Fixed отметьте две карты. Выбор откроется после подтверждения обоих игроков."
+        active={idle && !missions?.queued.includes(me)}><form onSubmit={event => {
+      event.preventDefault();
+      act({ type: 'chooseMissions', choice: { disposition: chosen, mode, fixed: mode === 'fixed' ? fixed : [] } });
+    }}>
+      {!staged && dispositionCards}
+      <label>Вторичные миссии <select value={mode} onChange={event => setMode(event.target.value === 'fixed' ? 'fixed' : 'tactical')}>
+        <option value="tactical">Tactical</option><option value="fixed">Fixed</option>
+      </select></label>
+      {mode === 'fixed' && deck.secondary.filter(card => card.fixed).map(card => <div className="actions" key={card.id}>
+        <input type="checkbox" aria-label={card.name} checked={fixed.includes(card.id)} disabled={fixed.length >= 2 && !fixed.includes(card.id)}
+          onChange={() => setFixed(toggle(fixed, card.id))} /><MissionName name={card.name} url={card.url} kind="secondary" version={deck.source?.version} />
+      </div>)}
+      <button disabled={!idle || !chosen || (mode === 'fixed' && fixed.length !== 2)}>Подтвердить скрытый выбор</button>
+      <p>Подтвердили {missions?.queued.length ?? 0}/2</p>
+    </form></DecisionPrompt>}
+    {choices && deploymentOrder(deploymentEdges(room.snapshot)).map(player => {
+      const mission = choices[player];
+      const tactical = mission.mode === 'tactical';
+      const pool = tactical ? tacticalPool(deck, mission.active, mission.spent, round) : [];
+      const canDraw = pool.length > 0;
+      const end = phase === phases.length - 1;
+      const own = player === me;
+      const able = idle && !!firstPlayer && !room.snapshot.preBattle && own;
+      const discardable = mission.active.filter(id => discard.includes(id) && !mission.earned[id]);
+      const activeCards = new Set(mission.active);
+      const scoredCards = Object.keys(mission.earned).filter(id => !activeCards.has(id) &&
+        (mission.earned[id] > 0 || mission.scoredAt?.[id] !== undefined));
+      const discardedCards = [...new Set(mission.spent)].filter(id => !activeCards.has(id) && !scoredCards.includes(id));
+      return <div key={player} className="player-missions">
+        <h3>{playerLabel(player, me)}{compact ? ' · Вторичные' : <> · <MissionName name={mission.primary} kind="primary" version={deck.source?.version} /></>}</h3>
+        <p>{tactical ? 'Tactical' : 'Fixed'} · {mission.active.length ? 'активные вторичные' : 'нет активных вторичных'}</p>
+        {tactical && <div className="secondary-pool">
+          <span className="secondary-pool-label" tabIndex={0}>Пулл вторичек · {pool.length}</span>
+          <ul aria-label="Оставшиеся вторичные миссии">{pool.length ? pool.map(id => {
+            const card = deck.secondary.find(entry => entry.id === id);
+            return <li key={id}><MissionName name={card?.name ?? id} url={card?.url}
+              kind="secondary" version={deck.source?.version} /></li>;
+          }) : <li>Нет доступных карт</li>}</ul>
+        </div>}
+        {able && tactical && myTurn && phase === 0 && mission.lastDraw !== clock &&
+          <button onClick={() => act({ type: 'drawSecondaries' })}>Добрать карты</button>}
+        {mission.active.map(id => {
+          const card = deck.secondary.find(entry => entry.id === id);
+          const guide = onToggleArea && secondaryAreas(room.snapshot, player, id);
+          const areaShown = highlighted?.player === player && highlighted.card === id;
+          const adjust = connected && own && !finished
+            ? (delta: 1 | -1) => act({ type: 'adjustMissionVP', card: id, delta, reason: scoreReasons[id]?.trim() || undefined })
+            : undefined;
+          return <div key={id} className="actions secondary-mission">
+            <div className="secondary-mission-score">
+              <strong><MissionName name={card?.name ?? id} url={card?.url} kind="secondary" version={deck.source?.version} onAdjust={adjust} /></strong>
+              <span>{mission.earned[id] ?? 0} VP</span>
+            </div>
+            {guide && (guide.primary.length > 0 || !!guide.additional?.length) && <button type="button"
+              className="secondary-area-toggle" aria-pressed={areaShown}
+              title={guide.legend} onClick={() => onToggleArea?.({ player, card: id })}>
+              {areaShown ? 'Скрыть местность' : 'Показать местность'}
+            </button>}
+            {able && tactical && myTurn && phase === 0 && card?.specialDraw &&
+              !['a-tempting-target', 'beacon', 'burden-of-trust'].includes(id) &&
+              <span>{deck.source
+                ? <a href={deck.source.url} target="_blank" rel="noreferrer">Проверить условие при доборе</a>
+                : 'У карты есть условие при доборе'}</span>}
+            {able && tactical && myTurn && round === 1 && phase === 0 && mission.lastDraw === clock && card?.roundOneRedraw &&
+              canDraw &&
+              <button onClick={() => act({ type: 'redrawRoundOne', card: id })}>Вернуть в колоду и добрать</button>}
+            {able && tactical && myTurn && phase === 0 && mission.lastDraw === clock && canDraw &&
+              card?.redrawWith && mission.drawn?.includes(id) && mission.active.includes(card.redrawWith) &&
+              <button onClick={() => act({ type: 'redrawPairedSecondary', card: id })}>Вернуть в колоду и добрать</button>}
+            {able && tactical && myTurn && phase === 0 && mission.lastDraw === clock && canDraw && mission.drawn?.includes(id) &&
+              card?.redrawWithoutTarget && !hasSecondaryTarget(room.snapshot, me, card.redrawWithoutTarget) &&
+              <button onClick={() => act({ type: 'redrawUnmatchedSecondary', card: id })}>Сбросить без цели и добрать</button>}
+            {adjust && <details className="secondary-vp-note">
+              <summary>Причина VP</summary>
+              <input aria-label={'За что VP (' + (card?.name ?? id) + ')'} maxLength={240} value={scoreReasons[id] ?? ''}
+                onChange={event => setScoreReasons({ ...scoreReasons, [id]: event.target.value })} />
+            </details>}
+            {able && tactical && myTurn && phase === 0 && mission.lastDraw === clock && !mission.replaced &&
+              (room.snapshot.scores?.[me]?.cp ?? 0) > 0 && canDraw &&
+              <button onClick={() => act({ type: 'replaceSecondary', card: id })}>Заменить за 1 CP</button>}
+            {able && tactical && myTurn && end && !finalScoring && mission.lastDiscard !== clock &&
+              <label><input type="checkbox" checked={discard.includes(id)}
+                onChange={() => setDiscardSelection({ turn: clock, cards: toggle(discard, id) })} />К сбросу</label>}
+          </div>;
+        })}
+        {able && tactical && myTurn && end && !finalScoring && mission.lastDiscard !== clock && !!discardable.length &&
+          <button onClick={() => { act({ type: 'discardSecondaries', cards: discardable }); setDiscardSelection(undefined); }}>
+            {canGainExtraCp(room.snapshot, me) ? 'Сбросить выбранные за +1 CP' : 'Сбросить выбранные без CP'}
+          </button>}
+        {!!scoredCards.length && <div className="scored-secondaries">
+          <h4>Вторички с набранными VP</h4>
+          <ul>{scoredCards.map(id => {
+            const card = deck.secondary.find(entry => entry.id === id);
+            return <li key={id} className="secondary-mission-score">
+              <MissionName name={card?.name ?? id} url={card?.url} kind="secondary" version={deck.source?.version}
+                onAdjust={connected && own && !finished ? delta => act({ type: 'adjustMissionVP', card: id, delta }) : undefined} />
+              <span>{mission.earned[id]} VP</span>
+            </li>;
+          })}</ul>
+        </div>}
+        {!!discardedCards.length && <details><summary>Сброшенные карты без VP</summary>
+          <ul>{discardedCards.map(id => {
+            const card = deck.secondary.find(entry => entry.id === id);
+            return <li key={id}><MissionName name={card?.name ?? id} url={card?.url} kind="secondary"
+              version={deck.source?.version} /></li>;
+          })}</ul>
+        </details>}
+      </div>;
+    })}
+  </div>;
+}

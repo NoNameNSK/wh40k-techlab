@@ -1,0 +1,51 @@
+{
+  "basedOn": "453812F134",
+  "purpose": "repeat",
+  "tactic": "late-shadow",
+  "hypothesis": "Проверяем повторяемость предыдущего тактического результата на той же раскладке и с теми же ростерами.",
+  "measure": "Разница VP, первичные R2–R3, вторичные, потери и первый ход. Сравнение по роли защитника и первому ходу.",
+  "baseline": {
+    "firstPlayer": 1,
+    "defender": 2,
+    "score": {
+      "1": {
+        "cp": 10,
+        "primary": 44,
+        "secondary": 8
+      },
+      "2": {
+        "cp": 10,
+        "primary": 45,
+        "secondary": 12
+      }
+    }
+  },
+  "room": "86DEF91460",
+  "previousGap": -5,
+  "observedGap": -23,
+  "rounds": [
+    "4–4",
+    "15–22",
+    "20–40",
+    "27–56",
+    "34–57"
+  ],
+  "firstPlayer": 2,
+  "firstPlayerChanged": true,
+  "observed": {
+    "earlyPrimary": 14,
+    "tyranidsSecondary": 6,
+    "tyranidsR4": 5,
+    "knightsR4": 12
+  },
+  "losses": {
+    "tyranids": 775,
+    "knights": 0
+  },
+  "next": {
+    "tactic": "central-redundancy",
+    "hypothesis": "Второй монстр у центральной цели переживёт первый размен без отдачи центральных VP.",
+    "measure": "Первичные VP Tyranids в R2 и R3, с контролем на начало и конец хода.",
+    "baseline": 14
+  }
+}

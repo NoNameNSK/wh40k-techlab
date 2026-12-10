@@ -1,0 +1,652 @@
+{
+  "source": "https://github.com/game-datacards/datasources/tree/main/11th/gdc",
+  "entries": [
+    {
+      "name": "Acastus Knight Asterius",
+      "catalogues": [
+        "imperialknights.json"
+      ]
+    },
+    {
+      "name": "Acastus Knight Porphyrion",
+      "catalogues": [
+        "imperialknights.json"
+      ]
+    },
+    {
+      "name": "Aegis Defence Line",
+      "catalogues": [
+        "astramilitarum.json"
+      ]
+    },
+    {
+      "name": "Astraeus",
+      "catalogues": [
+        "space_marines.json"
+      ]
+    },
+    {
+      "name": "Baal Predator",
+      "catalogues": [
+        "bloodangels.json"
+      ]
+    },
+    {
+      "name": "Baneblade",
+      "catalogues": [
+        "astramilitarum.json"
+      ]
+    },
+    {
+      "name": "Banehammer",
+      "catalogues": [
+        "astramilitarum.json"
+      ]
+    },
+    {
+      "name": "Banesword",
+      "catalogues": [
+        "astramilitarum.json"
+      ]
+    },
+    {
+      "name": "Basilisk",
+      "catalogues": [
+        "astramilitarum.json"
+      ]
+    },
+    {
+      "name": "Big Trakk",
+      "catalogues": [
+        "orks.json"
+      ]
+    },
+    {
+      "name": "Castigator",
+      "catalogues": [
+        "adeptasororitas.json"
+      ]
+    },
+    {
+      "name": "Cerberus",
+      "catalogues": [
+        "space_marines.json"
+      ]
+    },
+    {
+      "name": "Chaos Acastus Knight Asterius",
+      "catalogues": [
+        "chaosknights.json"
+      ]
+    },
+    {
+      "name": "Chaos Acastus Knight Porphyrion",
+      "catalogues": [
+        "chaosknights.json"
+      ]
+    },
+    {
+      "name": "Chaos Land Raider",
+      "catalogues": [
+        "chaos_spacemarines.json",
+        "deathguard.json",
+        "emperors_children.json",
+        "thousandsons.json",
+        "worldeaters.json"
+      ]
+    },
+    {
+      "name": "Chaos Predator Annihilator",
+      "catalogues": [
+        "chaos_spacemarines.json",
+        "deathguard.json",
+        "thousandsons.json",
+        "worldeaters.json"
+      ]
+    },
+    {
+      "name": "Chaos Predator Destructor",
+      "catalogues": [
+        "chaos_spacemarines.json",
+        "deathguard.json",
+        "thousandsons.json",
+        "worldeaters.json"
+      ]
+    },
+    {
+      "name": "Chaos Rhino",
+      "catalogues": [
+        "chaos_spacemarines.json",
+        "deathguard.json",
+        "emperors_children.json",
+        "thousandsons.json",
+        "worldeaters.json"
+      ]
+    },
+    {
+      "name": "Chaos Vindicator",
+      "catalogues": [
+        "chaos_spacemarines.json",
+        "thousandsons.json"
+      ]
+    },
+    {
+      "name": "Chimera",
+      "catalogues": [
+        "astramilitarum.json"
+      ]
+    },
+    {
+      "name": "Commissar Graves",
+      "catalogues": [
+        "astramilitarum.json"
+      ]
+    },
+    {
+      "name": "Convergence of Dominion",
+      "catalogues": [
+        "necrons.json"
+      ]
+    },
+    {
+      "name": "Cyclops Demolition Vehicle",
+      "catalogues": [
+        "astramilitarum.json"
+      ]
+    },
+    {
+      "name": "Deathstrike",
+      "catalogues": [
+        "astramilitarum.json"
+      ]
+    },
+    {
+      "name": "Doomhammer",
+      "catalogues": [
+        "astramilitarum.json"
+      ]
+    },
+    {
+      "name": "Exorcist",
+      "catalogues": [
+        "adeptasororitas.json"
+      ]
+    },
+    {
+      "name": "Falchion",
+      "catalogues": [
+        "space_marines.json"
+      ]
+    },
+    {
+      "name": "Feculent Gnarlmaw",
+      "catalogues": [
+        "chaosdaemons.json"
+      ]
+    },
+    {
+      "name": "Gargantuan Squiggoth",
+      "catalogues": [
+        "orks.json"
+      ]
+    },
+    {
+      "name": "Goliath Rockgrinder",
+      "catalogues": [
+        "gsc.json"
+      ]
+    },
+    {
+      "name": "Goliath Truck",
+      "catalogues": [
+        "gsc.json"
+      ]
+    },
+    {
+      "name": "Grot Mega-tank",
+      "catalogues": [
+        "orks.json"
+      ]
+    },
+    {
+      "name": "Grot Tanks",
+      "catalogues": [
+        "orks.json"
+      ]
+    },
+    {
+      "name": "Hammerfall Bunker",
+      "catalogues": [
+        "space_marines.json"
+      ]
+    },
+    {
+      "name": "Hekaton Land Fortress",
+      "catalogues": [
+        "votann.json"
+      ]
+    },
+    {
+      "name": "Hellhammer",
+      "catalogues": [
+        "astramilitarum.json"
+      ]
+    },
+    {
+      "name": "Hellhound",
+      "catalogues": [
+        "astramilitarum.json"
+      ]
+    },
+    {
+      "name": "Hierophant",
+      "catalogues": [
+        "tyranids.json"
+      ]
+    },
+    {
+      "name": "Hippogriff AFV",
+      "catalogues": [
+        "astramilitarum.json"
+      ]
+    },
+    {
+      "name": "Hydra",
+      "catalogues": [
+        "astramilitarum.json"
+      ]
+    },
+    {
+      "name": "Immolator",
+      "catalogues": [
+        "adeptasororitas.json"
+      ]
+    },
+    {
+      "name": "Imperial Rhino",
+      "catalogues": [
+        "agents.json"
+      ]
+    },
+    {
+      "name": "Inquisitorial Chimera",
+      "catalogues": [
+        "agents.json"
+      ]
+    },
+    {
+      "name": "Khorne Lord of Skulls",
+      "catalogues": [
+        "chaos_spacemarines.json",
+        "worldeaters.json"
+      ]
+    },
+    {
+      "name": "Kill Tank",
+      "catalogues": [
+        "orks.json"
+      ]
+    },
+    {
+      "name": "Kratos",
+      "catalogues": [
+        "space_marines.json"
+      ]
+    },
+    {
+      "name": "Land Raider",
+      "catalogues": [
+        "greyknights.json"
+      ]
+    },
+    {
+      "name": "Land Raider Crusader",
+      "catalogues": [
+        "greyknights.json"
+      ]
+    },
+    {
+      "name": "Land Raider Excelsior",
+      "catalogues": [
+        "space_marines.json"
+      ]
+    },
+    {
+      "name": "Land Raider Redeemer",
+      "catalogues": [
+        "greyknights.json"
+      ]
+    },
+    {
+      "name": "Leman Russ Battle Tank",
+      "catalogues": [
+        "astramilitarum.json"
+      ]
+    },
+    {
+      "name": "Leman Russ Commander",
+      "catalogues": [
+        "astramilitarum.json"
+      ]
+    },
+    {
+      "name": "Leman Russ Demolisher",
+      "catalogues": [
+        "astramilitarum.json"
+      ]
+    },
+    {
+      "name": "Leman Russ Eradicator",
+      "catalogues": [
+        "astramilitarum.json"
+      ]
+    },
+    {
+      "name": "Leman Russ Executioner",
+      "catalogues": [
+        "astramilitarum.json"
+      ]
+    },
+    {
+      "name": "Leman Russ Exterminator",
+      "catalogues": [
+        "astramilitarum.json"
+      ]
+    },
+    {
+      "name": "Leman Russ Punisher",
+      "catalogues": [
+        "astramilitarum.json"
+      ]
+    },
+    {
+      "name": "Leman Russ Vanquisher",
+      "catalogues": [
+        "astramilitarum.json"
+      ]
+    },
+    {
+      "name": "Lifta Wagon",
+      "catalogues": [
+        "orks.json"
+      ]
+    },
+    {
+      "name": "Manticore",
+      "catalogues": [
+        "astramilitarum.json"
+      ]
+    },
+    {
+      "name": "Mastodon",
+      "catalogues": [
+        "space_marines.json"
+      ]
+    },
+    {
+      "name": "Miasmic Malignifier",
+      "catalogues": [
+        "deathguard.json"
+      ]
+    },
+    {
+      "name": "Noctilith Crown",
+      "catalogues": [
+        "chaos_spacemarines.json"
+      ]
+    },
+    {
+      "name": "Phantom Titan",
+      "catalogues": [
+        "aeldari.json"
+      ]
+    },
+    {
+      "name": "Plagueburst Crawler",
+      "catalogues": [
+        "deathguard.json"
+      ]
+    },
+    {
+      "name": "Predator Annihilator",
+      "catalogues": [
+        "space_marines.json"
+      ]
+    },
+    {
+      "name": "Predator Destructor",
+      "catalogues": [
+        "space_marines.json"
+      ]
+    },
+    {
+      "name": "Rapier Carrier",
+      "catalogues": [
+        "space_marines.json"
+      ]
+    },
+    {
+      "name": "Razorback",
+      "catalogues": [
+        "greyknights.json",
+        "space_marines.json"
+      ]
+    },
+    {
+      "name": "Reaver Titan",
+      "catalogues": [
+        "titan.json"
+      ]
+    },
+    {
+      "name": "Relic Razorback",
+      "catalogues": [
+        "space_marines.json"
+      ]
+    },
+    {
+      "name": "Revenant Titan",
+      "catalogues": [
+        "aeldari.json"
+      ]
+    },
+    {
+      "name": "Rhino",
+      "catalogues": [
+        "greyknights.json"
+      ]
+    },
+    {
+      "name": "Rhino Primaris",
+      "catalogues": [
+        "space_marines.json"
+      ]
+    },
+    {
+      "name": "Rogal Dorn Battle Tank",
+      "catalogues": [
+        "astramilitarum.json"
+      ]
+    },
+    {
+      "name": "Rogal Dorn Commander",
+      "catalogues": [
+        "astramilitarum.json"
+      ]
+    },
+    {
+      "name": "Sagitaur",
+      "catalogues": [
+        "votann.json"
+      ]
+    },
+    {
+      "name": "Seraptek Heavy Construct",
+      "catalogues": [
+        "necrons.json"
+      ]
+    },
+    {
+      "name": "Shadowsword",
+      "catalogues": [
+        "astramilitarum.json"
+      ]
+    },
+    {
+      "name": "Sicaran",
+      "catalogues": [
+        "space_marines.json"
+      ]
+    },
+    {
+      "name": "Sisters of Battle Immolator",
+      "catalogues": [
+        "agents.json"
+      ]
+    },
+    {
+      "name": "Skorpius Disintegrator",
+      "catalogues": [
+        "adeptusmechanicus.json"
+      ]
+    },
+    {
+      "name": "Skorpius Dunerider",
+      "catalogues": [
+        "adeptusmechanicus.json"
+      ]
+    },
+    {
+      "name": "Skull Altar",
+      "catalogues": [
+        "chaosdaemons.json"
+      ]
+    },
+    {
+      "name": "Sororitas Rhino",
+      "catalogues": [
+        "adeptasororitas.json"
+      ]
+    },
+    {
+      "name": "Sporocyst",
+      "catalogues": [
+        "tyranids.json"
+      ]
+    },
+    {
+      "name": "Stormlord",
+      "catalogues": [
+        "astramilitarum.json"
+      ]
+    },
+    {
+      "name": "Stormsword",
+      "catalogues": [
+        "astramilitarum.json"
+      ]
+    },
+    {
+      "name": "Tarantula Air Defence Battery",
+      "catalogues": [
+        "space_marines.json"
+      ]
+    },
+    {
+      "name": "Tarantula Sentry Battery",
+      "catalogues": [
+        "space_marines.json"
+      ]
+    },
+    {
+      "name": "Taurox",
+      "catalogues": [
+        "astramilitarum.json"
+      ]
+    },
+    {
+      "name": "Taurox Prime",
+      "catalogues": [
+        "astramilitarum.json"
+      ]
+    },
+    {
+      "name": "Terrax-pattern Termite",
+      "catalogues": [
+        "space_marines.json"
+      ]
+    },
+    {
+      "name": "Tidewall Droneport",
+      "catalogues": [
+        "tau.json"
+      ]
+    },
+    {
+      "name": "Tidewall Gunrig",
+      "catalogues": [
+        "tau.json"
+      ]
+    },
+    {
+      "name": "Tidewall Shieldline",
+      "catalogues": [
+        "tau.json"
+      ]
+    },
+    {
+      "name": "Triarch Stalker",
+      "catalogues": [
+        "necrons.json"
+      ]
+    },
+    {
+      "name": "Typhon",
+      "catalogues": [
+        "space_marines.json"
+      ]
+    },
+    {
+      "name": "Venerable Land Raider",
+      "catalogues": [
+        "adeptuscustodes.json"
+      ]
+    },
+    {
+      "name": "Vindicator",
+      "catalogues": [
+        "space_marines.json"
+      ]
+    },
+    {
+      "name": "Warbringer Nemesis Titan",
+      "catalogues": [
+        "titan.json"
+      ]
+    },
+    {
+      "name": "Warhound Titan",
+      "catalogues": [
+        "titan.json"
+      ]
+    },
+    {
+      "name": "Warlord Titan",
+      "catalogues": [
+        "titan.json"
+      ]
+    },
+    {
+      "name": "Whirlwind",
+      "catalogues": [
+        "space_marines.json"
+      ]
+    },
+    {
+      "name": "Wyvern",
+      "catalogues": [
+        "astramilitarum.json"
+      ]
+    }
+  ]
+}

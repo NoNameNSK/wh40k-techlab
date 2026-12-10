@@ -1,0 +1,13 @@
+services:
+  postgres:
+    image: postgres:17
+    environment:
+      POSTGRES_USER: techlab
+      POSTGRES_PASSWORD: techlab
+      POSTGRES_DB: techlab
+    ports:
+      - "127.0.0.1:55432:5432"
+    volumes:
+      - match-data:/var/lib/postgresql/data
+volumes:
+  match-data:

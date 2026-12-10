@@ -1,0 +1,485 @@
+{
+  "roster": [
+    {
+      "name": "Lord Exultant",
+      "models": [
+        {
+          "name": "Lord Exultant",
+          "rules": [
+            "Leader",
+            "Thrill Seekers",
+            "Perfectionists",
+            "Euphoric Strikes"
+          ],
+          "count": 1,
+          "movement": 7,
+          "wounds": 5,
+          "oc": 1,
+          "footprint": {
+            "shape": "round",
+            "diameter": 40
+          },
+          "keywords": [
+            "Infantry",
+            "Character",
+            "Grenades",
+            "Chaos",
+            "Slaanesh",
+            "Lord Exultant"
+          ],
+          "toughness": 5,
+          "save": 3,
+          "leadership": 6,
+          "invulnerable": 4,
+          "weapons": [
+            {
+              "attacks": 1,
+              "hit": 2,
+              "strength": 5,
+              "ap": -1,
+              "damage": 1,
+              "name": "Bolt Pistol",
+              "count": 1,
+              "range": 12,
+              "keywords": [
+                "Pistol"
+              ]
+            },
+            {
+              "attacks": 1,
+              "hit": 2,
+              "strength": 7,
+              "ap": -2,
+              "damage": 1,
+              "name": "Plasma pistol – Standard",
+              "count": 1,
+              "range": 12,
+              "keywords": [
+                "Pistol"
+              ]
+            },
+            {
+              "attacks": 1,
+              "hit": 2,
+              "strength": 8,
+              "ap": -3,
+              "damage": 2,
+              "name": "Plasma pistol – Supercharge",
+              "count": 1,
+              "range": 12,
+              "keywords": [
+                "Pistol",
+                "Hazardous"
+              ]
+            },
+            {
+              "attacks": 5,
+              "hit": 2,
+              "strength": 7,
+              "ap": -2,
+              "damage": 2,
+              "name": "Phoenix power spear",
+              "count": 1,
+              "range": null,
+              "keywords": [
+                "Lance"
+              ]
+            },
+            {
+              "attacks": 6,
+              "hit": 2,
+              "strength": 5,
+              "ap": 0,
+              "damage": 1,
+              "name": "Close combat weapon",
+              "count": 1,
+              "range": null,
+              "keywords": []
+            }
+          ]
+        }
+      ],
+      "points": 95
+    },
+    {
+      "name": "Lucius the Eternal",
+      "models": [
+        {
+          "name": "Lucius the Eternal",
+          "rules": [
+            "Feel No Pain 5+",
+            "Leader",
+            "Lone Operative",
+            "Thrill Seekers",
+            "A Challenge Worthy of Skill",
+            "Duellist’s Hubris"
+          ],
+          "count": 1,
+          "movement": 8,
+          "wounds": 6,
+          "oc": 1,
+          "footprint": {
+            "shape": "round",
+            "diameter": 50
+          },
+          "keywords": [
+            "Infantry",
+            "Character",
+            "Epic Hero",
+            "Chaos",
+            "Slaanesh",
+            "Lucius the Eternal",
+            "Fights First",
+            "Warlord"
+          ],
+          "toughness": 6,
+          "save": 2,
+          "leadership": 6,
+          "invulnerable": 4,
+          "weapons": [
+            {
+              "attacks": 6,
+              "hit": 2,
+              "strength": 8,
+              "ap": -3,
+              "damage": 3,
+              "name": "Blade of the Laer",
+              "count": 1,
+              "range": null,
+              "keywords": [
+                "Precision"
+              ]
+            },
+            {
+              "attacks": 10,
+              "hit": 2,
+              "strength": 4,
+              "ap": -1,
+              "damage": 1,
+              "name": "Lash of Torment",
+              "count": 1,
+              "range": null,
+              "keywords": [
+                "Sustained Hits 1"
+              ]
+            }
+          ]
+        }
+      ],
+      "points": 130
+    },
+    {
+      "name": "Maulerfiend",
+      "models": [
+        {
+          "name": "Maulerfiend",
+          "rules": [
+            "Deadly Demise D3",
+            "Thrill Seekers",
+            "Glutton for Punishment"
+          ],
+          "count": 1,
+          "movement": 10,
+          "wounds": 12,
+          "oc": 3,
+          "footprint": {
+            "shape": "oval",
+            "width": 92,
+            "length": 120
+          },
+          "keywords": [
+            "Vehicle",
+            "Walker",
+            "Chaos",
+            "Slaanesh",
+            "Daemon",
+            "Maulerfiend"
+          ],
+          "toughness": 10,
+          "save": 3,
+          "leadership": 6,
+          "invulnerable": 5,
+          "weapons": [
+            {
+              "attacks": 6,
+              "hit": 3,
+              "strength": 14,
+              "ap": -2,
+              "damage": "D6+1",
+              "name": "Maulerfiend fists",
+              "count": 1,
+              "range": null,
+              "keywords": []
+            },
+            {
+              "attacks": 6,
+              "hit": 3,
+              "strength": 7,
+              "ap": -1,
+              "damage": 1,
+              "name": "Lasher tendrils",
+              "count": 1,
+              "range": null,
+              "keywords": [
+                "Extra Attacks"
+              ]
+            }
+          ]
+        }
+      ],
+      "points": 120
+    },
+    {
+      "name": "Defiler",
+      "models": [
+        {
+          "name": "Defiler",
+          "rules": [
+            "Deadly Demise D6",
+            "Thrill Seekers",
+            "Scuttling Walker",
+            "Revel in Desecration"
+          ],
+          "count": 1,
+          "movement": 12,
+          "wounds": 18,
+          "oc": 5,
+          "footprint": {
+            "shape": "round",
+            "diameter": 160
+          },
+          "keywords": [
+            "Vehicle",
+            "Walker",
+            "Chaos",
+            "Slaanesh",
+            "Daemon",
+            "Defiler"
+          ],
+          "toughness": 11,
+          "save": 3,
+          "leadership": 6,
+          "invulnerable": 5,
+          "weapons": [
+            {
+              "attacks": "D6+3",
+              "hit": 3,
+              "strength": 10,
+              "ap": -1,
+              "damage": 3,
+              "name": "Hades battle cannon",
+              "count": 1,
+              "range": 48,
+              "keywords": [
+                "Blast"
+              ]
+            },
+            {
+              "attacks": 6,
+              "hit": 3,
+              "strength": 6,
+              "ap": -1,
+              "damage": 2,
+              "name": "Excruciator cannon",
+              "count": 2,
+              "range": 36,
+              "keywords": []
+            },
+            {
+              "attacks": "2D6",
+              "hit": 3,
+              "strength": 5,
+              "ap": -1,
+              "damage": 1,
+              "name": "Heavy missile launcher – Frag",
+              "count": 1,
+              "range": 48,
+              "keywords": [
+                "Blast"
+              ]
+            },
+            {
+              "attacks": 2,
+              "hit": 3,
+              "strength": 10,
+              "ap": -2,
+              "damage": "D6+1",
+              "name": "Heavy missile launcher – Krak",
+              "count": 1,
+              "range": 48,
+              "keywords": []
+            },
+            {
+              "attacks": "D6+3",
+              "hit": null,
+              "strength": 7,
+              "ap": -2,
+              "damage": 2,
+              "name": "Heavy baleflamer",
+              "count": 1,
+              "range": 12,
+              "keywords": [
+                "Torrent",
+                "Ignores Cover"
+              ]
+            },
+            {
+              "attacks": 10,
+              "hit": 3,
+              "strength": 6,
+              "ap": -2,
+              "damage": 1,
+              "name": "Shearing Claws – Sweep",
+              "count": 1,
+              "range": null,
+              "keywords": []
+            },
+            {
+              "attacks": 5,
+              "hit": 3,
+              "strength": 16,
+              "ap": -3,
+              "damage": "D6+1",
+              "name": "Shearing Claws – Strike",
+              "count": 1,
+              "range": null,
+              "keywords": [
+                "Precision"
+              ]
+            }
+          ]
+        }
+      ],
+      "points": 300
+    },
+    {
+      "name": "Defiler",
+      "models": [
+        {
+          "name": "Defiler",
+          "rules": [
+            "Deadly Demise D6",
+            "Thrill Seekers",
+            "Scuttling Walker",
+            "Revel in Desecration"
+          ],
+          "count": 1,
+          "movement": 12,
+          "wounds": 18,
+          "oc": 5,
+          "footprint": {
+            "shape": "round",
+            "diameter": 160
+          },
+          "keywords": [
+            "Vehicle",
+            "Walker",
+            "Chaos",
+            "Slaanesh",
+            "Daemon",
+            "Defiler"
+          ],
+          "toughness": 11,
+          "save": 3,
+          "leadership": 6,
+          "invulnerable": 5,
+          "weapons": [
+            {
+              "attacks": "D6+3",
+              "hit": 3,
+              "strength": 10,
+              "ap": -1,
+              "damage": 3,
+              "name": "Hades battle cannon",
+              "count": 1,
+              "range": 48,
+              "keywords": [
+                "Blast"
+              ]
+            },
+            {
+              "attacks": 6,
+              "hit": 3,
+              "strength": 6,
+              "ap": -1,
+              "damage": 2,
+              "name": "Excruciator cannon",
+              "count": 2,
+              "range": 36,
+              "keywords": []
+            },
+            {
+              "attacks": "2D6",
+              "hit": 3,
+              "strength": 5,
+              "ap": -1,
+              "damage": 1,
+              "name": "Heavy missile launcher – Frag",
+              "count": 1,
+              "range": 48,
+              "keywords": [
+                "Blast"
+              ]
+            },
+            {
+              "attacks": 2,
+              "hit": 3,
+              "strength": 10,
+              "ap": -2,
+              "damage": "D6+1",
+              "name": "Heavy missile launcher – Krak",
+              "count": 1,
+              "range": 48,
+              "keywords": []
+            },
+            {
+              "attacks": "D6+3",
+              "hit": null,
+              "strength": 7,
+              "ap": -2,
+              "damage": 2,
+              "name": "Heavy baleflamer",
+              "count": 1,
+              "range": 12,
+              "keywords": [
+                "Torrent",
+                "Ignores Cover"
+              ]
+            },
+            {
+              "attacks": 10,
+              "hit": 3,
+              "strength": 6,
+              "ap": -2,
+              "damage": 1,
+              "name": "Shearing Claws – Sweep",
+              "count": 1,
+              "range": null,
+              "keywords": []
+            },
+            {
+              "attacks": 5,
+              "hit": 3,
+              "strength": 16,
+              "ap": -3,
+              "damage": "D6+1",
+              "name": "Shearing Claws – Strike",
+              "count": 1,
+              "range": null,
+              "keywords": [
+                "Precision"
+              ]
+            }
+          ]
+        }
+      ],
+      "points": 350
+    }
+  ],
+  "dispositions": [
+    "Take and Hold"
+  ],
+  "detachments": [
+    "Elegant Brutes"
+  ]
+}

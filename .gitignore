@@ -1,0 +1,14 @@
+node_modules/
+dist/
+test-results/
+test-results-ai-opponent/
+playwright-report/
+.env
+/.idea/
+/.techlab-git/
+/codex-*.json
+/playtest/tmp-*/
+.openclaw-local/
+/data/.local-postgres/
+/data/.native-state/
+/release/

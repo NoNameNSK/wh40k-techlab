@@ -1,0 +1,40 @@
+{
+  "basedOn": "5F30CB3825",
+  "purpose": "exploration",
+  "tactic": "central-redundancy",
+  "hypothesis": "Второй монстр у центральной цели переживёт первый размен без отдачи центральных VP.",
+  "measure": "Первичные VP Tyranids в R2 и R3, с контролем на начало и конец хода.",
+  "baseline": 14,
+  "room": "3DF3AC5A0C",
+  "previousGap": -25,
+  "observedGap": -19,
+  "rounds": [
+    "4–4",
+    "15–16",
+    "30–38",
+    "37–54",
+    "42–61"
+  ],
+  "firstPlayer": 2,
+  "firstPlayerChanged": false,
+  "observed": {
+    "earlyPrimary": 22,
+    "tyranidsSecondary": 6,
+    "tyranidsR4": 5,
+    "knightsR4": 12
+  },
+  "losses": {
+    "tyranids": 880,
+    "knights": 0
+  },
+  "next": {
+    "tactic": "late-shadow",
+    "hypothesis": "Shadow in the Warp в R4 помешает Knights довести Secure Asset до лимита и вернёт Tyranids большинство.",
+    "measure": "Прирост первичных VP каждой стороны в R4 и число поражённых Battle-shock носителей OC.",
+    "baseline": {
+      "tyranids": 5,
+      "knights": 45,
+      "knightsR4": 12
+    }
+  }
+}

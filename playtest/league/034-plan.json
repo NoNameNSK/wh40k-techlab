@@ -1,0 +1,8 @@
+{
+  "basedOn": "1EE5714861",
+  "purpose": "exploration",
+  "tactic": "quarter-pressure",
+  "hypothesis": "Lictor/Neurolictor доберутся до третьей четверти без потери центра.",
+  "measure": "Вторичные VP Tyranids и сумма ранней первички, с отдельной записью Engage.",
+  "baseline": 2
+}

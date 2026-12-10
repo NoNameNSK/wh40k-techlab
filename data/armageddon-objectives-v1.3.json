@@ -1,0 +1,1516 @@
+{
+  "sourceSha256": "187253a9b6ea377f5e44d1148454bd042b165b03bb5c45c51a5880762bf56dc2",
+  "measurementSha256": "4fad0f67cc0c93c6af126b0cb41a51fd28c7f6828ff2b6d3f2f32b38f66b2c49",
+  "pages": [
+    {
+      "page": 9,
+      "zoneDeviationInches": 0.0031,
+      "markers": [
+        {
+          "kind": "CENTRAL",
+          "x": 29.96,
+          "y": 22.02
+        },
+        {
+          "kind": "EXPANSION",
+          "x": 18.08,
+          "y": 36.72
+        },
+        {
+          "kind": "HOME_DEFENDER",
+          "x": 47.25,
+          "y": 25.76
+        },
+        {
+          "kind": "HOME_ATTACKER",
+          "x": 10.14,
+          "y": 16.49
+        },
+        {
+          "kind": "EXPANSION",
+          "x": 40.8,
+          "y": 7.399999999999999
+        }
+      ]
+    },
+    {
+      "page": 10,
+      "zoneDeviationInches": 0.0045,
+      "markers": [
+        {
+          "kind": "CENTRAL",
+          "x": 30.02,
+          "y": 24.21
+        },
+        {
+          "kind": "EXPANSION",
+          "x": 9.61,
+          "y": 24.92
+        },
+        {
+          "kind": "HOME_DEFENDER",
+          "x": 31.33,
+          "y": 37.24
+        },
+        {
+          "kind": "HOME_ATTACKER",
+          "x": 28.8,
+          "y": 6.759999999999998
+        },
+        {
+          "kind": "EXPANSION",
+          "x": 50.6,
+          "y": 19.2
+        }
+      ]
+    },
+    {
+      "page": 11,
+      "zoneDeviationInches": 0.0475,
+      "markers": [
+        {
+          "kind": "CENTRAL",
+          "x": 29.98,
+          "y": 21.99
+        },
+        {
+          "kind": "EXPANSION",
+          "x": 10.77,
+          "y": 34.95
+        },
+        {
+          "kind": "HOME_ATTACKER",
+          "x": 9.59,
+          "y": 10.079999999999998
+        },
+        {
+          "kind": "HOME_DEFENDER",
+          "x": 51.09,
+          "y": 33.74
+        },
+        {
+          "kind": "EXPANSION",
+          "x": 49.27,
+          "y": 10.200000000000003
+        }
+      ]
+    },
+    {
+      "page": 12,
+      "zoneDeviationInches": 0.0205,
+      "markers": [
+        {
+          "kind": "CENTRAL",
+          "x": 32.51,
+          "y": 18.06
+        },
+        {
+          "kind": "EXPANSION",
+          "x": 10.83,
+          "y": 30.36
+        },
+        {
+          "kind": "HOME_DEFENDER",
+          "x": 49.3,
+          "y": 35.78
+        },
+        {
+          "kind": "HOME_ATTACKER",
+          "x": 10.89,
+          "y": 8.36
+        },
+        {
+          "kind": "EXPANSION",
+          "x": 49.54,
+          "y": 13.36
+        },
+        {
+          "kind": "CENTRAL",
+          "x": 27.36,
+          "y": 25.59
+        }
+      ]
+    },
+    {
+      "page": 13,
+      "zoneDeviationInches": 0.0475,
+      "markers": [
+        {
+          "kind": "CENTRAL",
+          "x": 26.98,
+          "y": 24.86
+        },
+        {
+          "kind": "EXPANSION",
+          "x": 49.89,
+          "y": 9.579999999999998
+        },
+        {
+          "kind": "HOME_DEFENDER",
+          "x": 50.33,
+          "y": 35.87
+        },
+        {
+          "kind": "HOME_ATTACKER",
+          "x": 9.62,
+          "y": 8.32
+        },
+        {
+          "kind": "EXPANSION",
+          "x": 9.91,
+          "y": 34.58
+        },
+        {
+          "kind": "CENTRAL",
+          "x": 33.15,
+          "y": 19.52
+        }
+      ]
+    },
+    {
+      "page": 14,
+      "zoneDeviationInches": 0.0032,
+      "markers": [
+        {
+          "kind": "CENTRAL",
+          "x": 34.19,
+          "y": 23.07
+        },
+        {
+          "kind": "EXPANSION",
+          "x": 37.82,
+          "y": 7.310000000000002
+        },
+        {
+          "kind": "HOME_DEFENDER",
+          "x": 49.52,
+          "y": 32.86
+        },
+        {
+          "kind": "HOME_ATTACKER",
+          "x": 10.1,
+          "y": 10.740000000000002
+        },
+        {
+          "kind": "EXPANSION",
+          "x": 22.09,
+          "y": 36.56
+        },
+        {
+          "kind": "CENTRAL",
+          "x": 25.82,
+          "y": 20.99
+        }
+      ]
+    },
+    {
+      "page": 15,
+      "zoneDeviationInches": 0.0205,
+      "markers": [
+        {
+          "kind": "CENTRAL",
+          "x": 28.21,
+          "y": 21.39
+        },
+        {
+          "kind": "EXPANSION",
+          "x": 11.16,
+          "y": 30.42
+        },
+        {
+          "kind": "HOME_DEFENDER",
+          "x": 50.39,
+          "y": 36.99
+        },
+        {
+          "kind": "HOME_ATTACKER",
+          "x": 9.69,
+          "y": 6.990000000000002
+        },
+        {
+          "kind": "EXPANSION",
+          "x": 49.01,
+          "y": 13.55
+        }
+      ]
+    },
+    {
+      "page": 16,
+      "zoneDeviationInches": 0.02,
+      "markers": [
+        {
+          "kind": "CENTRAL",
+          "x": 28.96,
+          "y": 23.83
+        },
+        {
+          "kind": "EXPANSION",
+          "x": 13.75,
+          "y": 33.39
+        },
+        {
+          "kind": "HOME_DEFENDER",
+          "x": 51.2,
+          "y": 35.35
+        },
+        {
+          "kind": "HOME_ATTACKER",
+          "x": 8.73,
+          "y": 8.64
+        },
+        {
+          "kind": "EXPANSION",
+          "x": 46.56,
+          "y": 10.79
+        }
+      ]
+    },
+    {
+      "page": 17,
+      "zoneDeviationInches": 0.0032,
+      "markers": [
+        {
+          "kind": "CENTRAL",
+          "x": 30.11,
+          "y": 19.87
+        },
+        {
+          "kind": "EXPANSION",
+          "x": 37.77,
+          "y": 7.469999999999999
+        },
+        {
+          "kind": "HOME_DEFENDER",
+          "x": 47.33,
+          "y": 22.33
+        },
+        {
+          "kind": "HOME_ATTACKER",
+          "x": 12.72,
+          "y": 21.85
+        },
+        {
+          "kind": "EXPANSION",
+          "x": 22.44,
+          "y": 35.53
+        }
+      ]
+    },
+    {
+      "page": 18,
+      "zoneDeviationInches": 0.0031,
+      "markers": [
+        {
+          "kind": "HOME_DEFENDER",
+          "x": 51.44,
+          "y": 31.45
+        },
+        {
+          "kind": "EXPANSION",
+          "x": 15.78,
+          "y": 34.730000000000004
+        },
+        {
+          "kind": "HOME_ATTACKER",
+          "x": 8.88,
+          "y": 12.329999999999998
+        },
+        {
+          "kind": "CENTRAL",
+          "x": 29.76,
+          "y": 21.95
+        },
+        {
+          "kind": "EXPANSION",
+          "x": 44.18,
+          "y": 9.25
+        }
+      ]
+    },
+    {
+      "page": 19,
+      "zoneDeviationInches": 0.0045,
+      "markers": [
+        {
+          "kind": "CENTRAL",
+          "x": 28.61,
+          "y": 21.15
+        },
+        {
+          "kind": "EXPANSION",
+          "x": 11.01,
+          "y": 27.62
+        },
+        {
+          "kind": "HOME_DEFENDER",
+          "x": 47.6,
+          "y": 36.36
+        },
+        {
+          "kind": "HOME_ATTACKER",
+          "x": 12.35,
+          "y": 8.119999999999997
+        },
+        {
+          "kind": "EXPANSION",
+          "x": 49.32,
+          "y": 16.57
+        }
+      ]
+    },
+    {
+      "page": 20,
+      "zoneDeviationInches": 0.0475,
+      "markers": [
+        {
+          "kind": "CENTRAL",
+          "x": 29.98,
+          "y": 22.02
+        },
+        {
+          "kind": "EXPANSION",
+          "x": 13.2,
+          "y": 33.42
+        },
+        {
+          "kind": "HOME_DEFENDER",
+          "x": 49.3,
+          "y": 35.38
+        },
+        {
+          "kind": "HOME_ATTACKER",
+          "x": 10.81,
+          "y": 8.409999999999997
+        },
+        {
+          "kind": "EXPANSION",
+          "x": 46.86,
+          "y": 10.060000000000002
+        }
+      ]
+    },
+    {
+      "page": 21,
+      "zoneDeviationInches": 0.02,
+      "markers": [
+        {
+          "kind": "CENTRAL",
+          "x": 24.38,
+          "y": 20.28
+        },
+        {
+          "kind": "EXPANSION",
+          "x": 45.96,
+          "y": 8.450000000000003
+        },
+        {
+          "kind": "HOME_DEFENDER",
+          "x": 51.83,
+          "y": 32.89
+        },
+        {
+          "kind": "HOME_ATTACKER",
+          "x": 8.42,
+          "y": 10.979999999999997
+        },
+        {
+          "kind": "CENTRAL",
+          "x": 34.94,
+          "y": 24.46
+        },
+        {
+          "kind": "EXPANSION",
+          "x": 14.38,
+          "y": 34.980000000000004
+        }
+      ]
+    },
+    {
+      "page": 22,
+      "zoneDeviationInches": 0.0032,
+      "markers": [
+        {
+          "kind": "EXPANSION",
+          "x": 25.52,
+          "y": 37.51
+        },
+        {
+          "kind": "CENTRAL",
+          "x": 34.65,
+          "y": 24.18
+        },
+        {
+          "kind": "EXPANSION",
+          "x": 34.7,
+          "y": 6.600000000000001
+        },
+        {
+          "kind": "HOME_DEFENDER",
+          "x": 49.44,
+          "y": 31.29
+        },
+        {
+          "kind": "HOME_ATTACKER",
+          "x": 10.66,
+          "y": 11.899999999999999
+        },
+        {
+          "kind": "CENTRAL",
+          "x": 25.23,
+          "y": 19.98
+        }
+      ]
+    },
+    {
+      "page": 23,
+      "zoneDeviationInches": 0.0045,
+      "markers": [
+        {
+          "kind": "CENTRAL",
+          "x": 34.72,
+          "y": 22.48
+        },
+        {
+          "kind": "CENTRAL",
+          "x": 25.29,
+          "y": 21.52
+        },
+        {
+          "kind": "EXPANSION",
+          "x": 48.81,
+          "y": 18.23
+        },
+        {
+          "kind": "HOME_DEFENDER",
+          "x": 37.83,
+          "y": 37.69
+        },
+        {
+          "kind": "HOME_ATTACKER",
+          "x": 22.04,
+          "y": 6.07
+        },
+        {
+          "kind": "EXPANSION",
+          "x": 11.07,
+          "y": 25.95
+        }
+      ]
+    },
+    {
+      "page": 24,
+      "zoneDeviationInches": 0.0475,
+      "markers": [
+        {
+          "kind": "CENTRAL",
+          "x": 22.54,
+          "y": 26.51
+        },
+        {
+          "kind": "HOME_DEFENDER",
+          "x": 50.96,
+          "y": 36.08
+        },
+        {
+          "kind": "HOME_ATTACKER",
+          "x": 9.71,
+          "y": 8.579999999999998
+        },
+        {
+          "kind": "EXPANSION",
+          "x": 51.63,
+          "y": 12.36
+        },
+        {
+          "kind": "EXPANSION",
+          "x": 7.37,
+          "y": 32.15
+        },
+        {
+          "kind": "CENTRAL",
+          "x": 37.67,
+          "y": 17.82
+        }
+      ]
+    },
+    {
+      "page": 25,
+      "zoneDeviationInches": 0.0031,
+      "markers": [
+        {
+          "kind": "CENTRAL",
+          "x": 29.42,
+          "y": 33.25
+        },
+        {
+          "kind": "EXPANSION",
+          "x": 17.01,
+          "y": 37.230000000000004
+        },
+        {
+          "kind": "HOME_DEFENDER",
+          "x": 47.91,
+          "y": 33.63
+        },
+        {
+          "kind": "HOME_ATTACKER",
+          "x": 12.25,
+          "y": 9.899999999999999
+        },
+        {
+          "kind": "EXPANSION",
+          "x": 42.85,
+          "y": 6.859999999999999
+        },
+        {
+          "kind": "CENTRAL",
+          "x": 30.36,
+          "y": 11.060000000000002
+        }
+      ]
+    },
+    {
+      "page": 26,
+      "zoneDeviationInches": 0.0205,
+      "markers": [
+        {
+          "kind": "HOME_DEFENDER",
+          "x": 50.96,
+          "y": 34.81
+        },
+        {
+          "kind": "HOME_ATTACKER",
+          "x": 8.86,
+          "y": 9.079999999999998
+        },
+        {
+          "kind": "EXPANSION",
+          "x": 8.73,
+          "y": 29.28
+        },
+        {
+          "kind": "EXPANSION",
+          "x": 50.98,
+          "y": 15.239999999999998
+        },
+        {
+          "kind": "CENTRAL",
+          "x": 36.33,
+          "y": 20.35
+        },
+        {
+          "kind": "CENTRAL",
+          "x": 24.08,
+          "y": 23.21
+        }
+      ]
+    },
+    {
+      "page": 27,
+      "zoneDeviationInches": 0.0475,
+      "markers": [
+        {
+          "kind": "CENTRAL",
+          "x": 36.7,
+          "y": 20.58
+        },
+        {
+          "kind": "HOME_DEFENDER",
+          "x": 49.3,
+          "y": 34.39
+        },
+        {
+          "kind": "HOME_ATTACKER",
+          "x": 10.48,
+          "y": 9.399999999999999
+        },
+        {
+          "kind": "EXPANSION",
+          "x": 46.77,
+          "y": 9.950000000000003
+        },
+        {
+          "kind": "EXPANSION",
+          "x": 13.56,
+          "y": 34.53
+        },
+        {
+          "kind": "CENTRAL",
+          "x": 23.34,
+          "y": 24.27
+        }
+      ]
+    },
+    {
+      "page": 28,
+      "zoneDeviationInches": 0.0031,
+      "markers": [
+        {
+          "kind": "CENTRAL",
+          "x": 26.23,
+          "y": 21.97
+        },
+        {
+          "kind": "EXPANSION",
+          "x": 17.04,
+          "y": 34.99
+        },
+        {
+          "kind": "HOME_DEFENDER",
+          "x": 48.66,
+          "y": 26.68
+        },
+        {
+          "kind": "HOME_ATTACKER",
+          "x": 10.96,
+          "y": 17.44
+        },
+        {
+          "kind": "EXPANSION",
+          "x": 42.93,
+          "y": 9.100000000000001
+        },
+        {
+          "kind": "CENTRAL",
+          "x": 33.76,
+          "y": 22.14
+        }
+      ]
+    },
+    {
+      "page": 29,
+      "zoneDeviationInches": 0.0205,
+      "markers": [
+        {
+          "kind": "CENTRAL",
+          "x": 27.32,
+          "y": 26.08
+        },
+        {
+          "kind": "HOME_DEFENDER",
+          "x": 50.07,
+          "y": 35.34
+        },
+        {
+          "kind": "HOME_ATTACKER",
+          "x": 9.94,
+          "y": 8.549999999999997
+        },
+        {
+          "kind": "EXPANSION",
+          "x": 49.84,
+          "y": 18.97
+        },
+        {
+          "kind": "EXPANSION",
+          "x": 9.98,
+          "y": 25.19
+        },
+        {
+          "kind": "CENTRAL",
+          "x": 32.71,
+          "y": 18.15
+        }
+      ]
+    },
+    {
+      "page": 30,
+      "zoneDeviationInches": 0.0032,
+      "markers": [
+        {
+          "kind": "EXPANSION",
+          "x": 24.92,
+          "y": 36.22
+        },
+        {
+          "kind": "CENTRAL",
+          "x": 36.31,
+          "y": 20.26
+        },
+        {
+          "kind": "EXPANSION",
+          "x": 35.13,
+          "y": 8.079999999999998
+        },
+        {
+          "kind": "HOME_DEFENDER",
+          "x": 48.5,
+          "y": 24.9
+        },
+        {
+          "kind": "HOME_ATTACKER",
+          "x": 11.66,
+          "y": 18.94
+        },
+        {
+          "kind": "CENTRAL",
+          "x": 22.83,
+          "y": 24
+        }
+      ]
+    },
+    {
+      "page": 31,
+      "zoneDeviationInches": 0.0045,
+      "markers": [
+        {
+          "kind": "EXPANSION",
+          "x": 48.81,
+          "y": 18.23
+        },
+        {
+          "kind": "HOME_DEFENDER",
+          "x": 38.82,
+          "y": 37.69
+        },
+        {
+          "kind": "HOME_ATTACKER",
+          "x": 21.05,
+          "y": 6.289999999999999
+        },
+        {
+          "kind": "EXPANSION",
+          "x": 11.07,
+          "y": 25.84
+        },
+        {
+          "kind": "CENTRAL",
+          "x": 23.12,
+          "y": 22.32
+        },
+        {
+          "kind": "CENTRAL",
+          "x": 37.06,
+          "y": 21.65
+        }
+      ]
+    },
+    {
+      "page": 32,
+      "zoneDeviationInches": 0.02,
+      "markers": [
+        {
+          "kind": "CENTRAL",
+          "x": 25.96,
+          "y": 23.62
+        },
+        {
+          "kind": "EXPANSION",
+          "x": 45.85,
+          "y": 9.329999999999998
+        },
+        {
+          "kind": "HOME_DEFENDER",
+          "x": 51.94,
+          "y": 31.68
+        },
+        {
+          "kind": "HOME_ATTACKER",
+          "x": 8.31,
+          "y": 12.3
+        },
+        {
+          "kind": "CENTRAL",
+          "x": 34.15,
+          "y": 20.51
+        },
+        {
+          "kind": "EXPANSION",
+          "x": 14.26,
+          "y": 34.32
+        }
+      ]
+    },
+    {
+      "page": 33,
+      "zoneDeviationInches": 0.0045,
+      "markers": [
+        {
+          "kind": "CENTRAL",
+          "x": 27.7,
+          "y": 26.57
+        },
+        {
+          "kind": "EXPANSION",
+          "x": 10.11,
+          "y": 27.14
+        },
+        {
+          "kind": "HOME_DEFENDER",
+          "x": 44.99,
+          "y": 36.83
+        },
+        {
+          "kind": "HOME_ATTACKER",
+          "x": 14.48,
+          "y": 7.909999999999997
+        },
+        {
+          "kind": "EXPANSION",
+          "x": 49.76,
+          "y": 16.62
+        },
+        {
+          "kind": "CENTRAL",
+          "x": 32.74,
+          "y": 17.61
+        }
+      ]
+    },
+    {
+      "page": 34,
+      "zoneDeviationInches": 0.0475,
+      "markers": [
+        {
+          "kind": "CENTRAL",
+          "x": 33.73,
+          "y": 19.16
+        },
+        {
+          "kind": "EXPANSION",
+          "x": 17.41,
+          "y": 34.269999999999996
+        },
+        {
+          "kind": "HOME_DEFENDER",
+          "x": 52.17,
+          "y": 36.07
+        },
+        {
+          "kind": "HOME_ATTACKER",
+          "x": 7.72,
+          "y": 8.740000000000002
+        },
+        {
+          "kind": "CENTRAL",
+          "x": 26.38,
+          "y": 24.59
+        },
+        {
+          "kind": "EXPANSION",
+          "x": 42.49,
+          "y": 8.990000000000002
+        }
+      ]
+    },
+    {
+      "page": 35,
+      "zoneDeviationInches": 0.0032,
+      "markers": [
+        {
+          "kind": "CENTRAL",
+          "x": 30.18,
+          "y": 18.21
+        },
+        {
+          "kind": "EXPANSION",
+          "x": 21.44,
+          "y": 34.53
+        },
+        {
+          "kind": "HOME_DEFENDER",
+          "x": 48.08,
+          "y": 20.53
+        },
+        {
+          "kind": "HOME_ATTACKER",
+          "x": 11.58,
+          "y": 22.77
+        },
+        {
+          "kind": "EXPANSION",
+          "x": 38.52,
+          "y": 9.490000000000002
+        },
+        {
+          "kind": "CENTRAL",
+          "x": 29.37,
+          "y": 25.85
+        }
+      ]
+    },
+    {
+      "page": 36,
+      "zoneDeviationInches": 0.02,
+      "markers": [
+        {
+          "kind": "CENTRAL",
+          "x": 27.14,
+          "y": 21.1
+        },
+        {
+          "kind": "EXPANSION",
+          "x": 47.86,
+          "y": 10.130000000000003
+        },
+        {
+          "kind": "HOME_DEFENDER",
+          "x": 50.74,
+          "y": 32.53
+        },
+        {
+          "kind": "HOME_ATTACKER",
+          "x": 8.88,
+          "y": 12.71
+        },
+        {
+          "kind": "EXPANSION",
+          "x": 12.44,
+          "y": 34
+        }
+      ]
+    },
+    {
+      "page": 37,
+      "zoneDeviationInches": 0.0031,
+      "markers": [
+        {
+          "kind": "CENTRAL",
+          "x": 28.48,
+          "y": 24.44
+        },
+        {
+          "kind": "EXPANSION",
+          "x": 17.52,
+          "y": 35.29
+        },
+        {
+          "kind": "HOME_DEFENDER",
+          "x": 51.31,
+          "y": 32.61
+        },
+        {
+          "kind": "HOME_ATTACKER",
+          "x": 8.54,
+          "y": 12.02
+        },
+        {
+          "kind": "EXPANSION",
+          "x": 42.5,
+          "y": 8.840000000000003
+        }
+      ]
+    },
+    {
+      "page": 38,
+      "zoneDeviationInches": 0.0205,
+      "markers": [
+        {
+          "kind": "CENTRAL",
+          "x": 28.09,
+          "y": 20.7
+        },
+        {
+          "kind": "EXPANSION",
+          "x": 8.02,
+          "y": 27.52
+        },
+        {
+          "kind": "HOME_DEFENDER",
+          "x": 51.5,
+          "y": 35.99
+        },
+        {
+          "kind": "HOME_ATTACKER",
+          "x": 8.4,
+          "y": 8.509999999999998
+        },
+        {
+          "kind": "EXPANSION",
+          "x": 51.02,
+          "y": 16.64
+        }
+      ]
+    },
+    {
+      "page": 39,
+      "zoneDeviationInches": 0.0031,
+      "markers": [
+        {
+          "kind": "EXPANSION",
+          "x": 18.56,
+          "y": 36.55
+        },
+        {
+          "kind": "HOME_DEFENDER",
+          "x": 49.68,
+          "y": 26.31
+        },
+        {
+          "kind": "HOME_ATTACKER",
+          "x": 10.63,
+          "y": 17.31
+        },
+        {
+          "kind": "EXPANSION",
+          "x": 41.08,
+          "y": 7.310000000000002
+        },
+        {
+          "kind": "CENTRAL",
+          "x": 23.27,
+          "y": 26.31
+        },
+        {
+          "kind": "CENTRAL",
+          "x": 36.79,
+          "y": 17.73
+        }
+      ]
+    },
+    {
+      "page": 40,
+      "zoneDeviationInches": 0.0045,
+      "markers": [
+        {
+          "kind": "EXPANSION",
+          "x": 8.59,
+          "y": 23.98
+        },
+        {
+          "kind": "CENTRAL",
+          "x": 33.53,
+          "y": 15.940000000000001
+        },
+        {
+          "kind": "HOME_DEFENDER",
+          "x": 50.05,
+          "y": 36.53
+        },
+        {
+          "kind": "HOME_ATTACKER",
+          "x": 9.76,
+          "y": 7.549999999999997
+        },
+        {
+          "kind": "CENTRAL",
+          "x": 26.79,
+          "y": 27.93
+        },
+        {
+          "kind": "EXPANSION",
+          "x": 51.4,
+          "y": 20.05
+        }
+      ]
+    },
+    {
+      "page": 41,
+      "zoneDeviationInches": 0.0475,
+      "markers": [
+        {
+          "kind": "CENTRAL",
+          "x": 25.59,
+          "y": 20.19
+        },
+        {
+          "kind": "HOME_DEFENDER",
+          "x": 45.09,
+          "y": 37.4
+        },
+        {
+          "kind": "HOME_ATTACKER",
+          "x": 14.61,
+          "y": 6.450000000000003
+        },
+        {
+          "kind": "CENTRAL",
+          "x": 34.47,
+          "y": 23.81
+        },
+        {
+          "kind": "EXPANSION",
+          "x": 50.89,
+          "y": 11.990000000000002
+        },
+        {
+          "kind": "EXPANSION",
+          "x": 9.1,
+          "y": 31.89
+        }
+      ]
+    },
+    {
+      "page": 42,
+      "zoneDeviationInches": 0.0205,
+      "markers": [
+        {
+          "kind": "CENTRAL",
+          "x": 29.99,
+          "y": 18.99
+        },
+        {
+          "kind": "EXPANSION",
+          "x": 11.47,
+          "y": 30.52
+        },
+        {
+          "kind": "HOME_DEFENDER",
+          "x": 52.31,
+          "y": 36.42
+        },
+        {
+          "kind": "HOME_ATTACKER",
+          "x": 7.8,
+          "y": 7.710000000000001
+        },
+        {
+          "kind": "EXPANSION",
+          "x": 48.54,
+          "y": 13.309999999999999
+        }
+      ]
+    },
+    {
+      "page": 43,
+      "zoneDeviationInches": 0.0031,
+      "markers": [
+        {
+          "kind": "EXPANSION",
+          "x": 19.15,
+          "y": 36.64
+        },
+        {
+          "kind": "CENTRAL",
+          "x": 27.21,
+          "y": 22.06
+        },
+        {
+          "kind": "HOME_DEFENDER",
+          "x": 47.33,
+          "y": 26.62
+        },
+        {
+          "kind": "HOME_ATTACKER",
+          "x": 11.88,
+          "y": 17.7
+        },
+        {
+          "kind": "EXPANSION",
+          "x": 40.91,
+          "y": 7.619999999999997
+        }
+      ]
+    },
+    {
+      "page": 44,
+      "zoneDeviationInches": 0.0475,
+      "markers": [
+        {
+          "kind": "CENTRAL",
+          "x": 26.63,
+          "y": 21.91
+        },
+        {
+          "kind": "HOME_DEFENDER",
+          "x": 49.65,
+          "y": 36.25
+        },
+        {
+          "kind": "HOME_ATTACKER",
+          "x": 10.1,
+          "y": 8.409999999999997
+        },
+        {
+          "kind": "EXPANSION",
+          "x": 47.77,
+          "y": 11.240000000000002
+        }
+      ]
+    },
+    {
+      "page": 45,
+      "zoneDeviationInches": 0.0205,
+      "markers": [
+        {
+          "kind": "CENTRAL",
+          "x": 31.06,
+          "y": 17.67
+        },
+        {
+          "kind": "EXPANSION",
+          "x": 8.02,
+          "y": 27.52
+        },
+        {
+          "kind": "HOME_DEFENDER",
+          "x": 51.5,
+          "y": 35.99
+        },
+        {
+          "kind": "HOME_ATTACKER",
+          "x": 8.4,
+          "y": 8.509999999999998
+        },
+        {
+          "kind": "EXPANSION",
+          "x": 51.02,
+          "y": 16.64
+        },
+        {
+          "kind": "CENTRAL",
+          "x": 27.83,
+          "y": 26.6
+        }
+      ]
+    },
+    {
+      "page": 46,
+      "zoneDeviationInches": 0.02,
+      "markers": [
+        {
+          "kind": "CENTRAL",
+          "x": 26.07,
+          "y": 23.46
+        },
+        {
+          "kind": "EXPANSION",
+          "x": 47.86,
+          "y": 10.130000000000003
+        },
+        {
+          "kind": "HOME_DEFENDER",
+          "x": 50.74,
+          "y": 32.53
+        },
+        {
+          "kind": "HOME_ATTACKER",
+          "x": 8.88,
+          "y": 12.71
+        },
+        {
+          "kind": "EXPANSION",
+          "x": 12.44,
+          "y": 34
+        },
+        {
+          "kind": "CENTRAL",
+          "x": 33.78,
+          "y": 20.48
+        }
+      ]
+    },
+    {
+      "page": 47,
+      "zoneDeviationInches": 0.0031,
+      "markers": [
+        {
+          "kind": "CENTRAL",
+          "x": 25.93,
+          "y": 23.5
+        },
+        {
+          "kind": "EXPANSION",
+          "x": 17.52,
+          "y": 35.29
+        },
+        {
+          "kind": "HOME_DEFENDER",
+          "x": 51.31,
+          "y": 32.61
+        },
+        {
+          "kind": "HOME_ATTACKER",
+          "x": 8.54,
+          "y": 12.02
+        },
+        {
+          "kind": "EXPANSION",
+          "x": 42.5,
+          "y": 8.840000000000003
+        },
+        {
+          "kind": "CENTRAL",
+          "x": 33.97,
+          "y": 21.03
+        }
+      ]
+    },
+    {
+      "page": 48,
+      "zoneDeviationInches": 0.02,
+      "markers": [
+        {
+          "kind": "CENTRAL",
+          "x": 28.95,
+          "y": 21.05
+        },
+        {
+          "kind": "EXPANSION",
+          "x": 12.07,
+          "y": 33.68
+        },
+        {
+          "kind": "HOME_DEFENDER",
+          "x": 50.5,
+          "y": 34.230000000000004
+        },
+        {
+          "kind": "HOME_ATTACKER",
+          "x": 9.74,
+          "y": 10.39
+        },
+        {
+          "kind": "EXPANSION",
+          "x": 47.97,
+          "y": 10.420000000000002
+        }
+      ]
+    },
+    {
+      "page": 49,
+      "zoneDeviationInches": 0.0031,
+      "markers": [
+        {
+          "kind": "CENTRAL",
+          "x": 27.87,
+          "y": 22.01
+        },
+        {
+          "kind": "EXPANSION",
+          "x": 15.38,
+          "y": 31.59
+        },
+        {
+          "kind": "HOME_DEFENDER",
+          "x": 49.59,
+          "y": 32.76
+        },
+        {
+          "kind": "HOME_ATTACKER",
+          "x": 9.95,
+          "y": 11.39
+        },
+        {
+          "kind": "EXPANSION",
+          "x": 43.62,
+          "y": 10.700000000000003
+        }
+      ]
+    },
+    {
+      "page": 50,
+      "zoneDeviationInches": 0.0205,
+      "markers": [
+        {
+          "kind": "EXPANSION",
+          "x": 9.96,
+          "y": 31.33
+        },
+        {
+          "kind": "CENTRAL",
+          "x": 28.21,
+          "y": 21.39
+        },
+        {
+          "kind": "HOME_DEFENDER",
+          "x": 49.98,
+          "y": 35.46
+        },
+        {
+          "kind": "HOME_ATTACKER",
+          "x": 10.92,
+          "y": 8.079999999999998
+        },
+        {
+          "kind": "EXPANSION",
+          "x": 50,
+          "y": 12.559999999999999
+        }
+      ]
+    },
+    {
+      "page": 51,
+      "zoneDeviationInches": 0.0205,
+      "markers": [
+        {
+          "kind": "EXPANSION",
+          "x": 10.29,
+          "y": 29.759999999999998
+        },
+        {
+          "kind": "CENTRAL",
+          "x": 29.81,
+          "y": 25.41
+        },
+        {
+          "kind": "HOME_DEFENDER",
+          "x": 51.18,
+          "y": 36.769999999999996
+        },
+        {
+          "kind": "HOME_ATTACKER",
+          "x": 8.79,
+          "y": 7.259999999999998
+        },
+        {
+          "kind": "EXPANSION",
+          "x": 49.73,
+          "y": 14.11
+        }
+      ]
+    },
+    {
+      "page": 52,
+      "zoneDeviationInches": 0.02,
+      "markers": [
+        {
+          "kind": "EXPANSION",
+          "x": 14.41,
+          "y": 33.35
+        },
+        {
+          "kind": "CENTRAL",
+          "x": 32.16,
+          "y": 22.03
+        },
+        {
+          "kind": "HOME_DEFENDER",
+          "x": 50.35,
+          "y": 33.85
+        },
+        {
+          "kind": "HOME_ATTACKER",
+          "x": 9.65,
+          "y": 10.5
+        },
+        {
+          "kind": "EXPANSION",
+          "x": 45.62,
+          "y": 10.530000000000001
+        }
+      ]
+    },
+    {
+      "page": 53,
+      "zoneDeviationInches": 0.0718,
+      "markers": [
+        {
+          "kind": "EXPANSION",
+          "x": 40.62,
+          "y": 7.5
+        },
+        {
+          "kind": "EXPANSION",
+          "x": 20.19,
+          "y": 36.36
+        },
+        {
+          "kind": "HOME_DEFENDER",
+          "x": 49.34,
+          "y": 34.35
+        },
+        {
+          "kind": "HOME_ATTACKER",
+          "x": 11.16,
+          "y": 8.920000000000002
+        },
+        {
+          "kind": "CENTRAL",
+          "x": 26.35,
+          "y": 21.91
+        }
+      ]
+    }
+  ]
+}

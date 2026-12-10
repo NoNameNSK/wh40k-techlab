@@ -1,0 +1,7 @@
+{
+  "basedOn": "80DBD1799C",
+  "tactic": "quarter-pressure",
+  "hypothesis": "Lictor/Neurolictor доберутся до третьей четверти без потери центра.",
+  "measure": "Вторичные VP Tyranids и сумма ранней первички, с отдельной записью Engage.",
+  "baseline": 2
+}

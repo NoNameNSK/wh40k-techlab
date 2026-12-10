@@ -1,0 +1,170 @@
+{
+  "name": "Warhammer 40,000 - 11th Edition - Missions",
+  "stagedSelection": true,
+  "source": {
+    "url": "https://github.com/IRONBUILT-LLC/ironbuilt-data/blob/main/datasets/wh40k-11e-missions.json",
+    "version": "2026.10.02-triangulation-action"
+  },
+  "scoring": {
+    "primaryMax": 45,
+    "secondaryMax": 45,
+    "fixedCardMax": 20,
+    "battleReadyBonus": 10,
+    "primaryPerRound": 15,
+    "secondaryPerRound": 15,
+    "endOfBattleScoring": true
+  },
+  "dispositions": [
+    "Take and Hold",
+    "Purge the Foe",
+    "Disruption",
+    "Reconnaissance",
+    "Priority Assets"
+  ],
+  "primary": {
+    "Take and Hold": {
+      "Take and Hold": "Battlefield Dominance",
+      "Purge the Foe": "Immovable Object",
+      "Disruption": "Determined Acquisition",
+      "Reconnaissance": "Purge and Secure",
+      "Priority Assets": "Inescapable Dominion"
+    },
+    "Purge the Foe": {
+      "Take and Hold": "Unstoppable Force",
+      "Purge the Foe": "Meatgrinder",
+      "Disruption": "Punishment",
+      "Reconnaissance": "Consecrate",
+      "Priority Assets": "Destroyer's Wrath"
+    },
+    "Disruption": {
+      "Take and Hold": "Death Trap",
+      "Purge the Foe": "Delaying Action",
+      "Disruption": "Outmanoeuvre",
+      "Reconnaissance": "Smoke and Mirrors",
+      "Priority Assets": "Locate and Deny"
+    },
+    "Reconnaissance": {
+      "Take and Hold": "Reconnaissance Sweep",
+      "Purge the Foe": "Triangulation",
+      "Disruption": "Surveil the Foe",
+      "Reconnaissance": "Gather Intel",
+      "Priority Assets": "Search and Scour"
+    },
+    "Priority Assets": {
+      "Take and Hold": "Secure Asset",
+      "Purge the Foe": "Vital Link",
+      "Disruption": "Extract Relic",
+      "Reconnaissance": "Vanguard Operation",
+      "Priority Assets": "Sabotage"
+    }
+  },
+  "secondary": [
+    {
+      "id": "a-grievous-blow",
+      "name": "A Grievous Blow",
+      "fixed": true,
+      "specialDraw": true,
+      "redrawWithoutTarget": "startingStrength13"
+    },
+    {
+      "id": "a-tempting-target",
+      "name": "A Tempting Target",
+      "fixed": false,
+      "specialDraw": true
+    },
+    {
+      "id": "assassination",
+      "name": "Assassination",
+      "fixed": true
+    },
+    {
+      "id": "beacon",
+      "name": "Beacon",
+      "fixed": false,
+      "specialDraw": true
+    },
+    {
+      "id": "behind-enemy-lines",
+      "name": "Behind Enemy Lines",
+      "fixed": false,
+      "specialDraw": true,
+      "roundOneRedraw": true
+    },
+    {
+      "id": "bring-it-down",
+      "name": "Bring it Down",
+      "fixed": true,
+      "specialDraw": true,
+      "redrawWithoutTarget": "wounds10"
+    },
+    {
+      "id": "burden-of-trust",
+      "name": "Burden of Trust",
+      "fixed": false,
+      "specialDraw": true
+    },
+    {
+      "id": "centre-ground",
+      "name": "Centre Ground",
+      "fixed": false
+    },
+    {
+      "id": "cleanse",
+      "name": "Cleanse",
+      "fixed": false,
+      "specialDraw": true,
+      "redrawWith": "plunder"
+    },
+    {
+      "id": "defend-stronghold",
+      "name": "Defend Stronghold",
+      "fixed": false,
+      "specialDraw": true,
+      "skipRoundOne": true
+    },
+    {
+      "id": "display-of-might",
+      "name": "Display of Might",
+      "fixed": false
+    },
+    {
+      "id": "engage-on-all-fronts",
+      "name": "Engage on All Fronts",
+      "fixed": true
+    },
+    {
+      "id": "forward-position",
+      "name": "Forward Position",
+      "fixed": false,
+      "specialDraw": true,
+      "roundOneRedraw": true
+    },
+    {
+      "id": "no-prisoners",
+      "name": "No Prisoners",
+      "fixed": false
+    },
+    {
+      "id": "outflank",
+      "name": "Outflank",
+      "fixed": false
+    },
+    {
+      "id": "overwhelming-force",
+      "name": "Overwhelming Force",
+      "fixed": false
+    },
+    {
+      "id": "plunder",
+      "name": "Plunder",
+      "fixed": false,
+      "specialDraw": true,
+      "redrawWith": "cleanse"
+    },
+    {
+      "id": "secure-no-man-s-land",
+      "name": "Secure No Man's Land",
+      "fixed": false
+    }
+  ]
+}

@@ -1,0 +1,121 @@
+{
+  "commit": "2ab4e8213e8a67c05f6e45fbcd94ca29a95d53e0",
+  "files": [
+    {
+      "id": "adeptasororitas",
+      "count": 33
+    },
+    {
+      "id": "adeptuscustodes",
+      "count": 36
+    },
+    {
+      "id": "adeptusmechanicus",
+      "count": 34
+    },
+    {
+      "id": "aeldari",
+      "count": 76
+    },
+    {
+      "id": "agents",
+      "count": 29
+    },
+    {
+      "id": "astramilitarum",
+      "count": 72
+    },
+    {
+      "id": "blacktemplar",
+      "count": 15
+    },
+    {
+      "id": "bloodangels",
+      "count": 14
+    },
+    {
+      "id": "chaos_spacemarines",
+      "count": 54
+    },
+    {
+      "id": "chaosdaemons",
+      "count": 53
+    },
+    {
+      "id": "chaosknights",
+      "count": 20
+    },
+    {
+      "id": "darkangels",
+      "count": 16
+    },
+    {
+      "id": "deathguard",
+      "count": 30
+    },
+    {
+      "id": "deathwatch",
+      "count": 10
+    },
+    {
+      "id": "drukhari",
+      "count": 23
+    },
+    {
+      "id": "emperors_children",
+      "count": 18
+    },
+    {
+      "id": "greyknights",
+      "count": 26
+    },
+    {
+      "id": "gsc",
+      "count": 24
+    },
+    {
+      "id": "imperialknights",
+      "count": 23
+    },
+    {
+      "id": "necrons",
+      "count": 52
+    },
+    {
+      "id": "orks",
+      "count": 67
+    },
+    {
+      "id": "space_marines",
+      "count": 115
+    },
+    {
+      "id": "spacewolves",
+      "count": 21
+    },
+    {
+      "id": "tau",
+      "count": 43
+    },
+    {
+      "id": "thousandsons",
+      "count": 28
+    },
+    {
+      "id": "titan",
+      "count": 4
+    },
+    {
+      "id": "tyranids",
+      "count": 52
+    },
+    {
+      "id": "votann",
+      "count": 22
+    },
+    {
+      "id": "worldeaters",
+      "count": 25
+    }
+  ]
+}

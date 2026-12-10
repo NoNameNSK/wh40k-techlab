@@ -1,0 +1,325 @@
+import { baseDistance, footprintPieces, outline, touchesZone, type Layout } from './geometry.ts';
+import { hasKeyword, normalizeKeyword } from './keywords.ts';
+import { activeAttackDefenceStratagem, activeHagiomnifex, activePostShotEffects, ambushPredatorsUpgrade, fightGeometryModels,
+  daemonDetachmentBearer, guardSharpEyes, orkUnitIs, orkUpgrade, outcastRangedUnit, postShotImpactRules, retainedOnBattlefield, rosterStratagemActive, selectedShootingUnit,
+  shadowmarkDetectionReduced, unitShotThisPhase, type Snapshot } from './index.ts';
+
+type Model = NonNullable<Snapshot['models']>[number];
+type Point = { x: number; y: number };
+export type SightPoint = Point & { z: number };
+type Polygon = ReturnType<typeof polygon>;
+type Obstacle = { shape: Polygon; bottom: number; top: number; unit?: string; dense?: boolean };
+
+function polygon(points: Point[]) {
+  return { points, left: Math.min(...points.map(p => p.x)), right: Math.max(...points.map(p => p.x)),
+    top: Math.min(...points.map(p => p.y)), bottom: Math.max(...points.map(p => p.y)) };
+}
+
+function inside({ x, y }: Point, shape: Polygon) {
+  if (x < shape.left || x > shape.right || y < shape.top || y > shape.bottom) return false;
+  let result = false;
+  for (let i = 0, j = shape.points.length - 1; i < shape.points.length; j = i++) {
+    const a = shape.points[i], b = shape.points[j];
+    if ((a.y > y) !== (b.y > y) && x < (b.x - a.x) * (y - a.y) / (b.y - a.y) + a.x) result = !result;
+  }
+  return result;
+}
+
+function crosses(a: Point, b: Point, shape: Polygon) {
+  if (Math.max(a.x, b.x) < shape.left || Math.min(a.x, b.x) > shape.right ||
+      Math.max(a.y, b.y) < shape.top || Math.min(a.y, b.y) > shape.bottom) return false;
+  if (inside(a, shape) || inside(b, shape)) return true;
+  const dx = b.x - a.x, dy = b.y - a.y;
+  for (let i = 0; i < shape.points.length; i++) {
+    const p = shape.points[i], q = shape.points[(i + 1) % shape.points.length];
+    const ex = q.x - p.x, ey = q.y - p.y;
+    const determinant = dx * ey - dy * ex;
+    if (Math.abs(determinant) < 1e-9) continue;
+    const x = p.x - a.x, y = p.y - a.y;
+    const alongRay = (x * ey - y * ex) / determinant;
+    const alongEdge = (x * dy - y * dx) / determinant;
+    if (alongRay > 0 && alongRay < 1 && alongEdge >= 0 && alongEdge <= 1) return true;
+  }
+  return false;
+}
+
+function intersects(a: SightPoint, b: SightPoint, { shape, bottom, top }: Obstacle) {
+  if (a.z === b.z) return a.z >= bottom && a.z <= top && crosses(a, b, shape);
+  const enter = (bottom - a.z) / (b.z - a.z), exit = (top - a.z) / (b.z - a.z);
+  const from = Math.max(0, Math.min(enter, exit)), to = Math.min(1, Math.max(enter, exit));
+  if (from > to) return false;
+  const at = (t: number) => ({ x: a.x + (b.x - a.x) * t, y: a.y + (b.y - a.y) * t });
+  return crosses(at(from), at(to), shape);
+}
+
+const unitOf = (id: string) => id.split('-').slice(0, 2).join('-');
+export const rayHeight = (z = 0) => z + 1 / 25.4;
+
+function samples(model: Model, position: NonNullable<Model['position']>) {
+  return footprintPieces({ ...model, position }).flatMap((part, index) => {
+    const center = part.position!;
+    const contour = outline(part, center);
+    const height = model.parts?.[index]?.height;
+    const ground = center.z ?? 0;
+    const elevations = height === undefined ? [rayHeight(ground)] : [ground + height / 50.8, ground + height / 25.4];
+    const footprints = elevations.flatMap(z => [center, ...contour.filter((_, index) => index % Math.max(1, Math.floor(contour.length / 8)) === 0)]
+      .map(({ x, y }) => ({ x, y, z })));
+    // Without measured hull sections, use the centre of tall models for the additional eye-level ray.
+    if (height === undefined && hasKeyword(model.keywords, 'WALKER', 'MONSTER')) {
+      const estimatedHeight = Math.min(3, Math.max(1.5, 1.2 * Math.min(part.width, part.length) / 25.4));
+      footprints.push({ x: center.x, y: center.y, z: ground + estimatedHeight });
+    }
+    return footprints;
+  });
+}
+
+const layoutSight = new WeakMap<Layout, { areas: Polygon[]; obstacles: Obstacle[] }>();
+function terrainSight(layout: Layout | undefined) {
+  const cached = layout && layoutSight.get(layout);
+  if (cached) return cached;
+  const terrain = (layout?.terrain ?? []).filter(feature => feature.category !== 'exposed');
+  const features = terrain.map(feature => polygon(feature.polygon));
+  const areas = (layout?.terrainAreas ?? []).map(polygon).filter(area => features.some(feature => polygonsIntersect(feature, area)));
+  const obstacles: Obstacle[] = terrain.flatMap(feature => [
+    ...(feature.solids ?? (feature.platforms.length ? [] :
+      [{ polygon: feature.polygon, bottom: 0, top: feature.height ?? 3 }])).map(section => ({
+      shape: polygon(section.polygon), bottom: section.bottom,
+      top: section.top, dense: feature.category === 'dense',
+    })),
+    ...feature.platforms.map(platform => ({ shape: polygon(platform.polygon), bottom: platform.height - .02, top: platform.height,
+      dense: feature.category === 'dense' })),
+  ]);
+  const result = { areas, obstacles };
+  if (layout) layoutSight.set(layout, result);
+  return result;
+}
+
+export function sightGeometry(layout: Layout | undefined, models: Model[], observer: Model, originalId: string) {
+  const position = observer.position;
+  if (!position) return;
+  const terrain = terrainSight(layout);
+  const areas = terrain.areas.filter(area => !touchesZone(observer, position, observer.angle ?? 0, area.points));
+  const obstacles = [...terrain.obstacles];
+  const observerUnit = unitOf(originalId);
+  for (const model of models) {
+    if (!model.position || model.wounds <= 0 || unitOf(model.id) === observerUnit) continue;
+    for (const [index, part] of footprintPieces(model).entries()) {
+      const center = part.position!;
+      const height = model.parts?.[index]?.height;
+      const bottom = height === undefined ? rayHeight(center.z) : center.z ?? 0;
+      const top = height === undefined ? bottom : bottom + height / 25.4;
+      obstacles.push({ shape: polygon(outline(part, center)), bottom, top, unit: unitOf(model.id) });
+    }
+  }
+  const origins = samples(observer, position).filter(p => p.x >= 0 && p.x <= 60 && p.y >= 0 && p.y <= 44);
+  function rayTo(points: SightPoint[], relevantAreas: Polygon[], targetUnit?: string) {
+    for (const to of points) for (const from of origins) {
+      if (relevantAreas.some(area => crosses(from, to, area))) continue;
+      if (obstacles.some(obstacle => (!obstacle.unit || obstacle.unit !== targetUnit) && intersects(from, to, obstacle))) continue;
+      return { from, to };
+    }
+  }
+  return {
+    obscuredByDense(target: Model) {
+      if (!target.position || !origins.length) return false;
+      const dense = obstacles.filter(obstacle => obstacle.dense);
+      return dense.length > 0 && samples(target, target.position).some(to =>
+        origins.every(from => dense.some(obstacle => intersects(from, to, obstacle))));
+    },
+    seesPoint: (point: SightPoint) => !!rayTo([point], areas.filter(area => !inside(point, area))),
+    rayToModel(target: Model) {
+      if (!target.position || target.wounds <= 0 || target.id === originalId) return;
+      const targetPosition = target.position;
+      return rayTo(samples(target, targetPosition), areas.filter(area =>
+        !touchesZone(target, targetPosition, target.angle ?? 0, area.points)), unitOf(target.id));
+    },
+    partlyBlockedByUnit(target: Model, screeningUnit: string) {
+      if (!target.position || target.wounds <= 0) return false;
+      const screen = obstacles.filter(obstacle => obstacle.unit === screeningUnit);
+      const targetUnit = unitOf(target.id);
+      if (!screen.length || screeningUnit === targetUnit) return false;
+      const targetPosition = target.position;
+      const relevantAreas = areas.filter(area => !touchesZone(target, targetPosition, target.angle ?? 0, area.points));
+      const otherObstacles = obstacles.filter(obstacle => obstacle.unit !== targetUnit && obstacle.unit !== screeningUnit);
+      return samples(target, targetPosition).some(to => {
+        const clearOrigins = origins.filter(from => !relevantAreas.some(area => crosses(from, to, area)) &&
+          !otherObstacles.some(obstacle => intersects(from, to, obstacle)));
+        return clearOrigins.length > 0 && clearOrigins.every(from => screen.some(obstacle => intersects(from, to, obstacle)));
+      });
+    },
+  };
+}
+
+export function modelScreenCover(state: Snapshot, attacker: Model, target: Model) {
+  if (state.phase !== 2 || attacker.owner === target.owner || !attacker.position || !target.position) return false;
+  if (rosterStratagemActive(state, 'Sump-smog Screen', target.id)) return true;
+  const living = (state.models ?? []).filter(model => model.position && model.wounds > 0);
+  const smog = living.find(model => model.owner === target.owner && rosterStratagemActive(state, 'Sump-smog Screen', model.id));
+  const vehicle = hasKeyword(target.keywords, 'ASTRA MILITARUM') && hasKeyword(target.keywords, 'INFANTRY') &&
+    living.find(model => model.owner === target.owner && rosterStratagemActive(state, 'Stalwart Protector', model.id));
+  const gubbinz = [...new Map(living.filter(model => unitOf(model.id) !== unitOf(target.id) && hasKeyword(model.keywords, 'ORKS') &&
+    hasKeyword(model.keywords, 'SPEED FREEKS') && !hasKeyword(model.keywords, 'AIRCRAFT') &&
+    orkUpgrade(state, model, 'Kult of Speed', 'Smoky Gubbinz (Upgrade)')).map(model => [unitOf(model.id), model])).values()];
+  if (!smog && !vehicle && !gubbinz.length) return false;
+  const models = fightGeometryModels(state);
+  const geometry = sightGeometry(state.layout, models, attacker, attacker.id);
+  const obscured = (observer: Model, screen: Model) => (observer.id === attacker.id ? geometry : sightGeometry(state.layout, models, observer, observer.id))
+    ?.partlyBlockedByUnit(target, unitOf(screen.id)) === true;
+  const screenedUnit = gubbinz.length > 0 && living.some(member => unitOf(member.id) === unitOf(target.id) &&
+    gubbinz.some(screen => geometry?.partlyBlockedByUnit(member, unitOf(screen.id))));
+  return !!smog && obscured(attacker, smog) || screenedUnit ||
+    !!vehicle && living.some(model => unitOf(model.id) === unitOf(attacker.id) &&
+    obscured(model, vehicle));
+}
+
+function polygonsIntersect(a: Polygon, b: Polygon) {
+  return b.points.some(point => inside(point, a)) ||
+    a.points.some((point, index) => crosses(point, a.points[(index + 1) % a.points.length], b));
+}
+
+export function isHidden(state: Snapshot, target: Model) {
+  const { layout, firstPlayer, active, round } = state;
+  const position = target.position;
+  if (!position || !layout || !hasKeyword(target.keywords, 'INFANTRY', 'BEAST', 'BEASTS', 'SWARM')) return false;
+  const targetUnit = unitOf(target.id);
+  const camouflaged = hasKeyword(outcastRangedUnit(state, target.id)?.enhancements, 'Camouflaged Snipers (Upgrade)');
+  if (state.postShotEffects?.[targetUnit]?.some(effect => effect.rule === 'Burna Bomb')) return false;
+  if (firstPlayer) {
+    const current = round * 2 + active;
+    const previous = active === firstPlayer ? (round - 1) * 2 + (3 - firstPlayer) : round * 2 + firstPlayer;
+    const lastShot = state.lastRangedAttackTurn?.[targetUnit];
+    const exempt = state.rosterStratagemEffects?.['Absolute Sensory Overload:' + targetUnit];
+    const shadows = state.rosterStratagemEffects?.['Shadows’ Reach Hidden:' + targetUnit];
+    const shadowMasters = state.rosterStratagemEffects?.['Shadow Masters Hidden:' + targetUnit];
+    const suppressed = state.rosterStratagemEffects?.['Suppressed Weapons Hidden:' + targetUnit];
+    const lowProfile = state.rosterStratagemEffects?.['Low Profile Hidden:' + targetUnit];
+    const tookShot = (turn: number) => !camouflaged && exempt !== String(turn) && shadows !== String(turn) &&
+      shadowMasters !== String(turn) && suppressed !== String(turn) && lowProfile !== String(turn) &&
+      state.baffledHiddenAt?.[targetUnit] !== turn && state.tauHiddenShots?.[targetUnit] !== turn && (turn === current ||
+      ((round > 1 || active !== firstPlayer) && turn === previous));
+    if ((lastShot !== undefined && tookShot(lastShot)) ||
+        (state.shooting && tookShot(state.shooting.turn) && state.shooting.used.some(id => unitOf(id) === targetUnit &&
+          !id.endsWith(':seedSporeMines')))) return false;
+  }
+  return (layout.terrainAreas ?? []).some(area => {
+    if (!touchesZone(target, position, target.angle ?? 0, area)) return false;
+    const boundary = polygon(area);
+    return layout.terrain.some(feature => feature.category !== 'exposed' &&
+      polygonsIntersect(polygon(feature.polygon), boundary));
+  });
+}
+
+export function hiddenBeyondDetection(state: Snapshot, observer: Model, target: Model,
+  geometry?: ReturnType<typeof sightGeometry>, shooter?: string) {
+  if (!observer.position || observer.owner === target.owner || !isHidden(state, target)) return false;
+  const distance = baseDistance(observer, target);
+  const source = shooter ?? selectedShootingUnit(state);
+  const farReaching = state.phase === 2 && state.active === observer.owner && !!source?.startsWith(observer.owner + '-') &&
+    !!outcastRangedUnit(state, source);
+  const increase = increasedDetectionRange(state, observer.owner, target, source) +
+    (shooter && activeHagiomnifex(state, shooter) === 'Rite of Revelation' ? 6 : 0) + 6 * Number(farReaching);
+  if (distance > 15 + increase + 1e-7) return true;
+  if (distance <= 12 + increase + 1e-7) return false;
+  const sight = geometry ?? sightGeometry(state.layout, state.models ?? [], observer, observer.id);
+  return sight?.obscuredByDense(target) ?? false;
+}
+
+export function increasedDetectionRange(state: Snapshot, observer: Model['owner'], target: Model, shooting = selectedShootingUnit(state)) {
+  const turn = state.round * 2 + Number(state.active !== state.firstPlayer);
+  const unit = unitOf(target.id);
+  const members = (state.models ?? []).filter(model => unitOf(model.id) === unit && model.wounds > 0);
+  const oblivion = shooting && state.phase === 2 && state.active === observer && !unitShotThisPhase(state, shooting) &&
+    state.rosterStratagemEffects?.['Eye of Oblivion:' + unitOf(shooting)] === `${[state.round, state.active, state.phase].join(':')}/${unit}`;
+  const puppeteer = state.phase === 2 && state.active === observer && shooting && !unitShotThisPhase(state, shooting) &&
+    hasKeyword(state.rosterDetachments?.[observer], 'Scintillating Legion') && state.models?.some(model =>
+    model.owner === observer && model.position && model.wounds > 0 && unitOf(model.id) === unitOf(shooting) &&
+    daemonDetachmentBearer(state, model, 'Scintillating Legion', 'Infernal Puppeteer', 'TZEENTCH', 'MONSTER')) &&
+    state.models?.some(model => {
+      if (model.owner !== observer || !model.position || model.wounds <= 0 ||
+          !hasKeyword(model.keywords, 'LEGIONES DAEMONICA') || !hasKeyword(model.keywords, 'TZEENTCH')) return false;
+      const geometry = sightGeometry(state.layout, state.models ?? [], model, model.id);
+      return members.some(member => member.position && geometry?.rayToModel(member));
+    });
+  const found = Object.values(state.timedEnemyMarks ?? {}).some(mark => mark.rule === 'Found ’Em!' &&
+    mark.owner === observer && mark.target === unit && mark.turn === turn);
+  const detected = state.phase === 2 && Object.values(state.timedEnemyMarks ?? {}).some(mark =>
+    (mark.rule === 'Purity of Execution' || mark.rule === 'Omni-scramblers') && mark.target === unit && mark.turn === turn);
+  const spotted = Object.values(state.timedEnemyMarks ?? {}).some(mark => mark.rule === 'Auspex Triangulation Shrines' &&
+    mark.target === unit && mark.phase === [state.round, state.active, state.phase].join(':'));
+  const vigilance = Object.values(state.timedEnemyMarks ?? {}).some(mark => mark.rule === 'Vigilance of Titan' &&
+    mark.owner === observer && mark.target === unit && mark.phase === [state.round, state.active, state.phase].join(':'));
+  const optics = state.phase === 2 && Object.entries(state.timedEnemyMarks ?? {}).some(([key, mark]) => {
+    if (!['Special-issue Optics and Ammunition', 'Pterrorshade Rookery'].includes(mark.rule) ||
+        mark.target !== unit || mark.owner === target.owner || mark.turn !== turn) return false;
+    const source = key.split(':')[0];
+    return state.shooting?.turn !== state.round * 2 + state.active || !state.shooting.used.some(entry => entry.startsWith(source + '-'));
+  });
+  const scenting = Object.values(state.timedEnemyMarks ?? {}).some(mark => mark.rule === 'Scenting Fear' && mark.target === unit);
+  const adaptations = state.phase === 2 && state.rosterStratagemEffects?.['Stratagem Detection:' + observer + ':' + unit] ===
+    [state.round, state.active, state.phase].join(':');
+  const particlePulse = state.phase === 2 && state.rosterStratagemEffects?.['Particle Pulse:' + observer + ':' + unit] ===
+    [state.round, state.active, state.phase].join(':');
+  const storm = state.unitPsychicEffects?.[unit + ':Storm Caller']?.phase === `${state.round}:${state.active}:${state.phase}`;
+  const terrain = state.layout?.terrain ?? [];
+  const closeRange = state.phase === 2 && state.active === observer && (state.models ?? []).some(source =>
+    source.owner === observer && source.position && source.wounds > 0 &&
+    (rosterStratagemActive(state, 'Close-range Detection', source.id) ||
+      rosterStratagemActive(state, 'Skyborne Surveillance', source.id)) && members.some(member =>
+      member.position && baseDistance(source, member) <= 6 + 1e-7 &&
+      sightGeometry(state.layout, fightGeometryModels(state), source, source.id)?.rayToModel(member)));
+  const identified = Object.values(state.priorityTerrain ?? {}).some(mark => {
+    const feature = terrain[mark.feature];
+    return mark.owner === observer && mark.turn === turn && !!feature && members.some(model => model.position &&
+      touchesZone(model, model.position, model.angle ?? 0, feature.polygon));
+  });
+  const eyes = state.phase === 2 && state.active === observer && state.layout?.terrainAreas?.some((area, index) =>
+    state.rosterStratagemEffects?.['Eyes of the Cult:' + observer + ':' + index] === [state.round, state.active, state.phase].join(':') &&
+    members.some(model => model.position && touchesZone(model, model.position, model.angle ?? 0, area)));
+  const defence = activeAttackDefenceStratagem(state, target.id)?.detectionReduction ?? 0;
+  const condemned = state.condemnedUnits?.includes(unit) ?? false;
+  const analysed = state.analysedUnits?.includes(unit) ?? false;
+  const camouflage = ambushPredatorsUpgrade(state, target, 'Cryptophotaic Camouflage');
+  const marked = activePostShotEffects(state, unit).some(effect => effect.owner === observer && postShotImpactRules.get(effect.rule)?.effect === 'detection');
+  const prey = state.tauPreyMarked?.includes(unit) ?? false;
+  const designated = state.designatedUnits?.includes(unit) ?? false;
+  const panSpectral = state.panSpectralSpots?.includes(unit) ?? false;
+  const shroudwërke = hasKeyword(state.rosterDetachments?.[target.owner], 'Farseekers') &&
+    hasKeyword(target.keywords, 'YAEGIRS', 'HERNKYN YAEGIRS') &&
+    hasKeyword(state.armies?.[target.owner]?.[Number(unit.split('-')[1])]?.enhancements, 'Shroudwërke Talismans (Upgrade)');
+  const mutantHordes = state.phase === 2 && state.active === observer && target.owner !== observer &&
+    hasKeyword(state.rosterDetachments?.[observer], 'Servants of Change') && shooting?.startsWith(observer + '-') &&
+    (state.models ?? []).some(source => source.id.startsWith(shooting + '-') && source.wounds > 0 &&
+      (hasKeyword(source.keywords, 'MUTANT') || hasKeyword(state.armies?.[observer]?.[Number(shooting.split('-')[1])]?.models[
+        Number(source.id.split('-')[2])]?.keywords, 'MUTANT')));
+  const sharpEyes = shooting?.startsWith(observer + '-') && target.owner !== observer &&
+    (state.models ?? []).some(source => source.id.startsWith(shooting + '-') && source.position && source.wounds > 0 && guardSharpEyes(state, source));
+  const unmasked = Object.entries(state.timedEnemyMarks ?? {}).some(([source, mark]) => mark.rule === 'Unmasking Suite' &&
+    mark.target === unit && mark.owner === observer && mark.phase === [state.round, state.active, state.phase].join(':') &&
+    selectedShootingUnit(state) === unitOf(source.split(':')[0]));
+  const negation = hasKeyword(state.rosterDetachments?.[target.owner], 'Advanced Acquisition Cadre') &&
+    normalizeKeyword(target.unit) === 'stealth battlesuits' &&
+    hasKeyword(state.armies?.[target.owner]?.[Number(unit.split('-')[1])]?.enhancements, 'Negation Emitters (Upgrade)');
+  const disguise = hasKeyword(state.rosterDetachments?.[target.owner], 'Xenocult Masses') &&
+    normalizeKeyword(target.unit) === 'neophyte hybrids' &&
+    hasKeyword(state.armies?.[target.owner]?.[Number(unit.split('-')[1])]?.enhancements, 'Devious Disguises (Upgrade)');
+  const plagueveil = hasKeyword(state.rosterDetachments?.[target.owner], 'Flyblown Host') && hasKeyword([target.unit], 'Plague Marines') &&
+    hasKeyword(state.armies?.[target.owner]?.[Number(unit.split('-')[1])]?.enhancements, 'Plagueveil (Upgrade)');
+  const sneaky = orkUnitIs(state, target, 'Gretchin') && orkUpgrade(state, target, 'Runt Swarm', 'Extra Sneaky (Upgrade)');
+  return (Number(found) + Number(identified) + Number(detected) + Number(condemned) + Number(analysed) + Number(spotted) -
+      Number(sneaky) +
+      Number(prey) + Number(closeRange) + Number(designated) + Number(panSpectral) -
+      Number(shroudwërke) - Number(storm) - Number(camouflage) - Number(negation) - Number(disguise) - Number(plagueveil)) * 3 +
+    6 * (Number(optics) + Number(adaptations) + Number(marked) + Number(vigilance) + Number(!!sharpEyes) + Number(scenting) + Number(!!mutantHordes) + Number(!!oblivion)) +
+    3 * Number(particlePulse) +
+    9 * (Number(unmasked) + Number(!!puppeteer)) - defence - 3 * Number(shadowmarkDetectionReduced(state, target)) -
+    6 * Number(rosterStratagemActive(state, 'Crawling Horror', target.id, true)) -
+    3 * Number(rosterStratagemActive(state, 'Repolarised Augurs', target.id, true)) + 6 * Number(!!eyes);
+}
+
+/** Conservative targeting with the measured hull geometry and terrain detection distances. */
+export function visibleToShooter(state: Snapshot, observer: Model, target: Model, geometry = sightGeometry(
+  state.layout, fightGeometryModels(state), observer, observer.id), shooter?: string) {
+  const subject = target.wounds <= 0 && retainedOnBattlefield(state, target) ? { ...target, wounds: 1 } : target;
+  return !hiddenBeyondDetection(state, observer, subject, geometry, shooter) && !!geometry?.rayToModel(subject);
+}
+

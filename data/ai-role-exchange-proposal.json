@@ -1,0 +1,16 @@
+{
+  "policy": {
+    "version": "role-exchange-v1",
+    "rules": { "freeMinePoints": true, "lastTurnShots": true, "requireChargeDisruption": true },
+    "instructions": [
+      "Считай созданную спору целью с нулевой стоимостью ростера. Оцени блокирование маршрута, контроль и миссионные эффекты отдельно.",
+      "В последний ход партии рассматривай бесплатный легальный выстрел даже при низком шансе уничтожения. Сохраняй приоритет доступных миссионных экшенов.",
+      "Не поощряй отрицательный размен за одно присутствие уже связанного врага у маркера. Учитывай, хватит ли доступного OC, чтобы оспорить цель."
+    ]
+  },
+  "checks": [
+    { "replay": "role-ten/13-replay.json.gz", "event": 374, "actor": 2, "type": "rollCharge", "source": "2-3", "target": "1-150", "expected": "absent" },
+    { "replay": "role-ten/14-replay.json.gz", "event": 378, "actor": 2, "type": "proposeShot", "source": "2-10", "target": "1-8", "expected": "legal" },
+    { "replay": "role-ten/17-replay.json.gz", "event": 374, "actor": 1, "type": "rollCharge", "source": "1-10", "target": "2-8", "expected": "absent" }
+  ]
+}

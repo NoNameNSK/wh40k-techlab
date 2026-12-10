@@ -1,0 +1,44 @@
+{
+  "basedOn": "714C3430E9",
+  "purpose": "exploration",
+  "tactic": "late-shadow",
+  "hypothesis": "Shadow in the Warp в R4 помешает Knights довести Secure Asset до лимита и вернёт Tyranids большинство.",
+  "measure": "Прирост первичных VP каждой стороны в R4 и число поражённых Battle-shock носителей OC.",
+  "baseline": {
+    "tyranids": 9,
+    "knights": 36,
+    "knightsR4": 8
+  },
+  "room": "7ECD5FB60A",
+  "previousGap": 19,
+  "observedGap": 2,
+  "rounds": [
+    "6–8",
+    "15–24",
+    "28–32",
+    "47–44",
+    "59–57"
+  ],
+  "firstPlayer": 2,
+  "firstPlayerChanged": false,
+  "observed": {
+    "earlyPrimary": 18,
+    "tyranidsSecondary": 14,
+    "tyranidsR4": 13,
+    "knightsR4": 8
+  },
+  "losses": {
+    "tyranids": 670,
+    "knights": 280
+  },
+  "next": {
+    "tactic": "late-shadow",
+    "hypothesis": "Shadow in the Warp в R4 помешает Knights довести Secure Asset до лимита и вернёт Tyranids большинство.",
+    "measure": "Прирост первичных VP каждой стороны в R4 и число поражённых Battle-shock носителей OC.",
+    "baseline": {
+      "tyranids": 13,
+      "knights": 45,
+      "knightsR4": 8
+    }
+  }
+}

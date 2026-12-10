@@ -1,0 +1,546 @@
+{
+  "sourceSha256": "187253a9b6ea377f5e44d1148454bd042b165b03bb5c45c51a5880762bf56dc2",
+  "indexVersion": "2026.09.19-1445-community",
+  "pages": [
+    {
+      "page": 9,
+      "variant": "A",
+      "attacker": {
+        "disposition": "Take and Hold",
+        "mission": "Battlefield Dominance"
+      },
+      "defender": {
+        "disposition": "Take and Hold",
+        "mission": "Battlefield Dominance"
+      }
+    },
+    {
+      "page": 10,
+      "variant": "B",
+      "attacker": {
+        "disposition": "Take and Hold",
+        "mission": "Battlefield Dominance"
+      },
+      "defender": {
+        "disposition": "Take and Hold",
+        "mission": "Battlefield Dominance"
+      }
+    },
+    {
+      "page": 11,
+      "variant": "C",
+      "attacker": {
+        "disposition": "Take and Hold",
+        "mission": "Battlefield Dominance"
+      },
+      "defender": {
+        "disposition": "Take and Hold",
+        "mission": "Battlefield Dominance"
+      }
+    },
+    {
+      "page": 12,
+      "variant": "A",
+      "attacker": {
+        "disposition": "Take and Hold",
+        "mission": "Immovable Object"
+      },
+      "defender": {
+        "disposition": "Purge the Foe",
+        "mission": "Unstoppable Force"
+      }
+    },
+    {
+      "page": 13,
+      "variant": "B",
+      "attacker": {
+        "disposition": "Take and Hold",
+        "mission": "Immovable Object"
+      },
+      "defender": {
+        "disposition": "Purge the Foe",
+        "mission": "Unstoppable Force"
+      }
+    },
+    {
+      "page": 14,
+      "variant": "C",
+      "attacker": {
+        "disposition": "Take and Hold",
+        "mission": "Immovable Object"
+      },
+      "defender": {
+        "disposition": "Purge the Foe",
+        "mission": "Unstoppable Force"
+      }
+    },
+    {
+      "page": 15,
+      "variant": "A",
+      "attacker": {
+        "disposition": "Take and Hold",
+        "mission": "Determined Acquisition"
+      },
+      "defender": {
+        "disposition": "Disruption",
+        "mission": "Death Trap"
+      }
+    },
+    {
+      "page": 16,
+      "variant": "B",
+      "attacker": {
+        "disposition": "Take and Hold",
+        "mission": "Determined Acquisition"
+      },
+      "defender": {
+        "disposition": "Disruption",
+        "mission": "Death Trap"
+      }
+    },
+    {
+      "page": 17,
+      "variant": "C",
+      "attacker": {
+        "disposition": "Take and Hold",
+        "mission": "Determined Acquisition"
+      },
+      "defender": {
+        "disposition": "Disruption",
+        "mission": "Death Trap"
+      }
+    },
+    {
+      "page": 18,
+      "variant": "A",
+      "attacker": {
+        "disposition": "Take and Hold",
+        "mission": "Purge and Secure"
+      },
+      "defender": {
+        "disposition": "Reconnaissance",
+        "mission": "Reconnaissance Sweep"
+      }
+    },
+    {
+      "page": 19,
+      "variant": "B",
+      "attacker": {
+        "disposition": "Take and Hold",
+        "mission": "Purge and Secure"
+      },
+      "defender": {
+        "disposition": "Reconnaissance",
+        "mission": "Reconnaissance Sweep"
+      }
+    },
+    {
+      "page": 20,
+      "variant": "C",
+      "attacker": {
+        "disposition": "Take and Hold",
+        "mission": "Purge and Secure"
+      },
+      "defender": {
+        "disposition": "Reconnaissance",
+        "mission": "Reconnaissance Sweep"
+      }
+    },
+    {
+      "page": 21,
+      "variant": "A",
+      "attacker": {
+        "disposition": "Take and Hold",
+        "mission": "Inescapable Dominion"
+      },
+      "defender": {
+        "disposition": "Priority Assets",
+        "mission": "Secure Asset"
+      }
+    },
+    {
+      "page": 22,
+      "variant": "B",
+      "attacker": {
+        "disposition": "Take and Hold",
+        "mission": "Inescapable Dominion"
+      },
+      "defender": {
+        "disposition": "Priority Assets",
+        "mission": "Secure Asset"
+      }
+    },
+    {
+      "page": 23,
+      "variant": "C",
+      "attacker": {
+        "disposition": "Take and Hold",
+        "mission": "Inescapable Dominion"
+      },
+      "defender": {
+        "disposition": "Priority Assets",
+        "mission": "Secure Asset"
+      }
+    },
+    {
+      "page": 24,
+      "variant": "A",
+      "attacker": {
+        "disposition": "Purge the Foe",
+        "mission": "Meatgrinder"
+      },
+      "defender": {
+        "disposition": "Purge the Foe",
+        "mission": "Meatgrinder"
+      }
+    },
+    {
+      "page": 25,
+      "variant": "B",
+      "attacker": {
+        "disposition": "Purge the Foe",
+        "mission": "Meatgrinder"
+      },
+      "defender": {
+        "disposition": "Purge the Foe",
+        "mission": "Meatgrinder"
+      }
+    },
+    {
+      "page": 26,
+      "variant": "C",
+      "attacker": {
+        "disposition": "Purge the Foe",
+        "mission": "Meatgrinder"
+      },
+      "defender": {
+        "disposition": "Purge the Foe",
+        "mission": "Meatgrinder"
+      }
+    },
+    {
+      "page": 27,
+      "variant": "A",
+      "attacker": {
+        "disposition": "Purge the Foe",
+        "mission": "Punishment"
+      },
+      "defender": {
+        "disposition": "Disruption",
+        "mission": "Delaying Action"
+      }
+    },
+    {
+      "page": 28,
+      "variant": "B",
+      "attacker": {
+        "disposition": "Purge the Foe",
+        "mission": "Punishment"
+      },
+      "defender": {
+        "disposition": "Disruption",
+        "mission": "Delaying Action"
+      }
+    },
+    {
+      "page": 29,
+      "variant": "C",
+      "attacker": {
+        "disposition": "Purge the Foe",
+        "mission": "Punishment"
+      },
+      "defender": {
+        "disposition": "Disruption",
+        "mission": "Delaying Action"
+      }
+    },
+    {
+      "page": 30,
+      "variant": "A",
+      "attacker": {
+        "disposition": "Purge the Foe",
+        "mission": "Consecrate"
+      },
+      "defender": {
+        "disposition": "Reconnaissance",
+        "mission": "Triangulation"
+      }
+    },
+    {
+      "page": 31,
+      "variant": "B",
+      "attacker": {
+        "disposition": "Purge the Foe",
+        "mission": "Consecrate"
+      },
+      "defender": {
+        "disposition": "Reconnaissance",
+        "mission": "Triangulation"
+      }
+    },
+    {
+      "page": 32,
+      "variant": "C",
+      "attacker": {
+        "disposition": "Purge the Foe",
+        "mission": "Consecrate"
+      },
+      "defender": {
+        "disposition": "Reconnaissance",
+        "mission": "Triangulation"
+      }
+    },
+    {
+      "page": 33,
+      "variant": "A",
+      "attacker": {
+        "disposition": "Purge the Foe",
+        "mission": "Destroyer's Wrath"
+      },
+      "defender": {
+        "disposition": "Priority Assets",
+        "mission": "Vital Link"
+      }
+    },
+    {
+      "page": 34,
+      "variant": "B",
+      "attacker": {
+        "disposition": "Purge the Foe",
+        "mission": "Destroyer's Wrath"
+      },
+      "defender": {
+        "disposition": "Priority Assets",
+        "mission": "Vital Link"
+      }
+    },
+    {
+      "page": 35,
+      "variant": "C",
+      "attacker": {
+        "disposition": "Purge the Foe",
+        "mission": "Destroyer's Wrath"
+      },
+      "defender": {
+        "disposition": "Priority Assets",
+        "mission": "Vital Link"
+      }
+    },
+    {
+      "page": 36,
+      "variant": "A",
+      "attacker": {
+        "disposition": "Disruption",
+        "mission": "Outmanoeuvre"
+      },
+      "defender": {
+        "disposition": "Disruption",
+        "mission": "Outmanoeuvre"
+      }
+    },
+    {
+      "page": 37,
+      "variant": "B",
+      "attacker": {
+        "disposition": "Disruption",
+        "mission": "Outmanoeuvre"
+      },
+      "defender": {
+        "disposition": "Disruption",
+        "mission": "Outmanoeuvre"
+      }
+    },
+    {
+      "page": 38,
+      "variant": "C",
+      "attacker": {
+        "disposition": "Disruption",
+        "mission": "Outmanoeuvre"
+      },
+      "defender": {
+        "disposition": "Disruption",
+        "mission": "Outmanoeuvre"
+      }
+    },
+    {
+      "page": 39,
+      "variant": "A",
+      "attacker": {
+        "disposition": "Disruption",
+        "mission": "Smoke and Mirrors"
+      },
+      "defender": {
+        "disposition": "Reconnaissance",
+        "mission": "Surveil the Foe"
+      }
+    },
+    {
+      "page": 40,
+      "variant": "B",
+      "attacker": {
+        "disposition": "Disruption",
+        "mission": "Smoke and Mirrors"
+      },
+      "defender": {
+        "disposition": "Reconnaissance",
+        "mission": "Surveil the Foe"
+      }
+    },
+    {
+      "page": 41,
+      "variant": "C",
+      "attacker": {
+        "disposition": "Disruption",
+        "mission": "Smoke and Mirrors"
+      },
+      "defender": {
+        "disposition": "Reconnaissance",
+        "mission": "Surveil the Foe"
+      }
+    },
+    {
+      "page": 42,
+      "variant": "A",
+      "attacker": {
+        "disposition": "Disruption",
+        "mission": "Locate and Deny"
+      },
+      "defender": {
+        "disposition": "Priority Assets",
+        "mission": "Extract Relic"
+      }
+    },
+    {
+      "page": 43,
+      "variant": "B",
+      "attacker": {
+        "disposition": "Disruption",
+        "mission": "Locate and Deny"
+      },
+      "defender": {
+        "disposition": "Priority Assets",
+        "mission": "Extract Relic"
+      }
+    },
+    {
+      "page": 44,
+      "variant": "C",
+      "attacker": {
+        "disposition": "Disruption",
+        "mission": "Locate and Deny"
+      },
+      "defender": {
+        "disposition": "Priority Assets",
+        "mission": "Extract Relic"
+      }
+    },
+    {
+      "page": 45,
+      "variant": "A",
+      "attacker": {
+        "disposition": "Reconnaissance",
+        "mission": "Gather Intel"
+      },
+      "defender": {
+        "disposition": "Reconnaissance",
+        "mission": "Gather Intel"
+      }
+    },
+    {
+      "page": 46,
+      "variant": "B",
+      "attacker": {
+        "disposition": "Reconnaissance",
+        "mission": "Gather Intel"
+      },
+      "defender": {
+        "disposition": "Reconnaissance",
+        "mission": "Gather Intel"
+      }
+    },
+    {
+      "page": 47,
+      "variant": "C",
+      "attacker": {
+        "disposition": "Reconnaissance",
+        "mission": "Gather Intel"
+      },
+      "defender": {
+        "disposition": "Reconnaissance",
+        "mission": "Gather Intel"
+      }
+    },
+    {
+      "page": 48,
+      "variant": "A",
+      "attacker": {
+        "disposition": "Reconnaissance",
+        "mission": "Search and Scour"
+      },
+      "defender": {
+        "disposition": "Priority Assets",
+        "mission": "Vanguard Operation"
+      }
+    },
+    {
+      "page": 49,
+      "variant": "B",
+      "attacker": {
+        "disposition": "Reconnaissance",
+        "mission": "Search and Scour"
+      },
+      "defender": {
+        "disposition": "Priority Assets",
+        "mission": "Vanguard Operation"
+      }
+    },
+    {
+      "page": 50,
+      "variant": "C",
+      "attacker": {
+        "disposition": "Reconnaissance",
+        "mission": "Search and Scour"
+      },
+      "defender": {
+        "disposition": "Priority Assets",
+        "mission": "Vanguard Operation"
+      }
+    },
+    {
+      "page": 51,
+      "variant": "A",
+      "attacker": {
+        "disposition": "Priority Assets",
+        "mission": "Sabotage"
+      },
+      "defender": {
+        "disposition": "Priority Assets",
+        "mission": "Sabotage"
+      }
+    },
+    {
+      "page": 52,
+      "variant": "B",
+      "attacker": {
+        "disposition": "Priority Assets",
+        "mission": "Sabotage"
+      },
+      "defender": {
+        "disposition": "Priority Assets",
+        "mission": "Sabotage"
+      }
+    },
+    {
+      "page": 53,
+      "variant": "C",
+      "attacker": {
+        "disposition": "Priority Assets",
+        "mission": "Sabotage"
+      },
+      "defender": {
+        "disposition": "Priority Assets",
+        "mission": "Sabotage"
+      }
+    }
+  ]
+}

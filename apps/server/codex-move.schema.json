@@ -1,0 +1,11 @@
+{
+  "type": "object",
+  "additionalProperties": false,
+  "properties": {
+    "kind": { "type": "string", "enum": ["action", "query", "wait"] },
+    "payload": { "type": "string" },
+    "reason": { "type": "string" },
+    "plan": { "type": "string" }
+  },
+  "required": ["kind", "payload", "reason", "plan"]
+}

@@ -1,0 +1,39 @@
+{
+  "basedOn": "80DBD1799C",
+  "tactic": "quarter-pressure",
+  "hypothesis": "Lictor/Neurolictor доберутся до третьей четверти без потери центра.",
+  "measure": "Вторичные VP Tyranids и сумма ранней первички, с отдельной записью Engage.",
+  "baseline": 2,
+  "room": "E0B83DCAB5",
+  "previousGap": -19,
+  "observedGap": -13,
+  "rounds": [
+    "4–4",
+    "15–26",
+    "24–44",
+    "33–56",
+    "44–57"
+  ],
+  "firstPlayer": 1,
+  "firstPlayerChanged": true,
+  "observed": {
+    "earlyPrimary": 18,
+    "tyranidsSecondary": 4,
+    "tyranidsR4": 9,
+    "knightsR4": 12
+  },
+  "losses": {
+    "tyranids": 835,
+    "knights": 0
+  },
+  "next": {
+    "tactic": "late-shadow",
+    "hypothesis": "Shadow in the Warp в R4 помешает Knights довести Secure Asset до лимита и вернёт Tyranids большинство.",
+    "measure": "Прирост первичных VP каждой стороны в R4 и число поражённых Battle-shock носителей OC.",
+    "baseline": {
+      "tyranids": 9,
+      "knights": 45,
+      "knightsR4": 12
+    }
+  }
+}
