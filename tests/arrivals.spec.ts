@@ -1,0 +1,323 @@
+import { readFile } from 'node:fs/promises';
+import { expect, test } from '@playwright/test';
+import { coherence, enemyWithin, fitsZone, gridPositions, overlapsAt, replay, roster, touchesZone, validateTerrain, whollyNear, withinTableEdge, type Command, type Roster, type Seat } from '@techlab/protocol';
+import { connect } from './room-client';
+
+const savedArmies = process.env.TECHLAB_SAVED_ARMIES;
+const standard = process.env.TECHLAB_ARMAGEDDON_TEST === '1';
+for (const scenario of ['tactical', 'rapid', 'combat', 'saved-roster'] as const) {
+const mode = scenario === 'saved-roster' ? 'tactical' : scenario;
+test('выставление резерва и высадка ' + scenario + ' сохраняются в сетевом повторе', async ({ playwright, browser, baseURL }) => {
+  test.skip(scenario === 'saved-roster' && !savedArmies, 'Нужны сохранённые ростеры');
+  test.setTimeout(60000);
+  const first = await playwright.request.newContext({ baseURL });
+  const second = await playwright.request.newContext({ baseURL });
+  const created = await first.post('/api/create');
+  expect(created.ok()).toBeTruthy();
+  const { code } = await created.json();
+  expect((await second.post('/api/join', { data: { code } })).ok()).toBeTruthy();
+  const prefix = '/api/rooms/' + code;
+  const players = [await connect(first, baseURL!, code), await connect(second, baseURL!, code)];
+  const state = () => players[0].current().snapshot;
+  async function send(seat: Seat, action: Command['action'], error?: RegExp) {
+    const version = Math.max(...players.map(player => player.current().version));
+    await players[seat - 1].send(action, version, error);
+    if (!error) await expect.poll(() => Math.min(...players.map(player => player.current().version))).toBe(version + 1);
+  }
+  const squad = (name: string): Roster[number] => ({ name, points: 100, models: [{ name, count: 1, movement: 6,
+    wounds: 1, oc: 1, keywords: ['INFANTRY', "EMPEROR'S CHILDREN"], footprint: { shape: 'round', diameter: 25.4 } }] });
+  const host = squad('Транспорт');
+  host.models[0].keywords = ['TRANSPORT', "EMPEROR'S CHILDREN"];
+  host.models[0].transport = { capacity: 2, accepts: ['INFANTRY'] };
+  let attackers = [host, squad('Десант'), squad('Резерв')];
+  let defenders = [squad('Защитники')];
+  if (scenario === 'saved-roster') {
+    const records: unknown[] = JSON.parse(await readFile(savedArmies!, 'utf8'));
+    const [tyranids, children] = records.map(record => roster.parse(record));
+    const rhino = children.find(unit => unit.name === 'Chaos Rhino')!;
+    const infractors = children.find(unit => unit.name === 'Infractors')!;
+    attackers = [rhino, infractors, squad('Резерв')];
+    defenders = [tyranids.find(unit => unit.name === 'Neurolictor')!];
+  }
+  const deepStrike = standard && mode === 'rapid';
+  if (deepStrike) attackers[2].models[0].keywords.push('Deep Strike');
+  const points = Array.from({ length: 232 }, (_, x) =>
+    Array.from({ length: 168 }, (_, y) => ({ x: 1 + x / 4, y: 1 + y / 4 }))).flat();
+  const validPoint = (model: NonNullable<ReturnType<typeof state>['models']>[number], position: { x: number; y: number }) =>
+    !overlapsAt(model, position, 0, state().models!) && !validateTerrain(state().layout!, model, position, 0, []).length;
+  try {
+    await send(1, { type: 'setRoster', roster: attackers, detachments: ['Elegant Brutes'], dispositions: standard ? ['Take and Hold'] : undefined });
+    await send(2, { type: 'setRoster', roster: defenders,
+      detachments: [scenario === 'saved-roster' ? 'Talons of the Norn Queen' : 'Elegant Brutes'],
+      dispositions: standard ? ['Reconnaissance'] : undefined });
+    if (standard) {
+      await send(1, { type: 'chooseDisposition', disposition: 'Take and Hold' });
+      await send(2, { type: 'chooseDisposition', disposition: 'Reconnaissance' });
+      await send(1, { type: 'chooseLayout', id: 'armageddon-v1.3-p18' });
+    } else if (process.env.TECHLAB_CONFIGURED_TEST === '1') {
+      for (const seat of [1, 2] as const) await send(seat, { type: 'chooseDisposition', disposition: 'Take and Hold' });
+      await send(1, { type: 'chooseLayout', id: 'test-board' });
+    }
+    await send(1, { type: 'rollSides' });
+    const winner = state().setup!.sideWinner;
+    await send(winner, { type: 'chooseRole', role: winner === 1 ? 'defender' : 'attacker' });
+    if (standard || process.env.TECHLAB_CONFIGURED_TEST === '1') {
+      for (const seat of [1, 2] as const) await send(seat, { type: 'chooseMissions', choice: {
+        disposition: standard && seat === 2 ? 'Reconnaissance' : 'Take and Hold', mode: 'tactical', fixed: [],
+      } });
+    }
+    if (scenario === 'saved-roster') {
+      expect(state().armies?.[1]?.[0].models[0].transport).toMatchObject({
+        capacity: 12, requires: ["EMPEROR'S CHILDREN", 'INFANTRY'], excludes: ['TERMINATOR', 'FLAWLESS BLADE'],
+      });
+      await send(1, { type: 'declareFormation', formation: {
+        reserves: [], passengers: [{ unit: 2, transport: '1-0-0-0' }],
+      } }, /ключевым словам/);
+    }
+    if (scenario === 'tactical') {
+      const context = await browser.newContext({ baseURL, storageState: await first.storageState() });
+      try {
+        await context.addInitScript(session => localStorage.setItem('techlab-session', JSON.stringify(session)), { code, seat: 1 });
+        const page = await context.newPage();
+        await page.goto('/');
+        const formations = page.getByRole('dialog', { name: 'Подтвердите формирования' });
+        await formations.getByRole('button', { name: /Десант/ }).click();
+        await formations.getByRole('group', { name: /1-0-0-0/ }).getByRole('button', { name: 'Поместить сюда' }).click();
+        await formations.getByRole('button', { name: /^Резерв/ }).click();
+        await formations.getByRole('group', { name: 'Резервы', exact: true }).getByRole('button', { name: 'Поместить сюда' }).click();
+        await formations.getByRole('button', { name: 'Подтвердить формирования' }).click();
+        const warning = page.getByRole('dialog', { name: /Не удалось проверить лимиты очков резерва/ });
+        await expect(warning).toBeVisible();
+        await warning.getByRole('button', { name: 'Назад' }).click();
+        await expect(formations.getByRole('group', { name: 'Резервы', exact: true }).getByRole('button', { name: /^Резерв/ })).toBeVisible();
+        expect(state().setup?.declared ?? []).not.toContain(1);
+        await formations.getByRole('button', { name: 'Подтвердить формирования' }).click();
+        await warning.getByRole('button', { name: 'Да, продолжить' }).click();
+        await expect.poll(() => state().setup?.declared ?? []).toContain(1);
+      } finally {
+        await context.close();
+      }
+    } else {
+      await send(1, { type: 'declareFormation', formation: { reserves: [2], deepStrike: deepStrike ? [2] : undefined,
+        passengers: [{ unit: 1, transport: '1-0-0-0' }], pointLimit: 400 } });
+    }
+    expect(players[1].current().snapshot.setup?.privateFormations).toBeUndefined();
+    await send(2, { type: 'declareFormation', formation: { reserves: [], passengers: [] } });
+    for (const seat of [1, 2] as const) {
+      const id = seat + '-0-0-0';
+      const model = state().models!.find(model => model.id === id)!;
+      const zone = seat === 1 ? state().layout?.zones?.defender : state().layout?.zones?.attacker;
+      const position = standard ? points.find(point => point.x > 3 && point.x < 57 && point.y > 3 && point.y < 41 &&
+        fitsZone(model, point, 0, zone!) && validPoint(model, point)) : { x: seat === 1 ? 4 : 50, y: 12 };
+      expect(position).toBeDefined();
+      await send(seat, { type: 'placeModel', id, position: position! });
+      await send(seat, { type: 'completeDeployment', id });
+    }
+    for (let next = state().setup?.redeployment?.next; next; next = state().setup?.redeployment?.next) {
+      await send(next, { type: 'passRedeploy' });
+    }
+    await send(1, { type: 'readyForFirstTurn' });
+    await send(2, { type: 'readyForFirstTurn' });
+    for (let step = state().preBattle; step; step = state().preBattle) await send(step.next, { type: 'passPreBattle' });
+
+    async function toMovement(round: number) {
+      while (state().active !== 1 || state().phase !== 1 || state().round !== round) {
+        const active = state().active;
+        await send(active, { type: 'request' });
+        await send(active, { type: 'approve' });
+        await send(active === 1 ? 2 : 1, { type: 'approve' });
+      }
+    }
+    await toMovement(1);
+    const carrier = () => state().models!.find(model => model.id === '1-0-0-0')!;
+    if (mode === 'rapid') {
+      const h = carrier();
+      const position = standard ? [{ x: .75, y: 0 }, { x: -.75, y: 0 }, { x: 0, y: .75 }, { x: 0, y: -.75 }]
+        .map(({ x, y }) => ({ x: h.position!.x + x, y: h.position!.y + y }))
+        .find(point => validPoint(h, point)) : { x: 5, y: 12 };
+      expect(position).toBeDefined();
+      await send(1, { type: 'placeModel', id: h.id, position: position! });
+    }
+    const passenger = '1-1-0-0';
+    const disembarking = state().models!.filter(model => model.id.startsWith('1-1-'));
+    const carrierModel = carrier();
+    const squadPositions = standard ? points.filter(point => Math.hypot(point.x - carrierModel.position!.x,
+      point.y - carrierModel.position!.y) < 7).map(point => gridPositions(disembarking, point, 2)).find(positions =>
+      coherence(disembarking.map((model, index) => ({ ...model, position: positions[index] }))) &&
+      disembarking.every((model, index) => validPoint(model, positions[index]) &&
+        whollyNear(model, positions[index], 0, carrierModel, mode === 'combat' ? 6 : scenario === 'tactical' ? 2.75 : 3) &&
+        !enemyWithin(model, positions[index], 0, state().models!, 2, 5))) : undefined;
+    if (standard) expect(squadPositions).toBeDefined();
+    const placements = disembarking.map((model, index) => ({ id: model.id, position: squadPositions?.[index] ?? {
+      x: scenario === 'saved-roster' ? 7.3 + (index % 2) * 1.3 : mode === 'combat' ? 9 : 7,
+      y: scenario === 'saved-roster' ? 10.7 + Math.floor(index / 2) * 1.3 : 12,
+    } }));
+    if (scenario === 'tactical') {
+      const context = await browser.newContext({ baseURL, storageState: await first.storageState() });
+      try {
+        await context.addInitScript(session => localStorage.setItem('techlab-session', JSON.stringify(session)), { code, seat: 1 });
+        const page = await context.newPage();
+        await page.goto('/');
+        await page.getByRole('button', { name: /1-1-0-0$/ }).click();
+        const board = page.getByLabel('Игровое поле');
+        await expect(board.locator('.disembark-area')).toBeVisible();
+        const carrierToken = board.locator('[data-board-model="1-0-0-0"]');
+        await carrierToken.hover();
+        await expect(board.locator('.placement-invalid')).toBeVisible();
+        await carrierToken.click();
+        const confirm = page.getByRole('button', { name: 'Подтвердить высадку', exact: true });
+        await expect(confirm).toBeDisabled();
+        const box = (await board.boundingBox())!;
+        const position = { x: placements[0].position.x * box.width / 60, y: placements[0].position.y * box.height / 44 };
+        await board.hover({ position });
+        await expect(board.locator('.deployment-preview:not(.placement-invalid)')).toBeVisible();
+        await board.click({ position });
+        await confirm.click();
+        await expect.poll(() => players[1].current().snapshot.arrivals?.['1-1']?.method).toBe('transport');
+        await expect(board.getByRole('img', { name: 'Высадился из транспорта' })).toBeVisible();
+        await carrierToken.click();
+        const aura = page.getByLabel('Лимит движения');
+        await expect(aura).toContainText(carrierModel.movement.toFixed(1) + '″');
+        await page.getByRole('region', { name: 'Область стола' }).getByRole('button', { name: 'Advance · D6', exact: true }).click();
+        await expect.poll(() => players[1].current().snapshot.advances?.['1-0']?.roll).toBeGreaterThan(0);
+        const bonus = players[1].current().snapshot.advances!['1-0'].roll;
+        await expect(aura).toContainText((carrierModel.movement + bonus).toFixed(1) + '″');
+        await expect(page.getByRole('button', { name: 'Advance +' + bonus + '″' })).toBeDisabled();
+        await expect(board.getByRole('img', { name: 'Advance +' + bonus + '″' })).toBeVisible();
+        await send(1, { type: 'rollback', target: players[0].current().version });
+        await expect(board.getByRole('img', { name: 'Advance +' + bonus + '″' })).toHaveCount(0);
+        await expect(board.getByRole('img', { name: 'Высадился из транспорта' })).toBeVisible();
+        await carrierToken.hover();
+        const single = (await carrierToken.boundingBox())!;
+        const cursor = { x: Math.round(single.x + single.width / 2 + 22), y: Math.round(single.y + single.height / 2 + 17) };
+        await page.mouse.down();
+        await page.mouse.move(cursor.x, cursor.y);
+        const movingCarrier = board.locator('[data-preview-model="1-0-0-0"]');
+        await page.keyboard.press('KeyQ');
+        await expect(movingCarrier).toHaveAttribute('style', /rotate\(357deg\)/);
+        const singlePreview = (await movingCarrier.boundingBox())!;
+        expect(singlePreview.x + singlePreview.width / 2).toBeCloseTo(cursor.x, 0);
+        expect(singlePreview.y + singlePreview.height / 2).toBeCloseTo(cursor.y, 0);
+        await page.mouse.up();
+        await page.mouse.move(cursor.x + 12, cursor.y + 8);
+        await expect.poll(async () => {
+          const next = (await movingCarrier.boundingBox())!;
+          return Math.hypot(next.x + next.width / 2 - cursor.x - 12, next.y + next.height / 2 - cursor.y - 8);
+        }).toBeLessThan(0.6);
+        await expect(movingCarrier).toHaveAttribute('style', /rotate\(357deg\)/);
+        await carrierToken.click({ modifiers: ['Shift'] });
+        await board.locator('[data-board-model="1-1-0-0"]').click({ modifiers: ['Shift'] });
+        await expect(board.locator('.is-marked')).toHaveCount(2);
+        await carrierToken.hover();
+        const token = (await carrierToken.boundingBox())!;
+        const pivot = { x: token.x + token.width / 2 + 28, y: token.y + token.height / 2 + 20 };
+        await page.mouse.down();
+        await page.mouse.move(pivot.x, pivot.y);
+        const movingPassenger = board.locator('[data-preview-model="1-1-0-0"]');
+        await expect(movingPassenger).toBeVisible();
+        const before = await movingPassenger.getAttribute('style');
+        await page.keyboard.down('KeyE');
+        const rotation = () => movingCarrier.evaluate(element => {
+          const matrix = new DOMMatrixReadOnly(getComputedStyle(element).transform);
+          return (Math.round(Math.atan2(matrix.b, matrix.a) * 180 / Math.PI) + 360) % 360;
+        });
+        await expect.poll(rotation, { timeout: 4000 }).toBeGreaterThan(100);
+        await page.keyboard.up('KeyE');
+        const rotated = (await movingCarrier.boundingBox())!;
+        expect(rotated.x + rotated.width / 2).toBeCloseTo(pivot.x, 0);
+        expect(rotated.y + rotated.height / 2).toBeCloseTo(pivot.y, 0);
+        expect(await movingPassenger.getAttribute('style')).not.toBe(before);
+        await page.mouse.up();
+        await page.mouse.move(pivot.x + 10, pivot.y + 10);
+        await expect.poll(async () => {
+          const next = (await movingCarrier.boundingBox())!;
+          return Math.hypot(next.x + next.width / 2 - pivot.x - 10, next.y + next.height / 2 - pivot.y - 10);
+        }).toBeLessThan(1);
+        await page.mouse.move(1, 1);
+        await expect(board.locator('[data-draft-model]')).toHaveCount(2);
+      } finally {
+        await context.close();
+      }
+    } else {
+      await send(1, { type: 'arriveUnit', id: passenger, mode, placements });
+    }
+    const remote = players[1].current().snapshot;
+    expect(!!remote.arrivals?.['1-1']?.rapid).toBe(mode === 'rapid');
+    expect(!!remote.arrivals?.['1-1']?.combat).toBe(mode === 'combat');
+    expect(!!remote.models?.find(model => model.id === passenger)?.battleShocked).toBe(mode === 'combat');
+    const reserveModel = state().models!.find(model => model.id === '1-2-0-0')!;
+    const reservePoint = standard ? points.find(point => validPoint(reserveModel, point) &&
+      !enemyWithin(reserveModel, point, 0, state().models!, 8) &&
+      (deepStrike ? !withinTableEdge(reserveModel, point, 0, 6) :
+        withinTableEdge(reserveModel, point, 0, 6) && !touchesZone(reserveModel, point, 0, state().layout!.zones!.attacker))) : { x: 4, y: 30 };
+    expect(reservePoint).toBeDefined();
+    const reserve: Command['action'] = { type: 'arriveUnit', id: reserveModel.id,
+      placements: [{ id: reserveModel.id, position: reservePoint! }] };
+    await send(1, reserve, /со второго раунда/);
+    if (mode !== 'tactical') {
+      for (let step = 0; step < 2; step++) {
+        await send(1, { type: 'request' });
+        await send(1, { type: 'approve' });
+        await send(2, { type: 'approve' });
+      }
+      expect(state().phase).toBe(3);
+      await send(1, { type: 'placeModel', id: passenger, position: { x: 10, y: 12 } }, /высадки/);
+    }
+    await toMovement(2);
+    if (scenario === 'rapid') {
+      const context = await browser.newContext({ baseURL, storageState: await first.storageState() });
+      try {
+        await context.addInitScript(session => localStorage.setItem('techlab-session', JSON.stringify(session)), { code, seat: 1 });
+        const page = await context.newPage();
+        await page.goto('/');
+        const trayToken = page.locator('.tray-token').filter({ hasText: reserveModel.name });
+        await trayToken.click();
+        const field = page.locator('.battlefield');
+        const bounds = (await field.boundingBox())!;
+        await field.click({ position: { x: reservePoint!.x / 60 * bounds.width, y: reservePoint!.y / 44 * bounds.height } });
+        const confirm = page.getByRole('button', { name: 'Подтвердить выход из резерва' });
+        await expect(confirm).toBeEnabled();
+        await expect(trayToken).toHaveCount(0);
+        await page.keyboard.press('Escape');
+        await expect(trayToken).toBeVisible();
+        await expect(field.locator('[data-board-model="' + reserveModel.id + '"]')).toHaveCount(0);
+        await expect(confirm).toHaveCount(0);
+        await trayToken.click();
+        await field.click({ position: { x: reservePoint!.x / 60 * bounds.width, y: reservePoint!.y / 44 * bounds.height } });
+        await confirm.click();
+        await expect.poll(() => players[1].current().snapshot.arrivals?.['1-2']?.method).toBe('reserve');
+      } finally {
+        await context.close();
+      }
+    } else {
+      await send(1, reserve);
+    }
+    const target = players[0].current().version;
+    expect(players[1].current().snapshot.arrivals?.['1-2']?.method).toBe('reserve');
+    expect(players[1].current().events.at(-1)).not.toHaveProperty('after');
+    await send(1, { type: 'rollback', target });
+    expect(players[1].current().snapshot.arrivals?.['1-2']).toBeUndefined();
+    const response = await second.get(prefix + '/replay');
+    expect(response.ok()).toBeTruthy();
+    const file = replay.parse(await response.json());
+    expect(file.events.find(event => event.version === target)?.voided).toBe(true);
+    expect(file.events.find(event => event.version === target)?.after.arrivals?.['1-2']?.method).toBe('reserve');
+    if (deepStrike) expect(file.events.find(event => event.version === target)?.label).toContain('Deep Strike');
+    expect(file.events.at(-1)?.after.arrivals?.['1-1']?.method).toBe('transport');
+    for (const { id, position } of placements) {
+      const replayed = file.events.at(-1)?.after.models?.find(model => model.id === id)?.position;
+      if (scenario === 'tactical') {
+        expect(replayed).toEqual(remote.models?.find(model => model.id === id)?.position);
+        expect(Math.hypot(replayed!.x - position.x, replayed!.y - position.y)).toBeLessThan(0.15);
+      } else {
+        expect(replayed).toEqual(position);
+      }
+    }
+    expect(!!file.events.at(-1)?.after.models?.find(model => model.id === passenger)?.battleShocked).toBe(mode === 'combat');
+    expect(file.events.at(-1)?.after.models?.find(model => model.id === '1-2-0-0')?.position).toBeNull();
+  } finally {
+    players.forEach(player => player.close());
+    await Promise.all([first.dispose(), second.dispose()]);
+  }
+});
+}

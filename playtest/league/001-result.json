@@ -1,0 +1,124 @@
+{
+  "index": 1,
+  "room": "F5374CF773",
+  "events": 715,
+  "firstPlayer": 1,
+  "map": "armageddon-v1.3-p21",
+  "listIds": [
+    "d2537efeae366d59b7",
+    "7a64cb97dbe0b1e660"
+  ],
+  "replay": "playtest\\replays\\player-league-001.json",
+  "sha256": "bd32d2dce8a8668bdfc958bb874a78965768386e3b6bb79f9315f5084ab8a398",
+  "tactic": "baseline",
+  "picks": "Code Chivalric · We vow to lay low the tyrant: Neurotyrant. Quality: with all our martial valour risen over all.",
+  "scores": {
+    "1": {
+      "cp": 10,
+      "primary": 40,
+      "secondary": 0
+    },
+    "2": {
+      "cp": 10,
+      "primary": 45,
+      "secondary": 10
+    }
+  },
+  "rounds": {
+    "1": {
+      "1": {
+        "cp": 2,
+        "primary": 4,
+        "secondary": 0
+      },
+      "2": {
+        "cp": 2,
+        "primary": 6,
+        "secondary": 4
+      }
+    },
+    "2": {
+      "1": {
+        "cp": 4,
+        "primary": 13,
+        "secondary": 0
+      },
+      "2": {
+        "cp": 4,
+        "primary": 20,
+        "secondary": 4
+      }
+    },
+    "3": {
+      "1": {
+        "cp": 6,
+        "primary": 26,
+        "secondary": 0
+      },
+      "2": {
+        "cp": 6,
+        "primary": 34,
+        "secondary": 8
+      }
+    },
+    "4": {
+      "1": {
+        "cp": 8,
+        "primary": 31,
+        "secondary": 0
+      },
+      "2": {
+        "cp": 8,
+        "primary": 45,
+        "secondary": 8
+      }
+    },
+    "5": {
+      "1": {
+        "cp": 10,
+        "primary": 40,
+        "secondary": 0
+      },
+      "2": {
+        "cp": 10,
+        "primary": 45,
+        "secondary": 10
+      }
+    }
+  },
+  "losses": {
+    "1": {
+      "points": 795,
+      "destroyed": [
+        {
+          "name": "The Red Terror",
+          "points": 120
+        },
+        {
+          "name": "Winged Hive Tyrant",
+          "points": 185
+        },
+        {
+          "name": "Biovores",
+          "points": 60
+        },
+        {
+          "name": "Lictor",
+          "points": 60
+        },
+        {
+          "name": "Maleceptor",
+          "points": 180
+        },
+        {
+          "name": "Zoanthropes",
+          "points": 190
+        }
+      ]
+    },
+    "2": {
+      "points": 0,
+      "destroyed": []
+    }
+  }
+}

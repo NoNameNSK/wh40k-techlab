@@ -1,0 +1,13 @@
+{
+  "tactic": "asset-relay",
+  "basedOn": "36862A127F",
+  "previousFirstPlayer": 2,
+  "hypothesis": "Мобильный Armiger страхует Secure Asset на малорисковой цели, освобождая Castellan для более важного направления.",
+  "measure": "Первичные VP Knights в R2–R4, раунд достижения 45, поздний контроль центральной цели.",
+  "baseline": {
+    "knightsPrimary": 45,
+    "tyranidsSecondary": 16,
+    "engage": 8
+  },
+  "purpose": "repeat"
+}

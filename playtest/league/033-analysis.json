@@ -1,0 +1,51 @@
+{
+  "basedOn": "36862A127F",
+  "purpose": "repeat",
+  "tactic": "central-redundancy",
+  "hypothesis": "Проверяем повторяемость предыдущего тактического результата на той же раскладке и с теми же ростерами.",
+  "measure": "Разница VP, первичные R2–R3, вторичные, потери и первый ход. Сравнение по роли защитника и первому ходу.",
+  "baseline": {
+    "firstPlayer": 2,
+    "defender": 1,
+    "score": {
+      "1": {
+        "cp": 10,
+        "primary": 40,
+        "secondary": 16
+      },
+      "2": {
+        "cp": 10,
+        "primary": 45,
+        "secondary": 8
+      }
+    }
+  },
+  "room": "1EE5714861",
+  "previousGap": 3,
+  "observedGap": -27,
+  "rounds": [
+    "4–4",
+    "15–26",
+    "24–38",
+    "29–60",
+    "34–61"
+  ],
+  "firstPlayer": 1,
+  "firstPlayerChanged": true,
+  "observed": {
+    "earlyPrimary": 18,
+    "tyranidsSecondary": 2,
+    "tyranidsR4": 5,
+    "knightsR4": 14
+  },
+  "losses": {
+    "tyranids": 1000,
+    "knights": 0
+  },
+  "next": {
+    "tactic": "quarter-pressure",
+    "hypothesis": "Lictor/Neurolictor доберутся до третьей четверти без потери центра.",
+    "measure": "Вторичные VP Tyranids и сумма ранней первички, с отдельной записью Engage.",
+    "baseline": 2
+  }
+}

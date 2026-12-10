@@ -1,0 +1,168 @@
+{
+  "index": 48,
+  "room": "37B308BDAE",
+  "events": 724,
+  "scoredWithReason": 22,
+  "firstPlayer": 1,
+  "map": "armageddon-v1.3-p21",
+  "defender": 1,
+  "listIds": [
+    "d2537efeae366d59b7",
+    "7a64cb97dbe0b1e660"
+  ],
+  "replay": "playtest\\replays\\player-league-048.json",
+  "sha256": "69bfc7f393f65177a4830b7d13644b98eb2db1774fd76db516c373c8db0c500f",
+  "tactic": "late-shadow",
+  "knights": {
+    "tactic": "flank-intercept",
+    "basedOn": "590B591C29",
+    "previousFirstPlayer": 1,
+    "hypothesis": "Armiger сдержит фланговых Lictor до того, как они заработают Engage, а тяжёлые Knights сохранят контроль двух целей.",
+    "measure": "VP Tyranids за Engage, раунд первого Engage, первичные VP Knights, сохранность Armiger.",
+    "baseline": {
+      "knightsPrimary": 24,
+      "tyranidsSecondary": 20,
+      "engage": 12
+    },
+    "purpose": "repeat"
+  },
+  "picks": "Code Chivalric · We vow to lay low the tyrant: Neurotyrant. Quality: with all our martial valour risen over all.",
+  "scores": {
+    "1": {
+      "cp": 10,
+      "primary": 45,
+      "secondary": 28
+    },
+    "2": {
+      "cp": 10,
+      "primary": 20,
+      "secondary": 4
+    }
+  },
+  "rounds": {
+    "1": {
+      "1": {
+        "cp": 2,
+        "primary": 4,
+        "secondary": 2
+      },
+      "2": {
+        "cp": 2,
+        "primary": 4,
+        "secondary": 0
+      }
+    },
+    "2": {
+      "1": {
+        "cp": 4,
+        "primary": 13,
+        "secondary": 8
+      },
+      "2": {
+        "cp": 4,
+        "primary": 12,
+        "secondary": 0
+      }
+    },
+    "3": {
+      "1": {
+        "cp": 6,
+        "primary": 22,
+        "secondary": 16
+      },
+      "2": {
+        "cp": 6,
+        "primary": 20,
+        "secondary": 0
+      }
+    },
+    "4": {
+      "1": {
+        "cp": 8,
+        "primary": 35,
+        "secondary": 24
+      },
+      "2": {
+        "cp": 8,
+        "primary": 20,
+        "secondary": 0
+      }
+    },
+    "5": {
+      "1": {
+        "cp": 10,
+        "primary": 45,
+        "secondary": 28
+      },
+      "2": {
+        "cp": 10,
+        "primary": 20,
+        "secondary": 4
+      }
+    }
+  },
+  "losses": {
+    "1": {
+      "points": 185,
+      "destroyed": [
+        {
+          "name": "Winged Hive Tyrant",
+          "points": 185
+        }
+      ]
+    },
+    "2": {
+      "points": 795,
+      "destroyed": [
+        {
+          "name": "Knight Castellan",
+          "points": 450
+        },
+        {
+          "name": "Armiger Warglaive",
+          "points": 140
+        },
+        {
+          "name": "Armiger Warglaive",
+          "points": 140
+        },
+        {
+          "name": "Inquisitor",
+          "points": 65
+        }
+      ]
+    }
+  },
+  "engage": [
+    {
+      "seat": 1,
+      "vp": 2,
+      "round": 1,
+      "event": 93
+    },
+    {
+      "seat": 1,
+      "vp": 2,
+      "round": 2,
+      "event": 243
+    },
+    {
+      "seat": 1,
+      "vp": 4,
+      "round": 3,
+      "event": 433
+    },
+    {
+      "seat": 1,
+      "vp": 4,
+      "round": 4,
+      "event": 585
+    },
+    {
+      "seat": 1,
+      "vp": 4,
+      "round": 5,
+      "event": 686
+    }
+  ]
+}

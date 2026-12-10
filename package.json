@@ -1,0 +1,9 @@
+{
+  "name":"wh40k-techlab",
+  "private":true,
+  "type":"module",
+  "workspaces":["apps/*","packages/*"],
+  "scripts":{"build:web":"vite build apps/web --configLoader native","package:portable":"node scripts/package-portable.mjs","dev":"node --env-file=data/armageddon.env --env-file-if-exists=.env --disable-warning=ExperimentalWarning apps/server/main.ts","dev:codex":"vite build apps/web --configLoader native && npm run dev","build":"tsc --noEmit && vite build apps/web","test":"playwright test","self-play:deepseek":"node --env-file=data/armageddon.env --env-file-if-exists=.env --disable-warning=ExperimentalWarning scripts/deepseek-self-play.ts","analyze:replay":"node --disable-warning=ExperimentalWarning scripts/analyze-replay.ts","iterate:ai":"node --disable-warning=ExperimentalWarning scripts/iterate-ai.ts","check:config":"node --disable-warning=ExperimentalWarning scripts/check-match-config.ts","check:hulls":"node --disable-warning=ExperimentalWarning scripts/check-hulls.ts","sync:gdc":"node --disable-warning=ExperimentalWarning scripts/sync-gdc.ts","train:movement":"node --disable-warning=ExperimentalWarning scripts/train-ai-movement.ts"},
+  "dependencies":{"@fastify/static":"^8.0.0","@fastify/websocket":"^11.0.0","fastify":"^5.0.0","pg":"^8.0.0","react":"^19.0.0","react-dom":"^19.0.0","zod":"^4.0.0"},
+  "devDependencies":{"@playwright/test":"^1.50.0","@types/node":"^22.0.0","@types/pg":"^8.0.0","@types/react":"^19.0.0","@types/react-dom":"^19.0.0","@types/ws":"^8.0.0","typescript":"^5.8.0","vite":"^6.0.0"}
+}

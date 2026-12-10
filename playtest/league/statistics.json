@@ -1,0 +1,921 @@
+{
+  "verified": 50,
+  "cohorts": [
+    {
+      "seat": 1,
+      "strategy": "baseline",
+      "movedFirst": true,
+      "defender": false,
+      "map": "armageddon-v1.3-p21",
+      "opponentStrategy": "asset-baseline",
+      "games": 1,
+      "medianVpGap": -15,
+      "interpretation": "Одиночное наблюдение",
+      "matches": [
+        {
+          "game": 1,
+          "room": "F5374CF773",
+          "vpGap": -15
+        }
+      ]
+    },
+    {
+      "seat": 2,
+      "strategy": "asset-baseline",
+      "movedFirst": false,
+      "defender": true,
+      "map": "armageddon-v1.3-p21",
+      "opponentStrategy": "baseline",
+      "games": 1,
+      "medianVpGap": 15,
+      "interpretation": "Одиночное наблюдение",
+      "matches": [
+        {
+          "game": 1,
+          "room": "F5374CF773",
+          "vpGap": 15
+        }
+      ]
+    },
+    {
+      "seat": 1,
+      "strategy": "central-redundancy",
+      "movedFirst": false,
+      "defender": false,
+      "map": "armageddon-v1.3-p21",
+      "opponentStrategy": "asset-baseline",
+      "games": 1,
+      "medianVpGap": -19,
+      "interpretation": "Одиночное наблюдение",
+      "matches": [
+        {
+          "game": 2,
+          "room": "80DBD1799C",
+          "vpGap": -19
+        }
+      ]
+    },
+    {
+      "seat": 2,
+      "strategy": "asset-baseline",
+      "movedFirst": true,
+      "defender": true,
+      "map": "armageddon-v1.3-p21",
+      "opponentStrategy": "central-redundancy",
+      "games": 1,
+      "medianVpGap": 19,
+      "interpretation": "Одиночное наблюдение",
+      "matches": [
+        {
+          "game": 2,
+          "room": "80DBD1799C",
+          "vpGap": 19
+        }
+      ]
+    },
+    {
+      "seat": 1,
+      "strategy": "quarter-pressure",
+      "movedFirst": true,
+      "defender": false,
+      "map": "armageddon-v1.3-p21",
+      "opponentStrategy": "asset-baseline",
+      "games": 1,
+      "medianVpGap": -13,
+      "interpretation": "Одиночное наблюдение",
+      "matches": [
+        {
+          "game": 3,
+          "room": "E0B83DCAB5",
+          "vpGap": -13
+        }
+      ]
+    },
+    {
+      "seat": 2,
+      "strategy": "asset-baseline",
+      "movedFirst": false,
+      "defender": true,
+      "map": "armageddon-v1.3-p21",
+      "opponentStrategy": "quarter-pressure",
+      "games": 1,
+      "medianVpGap": 13,
+      "interpretation": "Одиночное наблюдение",
+      "matches": [
+        {
+          "game": 3,
+          "room": "E0B83DCAB5",
+          "vpGap": 13
+        }
+      ]
+    },
+    {
+      "seat": 1,
+      "strategy": "late-shadow",
+      "movedFirst": false,
+      "defender": false,
+      "map": "armageddon-v1.3-p21",
+      "opponentStrategy": "asset-baseline",
+      "games": 1,
+      "medianVpGap": -13,
+      "interpretation": "Одиночное наблюдение",
+      "matches": [
+        {
+          "game": 4,
+          "room": "D6A604B4E2",
+          "vpGap": -13
+        }
+      ]
+    },
+    {
+      "seat": 2,
+      "strategy": "asset-baseline",
+      "movedFirst": true,
+      "defender": true,
+      "map": "armageddon-v1.3-p21",
+      "opponentStrategy": "late-shadow",
+      "games": 1,
+      "medianVpGap": 13,
+      "interpretation": "Одиночное наблюдение",
+      "matches": [
+        {
+          "game": 4,
+          "room": "D6A604B4E2",
+          "vpGap": 13
+        }
+      ]
+    },
+    {
+      "seat": 1,
+      "strategy": "late-shadow",
+      "movedFirst": false,
+      "defender": false,
+      "map": "armageddon-v1.3-p21",
+      "opponentStrategy": "flank-intercept",
+      "games": 13,
+      "medianVpGap": -21,
+      "interpretation": "Число проверенных игр в сравнимых условиях",
+      "matches": [
+        {
+          "game": 5,
+          "room": "E5C20C4A2C",
+          "vpGap": -25
+        },
+        {
+          "game": 7,
+          "room": "E7A3DABB45",
+          "vpGap": -26
+        },
+        {
+          "game": 11,
+          "room": "D1CC57CB96",
+          "vpGap": -17
+        },
+        {
+          "game": 12,
+          "room": "5F30CB3825",
+          "vpGap": -25
+        },
+        {
+          "game": 14,
+          "room": "7A6EFAEAB2",
+          "vpGap": -25
+        },
+        {
+          "game": 16,
+          "room": "287EFE66C0",
+          "vpGap": -11
+        },
+        {
+          "game": 19,
+          "room": "DC2DF8B7E4",
+          "vpGap": -11
+        },
+        {
+          "game": 24,
+          "room": "5DD77D28EF",
+          "vpGap": -4
+        },
+        {
+          "game": 26,
+          "room": "4BFB993B68",
+          "vpGap": -21
+        },
+        {
+          "game": 27,
+          "room": "25366A6756",
+          "vpGap": -3
+        },
+        {
+          "game": 31,
+          "room": "1B7B0E20B1",
+          "vpGap": -29
+        },
+        {
+          "game": 36,
+          "room": "86DEF91460",
+          "vpGap": -23
+        },
+        {
+          "game": 41,
+          "room": "0499F51F3B",
+          "vpGap": -13
+        }
+      ]
+    },
+    {
+      "seat": 2,
+      "strategy": "flank-intercept",
+      "movedFirst": true,
+      "defender": true,
+      "map": "armageddon-v1.3-p21",
+      "opponentStrategy": "late-shadow",
+      "games": 13,
+      "medianVpGap": 21,
+      "interpretation": "Число проверенных игр в сравнимых условиях",
+      "matches": [
+        {
+          "game": 5,
+          "room": "E5C20C4A2C",
+          "vpGap": 25
+        },
+        {
+          "game": 7,
+          "room": "E7A3DABB45",
+          "vpGap": 26
+        },
+        {
+          "game": 11,
+          "room": "D1CC57CB96",
+          "vpGap": 17
+        },
+        {
+          "game": 12,
+          "room": "5F30CB3825",
+          "vpGap": 25
+        },
+        {
+          "game": 14,
+          "room": "7A6EFAEAB2",
+          "vpGap": 25
+        },
+        {
+          "game": 16,
+          "room": "287EFE66C0",
+          "vpGap": 11
+        },
+        {
+          "game": 19,
+          "room": "DC2DF8B7E4",
+          "vpGap": 11
+        },
+        {
+          "game": 24,
+          "room": "5DD77D28EF",
+          "vpGap": 4
+        },
+        {
+          "game": 26,
+          "room": "4BFB993B68",
+          "vpGap": 21
+        },
+        {
+          "game": 27,
+          "room": "25366A6756",
+          "vpGap": 3
+        },
+        {
+          "game": 31,
+          "room": "1B7B0E20B1",
+          "vpGap": 29
+        },
+        {
+          "game": 36,
+          "room": "86DEF91460",
+          "vpGap": 23
+        },
+        {
+          "game": 41,
+          "room": "0499F51F3B",
+          "vpGap": 13
+        }
+      ]
+    },
+    {
+      "seat": 1,
+      "strategy": "central-redundancy",
+      "movedFirst": false,
+      "defender": false,
+      "map": "armageddon-v1.3-p21",
+      "opponentStrategy": "flank-intercept",
+      "games": 2,
+      "medianVpGap": -23,
+      "interpretation": "Число проверенных игр в сравнимых условиях",
+      "matches": [
+        {
+          "game": 6,
+          "room": "54D471326C",
+          "vpGap": -27
+        },
+        {
+          "game": 13,
+          "room": "3DF3AC5A0C",
+          "vpGap": -19
+        }
+      ]
+    },
+    {
+      "seat": 2,
+      "strategy": "flank-intercept",
+      "movedFirst": true,
+      "defender": true,
+      "map": "armageddon-v1.3-p21",
+      "opponentStrategy": "central-redundancy",
+      "games": 2,
+      "medianVpGap": 23,
+      "interpretation": "Число проверенных игр в сравнимых условиях",
+      "matches": [
+        {
+          "game": 6,
+          "room": "54D471326C",
+          "vpGap": 27
+        },
+        {
+          "game": 13,
+          "room": "3DF3AC5A0C",
+          "vpGap": 19
+        }
+      ]
+    },
+    {
+      "seat": 1,
+      "strategy": "central-redundancy",
+      "movedFirst": false,
+      "defender": true,
+      "map": "armageddon-v1.3-p21",
+      "opponentStrategy": "flank-intercept",
+      "games": 3,
+      "medianVpGap": 19,
+      "interpretation": "Число проверенных игр в сравнимых условиях",
+      "matches": [
+        {
+          "game": 8,
+          "room": "73889349EE",
+          "vpGap": 23
+        },
+        {
+          "game": 9,
+          "room": "714C3430E9",
+          "vpGap": 19
+        },
+        {
+          "game": 28,
+          "room": "74E2CAC307",
+          "vpGap": 7
+        }
+      ]
+    },
+    {
+      "seat": 2,
+      "strategy": "flank-intercept",
+      "movedFirst": true,
+      "defender": false,
+      "map": "armageddon-v1.3-p21",
+      "opponentStrategy": "central-redundancy",
+      "games": 3,
+      "medianVpGap": -19,
+      "interpretation": "Число проверенных игр в сравнимых условиях",
+      "matches": [
+        {
+          "game": 8,
+          "room": "73889349EE",
+          "vpGap": -23
+        },
+        {
+          "game": 9,
+          "room": "714C3430E9",
+          "vpGap": -19
+        },
+        {
+          "game": 28,
+          "room": "74E2CAC307",
+          "vpGap": -7
+        }
+      ]
+    },
+    {
+      "seat": 1,
+      "strategy": "late-shadow",
+      "movedFirst": false,
+      "defender": true,
+      "map": "armageddon-v1.3-p21",
+      "opponentStrategy": "flank-intercept",
+      "games": 6,
+      "medianVpGap": 9.5,
+      "interpretation": "Число проверенных игр в сравнимых условиях",
+      "matches": [
+        {
+          "game": 10,
+          "room": "7ECD5FB60A",
+          "vpGap": 2
+        },
+        {
+          "game": 25,
+          "room": "0299CE69B9",
+          "vpGap": 31
+        },
+        {
+          "game": 30,
+          "room": "9B107850CC",
+          "vpGap": 12
+        },
+        {
+          "game": 39,
+          "room": "CAF78FEE3A",
+          "vpGap": -34
+        },
+        {
+          "game": 40,
+          "room": "F24F3238A1",
+          "vpGap": 36
+        },
+        {
+          "game": 43,
+          "room": "DB448AF383",
+          "vpGap": 7
+        }
+      ]
+    },
+    {
+      "seat": 2,
+      "strategy": "flank-intercept",
+      "movedFirst": true,
+      "defender": false,
+      "map": "armageddon-v1.3-p21",
+      "opponentStrategy": "late-shadow",
+      "games": 6,
+      "medianVpGap": -9.5,
+      "interpretation": "Число проверенных игр в сравнимых условиях",
+      "matches": [
+        {
+          "game": 10,
+          "room": "7ECD5FB60A",
+          "vpGap": -2
+        },
+        {
+          "game": 25,
+          "room": "0299CE69B9",
+          "vpGap": -31
+        },
+        {
+          "game": 30,
+          "room": "9B107850CC",
+          "vpGap": -12
+        },
+        {
+          "game": 39,
+          "room": "CAF78FEE3A",
+          "vpGap": 34
+        },
+        {
+          "game": 40,
+          "room": "F24F3238A1",
+          "vpGap": -36
+        },
+        {
+          "game": 43,
+          "room": "DB448AF383",
+          "vpGap": -7
+        }
+      ]
+    },
+    {
+      "seat": 1,
+      "strategy": "late-shadow",
+      "movedFirst": true,
+      "defender": false,
+      "map": "armageddon-v1.3-p21",
+      "opponentStrategy": "flank-intercept",
+      "games": 4,
+      "medianVpGap": -15,
+      "interpretation": "Число проверенных игр в сравнимых условиях",
+      "matches": [
+        {
+          "game": 15,
+          "room": "0385A58BF3",
+          "vpGap": -21
+        },
+        {
+          "game": 23,
+          "room": "EA55A112B0",
+          "vpGap": -15
+        },
+        {
+          "game": 35,
+          "room": "453812F134",
+          "vpGap": -5
+        },
+        {
+          "game": 45,
+          "room": "FD96B8BAD3",
+          "vpGap": -15
+        }
+      ]
+    },
+    {
+      "seat": 2,
+      "strategy": "flank-intercept",
+      "movedFirst": false,
+      "defender": true,
+      "map": "armageddon-v1.3-p21",
+      "opponentStrategy": "late-shadow",
+      "games": 4,
+      "medianVpGap": 15,
+      "interpretation": "Число проверенных игр в сравнимых условиях",
+      "matches": [
+        {
+          "game": 15,
+          "room": "0385A58BF3",
+          "vpGap": 21
+        },
+        {
+          "game": 23,
+          "room": "EA55A112B0",
+          "vpGap": 15
+        },
+        {
+          "game": 35,
+          "room": "453812F134",
+          "vpGap": 5
+        },
+        {
+          "game": 45,
+          "room": "FD96B8BAD3",
+          "vpGap": 15
+        }
+      ]
+    },
+    {
+      "seat": 1,
+      "strategy": "central-redundancy",
+      "movedFirst": true,
+      "defender": true,
+      "map": "armageddon-v1.3-p21",
+      "opponentStrategy": "asset-relay",
+      "games": 1,
+      "medianVpGap": 47,
+      "interpretation": "Одиночное наблюдение",
+      "matches": [
+        {
+          "game": 17,
+          "room": "07E9F46C9D",
+          "vpGap": 47
+        }
+      ]
+    },
+    {
+      "seat": 2,
+      "strategy": "asset-relay",
+      "movedFirst": false,
+      "defender": false,
+      "map": "armageddon-v1.3-p21",
+      "opponentStrategy": "central-redundancy",
+      "games": 1,
+      "medianVpGap": -47,
+      "interpretation": "Одиночное наблюдение",
+      "matches": [
+        {
+          "game": 17,
+          "room": "07E9F46C9D",
+          "vpGap": -47
+        }
+      ]
+    },
+    {
+      "seat": 1,
+      "strategy": "central-redundancy",
+      "movedFirst": true,
+      "defender": false,
+      "map": "armageddon-v1.3-p21",
+      "opponentStrategy": "asset-relay",
+      "games": 2,
+      "medianVpGap": -17,
+      "interpretation": "Число проверенных игр в сравнимых условиях",
+      "matches": [
+        {
+          "game": 18,
+          "room": "975217610E",
+          "vpGap": -7
+        },
+        {
+          "game": 33,
+          "room": "1EE5714861",
+          "vpGap": -27
+        }
+      ]
+    },
+    {
+      "seat": 2,
+      "strategy": "asset-relay",
+      "movedFirst": false,
+      "defender": true,
+      "map": "armageddon-v1.3-p21",
+      "opponentStrategy": "central-redundancy",
+      "games": 2,
+      "medianVpGap": 17,
+      "interpretation": "Число проверенных игр в сравнимых условиях",
+      "matches": [
+        {
+          "game": 18,
+          "room": "975217610E",
+          "vpGap": 7
+        },
+        {
+          "game": 33,
+          "room": "1EE5714861",
+          "vpGap": 27
+        }
+      ]
+    },
+    {
+      "seat": 1,
+      "strategy": "central-redundancy",
+      "movedFirst": true,
+      "defender": false,
+      "map": "armageddon-v1.3-p21",
+      "opponentStrategy": "flank-intercept",
+      "games": 2,
+      "medianVpGap": -8,
+      "interpretation": "Число проверенных игр в сравнимых условиях",
+      "matches": [
+        {
+          "game": 20,
+          "room": "E70B4A1BB0",
+          "vpGap": -5
+        },
+        {
+          "game": 37,
+          "room": "9B7BC15DBA",
+          "vpGap": -11
+        }
+      ]
+    },
+    {
+      "seat": 2,
+      "strategy": "flank-intercept",
+      "movedFirst": false,
+      "defender": true,
+      "map": "armageddon-v1.3-p21",
+      "opponentStrategy": "central-redundancy",
+      "games": 2,
+      "medianVpGap": 8,
+      "interpretation": "Число проверенных игр в сравнимых условиях",
+      "matches": [
+        {
+          "game": 20,
+          "room": "E70B4A1BB0",
+          "vpGap": 5
+        },
+        {
+          "game": 37,
+          "room": "9B7BC15DBA",
+          "vpGap": 11
+        }
+      ]
+    },
+    {
+      "seat": 1,
+      "strategy": "central-redundancy",
+      "movedFirst": true,
+      "defender": true,
+      "map": "armageddon-v1.3-p21",
+      "opponentStrategy": "flank-intercept",
+      "games": 1,
+      "medianVpGap": 45,
+      "interpretation": "Одиночное наблюдение",
+      "matches": [
+        {
+          "game": 21,
+          "room": "28061E7D20",
+          "vpGap": 45
+        }
+      ]
+    },
+    {
+      "seat": 2,
+      "strategy": "flank-intercept",
+      "movedFirst": false,
+      "defender": false,
+      "map": "armageddon-v1.3-p21",
+      "opponentStrategy": "central-redundancy",
+      "games": 1,
+      "medianVpGap": -45,
+      "interpretation": "Одиночное наблюдение",
+      "matches": [
+        {
+          "game": 21,
+          "room": "28061E7D20",
+          "vpGap": -45
+        }
+      ]
+    },
+    {
+      "seat": 1,
+      "strategy": "late-shadow",
+      "movedFirst": true,
+      "defender": true,
+      "map": "armageddon-v1.3-p21",
+      "opponentStrategy": "flank-intercept",
+      "games": 10,
+      "medianVpGap": 13.5,
+      "interpretation": "Число проверенных игр в сравнимых условиях",
+      "matches": [
+        {
+          "game": 22,
+          "room": "FA9A8C28FE",
+          "vpGap": 5
+        },
+        {
+          "game": 29,
+          "room": "EE7BF96E3C",
+          "vpGap": 12
+        },
+        {
+          "game": 38,
+          "room": "A12F7AB249",
+          "vpGap": 15
+        },
+        {
+          "game": 42,
+          "room": "84A0B98C91",
+          "vpGap": 7
+        },
+        {
+          "game": 44,
+          "room": "028F228D31",
+          "vpGap": 6
+        },
+        {
+          "game": 46,
+          "room": "992E73A0BA",
+          "vpGap": 6
+        },
+        {
+          "game": 47,
+          "room": "590B591C29",
+          "vpGap": 33
+        },
+        {
+          "game": 48,
+          "room": "37B308BDAE",
+          "vpGap": 49
+        },
+        {
+          "game": 49,
+          "room": "B210C67371",
+          "vpGap": 39
+        },
+        {
+          "game": 50,
+          "room": "D5624BA04C",
+          "vpGap": 45
+        }
+      ]
+    },
+    {
+      "seat": 2,
+      "strategy": "flank-intercept",
+      "movedFirst": false,
+      "defender": false,
+      "map": "armageddon-v1.3-p21",
+      "opponentStrategy": "late-shadow",
+      "games": 10,
+      "medianVpGap": -13.5,
+      "interpretation": "Число проверенных игр в сравнимых условиях",
+      "matches": [
+        {
+          "game": 22,
+          "room": "FA9A8C28FE",
+          "vpGap": -5
+        },
+        {
+          "game": 29,
+          "room": "EE7BF96E3C",
+          "vpGap": -12
+        },
+        {
+          "game": 38,
+          "room": "A12F7AB249",
+          "vpGap": -15
+        },
+        {
+          "game": 42,
+          "room": "84A0B98C91",
+          "vpGap": -7
+        },
+        {
+          "game": 44,
+          "room": "028F228D31",
+          "vpGap": -6
+        },
+        {
+          "game": 46,
+          "room": "992E73A0BA",
+          "vpGap": -6
+        },
+        {
+          "game": 47,
+          "room": "590B591C29",
+          "vpGap": -33
+        },
+        {
+          "game": 48,
+          "room": "37B308BDAE",
+          "vpGap": -49
+        },
+        {
+          "game": 49,
+          "room": "B210C67371",
+          "vpGap": -39
+        },
+        {
+          "game": 50,
+          "room": "D5624BA04C",
+          "vpGap": -45
+        }
+      ]
+    },
+    {
+      "seat": 1,
+      "strategy": "central-redundancy",
+      "movedFirst": false,
+      "defender": true,
+      "map": "armageddon-v1.3-p21",
+      "opponentStrategy": "asset-relay",
+      "games": 1,
+      "medianVpGap": 3,
+      "interpretation": "Одиночное наблюдение",
+      "matches": [
+        {
+          "game": 32,
+          "room": "36862A127F",
+          "vpGap": 3
+        }
+      ]
+    },
+    {
+      "seat": 2,
+      "strategy": "asset-relay",
+      "movedFirst": true,
+      "defender": false,
+      "map": "armageddon-v1.3-p21",
+      "opponentStrategy": "central-redundancy",
+      "games": 1,
+      "medianVpGap": -3,
+      "interpretation": "Одиночное наблюдение",
+      "matches": [
+        {
+          "game": 32,
+          "room": "36862A127F",
+          "vpGap": -3
+        }
+      ]
+    },
+    {
+      "seat": 1,
+      "strategy": "quarter-pressure",
+      "movedFirst": true,
+      "defender": false,
+      "map": "armageddon-v1.3-p21",
+      "opponentStrategy": "flank-intercept",
+      "games": 1,
+      "medianVpGap": -3,
+      "interpretation": "Одиночное наблюдение",
+      "matches": [
+        {
+          "game": 34,
+          "room": "18C2E2B111",
+          "vpGap": -3
+        }
+      ]
+    },
+    {
+      "seat": 2,
+      "strategy": "flank-intercept",
+      "movedFirst": false,
+      "defender": true,
+      "map": "armageddon-v1.3-p21",
+      "opponentStrategy": "quarter-pressure",
+      "games": 1,
+      "medianVpGap": 3,
+      "interpretation": "Одиночное наблюдение",
+      "matches": [
+        {
+          "game": 34,
+          "room": "18C2E2B111",
+          "vpGap": 3
+        }
+      ]
+    }
+  ]
+}

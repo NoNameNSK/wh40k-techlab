@@ -1,0 +1,64 @@
+{
+  "commit": "2ab4e8213e8a67c05f6e45fbcd94ca29a95d53e0",
+  "verifiedOn": "2026-12-06",
+  "sources": {
+    "adeptuscustodes": "https://wahapedia.ru/wh40k11ed/factions/adeptus-custodes/datasheets.html",
+    "orks": "https://wahapedia.ru/wh40k11ed/factions/orks/datasheets.html",
+    "space_marines": "https://wahapedia.ru/wh40k11ed/factions/space-marines/datasheets.html"
+  },
+  "excluded": {
+    "adeptuscustodes": {
+      "2973a1e7-49ab-5c6f-a61f-0abefe87bfe5": "Aleya",
+      "0b86c9d3-d640-522e-8522-550076d711fb": "Custodian Guard Sodality with Adrasite Spears",
+      "fa46c057-ea65-5200-84bc-77885555728a": "Custodian Guard Sodality with Pyrithite Spears",
+      "f5fd4483-0a62-550d-9382-944c7ce5505c": "Sagittarum Custodians Sodality",
+      "12edb3d1-de71-5dce-8515-c95f86fa9b05": "Valerian",
+      "cf2b9789-37cf-5eaf-bd1f-6b126b5173b2": "Venerable Contemptor Dreadnought",
+      "bf47a8d1-d746-5e58-a1f7-46863e3c0f38": "Venerable Land Raider"
+    },
+    "orks": {
+      "a3ca37e0-666b-541b-a17c-d22ebb42edfc": "Big Trakk",
+      "9b4c638a-643c-532d-b632-31330c3e0f99": "Boss Zagstruk",
+      "aaec3250-022f-5250-8811-fad6216836e7": "Burna Boyz",
+      "08e43c54-f5f6-5fcc-b067-a85c4005e2b5": "Grot Mega-tank",
+      "01d4c195-6873-5913-b7b9-daa049d45ece": "Grot Tanks",
+      "61b63a65-5fdf-51da-8260-4e320d8cebc1": "Kaptin Badrukk",
+      "e195d3fa-316c-57d4-9621-0f45b697607f": "Kill Tank",
+      "5a77fd8b-0d4c-5bf6-86e9-4bb6c0d9ca6d": "Lifta Wagon",
+      "4313053f-9a2a-5a45-9427-5cba8aef2c7e": "Lootas",
+      "7ec0d3aa-8f52-57b5-b3f7-e313c4f10db3": "Mad Dok Grotsnik",
+      "51f057df-665b-57e9-84bb-2744b615dba7": "Mekboy Workshop",
+      "4e10d092-8c15-5d37-a9aa-8c41411feb28": "Warboss on Warbike"
+    },
+    "space_marines": {
+      "5689c57d-bec3-54f4-92dc-d5cca77534f0": "Centurion Assault Squad",
+      "d08f3b3f-ff1c-557b-b582-d2b5383a97f7": "Centurion Devastator Squad",
+      "9029c7ff-3684-55ed-aec0-85117b42fdd1": "Cerberus",
+      "9ae4aba2-748d-5e1f-96f9-f71efd85a5b6": "Dreadnought",
+      "0e48dd64-b344-5be3-af7f-9d75c14f38ac": "Falchion",
+      "4d5b4ec3-22a0-5ede-b3e9-9bfd070f2cc8": "Hammerfall Bunker",
+      "fb266079-14a4-5edf-9b65-07822f29f342": "Kratos",
+      "bdc32896-8be6-5fa1-8ae8-9e772e6f9ff2": "Land Raider Excelsior",
+      "f6f5a67a-668d-5297-93be-f6e25339db81": "Mastodon",
+      "ae8823f4-1e44-58db-a791-de6260571359": "Predator Annihilator",
+      "3f20009a-ac23-5a71-9fb3-314a04b85d34": "Predator Destructor",
+      "b819689d-1c44-5333-ad67-c257d3aaed9b": "Rapier Carrier",
+      "270018ea-69b6-553f-976f-7dff195a88bf": "Razorback",
+      "f72cf227-54ea-5e31-b89d-0b010fef75d8": "Relic Razorback",
+      "9fe5c24b-c3f9-5d68-9d6f-6fa163393039": "Rhino Primaris",
+      "66ea84c4-25ed-5471-b8cd-55d9dec1ccff": "Scout Bike Squad",
+      "89a72245-400c-5588-9efb-2e3b9edd5e18": "Sicaran",
+      "3c3fb08c-0ecf-57c3-bcaf-dfc9ea67b744": "Stormhawk Interceptor",
+      "d3f766f6-109b-5002-bc61-d042afef6b75": "Stormraven Gunship",
+      "76354f4a-b1a5-58d7-a0df-1066c75926e5": "Stormtalon Gunship",
+      "820a2d2a-a9d9-52ec-9f11-683124803797": "Tarantula Air Defence Battery",
+      "2168a99d-a164-5d92-8a97-fa7a5c673ad6": "Tarantula Sentry Battery",
+      "6917fb74-6102-5353-a204-babd803a7b27": "Terrax-pattern Termite",
+      "c67e8a3c-e0b0-5332-b9f4-d0eac9ce1aca": "Typhon",
+      "d818ad4a-fd8b-5b29-8416-c0d0ad2d759b": "Vanguard Veteran Squad",
+      "d3292df5-bfd1-5e04-b335-5c87e717f411": "Vindicator",
+      "82cf4278-37e8-5c09-8c97-b795d77f3667": "Whirlwind",
+      "928a43b7-7178-5826-92ff-0a03ee4bf111": "Venerable Dreadnought"
+    }
+  }
+}

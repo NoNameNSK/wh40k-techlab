@@ -1,0 +1,151 @@
+{
+  "index": 33,
+  "room": "1EE5714861",
+  "events": 648,
+  "scoredWithReason": 18,
+  "firstPlayer": 1,
+  "map": "armageddon-v1.3-p21",
+  "defender": 2,
+  "listIds": [
+    "d2537efeae366d59b7",
+    "7a64cb97dbe0b1e660"
+  ],
+  "replay": "playtest\\replays\\player-league-033.json",
+  "sha256": "b3bf7ae3801748771c99df7a05a9ad305703e3124d361aa045a6cc3f033d8f88",
+  "tactic": "central-redundancy",
+  "knights": {
+    "tactic": "asset-relay",
+    "basedOn": "36862A127F",
+    "previousFirstPlayer": 2,
+    "hypothesis": "Мобильный Armiger страхует Secure Asset на малорисковой цели, освобождая Castellan для более важного направления.",
+    "measure": "Первичные VP Knights в R2–R4, раунд достижения 45, поздний контроль центральной цели.",
+    "baseline": {
+      "knightsPrimary": 45,
+      "tyranidsSecondary": 16,
+      "engage": 8
+    },
+    "purpose": "repeat"
+  },
+  "picks": "Code Chivalric · We vow to lay low the tyrant: Neurotyrant. Quality: with all our martial valour risen over all.",
+  "scores": {
+    "1": {
+      "cp": 10,
+      "primary": 32,
+      "secondary": 2
+    },
+    "2": {
+      "cp": 10,
+      "primary": 45,
+      "secondary": 16
+    }
+  },
+  "rounds": {
+    "1": {
+      "1": {
+        "cp": 2,
+        "primary": 4,
+        "secondary": 0
+      },
+      "2": {
+        "cp": 2,
+        "primary": 4,
+        "secondary": 0
+      }
+    },
+    "2": {
+      "1": {
+        "cp": 4,
+        "primary": 13,
+        "secondary": 2
+      },
+      "2": {
+        "cp": 4,
+        "primary": 18,
+        "secondary": 8
+      }
+    },
+    "3": {
+      "1": {
+        "cp": 6,
+        "primary": 22,
+        "secondary": 2
+      },
+      "2": {
+        "cp": 6,
+        "primary": 30,
+        "secondary": 8
+      }
+    },
+    "4": {
+      "1": {
+        "cp": 8,
+        "primary": 27,
+        "secondary": 2
+      },
+      "2": {
+        "cp": 8,
+        "primary": 44,
+        "secondary": 16
+      }
+    },
+    "5": {
+      "1": {
+        "cp": 10,
+        "primary": 32,
+        "secondary": 2
+      },
+      "2": {
+        "cp": 10,
+        "primary": 45,
+        "secondary": 16
+      }
+    }
+  },
+  "losses": {
+    "1": {
+      "points": 1000,
+      "destroyed": [
+        {
+          "name": "The Red Terror",
+          "points": 120
+        },
+        {
+          "name": "Winged Hive Tyrant",
+          "points": 185
+        },
+        {
+          "name": "Biovores",
+          "points": 60
+        },
+        {
+          "name": "Lictor",
+          "points": 60
+        },
+        {
+          "name": "Maleceptor",
+          "points": 180
+        },
+        {
+          "name": "Norn Emissary",
+          "points": 270
+        },
+        {
+          "name": "Screamer-Killer",
+          "points": 125
+        }
+      ]
+    },
+    "2": {
+      "points": 0,
+      "destroyed": []
+    }
+  },
+  "engage": [
+    {
+      "seat": 1,
+      "vp": 2,
+      "round": 2,
+      "event": 207
+    }
+  ]
+}

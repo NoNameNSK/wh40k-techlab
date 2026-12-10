@@ -1,0 +1,57 @@
+{
+  "name": "Тестовый пак",
+  "stagedSelection": true,
+  "scoring": {
+    "primaryMax": 45,
+    "secondaryMax": 45,
+    "primaryPerRound": 15,
+    "secondaryPerRound": 15,
+    "fixedCardMax": 20,
+    "battleReadyBonus": 10,
+    "endOfBattleScoring": true
+  },
+  "dispositions": [
+    "Take and Hold",
+    "Reconnaissance",
+    "Priority Assets"
+  ],
+  "primary": {
+    "Take and Hold": {
+      "Take and Hold": "Патруль",
+      "Reconnaissance": "Удержание",
+      "Priority Assets": "Перехват"
+    },
+    "Reconnaissance": {
+      "Take and Hold": "Перехват",
+      "Reconnaissance": "Прорыв",
+      "Priority Assets": "Перехват"
+    },
+    "Priority Assets": {
+      "Take and Hold": "Патруль",
+      "Reconnaissance": "Патруль",
+      "Priority Assets": "Патруль"
+    }
+  },
+  "secondary": [
+    {
+      "id": "alpha",
+      "name": "Задача alpha",
+      "fixed": true
+    },
+    {
+      "id": "beta",
+      "name": "Задача beta",
+      "fixed": true
+    },
+    {
+      "id": "gamma",
+      "name": "Задача gamma",
+      "fixed": true
+    },
+    {
+      "id": "delta",
+      "name": "Задача delta",
+      "fixed": true
+    }
+  ]
+}

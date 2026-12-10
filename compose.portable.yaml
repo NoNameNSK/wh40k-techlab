@@ -1,0 +1,38 @@
+name: wh40k-techlab-portable
+services:
+  db:
+    image: postgres:17
+    environment:
+      POSTGRES_USER: techlab
+      POSTGRES_PASSWORD: techlab
+      POSTGRES_DB: techlab
+    volumes:
+      - matches:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD", "pg_isready", "-U", "techlab", "-d", "techlab"]
+      interval: 2s
+      timeout: 3s
+      retries: 30
+  app:
+    build:
+      context: .
+      args:
+        CODEX_NPM_VERSION: ${CODEX_NPM_VERSION:-}
+    depends_on:
+      db:
+        condition: service_healthy
+    environment:
+      DATABASE_URL: postgres://techlab:techlab@db:5432/techlab
+      OPENAI_API_KEY: ${OPENAI_API_KEY:-}
+      DEEPSEEK_API_KEY: ${DEEPSEEK_API_KEY:-}
+      TECHLAB_DEEPSEEK_MODEL: ${TECHLAB_DEEPSEEK_MODEL:-}
+      TECHLAB_CODEX_PROXY: ${TECHLAB_CODEX_PROXY:-}
+    ports:
+      - "${TECHLAB_BIND:-127.0.0.1}:${TECHLAB_PORT:-4233}:4233"
+    healthcheck:
+      test: ["CMD", "node", "-e", "fetch('http://127.0.0.1:4233/api/health').then(r => { if (!r.ok) process.exitCode = 1 }, () => { process.exitCode = 1 })"]
+      interval: 3s
+      timeout: 3s
+      retries: 30
+volumes:
+  matches:

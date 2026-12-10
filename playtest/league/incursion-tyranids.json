@@ -1,0 +1,469 @@
+{
+  "roster": [
+    {
+      "name": "The Swarmlord",
+      "models": [
+        {
+          "name": "The Swarmlord",
+          "rules": [
+            "Deadly Demise D3",
+            "Leader",
+            "Shadow in the Warp",
+            "Synapse",
+            "Hive Commander",
+            "Malign Presence",
+            "Domination of the Hive Mind"
+          ],
+          "count": 1,
+          "movement": 8,
+          "wounds": 10,
+          "oc": 3,
+          "footprint": {
+            "shape": "round",
+            "diameter": 60
+          },
+          "keywords": [
+            "Monster",
+            "Character",
+            "Epic Hero",
+            "Psyker",
+            "Great Devourer",
+            "Synapse",
+            "Hive Tyrant",
+            "The Swarmlord",
+            "Warlord"
+          ],
+          "toughness": 10,
+          "save": 2,
+          "leadership": 7,
+          "invulnerable": 4,
+          "weapons": [
+            {
+              "attacks": "D6+3",
+              "hit": null,
+              "strength": 5,
+              "ap": -1,
+              "damage": 2,
+              "name": "Synaptic pulse",
+              "count": 1,
+              "range": 18,
+              "keywords": [
+                "Torrent",
+                "Psychic"
+              ]
+            },
+            {
+              "attacks": 8,
+              "hit": 2,
+              "strength": 9,
+              "ap": -2,
+              "damage": 3,
+              "name": "Bone sabres",
+              "count": 1,
+              "range": null,
+              "keywords": [
+                "Twin-linked"
+              ]
+            }
+          ]
+        }
+      ],
+      "points": 210
+    },
+    {
+      "name": "Psychophage",
+      "models": [
+        {
+          "name": "Psychophage",
+          "rules": [
+            "Deadly Demise 1",
+            "Feel No Pain 5+",
+            "Synapse",
+            "Bio-stimulus",
+            "Feeding Frenzy"
+          ],
+          "count": 1,
+          "movement": 12,
+          "wounds": 10,
+          "oc": 3,
+          "footprint": {
+            "shape": "oval",
+            "width": 92,
+            "length": 120
+          },
+          "keywords": [
+            "Monster",
+            "Smoke",
+            "Great Devourer",
+            "Harvester",
+            "Psychophage"
+          ],
+          "toughness": 9,
+          "save": 3,
+          "leadership": 8,
+          "weapons": [
+            {
+              "attacks": "D6",
+              "hit": null,
+              "strength": 6,
+              "ap": -1,
+              "damage": 1,
+              "name": "Psychoclastic torrent",
+              "count": 1,
+              "range": 12,
+              "keywords": [
+                "Torrent",
+                "Ignores Cover"
+              ]
+            },
+            {
+              "attacks": 6,
+              "hit": 3,
+              "strength": 6,
+              "ap": -2,
+              "damage": 2,
+              "name": "Talons and betentacled maw",
+              "count": 1,
+              "range": null,
+              "keywords": [
+                "Devastating Wounds",
+                "Anti-psyker 4+"
+              ]
+            }
+          ]
+        }
+      ],
+      "points": 110
+    },
+    {
+      "name": "Haruspex",
+      "models": [
+        {
+          "name": "Haruspex",
+          "rules": [
+            "Deadly Demise D3",
+            "Synapse",
+            "Grisly Spectacle"
+          ],
+          "count": 1,
+          "movement": 8,
+          "wounds": 14,
+          "oc": 4,
+          "footprint": {
+            "shape": "oval",
+            "width": 92,
+            "length": 120
+          },
+          "keywords": [
+            "Monster",
+            "Great Devourer",
+            "Harvester",
+            "Haruspex"
+          ],
+          "toughness": 11,
+          "save": 3,
+          "leadership": 8,
+          "weapons": [
+            {
+              "attacks": 1,
+              "hit": 3,
+              "strength": 6,
+              "ap": -2,
+              "damage": "D6+1",
+              "name": "Grasping tongue",
+              "count": 1,
+              "range": 12,
+              "keywords": [
+                "Precision"
+              ]
+            },
+            {
+              "attacks": 14,
+              "hit": 3,
+              "strength": 7,
+              "ap": -1,
+              "damage": 2,
+              "name": "Ravenous maw",
+              "count": 1,
+              "range": null,
+              "keywords": []
+            },
+            {
+              "attacks": 4,
+              "hit": 3,
+              "strength": 14,
+              "ap": -2,
+              "damage": "D6+1",
+              "name": "Shovelling claws",
+              "count": 1,
+              "range": null,
+              "keywords": [
+                "Extra Attacks"
+              ]
+            }
+          ]
+        }
+      ],
+      "points": 125
+    },
+    {
+      "name": "Tyrannofex",
+      "models": [
+        {
+          "name": "Tyrannofex",
+          "rules": [
+            "Deadly Demise D6",
+            "Synapse",
+            "Resilient Organism"
+          ],
+          "count": 1,
+          "movement": 9,
+          "wounds": 16,
+          "oc": 5,
+          "footprint": {
+            "shape": "oval",
+            "width": 92,
+            "length": 120
+          },
+          "keywords": [
+            "Monster",
+            "Great Devourer",
+            "Tyrannofex",
+            "Frame"
+          ],
+          "toughness": 12,
+          "save": 2,
+          "leadership": 8,
+          "weapons": [
+            {
+              "attacks": "D6+6",
+              "hit": null,
+              "strength": 6,
+              "ap": -2,
+              "damage": 2,
+              "name": "Acid spray",
+              "count": 1,
+              "range": 18,
+              "keywords": [
+                "Torrent"
+              ]
+            },
+            {
+              "attacks": 8,
+              "hit": 3,
+              "strength": 5,
+              "ap": 0,
+              "damage": 1,
+              "name": "Stinger salvoes",
+              "count": 1,
+              "range": 24,
+              "keywords": []
+            },
+            {
+              "attacks": 4,
+              "hit": 3,
+              "strength": 8,
+              "ap": 0,
+              "damage": 2,
+              "name": "Powerful limbs",
+              "count": 1,
+              "range": null,
+              "keywords": []
+            }
+          ]
+        }
+      ],
+      "points": 180
+    },
+    {
+      "name": "Carnifexes",
+      "models": [
+        {
+          "name": "Carnifexes",
+          "rules": [
+            "Deadly Demise 1",
+            "Synapse",
+            "Blistering Assault"
+          ],
+          "count": 1,
+          "movement": 8,
+          "wounds": 8,
+          "oc": 3,
+          "footprint": {
+            "shape": "oval",
+            "width": 70,
+            "length": 105
+          },
+          "keywords": [
+            "Monster",
+            "Great Devourer",
+            "Carnifexes"
+          ],
+          "toughness": 9,
+          "save": 2,
+          "leadership": 8,
+          "weapons": [
+            {
+              "attacks": 6,
+              "hit": 4,
+              "strength": 9,
+              "ap": -2,
+              "damage": 3,
+              "name": "Carnifex scything talons",
+              "count": 1,
+              "range": null,
+              "keywords": []
+            },
+            {
+              "attacks": 2,
+              "hit": 4,
+              "strength": 9,
+              "ap": -2,
+              "damage": 3,
+              "name": "Carnifex extra scything talons",
+              "count": 1,
+              "range": null,
+              "keywords": [
+                "Extra Attacks"
+              ]
+            },
+            {
+              "attacks": 4,
+              "hit": 4,
+              "strength": 6,
+              "ap": 0,
+              "damage": 1,
+              "name": "Chitinous claws and teeth",
+              "count": 1,
+              "range": null,
+              "keywords": []
+            }
+          ]
+        }
+      ],
+      "points": 90
+    },
+    {
+      "name": "Exocrine",
+      "models": [
+        {
+          "name": "Exocrine",
+          "rules": [
+            "Deadly Demise D3",
+            "Synapse",
+            "Symbiotic Targeting"
+          ],
+          "count": 1,
+          "movement": 8,
+          "wounds": 14,
+          "oc": 4,
+          "footprint": {
+            "shape": "oval",
+            "width": 92,
+            "length": 120
+          },
+          "keywords": [
+            "Monster",
+            "Great Devourer",
+            "Exocrine"
+          ],
+          "toughness": 10,
+          "save": 3,
+          "leadership": 8,
+          "weapons": [
+            {
+              "attacks": "D6+3",
+              "hit": 3,
+              "strength": 9,
+              "ap": -3,
+              "damage": 3,
+              "name": "Bio-plasmic cannon",
+              "count": 1,
+              "range": 36,
+              "keywords": [
+                "Heavy",
+                "Blast"
+              ]
+            },
+            {
+              "attacks": 3,
+              "hit": 3,
+              "strength": 7,
+              "ap": 0,
+              "damage": 2,
+              "name": "Powerful limbs",
+              "count": 1,
+              "range": null,
+              "keywords": []
+            }
+          ]
+        }
+      ],
+      "points": 135
+    },
+    {
+      "name": "Exocrine",
+      "models": [
+        {
+          "name": "Exocrine",
+          "rules": [
+            "Deadly Demise D3",
+            "Synapse",
+            "Symbiotic Targeting"
+          ],
+          "count": 1,
+          "movement": 8,
+          "wounds": 14,
+          "oc": 4,
+          "footprint": {
+            "shape": "oval",
+            "width": 92,
+            "length": 120
+          },
+          "keywords": [
+            "Monster",
+            "Great Devourer",
+            "Exocrine"
+          ],
+          "toughness": 10,
+          "save": 3,
+          "leadership": 8,
+          "weapons": [
+            {
+              "attacks": "D6+3",
+              "hit": 3,
+              "strength": 9,
+              "ap": -3,
+              "damage": 3,
+              "name": "Bio-plasmic cannon",
+              "count": 1,
+              "range": 36,
+              "keywords": [
+                "Heavy",
+                "Blast"
+              ]
+            },
+            {
+              "attacks": 3,
+              "hit": 3,
+              "strength": 7,
+              "ap": 0,
+              "damage": 2,
+              "name": "Powerful limbs",
+              "count": 1,
+              "range": null,
+              "keywords": []
+            }
+          ]
+        }
+      ],
+      "points": 135
+    }
+  ],
+  "dispositions": [
+    "Take and Hold"
+  ],
+  "detachments": [
+    "Talons of the Norn Queen"
+  ]
+}

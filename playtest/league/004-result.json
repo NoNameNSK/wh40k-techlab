@@ -1,0 +1,140 @@
+{
+  "index": 4,
+  "room": "D6A604B4E2",
+  "events": 819,
+  "scoredWithReason": 19,
+  "firstPlayer": 2,
+  "map": "armageddon-v1.3-p21",
+  "defender": 2,
+  "listIds": [
+    "d2537efeae366d59b7",
+    "7a64cb97dbe0b1e660"
+  ],
+  "replay": "playtest\\replays\\player-league-004.json",
+  "sha256": "7af39a320227df02edcd9d08a85307ba16b6e70ef4b5a6d26a654cd76218452e",
+  "tactic": "late-shadow",
+  "knights": {
+    "tactic": "asset-baseline",
+    "hypothesis": "Castellan выполняет Secure Asset, Errant прикрывает подход к №1."
+  },
+  "picks": "Code Chivalric · We vow to lay low the tyrant: Neurotyrant. Quality: with all our martial valour risen over all.",
+  "scores": {
+    "1": {
+      "cp": 10,
+      "primary": 40,
+      "secondary": 4
+    },
+    "2": {
+      "cp": 10,
+      "primary": 45,
+      "secondary": 12
+    }
+  },
+  "rounds": {
+    "1": {
+      "1": {
+        "cp": 2,
+        "primary": 4,
+        "secondary": 0
+      },
+      "2": {
+        "cp": 2,
+        "primary": 4,
+        "secondary": 0
+      }
+    },
+    "2": {
+      "1": {
+        "cp": 4,
+        "primary": 13,
+        "secondary": 0
+      },
+      "2": {
+        "cp": 4,
+        "primary": 16,
+        "secondary": 0
+      }
+    },
+    "3": {
+      "1": {
+        "cp": 6,
+        "primary": 22,
+        "secondary": 0
+      },
+      "2": {
+        "cp": 6,
+        "primary": 30,
+        "secondary": 4
+      }
+    },
+    "4": {
+      "1": {
+        "cp": 8,
+        "primary": 35,
+        "secondary": 4
+      },
+      "2": {
+        "cp": 8,
+        "primary": 42,
+        "secondary": 4
+      }
+    },
+    "5": {
+      "1": {
+        "cp": 10,
+        "primary": 40,
+        "secondary": 4
+      },
+      "2": {
+        "cp": 10,
+        "primary": 45,
+        "secondary": 12
+      }
+    }
+  },
+  "losses": {
+    "1": {
+      "points": 915,
+      "destroyed": [
+        {
+          "name": "Winged Hive Tyrant",
+          "points": 185
+        },
+        {
+          "name": "Biovores",
+          "points": 60
+        },
+        {
+          "name": "Lictor",
+          "points": 60
+        },
+        {
+          "name": "Maleceptor",
+          "points": 180
+        },
+        {
+          "name": "Neurolictor",
+          "points": 80
+        },
+        {
+          "name": "Neurolictor",
+          "points": 80
+        },
+        {
+          "name": "Norn Emissary",
+          "points": 270
+        }
+      ]
+    },
+    "2": {
+      "points": 140,
+      "destroyed": [
+        {
+          "name": "Armiger Warglaive",
+          "points": 140
+        }
+      ]
+    }
+  },
+  "engage": []
+}

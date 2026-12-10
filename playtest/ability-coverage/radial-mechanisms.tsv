@@ -1,0 +1,486 @@
+family	mechanisms	entries	status	surface	examples
+activate_psychic_power	Выбор режима, способности, оружия или порядка	20	реализовано	радиальное меню или окно фазы	bloodangels/Chief Librarian Mephiston/Quickening (psychic level 1) | bloodangels/Chief Librarian Mephiston/Transfixing Gaze (psychic level 2) | darkangels/Ezekiel/Engulfing Fear (psychic level 1) | darkangels/Ezekiel/Whispers of the Shadow Forest (psychic level 1) | orks/Kill Rig/Unstable Energies
+borrow_passenger_weapon	Транспорт, высадка и выбор пассажиров	38	реализовано	радиальное меню + карта	adeptasororitas/Sororitas Rhino/Firing Deck 2 | adeptuscustodes/Anathema Psykana Rhino/Firing Deck 2 | adeptusmechanicus/Skorpius Dunerider/Firing Deck 2 | aeldari/Starweaver/Firing Deck 6 | aeldari/Ynnari Raider/Firing Deck 11
+damage_boon_of_death	Отдельные раны или выбор получателя урона	1	реализовано	радиальное меню или окно фазы	deathguard/Mortarion/Boon of Death
+damage_close_range_killers	Отдельные раны или выбор получателя урона	1	реализовано	контекст атаки	chaosknights/Knight Ruinator/Close-range Killers
+damage_concussive_wave	Отдельные раны или выбор получателя урона	1	реализовано	радиальное меню или окно фазы	astramilitarum/Stormsword/Concussive Wave
+damage_daemonic_patrons	Отдельные раны или выбор получателя урона	1	реализовано	радиальное меню + контекст атаки	emperors_children/Flawless Blades/Daemonic Patrons
+damage_death_visions_of_sanguinius	Отдельные раны или выбор получателя урона	2	реализовано	радиальное меню или окно фазы	bloodangels/Death Company Captain/Death Visions of Sanguinius | bloodangels/Death Company Captain with Jump Pack/Death Visions of Sanguinius
+damage_drain_life	Отдельные раны или выбор получателя урона	1	реализовано	радиальное меню или окно фазы	necrons/C’tan Shard of the Nightbringer/Drain Life
+damage_fiery_vengeance	Отдельные раны или выбор получателя урона	1	реализовано	радиальное меню или окно фазы	astramilitarum/Avenger Strike Fighter/Fiery Vengeance
+damage_harvester_of_souls	Отдельные раны или выбор получателя урона	1	реализовано	радиальное меню или окно фазы	aeldari/Maugan Ra/Harvester of Souls
+damage_host_of_plagues	Отдельные раны или выбор получателя урона	1	реализовано	радиальное меню или окно фазы	deathguard/Mortarion/Host of Plagues
+damage_hypertoxic_miasma	Отдельные раны или выбор получателя урона	1	реализовано	радиальное меню или окно фазы	tyranids/Toxicrene/Hypertoxic Miasma
+damage_lethal_ichor	Отдельные раны или выбор получателя урона	1	реализовано	радиальное меню или окно фазы	deathguard/Chaos Spawn/Lethal Ichor
+damage_lord_of_the_storm	Отдельные раны или выбор получателя урона	1	реализовано	радиальное меню или окно фазы	necrons/Imotekh the Stormlord/Lord of the Storm
+damage_malevolent_arcing	Отдельные раны или выбор получателя урона	1	реализовано	радиальное меню или окно фазы	necrons/Annihilation Barge/Malevolent Arcing
+damage_mutating_vortex	Отдельные раны или выбор получателя урона	1	реализовано	радиальное меню или окно фазы	thousandsons/Mutalith Vortex Beast/Mutating Vortex
+damage_psychic_barrier	Отдельные раны или выбор получателя урона	1	реализовано	радиальное меню или окно фазы	astramilitarum/Primaris Psyker/Psychic Barrier
+damage_psychic_veil	Отдельные раны или выбор получателя урона	1	реализовано	радиальное меню или окно фазы	agents/Inquisitor Draxus/Psychic Veil
+damage_rapturous_blows	Отдельные раны или выбор получателя урона	1	реализовано	радиальное меню или окно фазы	adeptasororitas/Palatine/Rapturous Blows
+damage_repulsor_grid	Отдельные раны или выбор получателя урона	1	реализовано	радиальное меню или окно фазы	adeptusmechanicus/Kastelan Robots/Repulsor Grid
+damage_spore_laced_shock_waves	Отдельные раны или выбор получателя урона	1	реализовано	радиальное меню или окно фазы	deathguard/Plagueburst Crawler/Spore-laced Shock Waves
+damage_thundershock	Отдельные раны или выбор получателя урона	1	реализовано	радиальное меню или окно фазы	imperialknights/Knight Valiant/Thundershock
+damage_warp_storms	Отдельные раны или выбор получателя урона	1	реализовано	радиальное меню или окно фазы	chaosknights/Knight Abominant/Warp Storms
+damage_watcher_in_the_dark	Отдельные раны или выбор получателя урона	1	реализовано	радиальное меню или окно фазы	darkangels/Azrael/Watcher in the Dark (Once per battle, per unit)
+damage_xirat_p_s_sorcerous_barrages	Отдельные раны или выбор получателя урона	1	реализовано	радиальное меню или окно фазы	chaosdaemons/The Blue Scribes/Xirat’p’s Sorcerous Barrages
+death_damage	Отдельные раны или выбор получателя урона | Реакция на перемещение, атаку или развёртывание	359	реализовано	радиальное меню или окно фазы | уведомление + радиальное меню	adeptasororitas/Castigator/Deadly Demise D3 | adeptasororitas/Exorcist/Deadly Demise D3 | adeptasororitas/Exorcist/Devastating Refrain | adeptasororitas/Immolator/Deadly Demise D3 | adeptasororitas/Intranzia Fraye/Deadly Demise 1
+death_reaction	Отдельные раны или выбор получателя урона | Реакция на перемещение, атаку или развёртывание	10	реализовано	радиальное меню или окно фазы | уведомление + радиальное меню	adeptasororitas/Mortifiers/Anguish of the Unredeemed | aeldari/Wraithblades/Malevolent Souls | agents/Subductor Squad/Dedication to Duty | chaosdaemons/Tormentbringer/Hysterical Frenzy | drukhari/Talos/Mindless Killing Machines
+desperate_escape_at_fall_back	Реакция на перемещение, атаку или развёртывание | Специальное перемещение или выбор маршрута | Особое разрешение с последствиями для состояния партии	18	реализовано	уведомление + радиальное меню | радиальное меню + карта | радиальное меню или окно фазы	adeptusmechanicus/Ironstrider Ballistarii/Elevated Strider | adeptusmechanicus/Sydonian Dragoons with Taser Lances/Dynamic Efficiency | aeldari/Ynnari Wyches/No Escape | astramilitarum/Aegis Defence Line/Fortification | chaos_spacemarines/Noctilith Crown/Fortification
+end_of_phase_model_revival	Создание, возвращение, ремонт или замена моделей	7	реализовано	окно конца фазы + карта	aeldari/Fuegan/Unquenchable Resolve | agents/Watch Captain Artemis/Unstoppable Champion (Once per battle, per army) | astramilitarum/Commissar Yarrick/Will of Iron | chaos_spacemarines/Fabius Bile/Chirurgeon | deathwatch/Watch Captain Artemis/Unstoppable Champion (Once per battle, per army)
+enemy_battle_shock_test	Вынужденная проверка Battle-shock или Leadership	3	реализовано	радиальное меню или окно фазы	gsc/Clamavus/Voice of New Truths | imperialknights/Questoris Knight Styrix/Styrix’s Duty | tau/Piranhas/Drone Harassment Tactics
+enemy_bounty_hunters	Выбор противника для отдельного эффекта	1	реализовано	радиальное меню или окно фазы	tau/Kroot Farstalkers/Bounty Hunters
+enemy_focused_hunters	Выбор противника для отдельного эффекта	1	реализовано	радиальное меню или окно фазы	adeptusmechanicus/Sydonian Dragoons with Radium Jezzails/Focused Hunters
+enemy_imperial_law	Выбор противника для отдельного эффекта	1	реализовано	радиальное меню или окно фазы	agents/Exaction Squad/Imperial Law
+enemy_invocation_of_machine_vengeance	Выбор противника для отдельного эффекта	1	реализовано	радиальное меню или окно фазы	adeptusmechanicus/Belisarius Cawl/Invocation of Machine Vengeance (Aura)
+enemy_piratical_raiders	Выбор противника для отдельного эффекта	1	реализовано	радиальное меню или окно фазы	aeldari/Corsair Voidscarred/Piratical Raiders
+formation_backroom_deals	Выбор в Declare Battle Formations или при сборе армии	1	реализовано	подготовка партии	agents/Rogue Trader Entourage/Backroom Deals
+formation_deployment	Выбор в Declare Battle Formations или при сборе армии	2	реализовано	подготовка партии	astramilitarum/Aegis Defence Line/Deployment | necrons/Convergence of Dominion/Deployment
+formation_let_loose_the_wolves	Выбор в Declare Battle Formations или при сборе армии	1	реализовано	подготовка партии	spacewolves/Wolf Guard Headtakers/Let Loose the Wolves
+formation_old_greymanes	Выбор в Declare Battle Formations или при сборе армии	1	реализовано	подготовка партии	spacewolves/Grey Hunters/Old Greymanes
+friendly_forgewrought_expertise	Выбор дружественного получателя эффекта	1	реализовано	радиальное меню или окно фазы	votann/Brôkhyr Iron-master/Forgewrought Expertise
+friendly_onslaught	Выбор дружественного получателя эффекта	1	реализовано	радиальное меню или окно фазы	tyranids/Hive Tyrant/Onslaught
+issue_order	Выбор дружественного получателя эффекта | Резерв, выставление или смена позиции | Транспорт, высадка и выбор пассажиров | Выбор режима, способности, оружия или порядка | Вынужденная проверка Battle-shock или Leadership	44	реализовано	радиальное меню или окно фазы | радиальное меню + карта	astramilitarum/Cadian Castellan/Voice of Command | astramilitarum/Cadian Castellan/Orders | astramilitarum/Cadian Command Squad/Voice of Command | astramilitarum/Cadian Command Squad/Master Vox | astramilitarum/Cadian Command Squad/Orders
+mode_adaptive_instincts	Выбор режима, способности, оружия или порядка	1	реализовано	радиальное меню или окно фазы	tyranids/Tyranid Warriors with Melee Bio-weapons/Adaptive Instincts (Once per turn, per unit)
+mode_altered_reality	Выбор режима, способности, оружия или порядка	1	реализовано	радиальное меню или окно фазы	chaosdaemons/Fluxmaster/Altered Reality
+mode_archon_s_retinue	Выбор режима, способности, оружия или порядка	1	реализовано	радиальное меню или окно фазы	drukhari/Hand of the Archon/Archon’s Retinue
+mode_aspect_shrine_token	Выбор режима, способности, оружия или порядка	7	реализовано	радиальное меню или окно фазы	aeldari/Dark Reapers/Aspect Shrine Token | aeldari/Dire Avengers/Aspect Shrine Token | aeldari/Fire Dragons/Aspect Shrine Token | aeldari/Howling Banshees/Aspect Shrine Token | aeldari/Striking Scorpions/Aspect Shrine Token
+mode_atttached_unit	Выбор режима, способности, оружия или порядка	1	реализовано	радиальное меню или окно фазы	agents/Sanctifiers/Atttached Unit
+mode_bladeguard	Выбор режима, способности, оружия или порядка	1	реализовано	радиальное меню или окно фазы	space_marines/Bladeguard Veteran Squad/Bladeguard (Once per turn, per unit)
+mode_blessings_of_khorne	Выбор режима, способности, оружия или порядка	25	реализовано	окно фазы или раунда	worldeaters/Angron/Blessings of Khorne | worldeaters/Chaos Land Raider/Blessings of Khorne | worldeaters/Chaos Predator Annihilator/Blessings of Khorne | worldeaters/Chaos Predator Destructor/Blessings of Khorne | worldeaters/Chaos Rhino/Blessings of Khorne
+mode_branching_fates	Выбор режима, способности, оружия или порядка	2	реализовано	радиальное меню или окно фазы	aeldari/Farseer/Branching Fates | aeldari/Farseer Skyrunner/Branching Fates
+mode_canticles_of_the_omnissiah	Выбор режима, способности, оружия или порядка	2	реализовано	радиальное меню или окно фазы	adeptusmechanicus/Belisarius Cawl/Canticles of the Omnissiah
+mode_code_chivalric	Выбор режима, способности, оружия или порядка	22	реализовано	радиальное меню или окно фазы	imperialknights/Acastus Knight Asterius/Code Chivalric | imperialknights/Acastus Knight Porphyrion/Code Chivalric | imperialknights/Armiger Helverin/Code Chivalric | imperialknights/Armiger Moirax/Code Chivalric | imperialknights/Armiger Warglaive/Code Chivalric
+mode_cold_and_calculating	Выбор режима, способности, оружия или порядка	1	реализовано	радиальное меню или окно фазы	space_marines/Caanok Var/Cold and Calculating
+mode_combat_doctrines	Выбор режима, способности, оружия или порядка	163	реализовано	окно фазы или раунда	blacktemplar/Castellan/Combat Doctrines | blacktemplar/Chaplain Grimaldus/Combat Doctrines | blacktemplar/Crusade Ancient/Combat Doctrines | blacktemplar/Crusader Squad/Combat Doctrines | blacktemplar/Emperor's Champion/Combat Doctrines
+mode_cruel_amusement	Выбор режима, способности, оружия или порядка	1	реализовано	радиальное меню или окно фазы	aeldari/Death Jester/Cruel Amusement
+mode_daemon_primarch_of_slaanesh	Выбор режима, способности, оружия или порядка	2	реализовано	уведомление + радиальное меню | радиальное меню или окно фазы	emperors_children/Fulgrim/Daemon Primarch of Slaanesh
+mode_doctrina_imperatives	Выбор режима, способности, оружия или порядка	34	реализовано	радиальное меню или окно фазы	adeptusmechanicus/Archaeopter Fusilave/Doctrina Imperatives | adeptusmechanicus/Archaeopter Stratoraptor/Doctrina Imperatives | adeptusmechanicus/Archaeopter Transvector/Doctrina Imperatives | adeptusmechanicus/Belisarius Cawl/Doctrina Imperatives | adeptusmechanicus/Corpuscarii Electro-Priests/Doctrina Imperatives
+mode_embodied_prophecy	Выбор режима, способности, оружия или порядка	1	реализовано	радиальное меню или окно фазы	adeptasororitas/Zephyrim Squad/Embodied Prophecy
+mode_empyric_ambush	Выбор режима, способности, оружия или порядка	1	реализовано	радиальное меню или окно фазы	aeldari/Lhykhis/Empyric Ambush
+mode_fated_hero	Выбор режима, способности, оружия или порядка	1	реализовано	радиальное меню или окно фазы	aeldari/Wraithlord/Fated Hero
+mode_full_throttle	Выбор режима, способности, оружия или порядка	2	реализовано	радиальное меню или окно фазы	orks/Wazdakka Gutsmek/Full Throttle
+mode_glimpse_of_eternity	Выбор режима, способности, оружия или порядка	1	реализовано	радиальное меню или окно фазы	thousandsons/Infernal Master/Glimpse of Eternity
+mode_grand_master_of_the_ravenwing	Выбор режима, способности, оружия или порядка	1	реализовано	радиальное меню или окно фазы	darkangels/Sammael/Grand Master of the Ravenwing
+mode_harbinger_of_death	Выбор режима, способности, оружия или порядка	1	реализовано	радиальное меню или окно фазы	chaosdaemons/Daemon Prince of Chaos with Wings/Harbinger of Death
+mode_harbingers_of_dread	Выбор режима, способности, оружия или порядка	20	реализовано	радиальное меню или окно фазы	chaosknights/Chaos Acastus Knight Asterius/Harbingers of Dread | chaosknights/Chaos Acastus Knight Porphyrion/Harbingers of Dread | chaosknights/Chaos Cerastus Knight Acheron/Harbingers of Dread | chaosknights/Chaos Cerastus Knight Atrapos/Harbingers of Dread | chaosknights/Chaos Cerastus Knight Castigator/Harbingers of Dread
+mode_hero_of_hades_hive	Выбор режима, способности, оружия или порядка	2	реализовано	радиальное меню или окно фазы	astramilitarum/Commissar Yarrick/Hero of Hades Hive
+mode_holy_mission	Выбор режима, способности, оружия или порядка	1	реализовано	радиальное меню или окно фазы	adeptasororitas/Ministorum Priest/Holy Mission
+mode_incubi_shrine_token	Выбор режима, способности, оружия или порядка	1	реализовано	радиальное меню или окно фазы	drukhari/Incubi/Incubi Shrine Token
+mode_librarius	Выбор режима, способности, оружия или порядка	4	реализовано	радиальное меню или окно фазы	space_marines/Chief Librarian Tigurius/Librarius | space_marines/Librarian/Librarius | space_marines/Librarian in Phobos Armour/Librarius | space_marines/Librarian in Terminator Armour/Librarius
+mode_line_breaker	Выбор режима, способности, оружия или порядка	1	реализовано	радиальное меню или окно фазы	astramilitarum/Leman Russ Demolisher/Line-breaker
+mode_lord_of_the_death_guard	Выбор режима, способности, оружия или порядка	1	реализовано	радиальное меню или окно фазы	deathguard/Mortarion/Lord of the Death Guard
+mode_lord_of_the_host	Выбор режима, способности, оружия или порядка	1	реализовано	радиальное меню или окно фазы	emperors_children/Lord Exultant/Lord of the Host
+mode_lord_of_the_planet_of_the_sorcerers	Выбор режима, способности, оружия или порядка	1	реализовано	радиальное меню или окно фазы	thousandsons/Magnus the Red/Lord of the Planet of the Sorcerers
+mode_martial_ka_tah	Выбор режима, способности, оружия или порядка	18	реализовано	радиальное меню или окно фазы	adeptuscustodes/Allarus Custodians/Martial Ka’tah | adeptuscustodes/Aquilon Terminators with Solarite Power Gauntlets/Martial Ka’tah | adeptuscustodes/Aquilon Terminators with Solarite Power Talons/Martial Ka’tah | adeptuscustodes/Blade Champion/Martial Ka’tah | adeptuscustodes/Contemptor‑Achillus Dreadnought/Martial Ka’tah
+mode_master_of_magicks	Выбор режима, способности, оружия или порядка	1	реализовано	радиальное меню или окно фазы	chaosdaemons/Lord of Change/Master of Magicks
+mode_master_strategist	Выбор режима, способности, оружия или порядка	1	реализовано	радиальное меню или окно фазы	darkangels/Lion El'Jonson/Master Strategist
+mode_moment_shackle	Выбор режима, способности, оружия или порядка	1	реализовано	радиальное меню или окно фазы	adeptuscustodes/Trajann Valoris/Moment Shackle (Once per battle, per army)
+mode_nova_charge	Выбор режима, способности, оружия или порядка	1	реализовано	радиальное меню или окно фазы	tau/Riptide Battlesuit/Nova Charge
+mode_powers_of_the_c_tan	Выбор режима, способности, оружия или порядка	1	реализовано	радиальное меню или окно фазы	necrons/Tesseract Vault/Powers of the C’tan
+mode_primarch_of_the_first_legion	Выбор режима, способности, оружия или порядка	2	реализовано	радиальное меню или окно фазы	darkangels/Lion El'Jonson/Primarch of the First Legion
+mode_relics_of_the_matriarchs	Выбор режима, способности, оружия или порядка	2	реализовано	радиальное меню или окно фазы	adeptasororitas/Triumph of Saint Katherine/Relics of the Matriarchs
+mode_rod_of_the_war_forge	Выбор режима, способности, оружия или порядка	2	реализовано	радиальное меню или окно фазы	adeptusmechanicus/Thulia Ghuld/Rod of the War Forge
+mode_shadow_form_abilities	Выбор режима, способности, оружия или порядка	2	реализовано	радиальное меню или окно фазы	chaosdaemons/Be’lakor/Shadow Form Abilities
+mode_siege_shield	Выбор режима, способности, оружия или порядка	2	реализовано	радиальное меню или окно фазы	chaos_spacemarines/Chaos Vindicator/Siege Shield | thousandsons/Chaos Vindicator/Siege Shield
+mode_spirit_snare	Выбор режима, способности, оружия или порядка	1	реализовано	радиальное меню или окно фазы	thousandsons/Daemon Prince of Tzeentch/Spirit Snare
+mode_strategic_acumen	Выбор режима, способности, оружия или порядка	8	реализовано	радиальное меню или окно фазы	agents/Watch Master/Strategic Acumen | bloodangels/Blood Angels Captain/Strategic Acumen | space_marines/Captain/Strategic Acumen | space_marines/Captain in Gravis Armour/Strategic Acumen | space_marines/Captain in Phobos Armour/Strategic Acumen
+mode_taktikal_know_wotz	Выбор режима, способности, оружия или порядка	1	реализовано	радиальное меню или окно фазы	orks/Kommandos/Taktikal Know-wotz
+mode_temple_relics	Выбор режима, способности, оружия или порядка	2	реализовано	радиальное меню или окно фазы	blacktemplar/Chaplain Grimaldus/Temple Relics
+mode_thrill_seekers	Выбор режима, способности, оружия или порядка	18	реализовано	радиальное меню или окно фазы	emperors_children/Chaos Land Raider/Thrill Seekers | emperors_children/Chaos Rhino/Thrill Seekers | emperors_children/Chaos Spawn/Thrill Seekers | emperors_children/Chaos Terminators/Thrill Seekers | emperors_children/Daemon Prince of Slaanesh/Thrill Seekers
+mode_triarch_abilities	Выбор режима, способности, оружия или порядка	2	реализовано	радиальное меню или окно фазы	necrons/The Silent King/Triarch Abilities
+mode_unearthly_power	Выбор режима, способности, оружия или порядка	2	реализовано	радиальное меню или окно фазы	thousandsons/Magnus the Red/Unearthly Power
+mode_vanguard_of_the_dark_city	Выбор режима, способности, оружия или порядка	2	реализовано	радиальное меню или окно фазы	drukhari/Raider/Vanguard of the Dark City
+mode_vanguard_protocols	Выбор режима, способности, оружия или порядка	1	реализовано	радиальное меню или окно фазы	necrons/Geomancer/Vanguard Protocols
+mode_visions_of_butchery	Выбор режима, способности, оружия или порядка	1	реализовано	радиальное меню или окно фазы	drukhari/Raider/Visions of Butchery
+mode_warmaster	Выбор режима, способности, оружия или порядка	2	реализовано	радиальное меню или окно фазы	chaos_spacemarines/Abaddon the Despoiler/Warmaster
+mode_wrathful_presence	Выбор режима, способности, оружия или порядка	2	реализовано	радиальное меню или окно фазы	worldeaters/Angron/Wrathful Presence
+models_alchemicus_familiar	Создание, возвращение, ремонт или замена моделей	1	реализовано	радиальное меню или окно фазы	gsc/Biophagus/Alchemicus Familiar
+models_ancient_s_banner	Создание, возвращение, ремонт или замена моделей	3	реализовано	радиальное меню или окно фазы	agents/Grey Knights Terminator Squad/Ancient’s Banner | greyknights/Brotherhood Terminator Squad/Ancient’s Banner | greyknights/Paladin Squad/Ancient’s Banner
+models_arbites_medi_kit	Создание, возвращение, ремонт или замена моделей	1	реализовано	радиальное меню или окно фазы	agents/Exaction Squad/Arbites Medi-kit
+models_architect_of_ruin	Создание, возвращение, ремонт или замена моделей	1	реализовано	радиальное меню или окно фазы	chaos_spacemarines/Kravek Morne/Architect of Ruin
+models_battle_protocols	Создание, возвращение, ремонт или замена моделей	1	реализовано	радиальное меню или окно фазы	adeptusmechanicus/Cybernetica Datasmith/Battle Protocols
+models_battlefield_butchery	Создание, возвращение, ремонт или замена моделей	1	реализовано	радиальное меню или окно фазы	drukhari/Hellions/Battlefield Butchery
+models_burning_lance	Создание, возвращение, ремонт или замена моделей	1	реализовано	радиальное меню или окно фазы	aeldari/Fuegan/Burning Lance
+models_captain_of_the_honour_guard	Создание, возвращение, ремонт или замена моделей	1	реализовано	радиальное меню или окно фазы	space_marines/Cato Sicarius/Captain of the Honour Guard
+models_carrier_wave	Создание, возвращение, ремонт или замена моделей	1	реализовано	радиальное меню или окно фазы	necrons/Catacomb Command Barge/Carrier Wave
+models_catch_dat_red_bit	Создание, возвращение, ремонт или замена моделей	1	реализовано	радиальное меню или окно фазы	orks/Painboy/Catch Dat Red Bit (Once per battle, per unit)
+models_champion_slayer	Создание, возвращение, ремонт или замена моделей	1	реализовано	радиальное меню или окно фазы	chaosdaemons/Rendmaster on Blood Throne/Champion Slayer
+models_crude_surgery	Создание, возвращение, ремонт или замена моделей	1	реализовано	радиальное меню или окно фазы	orks/Painboy/Crude Surgery
+models_curse_of_the_walking_pox	Создание, возвращение, ремонт или замена моделей	1	реализовано	радиальное меню или окно фазы	deathguard/Poxwalkers/Curse of the Walking Pox
+models_daemonic_allegiance	Создание, возвращение, ремонт или замена моделей	4	реализовано	радиальное меню или окно фазы	chaos_spacemarines/Heretic Astartes Daemon Prince/Daemonic Allegiance | chaos_spacemarines/Heretic Astartes Daemon Prince with Wings/Daemonic Allegiance | chaosdaemons/Daemon Prince of Chaos/Daemonic Allegiance | chaosdaemons/Daemon Prince of Chaos with Wings/Daemonic Allegiance
+models_daemonkin	Создание, возвращение, ремонт или замена моделей	1	реализовано	радиальное меню или окно фазы	chaos_spacemarines/Master of Possession/Daemonkin
+models_dance_of_death	Создание, возвращение, ремонт или замена моделей	1	реализовано	радиальное меню или окно фазы	aeldari/Troupe/Dance of Death
+models_dark_ritual	Создание, возвращение, ремонт или замена моделей	1	реализовано	радиальное меню или окно фазы	chaos_spacemarines/Dark Commune/Dark Ritual
+models_death_korps_medi_pack	Создание, возвращение, ремонт или замена моделей	1	реализовано	радиальное меню или окно фазы	astramilitarum/Death Korps of Krieg/Death Korps Medi-pack
+models_denuncia_oratory	Создание, возвращение, ремонт или замена моделей	1	реализовано	радиальное меню или окно фазы	adeptasororitas/Celestian Insidiants/Denuncia oratory
+models_divine_deliverance	Создание, возвращение, ремонт или замена моделей	1	реализовано	радиальное меню или окно фазы	adeptasororitas/Canoness with Jump Pack/Divine Deliverance
+models_ethereal_form	Создание, возвращение, ремонт или замена моделей	1	реализовано	радиальное меню или окно фазы	aeldari/The Yncarne/Ethereal Form
+models_euphoric_strikes	Создание, возвращение, ремонт или замена моделей	1	реализовано	радиальное меню или окно фазы	emperors_children/Lord Exultant/Euphoric Strikes
+models_exemplar_of_the_code	Создание, возвращение, ремонт или замена моделей	1	реализовано	радиальное меню или окно фазы	imperialknights/Knight Preceptor/Exemplar of the Code
+models_exemplar_of_the_einhyr	Создание, возвращение, ремонт или замена моделей	1	реализовано	радиальное меню или окно фазы	votann/Einhyr Champion/Exemplar of the Einhyr
+models_extraction_of_fresh_disease	Создание, возвращение, ремонт или замена моделей	1	реализовано	радиальное меню или окно фазы	deathguard/Biologus Putrifier/Extraction of Fresh Disease
+models_fix_dat_armour_up	Создание, возвращение, ремонт или замена моделей	1	реализовано	радиальное меню или окно фазы	orks/Big Mek in Mega Armour/Fix Dat Armour Up (Once per battle, per unit)
+models_fleshcraft	Создание, возвращение, ремонт или замена моделей	1	реализовано	радиальное меню или окно фазы	drukhari/Haemonculus/Fleshcraft
+models_frenzied_metabolism	Создание, возвращение, ремонт или замена моделей	1	реализовано	радиальное меню или окно фазы	tyranids/Harridan/Frenzied Metabolism
+models_gift_of_poxes	Создание, возвращение, ремонт или замена моделей	1	реализовано	радиальное меню или окно фазы	deathguard/Lord of Poxes/Gift of Poxes
+models_grotesque_regeneration	Создание, возвращение, ремонт или замена моделей	1	реализовано	радиальное меню или окно фазы	chaosdaemons/Beasts of Nurgle/Grotesque Regeneration
+models_harmonic_alignment	Создание, возвращение, ремонт или замена моделей	1	реализовано	радиальное меню или окно фазы	chaosdaemons/Infernal Enrapturess/Harmonic Alignment
+models_healing_balms	Создание, возвращение, ремонт или замена моделей	1	реализовано	радиальное меню или окно фазы	spacewolves/Wolf Priest/Healing Balms
+models_healing_tears	Создание, возвращение, ремонт или замена моделей	1	реализовано	радиальное меню или окно фазы	adeptasororitas/Saint Celestine/Healing Tears
+models_helix_gauntlet	Создание, возвращение, ремонт или замена моделей	3	реализовано	радиальное меню или окно фазы	deathwatch/Spectrus Kill Team/Helix Gauntlet | space_marines/Infiltrator Squad/Helix Gauntlet
+models_hunter_of_souls	Создание, возвращение, ремонт или замена моделей	1	реализовано	радиальное меню или окно фазы	thousandsons/Daemon Prince of Tzeentch with Wings/Hunter of Souls
+models_jolly_gutpipes	Создание, возвращение, ремонт или замена моделей	1	реализовано	радиальное меню или окно фазы	chaosdaemons/Sloppity Bilepiper/Jolly Gutpipes
+models_lord_of_badab	Создание, возвращение, ремонт или замена моделей	1	реализовано	радиальное меню или окно фазы	chaos_spacemarines/Huron Blackheart/Lord of Badab
+models_malefic_destruction	Создание, возвращение, ремонт или замена моделей	1	реализовано	радиальное меню или окно фазы	chaosdaemons/Daemon Prince of Chaos with Wings/Malefic Destruction
+models_mantra_of_discipline	Создание, возвращение, ремонт или замена моделей	1	реализовано	радиальное меню или окно фазы	adeptusmechanicus/Belisarius Cawl/Mantra of Discipline
+models_master_of_blades	Создание, возвращение, ремонт или замена моделей	1	реализовано	радиальное меню или окно фазы	drukhari/Drazhar/Master of Blades
+models_matchless_swiftness	Создание, возвращение, ремонт или замена моделей	1	реализовано	радиальное меню или окно фазы	drukhari/Reavers/Matchless Swiftness
+models_medi_pack	Создание, возвращение, ремонт или замена моделей	3	реализовано	радиальное меню или окно фазы	astramilitarum/Cadian Command Squad/Medi-pack | astramilitarum/Catachan Command Squad/Medi-pack | astramilitarum/Militarum Tempestus Command Squad/Medi-pack
+models_meet_your_quota	Создание, возвращение, ремонт или замена моделей	1	реализовано	радиальное меню или окно фазы	chaosdaemons/Spoilpox Scrivener/Meet Your Quota!
+models_might_of_titan	Создание, возвращение, ремонт или замена моделей	1	реализовано	радиальное меню или окно фазы	greyknights/Grand Master/Might of Titan
+models_nanoscarab_reanimation_beam	Создание, возвращение, ремонт или замена моделей	1	реализовано	радиальное меню или окно фазы	necrons/Canoptek Reanimator/Nanoscarab Reanimation Beam
+models_narthecium	Создание, возвращение, ремонт или замена моделей	3	реализовано	радиальное меню или окно фазы	bloodangels/Sanguinary Priest/Narthecium (Once per turn, per unit) | darkangels/Ravenwing Command Squad/Narthecium | space_marines/Apothecary/Narthecium
+models_optimised_gait	Создание, возвращение, ремонт или замена моделей	1	реализовано	радиальное меню или окно фазы	adeptusmechanicus/Sicarian Ruststalkers/Optimised Gait
+models_pain_parasite	Создание, возвращение, ремонт или замена моделей	1	реализовано	радиальное меню или окно фазы	drukhari/Cronos/Pain Parasite
+models_pall_of_despair	Создание, возвращение, ремонт или замена моделей	1	реализовано	радиальное меню или окно фазы	chaosdaemons/Be’lakor/Pall of Despair (Aura, Psychic)
+models_parasitic_infection	Создание, возвращение, ремонт или замена моделей	1	реализовано	радиальное меню или окно фазы	tyranids/Parasite of Mortrex/Parasitic Infection
+models_possessed_lord	Создание, возвращение, ремонт или замена моделей	1	реализовано	радиальное меню или окно фазы	worldeaters/Slaughterbound/Possessed Lord
+models_pulse_accelerator_drone	Создание, возвращение, ремонт или замена моделей	1	реализовано	радиальное меню или окно фазы	tau/Pathfinder Team/Pulse Accelerator Drone
+models_rage_eternal	Создание, возвращение, ремонт или замена моделей	1	реализовано	радиальное меню или окно фазы	worldeaters/Slaughterbound/Rage Eternal
+models_ram_jets	Создание, возвращение, ремонт или замена моделей	1	реализовано	радиальное меню или окно фазы	imperialknights/Knight Destrier/Ram Jets
+models_reanimation_protocols	Создание, возвращение, ремонт или замена моделей	52	реализовано	радиальное меню или окно фазы	necrons/Annihilation Barge/Reanimation Protocols | necrons/C’tan Shard of the Deceiver/Reanimation Protocols | necrons/C’tan Shard of the Nightbringer/Reanimation Protocols | necrons/C’tan Shard of the Void Dragon/Reanimation Protocols | necrons/Canoptek Doomstalker/Reanimation Protocols
+models_rebind_rubricae	Создание, возвращение, ремонт или замена моделей	1	реализовано	радиальное меню или окно фазы	thousandsons/Exalted Sorcerer/Rebind Rubricae
+models_regenerating_monstrosities	Создание, возвращение, ремонт или замена моделей	1	реализовано	радиальное меню или окно фазы	thousandsons/Chaos Spawn/Regenerating Monstrosities
+models_relentless_march	Создание, возвращение, ремонт или замена моделей	1	реализовано	радиальное меню или окно фазы	necrons/The Silent King/Relentless March (Aura)
+models_repair_auto_simulacra	Создание, возвращение, ремонт или замена моделей	2	реализовано	радиальное меню или окно фазы	chaosknights/Chaos Questoris Knight Magaera/Repair Auto-simulacra | imperialknights/Questoris Knight Magaera/Repair Auto-simulacra
+models_resurrection_orb	Создание, возвращение, ремонт или замена моделей	3	реализовано	радиальное меню или окно фазы	necrons/Lokhust Lord/Resurrection Orb | necrons/Overlord/Resurrection Orb | necrons/Overlord with Translocation Shroud/Resurrection Orb
+models_righteous_fury	Создание, возвращение, ремонт или замена моделей	1	реализовано	радиальное меню или окно фазы	space_marines/Captain Titus/Righteous Fury (Once per battle, per army)
+models_sacrificial_blessing	Создание, возвращение, ремонт или замена моделей	1	реализовано	радиальное меню или окно фазы	thousandsons/Tzaangor Shaman/Sacrificial Blessing
+models_sacrificial_dagger	Создание, возвращение, ремонт или замена моделей	1	реализовано	радиальное меню или окно фазы	chaos_spacemarines/Master of Possession/Sacrificial Dagger
+models_seed_mucolids	Создание, возвращение, ремонт или замена моделей	1	реализовано	радиальное меню или окно фазы	tyranids/Sporocyst/Seed Mucolids
+models_seed_spore_mines	Создание, возвращение, ремонт или замена моделей	1	реализовано	радиальное меню или окно фазы	tyranids/Biovores/Seed Spore Mines
+models_seekers_of_divine_arcana	Создание, возвращение, ремонт или замена моделей	1	реализовано	радиальное меню или окно фазы	adeptusmechanicus/Technoarcheologist/Seekers of Divine Arcana
+models_self_repair	Создание, возвращение, ремонт или замена моделей	3	реализовано	радиальное меню или окно фазы	adeptasororitas/Sororitas Rhino/Self Repair | agents/Imperial Rhino/Self Repair | chaos_spacemarines/Chaos Rhino/Self Repair
+models_self_repair_mechanisms	Создание, возвращение, ремонт или замена моделей	1	реализовано	радиальное меню или окно фазы	adeptusmechanicus/Belisarius Cawl/Self-repair Mechanisms
+models_shadow_assignment	Создание, возвращение, ремонт или замена моделей	4	реализовано	радиальное меню или окно фазы	agents/Callidus Assassin/Shadow Assignment | agents/Culexus Assassin/Shadow Assignment | agents/Eversor Assassin/Shadow Assignment | agents/Vindicare Assassin/Shadow Assignment
+models_shieldbreaker	Создание, возвращение, ремонт или замена моделей	1	реализовано	радиальное меню или окно фазы	agents/Vindicare Assassin/Shieldbreaker
+models_sickening_vitality	Создание, возвращение, ремонт или замена моделей	1	реализовано	радиальное меню или окно фазы	deathguard/Noxious Blightbringer/Sickening Vitality
+models_soul_eater	Создание, возвращение, ремонт или замена моделей	1	реализовано	радиальное меню или окно фазы	chaos_spacemarines/Venomcrawler/Soul Eater
+models_spirit_leech	Создание, возвращение, ремонт или замена моделей	1	реализовано	радиальное меню или окно фазы	tyranids/Zoanthropes/Spirit Leech
+models_split	Создание, возвращение, ремонт или замена моделей	2	реализовано	радиальное меню или окно фазы	chaosdaemons/Blue Horrors/Split | chaosdaemons/Pink Horrors/Split
+models_swallow_whole	Создание, возвращение, ремонт или замена моделей	1	реализовано	радиальное меню или окно фазы	tyranids/The Red Terror/Swallow Whole
+models_tainted_narthecium	Создание, возвращение, ремонт или замена моделей	1	реализовано	радиальное меню или окно фазы	deathguard/Plague Surgeon/Tainted Narthecium
+models_the_bloody_handed	Создание, возвращение, ремонт или замена моделей	1	реализовано	радиальное меню или окно фазы	aeldari/Avatar of Khaine/The Bloody-Handed
+models_the_fiery_heart	Создание, возвращение, ремонт или замена моделей	1	реализовано	радиальное меню или окно фазы	adeptasororitas/Triumph of Saint Katherine/The Fiery Heart (Aura)
+models_time_flux	Создание, возвращение, ремонт или замена моделей	1	реализовано	радиальное меню или окно фазы	thousandsons/Magnus the Red/Time Flux (Aura, Psychic)
+models_trophy_takers	Создание, возвращение, ремонт или замена моделей	1	реализовано	радиальное меню или окно фазы	chaos_spacemarines/Red Corsairs Raiders/Trophy Takers
+models_unclean_icon	Создание, возвращение, ремонт или замена моделей	1	реализовано	радиальное меню или окно фазы	deathguard/Icon Bearer/Unclean Icon
+models_unflinching_determination	Создание, возвращение, ремонт или замена моделей	1	реализовано	радиальное меню или окно фазы	adeptasororitas/Dogmata/Unflinching Determination
+models_unstoppable_monster	Создание, возвращение, ремонт или замена моделей	1	реализовано	радиальное меню или окно фазы	tyranids/Old One Eye/Unstoppable Monster
+morale_acheron_s_duty	Вынужденная проверка Battle-shock или Leadership	1	реализовано	радиальное меню или окно фазы	imperialknights/Cerastus Knight Acheron/Acheron’s Duty
+morale_bloodied_terror	Вынужденная проверка Battle-shock или Leadership	1	реализовано	радиальное меню или окно фазы	worldeaters/Daemon Prince of Khorne with Wings/Bloodied Terror
+morale_chaos_icon	Вынужденная проверка Battle-shock или Leadership	5	реализовано	радиальное меню или окно фазы	chaos_spacemarines/Chaos Bikers/Chaos Icon | chaos_spacemarines/Chosen/Chaos Icon | chaos_spacemarines/Dark Commune/Chaos Icon | chaos_spacemarines/Legionaries/Chaos Icon | chaos_spacemarines/Possessed/Chaos Icon
+morale_cosmic_horror	Вынужденная проверка Battle-shock или Leadership	1	реализовано	радиальное меню или окно фазы	gsc/Patriarch/Cosmic Horror
+morale_disease_of_mirth	Вынужденная проверка Battle-shock или Leadership	1	реализовано	радиальное меню или окно фазы	chaosdaemons/Sloppity Bilepiper/Disease of Mirth
+morale_enthralling_hypnosis	Вынужденная проверка Battle-shock или Leadership	1	реализовано	радиальное меню или окно фазы	emperors_children/Fulgrim/Enthralling Hypnosis (Aura)
+morale_executioner	Вынужденная проверка Battle-shock или Leadership	1	реализовано	радиальное меню или окно фазы	chaosknights/War Dog Executioner/Executioner
+morale_fear_incarnate	Вынужденная проверка Battle-shock или Leadership	1	реализовано	радиальное меню или окно фазы	drukhari/Haemonculus/Fear Incarnate
+morale_fear_of_the_unseen	Вынужденная проверка Battle-shock или Leadership	1	реализовано	радиальное меню или окно фазы	tyranids/Deathleaper/Fear of the Unseen
+morale_fiery_conviction	Вынужденная проверка Battle-shock или Leadership	1	реализовано	радиальное меню или окно фазы	adeptasororitas/Junith Eruita/Fiery Conviction
+morale_formless_horror	Вынужденная проверка Battle-shock или Leadership	1	реализовано	радиальное меню или окно фазы	chaosdaemons/The Changeling/Formless Horror
+morale_grisly_spectacle	Вынужденная проверка Battle-shock или Leadership	1	реализовано	радиальное меню или окно фазы	tyranids/Haruspex/Grisly Spectacle
+morale_herald_of_the_apocalypse	Вынужденная проверка Battle-shock или Leadership	1	реализовано	радиальное меню или окно фазы	chaos_spacemarines/Haarken Worldclaimer/Herald of the Apocalypse
+morale_heroic_fusillade	Вынужденная проверка Battle-shock или Leadership	1	реализовано	радиальное меню или окно фазы	gsc/Kelermorph/Heroic Fusillade
+morale_horrifying_beauty	Вынужденная проверка Battle-shock или Leadership	1	реализовано	радиальное меню или окно фазы	chaosdaemons/Daemonettes/Horrifying Beauty
+morale_nightmare_shroud	Вынужденная проверка Battle-shock или Leadership	1	реализовано	радиальное меню или окно фазы	necrons/Psychomancer/Nightmare Shroud
+morale_nuncio_acquila	Вынужденная проверка Battle-shock или Leadership	3	реализовано	радиальное меню или окно фазы	agents/Exaction Squad/Nuncio-acquila | agents/Subductor Squad/Nuncio-acquila | agents/Vigilant Squad/Nuncio-acquila
+morale_plough_through_the_enemy	Вынужденная проверка Battle-shock или Leadership	1	реализовано	радиальное меню или окно фазы	chaos_spacemarines/Khorne Lord of Skulls/Plough Through the Enemy
+morale_remorseless_barrage	Вынужденная проверка Battle-shock или Leadership	1	реализовано	радиальное меню или окно фазы	astramilitarum/Artillery Team/Remorseless Barrage
+morale_righteous_denunciation	Вынужденная проверка Battle-shock или Leadership	1	реализовано	радиальное меню или окно фазы	adeptasororitas/Intranzia Fraye/Righteous Denunciation
+morale_shadow_in_the_warp	Вынужденная проверка Battle-shock или Leadership	17	реализовано	окно фазы или раунда	tyranids/Broodlord/Shadow in the Warp | tyranids/Hive Tyrant/Shadow in the Warp | tyranids/Hyperadapted Raveners/Shadow in the Warp | tyranids/Maleceptor/Shadow in the Warp | tyranids/Neurolictor/Shadow in the Warp
+morale_shadow_of_khorne	Вынужденная проверка Battle-shock или Leadership	1	реализовано	радиальное меню или окно фазы	chaosdaemons/Skull Altar/Shadow of Khorne
+morale_soulless_horror	Вынужденная проверка Battle-shock или Leadership	1	реализовано	радиальное меню или окно фазы	agents/Culexus Assassin/Soulless Horror
+morale_terrifying_assault	Вынужденная проверка Battle-shock или Leadership	1	реализовано	радиальное меню или окно фазы	chaos_spacemarines/Raptors/Terrifying Assault
+morale_terrifying_monstrosity	Вынужденная проверка Battle-shock или Leadership	1	реализовано	радиальное меню или окно фазы	necrons/Seraptek Heavy Construct/Terrifying Monstrosity
+morale_the_shadow_of_chaos	Вынужденная проверка Battle-shock или Leadership	52	реализовано	радиальное меню или окно фазы	chaosdaemons/Be’lakor/The Shadow of Chaos | chaosdaemons/Beasts of Nurgle/The Shadow of Chaos | chaosdaemons/Bloodcrushers/The Shadow of Chaos | chaosdaemons/Bloodletters/The Shadow of Chaos | chaosdaemons/Bloodmaster/The Shadow of Chaos
+morale_tocsin_of_misery	Вынужденная проверка Battle-shock или Leadership	1	реализовано	радиальное меню или окно фазы	deathguard/Noxious Blightbringer/Tocsin of Misery
+morale_tormentors	Вынужденная проверка Battle-shock или Leadership	2	реализовано	радиальное меню или окно фазы	aeldari/Ynnari Incubi/Tormentors | drukhari/Incubi/Tormentors
+morale_tremor_quake	Вынужденная проверка Battle-shock или Leadership	1	реализовано	радиальное меню или окно фазы	astramilitarum/Banehammer/Tremor Quake
+morale_unrestrained_terror	Вынужденная проверка Battle-shock или Leadership	1	реализовано	радиальное меню или окно фазы	chaosknights/Chaos Cerastus Knight Acheron/Unrestrained Terror
+morale_voices_in_the_code	Вынужденная проверка Battle-shock или Leadership	1	реализовано	радиальное меню или окно фазы	adeptusmechanicus/Sicarian Infiltrators/Voices in the Code
+movement_aerial_deployment	Специальное перемещение или выбор маршрута	1	реализовано	радиальное меню + карта	adeptusmechanicus/Archaeopter Transvector/Aerial Deployment
+movement_aethersails	Специальное перемещение или выбор маршрута	2	реализовано	радиальное меню + карта	aeldari/Ynnari Raider/Aethersails | drukhari/Raider/Aethersails
+movement_aggressive_advance	Специальное перемещение или выбор маршрута	1	реализовано	радиальное меню + карта	worldeaters/Lord on Juggernaut/Aggressive Advance
+movement_attuned_onslaught	Специальное перемещение или выбор маршрута	1	реализовано	радиальное меню + карта	greyknights/Paladin Squad/Attuned Onslaught
+movement_battle_focus	Специальное перемещение или выбор маршрута	68	реализовано	радиальное меню + карта	aeldari/Asurmen/Battle Focus | aeldari/Autarch/Battle Focus | aeldari/Autarch Wayleaper/Battle Focus | aeldari/Avatar of Khaine/Battle Focus | aeldari/Baharroth/Battle Focus
+movement_black_rage	Специальное перемещение или выбор маршрута	5	реализовано	радиальное меню + карта	bloodangels/Death Company Captain/Black Rage | bloodangels/Death Company Captain with Jump Pack/Black Rage | bloodangels/Death Company Dreadnought/Black Rage | bloodangels/Death Company Marines/Black Rage | bloodangels/Death Company Marines with Jump Packs/Black Rage
+movement_blitz	Специальное перемещение или выбор маршрута	1	реализовано	радиальное меню + карта	aeldari/Solitaire/Blitz
+movement_bloodlust	Специальное перемещение или выбор маршрута	1	реализовано	радиальное меню + карта	chaosknights/Knight Rampager/Bloodlust
+movement_choreographer_of_war	Специальное перемещение или выбор маршрута	1	частично	радиальное меню + карта	aeldari/Troupe Master/Choreographer of War
+movement_codex_adept	Специальное перемещение или выбор маршрута	2	реализовано	радиальное меню + карта	space_marines/Marneus Calgar/Codex Adept | space_marines/Roboute Guilliman/Codex Adept
+movement_corner_the_quarry	Специальное перемещение или выбор маршрута	1	реализовано	радиальное меню + карта	adeptuscustodes/Knight‑Centura/Corner the Quarry
+movement_cornered_prey	Специальное перемещение или выбор маршрута	1	реализовано	радиальное меню + карта	aeldari/Clanblade/Cornered Prey
+movement_cult_infiltration	Специальное перемещение или выбор маршрута	1	реализовано	радиальное меню + карта	gsc/Nexos/Cult Infiltration
+movement_cut_off_their_escape	Специальное перемещение или выбор маршрута	1	реализовано	радиальное меню + карта	darkangels/Sammael/Cut Off Their Escape
+movement_cutting_down_the_foe	Специальное перемещение или выбор маршрута	1	реализовано	радиальное меню + карта	chaosdaemons/Hellflayers/Cutting Down the Foe
+movement_damage	Специальное перемещение или выбор маршрута	12	реализовано	радиальное меню + карта	aeldari/Ynnari Reavers/Eviscerating Fly-by | agents/Corvus Blackstar/Blackstar Cluster Launcher | chaos_spacemarines/Heretic Astartes Daemon Prince with Wings/Flying Horror | chaosdaemons/Screamers/Slashing Dive | deathwatch/Corvus Blackstar/Blackstar Cluster Launcher
+movement_devastating_assault	Специальное перемещение или выбор маршрута	1	реализовано	радиальное меню + карта	worldeaters/Daemon Prince of Khorne/Devastating Assault
+movement_extreme_mobility	Специальное перемещение или выбор маршрута	1	реализовано	радиальное меню + карта	aeldari/Shining Spears/Extreme Mobility
+movement_flank_speed	Специальное перемещение или выбор маршрута	1	реализовано	радиальное меню + карта	titan/Warhound Titan/Flank Speed
+movement_flexible_asset	Специальное перемещение или выбор маршрута	1	реализовано	радиальное меню + карта	space_marines/Scout Squad/Flexible Asset
+movement_flickerjump	Специальное перемещение или выбор маршрута	1	реализовано	радиальное меню + карта	aeldari/Warp Spiders/Flickerjump
+movement_flip_belt	Специальное перемещение или выбор маршрута	5	реализовано	радиальное меню + карта	aeldari/Death Jester/Flip Belt | aeldari/Shadowseer/Flip Belt | aeldari/Solitaire/Flip Belt | aeldari/Troupe/Flip Belt | aeldari/Troupe Master/Flip Belt
+movement_hammerhand	Специальное перемещение или выбор маршрута	1	реализовано	радиальное меню + карта	agents/Grey Knights Terminator Squad/Hammerhand
+movement_heavy_walker	Специальное перемещение или выбор маршрута	1	реализовано	радиальное меню + карта	tau/Stormsurge/Heavy Walker
+movement_hover	Специальное перемещение или выбор маршрута	14	реализовано	радиальное меню + карта	adeptuscustodes/Orion Assault Dropship/Hover | adeptusmechanicus/Archaeopter Transvector/Hover | agents/Corvus Blackstar/Hover | astramilitarum/Valkyrie/Hover | chaos_spacemarines/Heldrake/Hover
+movement_impetuous_glory	Специальное перемещение или выбор маршрута	1	реализовано	радиальное меню + карта	imperialknights/Armiger Warglaive/Impetuous Glory
+movement_jungle_fighters	Специальное перемещение или выбор маршрута	1	реализовано	радиальное меню + карта	astramilitarum/Catachan Jungle Fighters/Jungle Fighters
+movement_leading_the_charge	Специальное перемещение или выбор маршрута	1	реализовано	радиальное меню + карта	astramilitarum/Lord Marshal Dreir/Leading The Charge
+movement_like_fighting_a_shadow	Специальное перемещение или выбор маршрута	1	реализовано	радиальное меню + карта	astramilitarum/Sly Marbo/Like Fighting a Shadow
+movement_mandiblasters	Специальное перемещение или выбор маршрута	1	реализовано	радиальное меню + карта	aeldari/Striking Scorpions/Mandiblasters
+movement_on_the_hunt	Специальное перемещение или выбор маршрута	1	реализовано	радиальное меню + карта	aeldari/Dragon Knights/On the Hunt
+movement_onslaught	Специальное перемещение или выбор маршрута	1	реализовано	радиальное меню + карта	drukhari/Drazhar/Onslaught
+movement_overkill	Специальное перемещение или выбор маршрута	1	реализовано	радиальное меню + карта	agents/Eversor Assassin/Overkill
+movement_pulse_jet	Специальное перемещение или выбор маршрута	1	реализовано	радиальное меню + карта	orks/Wazdakka Gutsmek/Pulse Jet
+movement_rapid_assault	Специальное перемещение или выбор маршрута	1	реализовано	радиальное меню + карта	chaos_spacemarines/Chaos Bikers/Rapid Assault
+movement_revenant_jet_pack	Специальное перемещение или выбор маршрута	1	реализовано	радиальное меню + карта	aeldari/Revenant Titan/Revenant Jet Pack
+movement_savage_frenzy	Специальное перемещение или выбор маршрута	1	реализовано	радиальное меню + карта	spacewolves/Wulfen/Savage Frenzy
+movement_scouts_6	Специальное перемещение или выбор маршрута	28	реализовано	радиальное меню + карта	adeptasororitas/Dominion Squad/Scouts 6" | adeptasororitas/Sanctifiers/Scouts 6" | adeptusmechanicus/Skitarii Rangers/Scouts 6" | agents/Inquisitor Kroyle/Scouts 6" | agents/Sanctifiers/Scouts 6"
+movement_scouts_7	Специальное перемещение или выбор маршрута	20	реализовано	радиальное меню + карта	adeptuscustodes/Knight‑Centura/Scouts 7" | adeptuscustodes/Witchseeker Squad/Scouts 7" | aeldari/Corsair Skyreavers/Scouts 7" | aeldari/Corsair Voidreavers/Scouts 7" | aeldari/Corsair Voidscarred/Scouts 7"
+movement_scouts_8	Специальное перемещение или выбор маршрута	8	реализовано	радиальное меню + карта	necrons/Canoptek Macrocytes/Scouts 8" | necrons/Triarch Stalker/Scouts 8" | space_marines/Invictor Tactical Warsuit/Scouts 8" | spacewolves/Wolf Scouts/Scouts 8" | tau/The Twin Lance/Scouts 8"
+movement_scouts_9	Специальное перемещение или выбор маршрута	15	реализовано	радиальное меню + карта	adeptusmechanicus/Serberys Raiders/Scouts 9" | aeldari/Leystalker/Scouts 9" | aeldari/Shroud Runners/Scouts 9" | aeldari/War Walkers/Scouts 9" | agents/Eversor Assassin/Scouts 9"
+movement_shoot_sharp_and_scarper	Специальное перемещение или выбор маршрута	1	реализовано	радиальное меню + карта	astramilitarum/Ratlings/Shoot Sharp and Scarper
+movement_stalking_forward	Специальное перемещение или выбор маршрута	1	реализовано	радиальное меню + карта	tyranids/Hierophant/Stalking Forward
+movement_strategic_knowledge	Специальное перемещение или выбор маршрута	1	реализовано	радиальное меню + карта	deathwatch/Watch Master/Strategic Knowledge
+movement_super_heavy_walker	Специальное перемещение или выбор маршрута	43	реализовано	радиальное меню + карта	chaosknights/Chaos Acastus Knight Asterius/Super-heavy Walker | chaosknights/Chaos Acastus Knight Porphyrion/Super-heavy Walker | chaosknights/Chaos Cerastus Knight Acheron/Super-heavy Walker | chaosknights/Chaos Cerastus Knight Atrapos/Super-heavy Walker | chaosknights/Chaos Cerastus Knight Castigator/Super-heavy Walker
+movement_sweeping_advance	Специальное перемещение или выбор маршрута	1	реализовано	радиальное меню + карта	adeptuscustodes/Shield‑Captain on Dawneagle Jetbike/Sweeping Advance (Once per battle, per unit)
+movement_titanic_advance	Специальное перемещение или выбор маршрута	2	реализовано	радиальное меню + карта	aeldari/Phantom Titan/Titanic Advance | aeldari/Revenant Titan/Titanic Advance
+movement_translocation_shroud	Специальное перемещение или выбор маршрута	1	реализовано	радиальное меню + карта	necrons/Overlord with Translocation Shroud/Translocation Shroud
+movement_turbo_engine	Специальное перемещение или выбор маршрута	1	реализовано	радиальное меню + карта	orks/Wazdakka Gutsmek/Turbo Engine
+movement_whirling_death	Специальное перемещение или выбор маршрута	1	реализовано	радиальное меню + карта	aeldari/Jain Zar/Whirling Death
+objectives_archon_of_the_poisoned_tongue	Метка, захват цели или сценарное действие	1	реализовано	радиальное меню или окно фазы	drukhari/Lady Malys/Archon of the Poisoned Tongue
+objectives_archon_s_will	Метка, захват цели или сценарное действие	1	реализовано	радиальное меню или окно фазы	drukhari/Hand of the Archon/Archon’s Will
+objectives_assassins_poisons	Метка, захват цели или сценарное действие	1	реализовано	радиальное меню или окно фазы	drukhari/Hand of the Archon/Assassins’ Poisons
+objectives_boss_ammo_runt	Метка, захват цели или сценарное действие	1	реализовано	радиальное меню или окно фазы	orks/Warboss/Boss’ Ammo Runt (Once per battle, per unit)
+objectives_brides_of_death	Метка, захват цели или сценарное действие	1	реализовано	радиальное меню или окно фазы	drukhari/Lelith Hesperax/Brides of Death
+objectives_cherub	Метка, захват цели или сценарное действие	4	реализовано	радиальное меню или окно фазы	adeptasororitas/Battle Sisters Squad/Cherub | adeptasororitas/Dominion Squad/Cherub | adeptasororitas/Sanctifiers/Cherub | agents/Sanctifiers/Cherub
+objectives_decapitating_strikes	Метка, захват цели или сценарное действие	1	реализовано	радиальное меню или окно фазы	drukhari/Incubi/Decapitating Strikes
+objectives_ds8_support_turret	Метка, захват цели или сценарное действие	2	реализовано	радиальное меню или окно фазы	tau/Breacher Team/DS8 Support Turret | tau/Strike Team/DS8 Support Turret
+objectives_experimental_enhancements	Метка, захват цели или сценарное действие	1	реализовано	радиальное меню или окно фазы	drukhari/Wracks/Experimental Enhancements
+objectives_hatred_eternal	Метка, захват цели или сценарное действие	1	реализовано	радиальное меню или окно фазы	drukhari/Archon/Hatred Eternal
+objectives_incensor_cherub	Метка, захват цели или сценарное действие	1	реализовано	радиальное меню или окно фазы	agents/Sisters of Battle Squad/Incensor Cherub
+objectives_network_override	Метка, захват цели или сценарное действие	1	реализовано	радиальное меню или окно фазы	adeptusmechanicus/Servitor Battleclade/Network Override
+objectives_never_too_busy_to_fight	Метка, захват цели или сценарное действие	1	реализовано	радиальное меню или окно фазы	orks/Boyz/Never Too Busy to Fight
+objectives_priority_target_identified	Метка, захват цели или сценарное действие	1	реализовано	радиальное меню или окно фазы	space_marines/Lieutenant with Combi-weapon/Priority Target Identified (Once per battle, per unit)
+objectives_psychic_familiar	Метка, захват цели или сценарное действие	2	реализовано	радиальное меню или окно фазы	gsc/Magus/Psychic Familiar | gsc/Patriarch/Psychic Familiar
+objectives_sadistic_raiders	Метка, захват цели или сценарное действие	1	реализовано	радиальное меню или окно фазы	drukhari/Kabalite Warriors/Sadistic Raiders
+objectives_tactical_mainstay	Метка, захват цели или сценарное действие	1	реализовано	радиальное меню или окно фазы	space_marines/Intercessor Squad/Tactical Mainstay
+objectives_winged_strike	Метка, захват цели или сценарное действие	1	реализовано	радиальное меню или окно фазы	drukhari/Scourges with Heavy Weapons/Winged Strike
+overwatch	Специальное перемещение или выбор маршрута | Выбор стратагемы, CP или реакция на стратагему | Выбор противника для отдельного эффекта	7	реализовано	радиальное меню + карта | радиальное меню или окно фазы	astramilitarum/Commissar Yarrick/Counterstrategist | chaos_spacemarines/Traitor Enforcer/Brutal Example | orks/Warbuggies/Drive-by Skorchin’ | space_marines/Firestrike Servo-turrets/Sentinel Protocols (Once per phase, per unit) | tyranids/Sporocyst/Hive Defences
+post_charge_battle_shock	Вынужденная проверка Battle-shock или Leadership	3	реализовано	автоматически после чарджа	chaosdaemons/Skullmaster/Devastating Charge | deathwatch/Deathwatch Terminator Squad/Terminatus Assault | orks/Beast Snagga Boyz/Mobbed
+reaction_drakolithe	Реакция на перемещение, атаку или развёртывание	2	реализовано	уведомление + радиальное меню	aeldari/Dragon Knights/Drakolithe (Once per battle, per token) | aeldari/Leystalker/Drakolithe (Once per battle, per token)
+reaction_final_duty	Реакция на перемещение, атаку или развёртывание	1	реализовано	уведомление + радиальное меню	astramilitarum/Krieg Heavy Weapons Squad/Final Duty
+reaction_grasping_tendrils	Реакция на перемещение, атаку или развёртывание	1	реализовано	уведомление + радиальное меню	tyranids/Toxicrene/Grasping Tendrils
+reaction_guardians_of_the_machine	Реакция на перемещение, атаку или развёртывание	1	реализовано	уведомление + радиальное меню	greyknights/Brotherhood Techmarine/Guardians of the Machine
+reaction_harpoon_barbs	Реакция на перемещение, атаку или развёртывание	1	реализовано	уведомление + радиальное меню	tyranids/Norn Assimilator/Harpoon Barbs
+reaction_meet_any_challenge	Реакция на перемещение, атаку или развёртывание	1	реализовано	уведомление + радиальное меню	worldeaters/Chaos Rhino/Meet Any Challenge
+reaction_mischief_makers	Реакция на перемещение, атаку или развёртывание	1	реализовано	уведомление + радиальное меню	chaosdaemons/Nurglings/Mischief Makers
+reaction_overwhelmlng_wrath	Реакция на перемещение, атаку или развёртывание	1	реализовано	уведомление + радиальное меню	worldeaters/Angron/Overwhelmlng Wrath (Aura)
+reaction_planted_explosives	Реакция на перемещение, атаку или развёртывание	1	реализовано	уведомление + радиальное меню	gsc/Reductus Saboteur/Planted Explosives
+reaction_runes_of_fortune	Реакция на перемещение, атаку или развёртывание	1	реализовано	уведомление + радиальное меню	aeldari/Warlock/Runes of Fortune
+reaction_super_heavy_war_engine	Реакция на перемещение, атаку или развёртывание	1	реализовано	уведомление + радиальное меню	worldeaters/Khorne Lord of Skulls/Super-heavy War Engine
+reaction_titanic_agility	Реакция на перемещение, атаку или развёртывание	1	реализовано	уведомление + радиальное меню	aeldari/Wraithknight with Ghostglaive/Titanic Agility
+reaction_titanic_strides	Реакция на перемещение, атаку или развёртывание	1	реализовано	уведомление + радиальное меню	aeldari/Wraithknight/Titanic Strides
+reactive_move	Реакция на перемещение, атаку или развёртывание | Специальное перемещение или выбор маршрута	51	реализовано	уведомление + радиальное меню | радиальное меню + карта	adeptasororitas/Dominion Squad/Righteous Awareness | adeptasororitas/Seraphim Squad/Angelic Ascent | adeptuscustodes/Coronus Grav‑Carrier/Repulsor Suspensor Technology (Once per phase, per unit) | adeptuscustodes/Pallas Grav‑Attack/Mobile Hunter | adeptuscustodes/Shield‑Captain/Vengeful Surge (Once per battle, per unit)
+reactive_transport_disembark	Реакция на перемещение, атаку или развёртывание	1	реализовано	уведомление + радиальное меню	orks/Trukk/Pilin’ Out
+reposition_via_reserves	Специальное перемещение или выбор маршрута | Резерв, выставление или смена позиции | Выбор режима, способности, оружия или порядка	36	реализовано	радиальное меню + карта | радиальное меню или окно фазы	adeptuscustodes/Shield‑Captain in Allarus Terminator Armour/Archeotech Teleport‑shunter (Once per battle, per unit) | adeptuscustodes/Venatari with Kinetic Destroyers/Take Wing | adeptuscustodes/Venatari with Verutum Lances/Take Wing | aeldari/Baharroth/Cloudstrider | aeldari/The Yncarne/Inevitable Death
+reserve_entry_or_restriction	Резерв, выставление или смена позиции | Реакция на перемещение, атаку или развёртывание | Специальное перемещение или выбор маршрута	290	реализовано	радиальное меню + карта | уведомление + радиальное меню	adeptasororitas/Canoness with Jump Pack/Deep Strike | adeptasororitas/Daemonifuge/Deep Strike | adeptasororitas/Saint Celestine/Deep Strike | adeptasororitas/Seraphim Squad/Deep Strike | adeptasororitas/Zephyrim Squad/Deep Strike
+reserves_aethersense	Резерв, выставление или смена позиции	1	реализовано	радиальное меню + карта	aeldari/Kharseth/Aethersense
+reserves_cult_ambush	Резерв, выставление или смена позиции	7	реализовано	радиальное меню + карта	gsc/Aberrants/Cult Ambush | gsc/Acolyte Hybrids with Autopistols/Cult Ambush | gsc/Acolyte Hybrids with Hand Flamers/Cult Ambush | gsc/Atalan Jackals/Cult Ambush | gsc/Hybrid Metamorphs/Cult Ambush
+reserves_deathstrike_missile	Резерв, выставление или смена позиции	1	реализовано	радиальное меню + карта	astramilitarum/Deathstrike/Deathstrike Missile
+reserves_homing_beacon	Резерв, выставление или смена позиции	1	реализовано	радиальное меню + карта	tau/Stealth Battlesuits/Homing Beacon
+reserves_hypersensory_array	Резерв, выставление или смена позиции	1	реализовано	радиальное меню + карта	tyranids/Hyperadapted Raveners/Hypersensory Array
+reserves_infiltrators	Резерв, выставление или смена позиции	51	реализовано	радиальное меню + карта	adeptasororitas/Sisters Novitiate Squad/Infiltrators | adeptusmechanicus/Sicarian Infiltrators/Infiltrators | aeldari/Rangers/Infiltrators | aeldari/Striking Scorpions/Infiltrators | agents/Callidus Assassin/Infiltrators
+reserves_jammer_array	Резерв, выставление или смена позиции	1	реализовано	радиальное меню + карта	tau/Darkstrider/Jammer Array
+reserves_obelisk_node_control	Резерв, выставление или смена позиции	1	реализовано	радиальное меню + карта	necrons/Geomancer/Obelisk Node Control
+reserves_outrider_gangs	Резерв, выставление или смена позиции	1	реализовано	радиальное меню + карта	gsc/Atalan Jackals/Outrider Gangs
+reserves_pheromone_trail	Резерв, выставление или смена позиции	1	реализовано	радиальное меню + карта	tyranids/Lictor/Pheromone Trail
+reserves_seeker_of_the_unfound	Резерв, выставление или смена позиции	1	реализовано	радиальное меню + карта	space_marines/Vulkan He’stan/Seeker of the Unfound
+reserves_summon_the_cult	Резерв, выставление или смена позиции	1	реализовано	радиальное меню + карта	gsc/Acolyte Iconward/Summon the Cult
+reserves_swift_ruin	Резерв, выставление или смена позиции	1	реализовано	радиальное меню + карта	adeptuscustodes/Venatari with Verutum Lances/Swift Ruin (Once per phase, per army)
+reserves_teleport_homer	Резерв, выставление или смена позиции	4	реализовано	радиальное меню + карта	darkangels/Deathwing Knights/Teleport Homer (Once per battle, per unit) | deathwatch/Deathwatch Terminator Squad/Teleport Homer | space_marines/Terminator Assault Squad/Teleport Homer (Once per battle, per unit) | space_marines/Terminator Squad/Teleport Homer (Once per battle, per unit)
+resource_acrobatic_gladiators	Ресурс с отдельным действием или переносом состояния	1	реализовано	радиальное меню или окно фазы	drukhari/Wyches/Acrobatic Gladiators
+resource_acts_of_faith	Ресурс с отдельным действием или переносом состояния	33	реализовано	радиальное меню или окно фазы	adeptasororitas/Aestred Thurga and Agathae Dolan/Acts of Faith | adeptasororitas/Arco-flagellants/Acts of Faith | adeptasororitas/Battle Sisters Squad/Acts of Faith | adeptasororitas/Canoness/Acts of Faith | adeptasororitas/Canoness with Jump Pack/Acts of Faith
+resource_cherubs	Ресурс с отдельным действием или переносом состояния	1	реализовано	радиальное меню или окно фазы	adeptasororitas/Retributor Squad/Cherubs
+resource_computational_mastermind	Ресурс с отдельным действием или переносом состояния	1	реализовано	радиальное меню или окно фазы	votann/Memnyr Strategist/Computational Mastermind
+resource_indomitable_strength_of_will	Ресурс с отдельным действием или переносом состояния	1	реализовано	радиальное меню или окно фазы	aeldari/Autarch Wayleaper/Indomitable Strength of Will
+resource_litany_of_deeds	Ресурс с отдельным действием или переносом состояния	1	реализовано	радиальное меню или окно фазы	adeptasororitas/Imagifier/Litany of Deeds
+resource_lithe_agility	Ресурс с отдельным действием или переносом состояния	1	реализовано	радиальное меню или окно фазы	drukhari/Succubus/Lithe Agility
+resource_pain_adept	Ресурс с отдельным действием или переносом состояния	1	реализовано	радиальное меню или окно фазы	drukhari/Haemonculus/Pain Adept
+resource_pain_engine	Ресурс с отдельным действием или переносом состояния	1	реализовано	радиальное меню или окно фазы	drukhari/Cronos/Pain Engine
+resource_power_from_pain	Ресурс с отдельным действием или переносом состояния	22	реализовано	радиальное меню или окно фазы	drukhari/Archon/Power from Pain | drukhari/Cronos/Power from Pain | drukhari/Drazhar/Power from Pain | drukhari/Haemonculus/Power from Pain | drukhari/Hand of the Archon/Power from Pain
+resource_recount_the_deeds_of_the_saints	Ресурс с отдельным действием или переносом состояния	1	реализовано	радиальное меню или окно фазы	adeptasororitas/Aestred Thurga and Agathae Dolan/Recount the Deeds of the Saints
+resource_righteous_repugnance	Ресурс с отдельным действием или переносом состояния	1	реализовано	радиальное меню или окно фазы	adeptasororitas/Morvenn Vahl/Righteous Repugnance
+resource_simulacrum_imperialis	Ресурс с отдельным действием или переносом состояния	5	реализовано	радиальное меню или окно фазы	adeptasororitas/Battle Sisters Squad/Simulacrum Imperialis | adeptasororitas/Celestian Insidiants/Simulacrum Imperialis | adeptasororitas/Dominion Squad/Simulacrum Imperialis | adeptasororitas/Sanctifiers/Simulacrum Imperialis | adeptasororitas/Sisters Novitiate Squad/Simulacrum Imperialis
+resource_solemn_procession	Ресурс с отдельным действием или переносом состояния	1	реализовано	радиальное меню или окно фазы	adeptasororitas/Triumph of Saint Katherine/Solemn Procession
+resource_torture_device	Ресурс с отдельным действием или переносом состояния	1	реализовано	радиальное меню или окно фазы	drukhari/Talos/Torture Device
+restricted_battlesuit_support_system	Особое разрешение с последствиями для состояния партии	4	реализовано	радиальное меню или окно фазы	tau/Commander in Coldstar Battlesuit/Battlesuit Support System | tau/Commander in Enforcer Battlesuit/Battlesuit Support System | tau/Ghostkeel Battlesuit/Battlesuit Support System | tau/Riptide Battlesuit/Battlesuit Support System
+restricted_fortification	Особое разрешение с последствиями для состояния партии	1	реализовано	радиальное меню или окно фазы	orks/Big’Ed Bossbunka/Fortification
+restricted_relentless_combatants	Особое разрешение с последствиями для состояния партии	1	реализовано	радиальное меню или окно фазы	necrons/Triarch Praetorians/Relentless Combatants
+retain_objective_control	Метка, захват цели или сценарное действие	17	реализовано	радиальное меню или окно фазы	adeptasororitas/Battle Sisters Squad/Defenders of the Faith | adeptusmechanicus/Skitarii Rangers/Objective Scouted | aeldari/Storm Guardians/Stormblades | aeldari/Ynnari Kabalite Warriors/Sadistic Raiders | agents/Sisters of Battle Squad/Defenders of the Faith
+return_destroyed_model	Создание, возвращение, ремонт или замена моделей	14	реализовано	радиальное меню или окно фазы	adeptasororitas/Hospitaller/Sacred Healing | adeptasororitas/Sanctifiers/Salvationist Medikit | aeldari/Spiritseer/Tears of Isha | agents/Grey Knights Terminator Squad/Narthecium | agents/Rogue Trader Entourage/Healing serum
+select_enemy_effect	Выбор противника для отдельного эффекта | Отдельные раны или выбор получателя урона | Транспорт, высадка и выбор пассажиров | Вынужденная проверка Battle-shock или Leadership | Создание, возвращение, ремонт или замена моделей | Специальное перемещение или выбор маршрута | Реакция на перемещение, атаку или развёртывание | Метка, захват цели или сценарное действие | Резерв, выставление или смена позиции	184	реализовано	радиальное меню или окно фазы | радиальное меню + карта | уведомление + радиальное меню	adeptasororitas/Castigator/Rites of Castigation | adeptasororitas/Daemonifuge/Holy Judgement | adeptasororitas/Immolator/Purge and Cleanse | adeptasororitas/Intranzia Fraye/Judged for Execution | adeptuscustodes/Ares Gunship/Infernus Firebombs
+select_friendly_effect	Выбор дружественного получателя эффекта | Транспорт, высадка и выбор пассажиров | Резерв, выставление или смена позиции | Создание, возвращение, ремонт или замена моделей | Выбор режима, способности, оружия или порядка | Метка, захват цели или сценарное действие	122	реализовано	радиальное меню или окно фазы | радиальное меню + карта	adeptasororitas/Dialogus/Laud Hailer | adeptasororitas/Immolator/Transport | adeptusmechanicus/Skitarii Marshal/Servo-skull Uplink | adeptusmechanicus/Tech-Priest Enginseer/Omnissiah’s Blessing | adeptusmechanicus/Thulia Ghuld/Fanatical Devotion
+selected_target_direct_damage	Отдельные раны или выбор получателя урона	10	реализовано	радиальное меню или окно фазы	astramilitarum/Krieg Combat Engineers/Remote Mine | chaos_spacemarines/Lord Discordant on Helstalker/Corrupt Machine Spirits | chaos_spacemarines/Masters of the Maelstrom/Plunder | chaos_spacemarines/Sorcerer in Terminator Armour/Death Hex | chaosdaemons/Contorted Epitome/Horrible Fascination
+shoot_after_attacks_against_nearby_ally	Реакция на перемещение, атаку или развёртывание	3	реализовано	уведомление + радиальное меню	astramilitarum/Sly Marbo/One-man Army | chaos_spacemarines/Cypher/Guns Blazing | necrons/Hexmark Destroyer/Multi-threat Eliminator
+stratagem_a_worthy_skull	Выбор стратагемы, CP или реакция на стратагему	1	реализовано	радиальное меню или окно фазы	worldeaters/Master of Executions/A Worthy Skull
+stratagem_agent_of_discord	Выбор стратагемы, CP или реакция на стратагему	1	реализовано	радиальное меню или окно фазы	chaos_spacemarines/Cypher/Agent of Discord
+stratagem_battlefield_analysis	Выбор стратагемы, CP или реакция на стратагему	1	реализовано	радиальное меню или окно фазы	gsc/Nexos/Battlefield Analysis
+stratagem_beast_handler	Выбор стратагемы, CP или реакция на стратагему	1	реализовано	радиальное меню или окно фазы	chaosdaemons/Horticulous Slimux/Beast Handler
+stratagem_blackwing_mantle	Выбор стратагемы, CP или реакция на стратагему	1	реализовано	радиальное меню или окно фазы	space_marines/Aethon Shaan/Blackwing Mantle (Once per phase, per army)
+stratagem_bloody_spectacle	Выбор стратагемы, CP или реакция на стратагему	1	реализовано	радиальное меню или окно фазы	drukhari/Succubus/Bloody Spectacle
+stratagem_broad_spectrum_data_tether	Выбор стратагемы, CP или реакция на стратагему	6	реализовано	радиальное меню или окно фазы	adeptusmechanicus/Ironstrider Ballistarii/Broad Spectrum Data-tether | adeptusmechanicus/Onager Dunecrawler/Broad spectrum data-tether | adeptusmechanicus/Skorpius Disintegrator/Broad Spectrum Data-tether | adeptusmechanicus/Skorpius Dunerider/Broad Spectrum Data-tether | adeptusmechanicus/Sydonian Dragoons with Radium Jezzails/Broad Spectrum Data-tether
+stratagem_brutalis_charge	Выбор стратагемы, CP или реакция на стратагему	1	реализовано	радиальное меню или окно фазы	space_marines/Brutalis Dreadnought/Brutalis Charge (Once per phase, per unit)
+stratagem_command_link_drone	Выбор стратагемы, CP или реакция на стратагему	1	реализовано	радиальное меню или окно фазы	tau/Commander Shadowsun/Command-link Drone (Aura)
+stratagem_command_uplink	Выбор стратагемы, CP или реакция на стратагему	3	реализовано	радиальное меню или окно фазы	adeptusmechanicus/Archaeopter Fusilave/Command Uplink | adeptusmechanicus/Archaeopter Stratoraptor/Command Uplink | adeptusmechanicus/Archaeopter Transvector/Command Uplink
+stratagem_dark_destiny	Выбор стратагемы, CP или реакция на стратагему	1	реализовано	радиальное меню или окно фазы	chaos_spacemarines/Abaddon the Despoiler/Dark Destiny
+stratagem_destroyer_of_futures	Выбор стратагемы, CP или реакция на стратагему	1	реализовано	радиальное меню или окно фазы	thousandsons/Defiler/Destroyer of Futures (Once per phase, per unit)
+stratagem_devious_mastermind	Выбор стратагемы, CP или реакция на стратагему	1	реализовано	радиальное меню или окно фазы	drukhari/Archon/Devious Mastermind
+stratagem_direct_the_slaughter	Выбор стратагемы, CP или реакция на стратагему	1	реализовано	радиальное меню или окно фазы	worldeaters/Daemon Prince of Khorne/Direct the Slaughter
+stratagem_enhanced_data_tether	Выбор стратагемы, CP или реакция на стратагему	3	реализовано	радиальное меню или окно фазы	adeptusmechanicus/Serberys Raiders/Enhanced data-tether | adeptusmechanicus/Skitarii Rangers/Enhanced data-tether | adeptusmechanicus/Skitarii Vanguard/Enhanced data-tether
+stratagem_fevered_strategist	Выбор стратагемы, CP или реакция на стратагему	1	реализовано	радиальное меню или окно фазы	deathguard/Daemon Prince of Nurgle/Fevered Strategist
+stratagem_flare_launcher	Выбор стратагемы, CP или реакция на стратагему	1	реализовано	радиальное меню или окно фазы	gsc/Achilles Ridgerunners/Flare launcher
+stratagem_grenadiers	Выбор стратагемы, CP или реакция на стратагему	1	реализовано	радиальное меню или окно фазы	astramilitarum/Krieg Combat Engineers/Grenadiers
+stratagem_grim_efficiency	Выбор стратагемы, CP или реакция на стратагему	1	реализовано	радиальное меню или окно фазы	votann/Ûthar the Destined/Grim Efficiency
+stratagem_legendary_freeblade	Выбор стратагемы, CP или реакция на стратагему	1	реализовано	радиальное меню или окно фазы	imperialknights/Canis Rex/Legendary Freeblade
+stratagem_lord_of_chaos	Выбор стратагемы, CP или реакция на стратагему	3	реализовано	радиальное меню или окно фазы	chaos_spacemarines/Chaos Lord/Lord of Chaos | chaos_spacemarines/Chaos Lord in Terminator Armour/Lord of Chaos | chaos_spacemarines/Chaos Lord with Jump Pack/Lord of Chaos
+stratagem_malign_presence	Выбор стратагемы, CP или реакция на стратагему	1	реализовано	радиальное меню или окно фазы	tyranids/The Swarmlord/Malign Presence
+stratagem_mind_like_a_steel_trap	Выбор стратагемы, CP или реакция на стратагему	1	реализовано	радиальное меню или окно фазы	drukhari/Lady Malys/Mind like a Steel Trap
+stratagem_my_will_be_done	Выбор стратагемы, CP или реакция на стратагему	2	реализовано	радиальное меню или окно фазы	necrons/Overlord/My Will Be Done | necrons/Overlord with Translocation Shroud/My Will Be Done
+stratagem_mysterious_saviours	Выбор стратагемы, CP или реакция на стратагему	1	реализовано	радиальное меню или окно фазы	adeptasororitas/Daemonifuge/Mysterious Saviours
+stratagem_one_head_looks_back	Выбор стратагемы, CP или реакция на стратагему	1	реализовано	радиальное меню или окно фазы	chaosdaemons/Kairos Fateweaver/One Head Looks Back
+stratagem_path_of_command	Выбор стратагемы, CP или реакция на стратагему	2	реализовано	радиальное меню или окно фазы	aeldari/Autarch/Path of Command | aeldari/Autarch Wayleaper/Path of Command
+stratagem_pouncing_leap	Выбор стратагемы, CP или реакция на стратагему	1	реализовано	радиальное меню или окно фазы	tyranids/Von Ryan’s Leapers/Pouncing Leap
+stratagem_protection_protocols	Выбор стратагемы, CP или реакция на стратагему	2	реализовано	радиальное меню или окно фазы	chaosknights/War Dog Moirax/Protection Protocols | imperialknights/Armiger Moirax/Protection Protocols
+stratagem_puretide_s_teachings	Выбор стратагемы, CP или реакция на стратагему	1	реализовано	радиальное меню или окно фазы	tau/Commander Farsight/Puretide’s Teachings
+stratagem_reborn_mastermind	Выбор стратагемы, CP или реакция на стратагему	1	реализовано	радиальное меню или окно фазы	aeldari/Ynnari Archon/Reborn Mastermind
+stratagem_reign_of_confusion	Выбор стратагемы, CP или реакция на стратагему	1	реализовано	радиальное меню или окно фазы	agents/Callidus Assassin/Reign of Confusion
+stratagem_relentless_avalanche	Выбор стратагемы, CP или реакция на стратагему	1	реализовано	радиальное меню или окно фазы	votann/Berehk Stornbröw/Relentless Avalanche
+stratagem_sacred_command	Выбор стратагемы, CP или реакция на стратагему	2	реализовано	радиальное меню или окно фазы	adeptasororitas/Canoness/Sacred Command | adeptasororitas/Canoness with Jump Pack/Sacred Command
+stratagem_shock_charge	Выбор стратагемы, CP или реакция на стратагему	2	реализовано	радиальное меню или окно фазы	chaosknights/Chaos Cerastus Knight Lancer/Shock Charge | imperialknights/Cerastus Knight Lancer/Shock Charge
+stratagem_skulls_for_khorne	Выбор стратагемы, CP или реакция на стратагему	1	реализовано	радиальное меню или окно фазы	chaosdaemons/Skulltaker/Skulls for Khorne
+stratagem_snarling_protector	Выбор стратагемы, CP или реакция на стратагему	1	реализовано	радиальное меню или окно фазы	thousandsons/Maulerfiend/Snarling Protector
+stratagem_tactical_genius	Выбор стратагемы, CP или реакция на стратагему	1	реализовано	радиальное меню или окно фазы	astramilitarum/Ursula Creed/Tactical Genius
+stratagem_veiling_smoke	Выбор стратагемы, CP или реакция на стратагему	1	реализовано	радиальное меню или окно фазы	space_marines/Rhino/Veiling Smoke (Once per phase, per unit)
+stratagem_war_leader	Выбор стратагемы, CP или реакция на стратагему	1	реализовано	радиальное меню или окно фазы	tau/Kroot War Shaper/War Leader
+stratagem_warrior_strategist	Выбор стратагемы, CP или реакция на стратагему	2	реализовано	радиальное меню или окно фазы	greyknights/Grand Master/Warrior Strategist | greyknights/Grand Master in Nemesis Dreadknight/Warrior Strategist
+stratagem_will_of_the_hive_mind	Выбор стратагемы, CP или реакция на стратагему	2	реализовано	радиальное меню или окно фазы	tyranids/Hive Tyrant/Will of the Hive Mind | tyranids/Winged Hive Tyrant/Will of the Hive Mind
+timed_ammo_runts	Решение о моменте применения или разовая активация	2	реализовано	радиальное меню или окно фазы	orks/Boyz/Ammo Runts (Once per battle, per unit) | orks/Nobz/Ammo Runts (Once per battle, per unit)
+timed_ancestral_fortune	Решение о моменте применения или разовая активация	1	реализовано	радиальное меню или окно фазы	votann/Ûthar the Destined/Ancestral Fortune
+timed_arch_sorcerer_of_tzeentch	Решение о моменте применения или разовая активация	1	реализовано	радиальное меню или окно фазы	thousandsons/Ahriman/Arch-Sorcerer of Tzeentch
+timed_banner_of_macragge	Решение о моменте применения или разовая активация	1	реализовано	радиальное меню или окно фазы	space_marines/Victrix Honour Guard/Banner of Macragge
+timed_biological_warfare	Решение о моменте применения или разовая активация	1	реализовано	радиальное меню или окно фазы	gsc/Biophagus/Biological Warfare
+timed_bloody_fury	Решение о моменте применения или разовая активация	1	реализовано	радиальное меню или окно фазы	worldeaters/Chaos Terminators/Bloody Fury
+timed_censer_of_the_sacred_rose	Решение о моменте применения или разовая активация	1	реализовано	радиальное меню или окно фазы	adeptasororitas/Triumph of Saint Katherine/Censer of the Sacred Rose (Aura)
+timed_chance_for_glory	Решение о моменте применения или разовая активация	1	реализовано	радиальное меню или окно фазы	chaos_spacemarines/Chaos Lord/Chance for Glory
+timed_chaos_familiar	Решение о моменте применения или разовая активация	1	реализовано	радиальное меню или окно фазы	chaos_spacemarines/Sorcerer in Terminator Armour/Chaos Familiar
+timed_coordinated_strike	Решение о моменте применения или разовая активация	1	реализовано	радиальное меню или окно фазы	tau/Ta’unar Supremacy Armour/Coordinated Strike
+timed_crush_all_who_stand_before_us	Решение о моменте применения или разовая активация	1	реализовано	радиальное меню или окно фазы	worldeaters/Lord on Juggernaut/Crush All Who Stand Before Us
+timed_daemonic_allegiance	Решение о моменте применения или разовая активация	1	реализовано	радиальное меню или окно фазы	chaosdaemons/Soul Grinder/Daemonic Allegiance
+timed_daemonic_ordnance	Решение о моменте применения или разовая активация	1	реализовано	радиальное меню или окно фазы	chaos_spacemarines/Forgefiend/Daemonic Ordnance
+timed_dark_pacts	Решение о моменте применения или разовая активация	54	реализовано	радиальное меню или окно фазы	chaos_spacemarines/Abaddon the Despoiler/Dark Pacts | chaos_spacemarines/Accursed Cultists/Dark Pacts | chaos_spacemarines/Chaos Bikers/Dark Pacts | chaos_spacemarines/Chaos Land Raider/Dark Pacts | chaos_spacemarines/Chaos Lord/Dark Pacts
+timed_data_severed	Решение о моменте применения или разовая активация	1	реализовано	радиальное меню или окно фазы	adeptusmechanicus/Cybernetica Datasmith/Data-severed
+timed_defend_the_divine_work	Решение о моменте применения или разовая активация	1	реализовано	радиальное меню или окно фазы	adeptusmechanicus/Tech-Priest Manipulus/Defend the Divine Work
+timed_demi_company_commander	Решение о моменте применения или разовая активация	2	реализовано	радиальное меню или окно фазы	space_marines/Lieutenant/Demi-company Commander (Once per turn, per unit) | space_marines/Lieutenant in Phobos Armour/Demi-company Commander (Once per turn, per unit)
+timed_dread_dominion	Решение о моменте применения или разовая активация	1	реализовано	радиальное меню или окно фазы	chaosknights/Knight Despoiler/Dread Dominion
+timed_executioner	Решение о моменте применения или разовая активация	2	реализовано	радиальное меню или окно фазы	blacktemplar/Repulsor Executioner/Executioner | space_marines/Repulsor Executioner/Executioner
+timed_explosive_blight	Решение о моменте применения или разовая активация	1	реализовано	радиальное меню или окно фазы	deathguard/Foetid Bloat-Drone with Heavy Blight Launcher/Explosive Blight
+timed_extremis_trigger_word	Решение о моменте применения или разовая активация	1	реализовано	радиальное меню или окно фазы	adeptasororitas/Arco-flagellants/Extremis Trigger Word
+timed_finest_hour	Решение о моменте применения или разовая активация	2	реализовано	радиальное меню или окно фазы	bloodangels/Blood Angels Captain/Finest Hour (Once per battle, per unit) | space_marines/Captain/Finest Hour (Once per battle, per unit)
+timed_forward_observers	Решение о моменте применения или разовая активация	1	реализовано	радиальное меню или окно фазы	tau/Stealth Battlesuits/Forward Observers
+timed_frenzy	Решение о моменте применения или разовая активация	1	реализовано	радиальное меню или окно фазы	worldeaters/Helbrute/Frenzy
+timed_geomantic_hunters	Решение о моменте применения или разовая активация	1	реализовано	радиальное меню или окно фазы	votann/Cthonian Earthshakers/Geomantic Hunters
+timed_hammerhand	Решение о моменте применения или разовая активация	1	реализовано	радиальное меню или окно фазы	greyknights/Brother-Captain/Hammerhand
+timed_hand_of_asuryan	Решение о моменте применения или разовая активация	1	реализовано	радиальное меню или окно фазы	aeldari/Asurmen/Hand of Asuryan
+timed_icon_of_khorne	Решение о моменте применения или разовая активация	2	реализовано	радиальное меню или окно фазы	worldeaters/Jakhals/Icon of Khorne | worldeaters/Khorne Berzerkers/Icon of Khorne
+timed_idol_of_blessed_blood	Решение о моменте применения или разовая активация	1	реализовано	радиальное меню или окно фазы	worldeaters/Khorne Lord of Skulls/Idol of Blessed Blood
+timed_inflamed_reprisal	Решение о моменте применения или разовая активация	1	реализовано	радиальное меню или окно фазы	deathguard/Mortarion/Inflamed Reprisal
+timed_kroot_packmates	Решение о моменте применения или разовая активация	1	реализовано	радиальное меню или окно фазы	tau/Krootox Riders/Kroot Packmates
+timed_lord_of_the_death_guard	Решение о моменте применения или разовая активация	1	реализовано	радиальное меню или окно фазы	deathguard/Mortarion/Lord of the Death Guard
+timed_marker_drone	Решение о моменте применения или разовая активация	12	реализовано	радиальное меню или окно фазы	tau/Breacher Team/Marker Drone | tau/Broadside Battlesuits/Marker Drone | tau/Cadre Fireblade/Marker Drone | tau/Commander in Coldstar Battlesuit/Marker Drone | tau/Commander in Enforcer Battlesuit/Marker Drone
+timed_martial_exemplar	Решение о моменте применения или разовая активация	1	реализовано	радиальное меню или окно фазы	darkangels/Lion El'Jonson/Martial Exemplar
+timed_martial_honour	Решение о моменте применения или разовая активация	1	реализовано	радиальное меню или окно фазы	blacktemplar/Crusade Ancient/Martial Honour (Once per battle, per unit)
+timed_master_of_ka_tahs	Решение о моменте применения или разовая активация	3	реализовано	радиальное меню или окно фазы	adeptuscustodes/Shield‑Captain/Master of Ka’tahs (Once per battle round, per unit) | adeptuscustodes/Shield‑Captain in Allarus Terminator Armour/Master of Ka’tahs (Once per battle round, per unit) | adeptuscustodes/Shield‑Captain on Dawneagle Jetbike/Master of Ka’tahs (Once per battle round, per unit)
+timed_nanoscarab_projector	Решение о моменте применения или разовая активация	1	реализовано	радиальное меню или окно фазы	necrons/Canoptek Macrocytes/Nanoscarab Projector
+timed_no_hiding_from_the_watchers	Решение о моменте применения или разовая активация	1	реализовано	радиальное меню или окно фазы	darkangels/Lion El'Jonson/No Hiding from the Watchers
+timed_pious_fervour	Решение о моменте применения или разовая активация	1	реализовано	радиальное меню или окно фазы	blacktemplar/Marshal/Pious Fervour
+timed_plasmacyte	Решение о моменте применения или разовая активация	2	реализовано	радиальное меню или окно фазы	necrons/Ophydian Destroyers/Plasmacyte | necrons/Skorpekh Destroyers/Plasmacyte
+timed_precise_targeting	Решение о моменте применения или разовая активация	1	реализовано	радиальное меню или окно фазы	tau/Firesight Team/Precise Targeting
+timed_psionic_shield	Решение о моменте применения или разовая активация	1	реализовано	радиальное меню или окно фазы	gsc/Benefictus/Psionic Shield
+timed_raider_s_due	Решение о моменте применения или разовая активация	1	реализовано	радиальное меню или окно фазы	chaos_spacemarines/Red Corsairs Reave-Captain/Raider’s Due
+timed_rampart	Решение о моменте применения или разовая активация	1	реализовано	радиальное меню или окно фазы	space_marines/Darnath Lysander/Rampart (Once per battle, per army)
+timed_ratling_battlemutt	Решение о моменте применения или разовая активация	1	реализовано	радиальное меню или окно фазы	astramilitarum/Ratlings/Ratling Battlemutt
+timed_repair_barge	Решение о моменте применения или разовая активация	1	реализовано	радиальное меню или окно фазы	necrons/Ghost Ark/Repair Barge
+timed_resilient_organism	Решение о моменте применения или разовая активация	1	реализовано	радиальное меню или окно фазы	tyranids/Tyrannofex/Resilient Organism
+timed_resource_transmutation	Решение о моменте применения или разовая активация	1	реализовано	радиальное меню или окно фазы	votann/Arkanyst Evaluator/Resource Transmutation
+timed_rokkit_charge	Решение о моменте применения или разовая активация	1	реализовано	радиальное меню или окно фазы	orks/Stormboyz/Rokkit Charge
+timed_seized_opportunity	Решение о моменте применения или разовая активация	1	реализовано	радиальное меню или окно фазы	votann/Kâhl/Seized Opportunity
+timed_shokk_boosta	Решение о моменте применения или разовая активация	1	реализовано	радиальное меню или окно фазы	orks/Big Mek/Shokk-boosta
+timed_simulacrum_imperialis	Решение о моменте применения или разовая активация	2	реализовано	радиальное меню или окно фазы	agents/Sanctifiers/Simulacrum Imperialis | agents/Sisters of Battle Squad/Simulacrum Imperialis
+timed_stirring_rhetoric	Решение о моменте применения или разовая активация	1	реализовано	радиальное меню или окно фазы	adeptasororitas/Dialogus/Stirring Rhetoric
+timed_storm_of_vengeance	Решение о моменте применения или разовая активация	1	реализовано	радиальное меню или окно фазы	darkangels/Land Speeder Vengeance/Storm of Vengeance (Once per turn, per unit)
+timed_superlative_strategist	Решение о моменте применения или разовая активация	1	реализовано	радиальное меню или окно фазы	aeldari/Autarch/Superlative Strategist
+timed_surgeon_acolyte	Решение о моменте применения или разовая активация	1	реализовано	радиальное меню или окно фазы	chaos_spacemarines/Fabius Bile/Surgeon Acolyte
+timed_target_uploaded	Решение о моменте применения или разовая активация	1	реализовано	радиальное меню или окно фазы	tau/Pathfinder Team/Target Uploaded
+timed_the_emperor_s_grace	Решение о моменте применения или разовая активация	1	реализовано	радиальное меню или окно фазы	adeptasororitas/Canoness/The Emperor’s Grace
+timed_the_stars_are_right	Решение о моменте применения или разовая активация	1	реализовано	радиальное меню или окно фазы	necrons/Orikan the Diviner/The Stars Are Right
+timed_thrilling_spectacle	Решение о моменте применения или разовая активация	1	реализовано	радиальное меню или окно фазы	drukhari/Lelith Hesperax/Thrilling Spectacle
+timed_transdimensional_displacement	Решение о моменте применения или разовая активация	1	реализовано	радиальное меню или окно фазы	necrons/Transcendent C’tan/Transdimensional Displacement
+timed_twisted_sorceries	Решение о моменте применения или разовая активация	1	реализовано	радиальное меню или окно фазы	thousandsons/Sorcerer/Twisted Sorceries
+timed_unholy_vigour	Решение о моменте применения или разовая активация	1	реализовано	радиальное меню или окно фазы	chaosdaemons/Daemon Prince of Chaos/Unholy Vigour
+timed_vehement_aggression	Решение о моменте применения или разовая активация	1	реализовано	радиальное меню или окно фазы	blacktemplar/Castellan/Vehement Aggression
+timed_waaagh	Решение о моменте применения или разовая активация	55	реализовано	окно фазы или раунда	orks/Bannernob/Waaagh! | orks/Battlewagon/Waaagh! | orks/Beast Snagga Boyz/Waaagh! | orks/Beastboss/Waaagh! | orks/Beastboss on Squigosaur/Waaagh!
+timed_warp_rift_firepower	Решение о моменте применения или разовая активация	1	реализовано	радиальное меню или окно фазы	chaos_spacemarines/Obliterators/Warp Rift Firepower
+timed_zealot	Решение о моменте применения или разовая активация	2	реализовано	радиальное меню или окно фазы	adeptasororitas/Ministorum Priest/Zealot | agents/Ministorum Priest/Zealot
+transport_airborne_insertion	Транспорт, высадка и выбор пассажиров	1	реализовано	радиальное меню + карта	astramilitarum/Valkyrie/Airborne Insertion
+transport_assault_dropship	Транспорт, высадка и выбор пассажиров	1	реализовано	радиальное меню + карта	adeptuscustodes/Orion Assault Dropship/Assault Dropship
+transport_assault_ramp	Транспорт, высадка и выбор пассажиров	11	реализовано	радиальное меню + карта	chaos_spacemarines/Chaos Land Raider/Assault Ramp | deathguard/Chaos Land Raider/Assault Ramp | emperors_children/Chaos Land Raider/Assault Ramp | greyknights/Land Raider/Assault Ramp | greyknights/Land Raider Crusader/Assault Ramp
+transport_assault_vehicle	Транспорт, высадка и выбор пассажиров	3	реализовано	радиальное меню + карта	adeptuscustodes/Anathema Psykana Rhino/Assault Vehicle | adeptuscustodes/Coronus Grav‑Carrier/Assault Vehicle | emperors_children/Chaos Rhino/Assault Vehicle
+transport_authority_of_the_inquisition	Транспорт, высадка и выбор пассажиров	4	реализовано	радиальное меню + карта	agents/Inquisitor/Authority of the Inquisition | agents/Inquisitor Coteaz/Authority of the Inquisition | agents/Inquisitor Draxus/Authority of the Inquisition | agents/Inquisitor Greyfax/Authority of the Inquisition
+transport_blistering_advance	Транспорт, высадка и выбор пассажиров	1	реализовано	радиальное меню + карта	votann/Sagitaur/Blistering Advance
+transport_compact	Транспорт, высадка и выбор пассажиров	1	реализовано	радиальное меню + карта	astramilitarum/Cyclops Demolition Vehicle/Compact
+transport_deployment_complete	Транспорт, высадка и выбор пассажиров	1	реализовано	радиальное меню + карта	space_marines/Drop Pod/Deployment Complete
+transport_downtrodden	Транспорт, высадка и выбор пассажиров	1	реализовано	радиальное меню + карта	orks/Gretchin/Downtrodden
+transport_faithful_cenobytes	Транспорт, высадка и выбор пассажиров	1	реализовано	радиальное меню + карта	blacktemplar/Chaplain Grimaldus/Faithful Cenobytes
+transport_fully_loaded_butchery	Транспорт, высадка и выбор пассажиров	1	реализовано	радиальное меню + карта	orks/Hunta Rig/Fully Loaded Butchery
+transport_gut_hatch	Транспорт, высадка и выбор пассажиров	2	реализовано	радиальное меню + карта	orks/Gorkanaut/Gut Hatch | orks/Morkanaut/Gut Hatch
+transport_holy_vanguard	Транспорт, высадка и выбор пассажиров	1	реализовано	радиальное меню + карта	adeptasororitas/Dominion Squad/Holy Vanguard
+transport_idol_of_belligerence	Транспорт, высадка и выбор пассажиров	1	реализовано	радиальное меню + карта	orks/Stompa/Idol of Belligerence
+transport_kill_team	Транспорт, высадка и выбор пассажиров	1	реализовано	радиальное меню + карта	agents/Aquila Kill Team/Kill Team
+transport_loyal_protector	Транспорт, высадка и выбор пассажиров	1	реализовано	радиальное меню + карта	astramilitarum/Nork Deddog/Loyal Protector
+transport_rapid_deployment	Транспорт, высадка и выбор пассажиров	4	реализовано	радиальное меню + карта	agents/Inquisitorial Chimera/Rapid Deployment | astramilitarum/Taurox/Rapid Deployment | drukhari/Venom/Rapid Deployment | tau/Devilfish/Rapid Deployment
+transport_rapid_disembarkation	Транспорт, высадка и выбор пассажиров	2	реализовано	радиальное меню + карта	blacktemplar/Impulsor/Rapid Disembarkation | space_marines/Impulsor/Rapid Disembarkation
+transport_rapid_strike_vehicle	Транспорт, высадка и выбор пассажиров	1	реализовано	радиальное меню + карта	astramilitarum/Centaur RSV/Rapid Strike Vehicle
+transport_raucous_occupants	Транспорт, высадка и выбор пассажиров	1	реализовано	радиальное меню + карта	orks/Big’Ed Bossbunka/Raucous Occupants
+transport_speed_of_the_kill	Транспорт, высадка и выбор пассажиров	1	реализовано	радиальное меню + карта	drukhari/Raider/Speed of the Kill
+transport_splinter_racks	Транспорт, высадка и выбор пассажиров	1	реализовано	радиальное меню + карта	drukhari/Raider/Splinter Racks
+transport_support_artillery	Транспорт, высадка и выбор пассажиров	3	реализовано	радиальное меню + карта	aeldari/D-cannon Platform/Support Artillery | aeldari/Shadow Weaver Platform/Support Artillery | aeldari/Vibro Cannon Platform/Support Artillery
+transport_transport	Транспорт, высадка и выбор пассажиров	75	реализовано	радиальное меню + карта	adeptasororitas/Sororitas Rhino/Transport | adeptuscustodes/Anathema Psykana Rhino/Transport | adeptuscustodes/Coronus Grav‑Carrier/TRANSPORT | adeptuscustodes/Orion Assault Dropship/Transport | adeptusmechanicus/Archaeopter Transvector/Transport
+transport_transport_bay	Транспорт, высадка и выбор пассажиров	1	частично	радиальное меню + карта	tau/Tiger Shark/Transport Bay
+transport_using_sir_hekhtur	Транспорт, высадка и выбор пассажиров	2	реализовано	радиальное меню + карта	imperialknights/Canis Rex/Using Sir Hekhtur | imperialknights/Sir Hekhtur/Using Sir Hekhtur
+transport_virtue_of_intolerance	Транспорт, высадка и выбор пассажиров	1	реализовано	радиальное меню + карта	adeptasororitas/Celestian Insidiants/Virtue of Intolerance
+weapon_assault	Выбор режима, способности, оружия или порядка	313	реализовано	контекст атаки	adeptasororitas/Dominion Squad/Assault | adeptasororitas/Penitent Engines/Assault | adeptuscustodes/Allarus Custodians/ASSAULT | adeptuscustodes/Custodian Guard Sodality/ASSAULT | adeptuscustodes/Custodian Wardens/ASSAULT
+weapon_close_quarters	Выбор режима, способности, оружия или порядка	207	реализовано	контекст атаки	adeptuscustodes/Sentinel Guard Sodality/CLOSE-QUARTERS | adeptuscustodes/Venatari with Kinetic Destroyers/CLOSE-QUARTERS | agents/Aquila Kill Team/CLOSE-QUARTERS | blacktemplar/Castellan/CLOSE-QUARTERS | blacktemplar/Chaplain Grimaldus/CLOSE-QUARTERS
+weapon_extra_attacks	Выбор режима, способности, оружия или порядка	117	реализовано	контекст атаки	adeptasororitas/Intranzia Fraye/Extra Attacks | adeptusmechanicus/Belisarius Cawl/Extra Attacks | adeptusmechanicus/Serberys Sulphurhounds/Extra Attacks | adeptusmechanicus/Tech-Priest Enginseer/Extra Attacks | aeldari/Clanblade/EXTRA ATTACKS
+weapon_harpooned	Выбор противника для отдельного эффекта	1	реализовано	контекст атаки	tyranids/Norn Assimilator/Harpooned
+weapon_hazardous	Отдельные раны или выбор получателя урона	199	реализовано	контекст атаки	adeptasororitas/Battle Sisters Squad/Hazardous | adeptasororitas/Canoness/Hazardous | adeptasororitas/Celestian Sacresants/Hazardous | adeptasororitas/Dominion Squad/Hazardous | adeptasororitas/Palatine/Hazardous
+weapon_indirect_fire	Выбор режима, способности, оружия или порядка	65	реализовано	контекст атаки	adeptasororitas/Exorcist/Indirect Fire | adeptusmechanicus/Skorpius Disintegrator/Indirect Fire | aeldari/D-cannon Platform/Indirect Fire | aeldari/Dark Reapers/Indirect Fire | aeldari/Night Spinner/Indirect Fire
+weapon_linked_fire	Выбор режима, способности, оружия или порядка	1	реализовано	контекст атаки	aeldari/Fire Prism/Linked Fire
+weapon_one_shot	Ресурс с отдельным действием или переносом состояния	55	реализовано	контекст атаки	adeptasororitas/Canoness/One Shot | adeptasororitas/Castigator/One Shot | adeptasororitas/Exorcist/One Shot | adeptasororitas/Immolator/One Shot | adeptasororitas/Sanctifiers/One Shot
+weapon_overcharge	Выбор режима, способности, оружия или порядка	1	реализовано	контекст атаки	votann/Arkanyst Evaluator/Overcharge
+weapon_pistol	Выбор режима, способности, оружия или порядка	382	реализовано	контекст атаки	adeptasororitas/Aestred Thurga and Agathae Dolan/Pistol | adeptasororitas/Battle Sisters Squad/Pistol | adeptasororitas/Canoness/Pistol | adeptasororitas/Canoness with Jump Pack/Pistol | adeptasororitas/Celestian Insidiants/Pistol
+weapon_plasma_warhead	Отдельные раны или выбор получателя урона	1	реализовано	контекст атаки	astramilitarum/Deathstrike/Plasma Warhead
+weapon_precision	Отдельные раны или выбор получателя урона	161	реализовано	контекст атаки	adeptasororitas/Battle Sisters Squad/Precision | adeptasororitas/Canoness/Precision | adeptasororitas/Daemonifuge/Precision | adeptasororitas/Dominion Squad/Precision | adeptasororitas/Retributor Squad/Precision
+weapon_profile_selection	Выбор режима, способности, оружия или порядка	436	реализовано	контекст атаки	adeptasororitas/Battle Sisters Squad/Plasma pistol – Standard / Plasma pistol – Supercharge | adeptasororitas/Canoness/Plasma pistol – Standard / Plasma pistol – Supercharge | adeptasororitas/Celestian Sacresants/Plasma pistol – Standard / Plasma pistol – Supercharge | adeptasororitas/Dominion Squad/Plasma pistol – Standard / Plasma pistol – Supercharge | adeptasororitas/Morvenn Vahl/Paragon missile launcher – Prioris / Paragon missile launcher – Sanctorum
+weapon_reverberating_summons	Создание, возвращение, ремонт или замена моделей	1	реализовано	контекст атаки	chaosdaemons/Great Unclean One/Reverberating Summons

@@ -1,0 +1,357 @@
+import { baseDistance, boardModelProfile, distanceToObjective, isHidden, modelInObjectiveRange, normalizeKeyword, objectiveControlForState, visibleToShooter,
+  type Command, type Seat, type Snapshot } from '@techlab/protocol';
+import { coverPositions, type DeploymentTasks } from './ai-deployment.ts';
+import { decisionUnit } from './ai-plan-simulation.ts';
+import { homeObjective, objectiveMissionValues, type Decision } from './ai-policy.ts';
+import type { UnderstoodRoster } from './ai-roster-understanding.ts';
+
+type Point = { x: number; y: number; z?: number };
+type Role = 'home' | 'mission' | 'lead' | 'escort' | 'fire' | 'reserve' | 'lost';
+type Location = 'field' | 'deploy' | 'reserve' | 'transport' | 'lost';
+type Stage = { round: number; task: string; objective?: number; position?: Point };
+type Assignment = {
+  unit: string; name: string; role: Role; location: Location; partner?: string; carrier?: string; entry?: 'deepStrike' | 'strategic';
+  now: Stage; next: Stage; holdReason?: string; reconsider: string;
+  stratagem?: { id: string; name: string; cost?: number; when?: string; target?: string; restrictions?: string };
+};
+
+export type RosterTurnPlan = {
+  actor: Seat; round: number; revision: number; primary?: string; secondary: string[]; cp: number;
+  objectiveValues?: number[];
+  cpReservation?: { unit: string; stratagem: string; cost: number };
+  units: Assignment[];
+};
+
+export function rosterPlanStage(state: Snapshot, actor: Seat, missionsRequired: boolean) {
+  if (!state.layout || !state.setup?.defender || !state.armies?.[actor]?.length) return;
+  if (!state.firstPlayer) {
+    if (state.setup.formations) return 'deployment';
+    if (state.missions?.players || !missionsRequired) return 'formation';
+    return;
+  }
+  if (!state.preBattle && state.active === actor) return 'round-' + state.round;
+}
+
+export function rosterDeploymentTasks(plan?: RosterTurnPlan): DeploymentTasks | undefined {
+  return plan && new Map(plan.units.map(unit => [unit.unit, { objective: unit.now.objective, home: unit.role === 'home' }]));
+}
+
+const dist = (a: Point, b: Point) => Math.hypot(a.x - b.x, a.y - b.y);
+const unitId = (id: string) => id.split('-').slice(0, 2).join('-');
+const middle: Point = { x: 30, y: 22 };
+const usefulEffects: Record<Role, RegExp> = {
+  home: /objective control|benefit of cover|battle.shock|invulnerable|objective marker/i,
+  mission: /advance|normal move|objective control|action/i,
+  lead: /eligible to (?:shoot|charge)|melee attacks|charge roll|wound roll/i,
+  escort: /heroic intervention|counter.offensive|fights first|your opponent.s charge/i,
+  fire: /ranged attacks|ignore.*cover|hit roll|sustained hits/i,
+  reserve: /arrive|set up.*from|using.*deep strike|ingress/i,
+  lost: /(?!)/
+};
+const rolePhases: Record<Role, string[]> = {
+  home: ['command', 'movement', 'shooting', 'fight'], mission: ['command', 'movement', 'shooting'],
+  lead: ['movement', 'charge', 'fight'], escort: ['charge', 'fight'], fire: ['movement', 'shooting'],
+  reserve: ['movement'], lost: [],
+};
+
+export function buildRosterTurnPlan(state: Snapshot, roster: UnderstoodRoster, previous?: RosterTurnPlan): RosterTurnPlan {
+  const actor = roster.actor;
+  const mission = state.missions?.players?.[actor];
+  const formation = state.setup?.formations?.[actor];
+  const layout = state.layout;
+  const homeIndex = homeObjective(state, actor);
+  const enemy = actor === 1 ? 2 : 1;
+  const enemyHomeIndex = homeObjective(state, enemy);
+  const danger = layout?.objectives[enemyHomeIndex]?.marker ?? middle;
+  const objectives = (layout?.objectives ?? []).flatMap((objective, index) =>
+    objective.marker ? [{ index, position: objective.marker, name: objective.name }] : []);
+  const home = objectives.find(goal => goal.index === homeIndex);
+  const objectiveValues = objectiveMissionValues(state, actor);
+  const value = (index: number) => objectiveValues[index] ?? 0;
+  const targets = objectives.filter(goal => goal.index !== homeIndex && (goal.index !== enemyHomeIndex || value(goal.index) > 0));
+  const centre = targets.find(goal => goal.name.startsWith('Центральная')) ?? targets[0];
+  const forward = targets.filter(goal => goal.index !== enemyHomeIndex);
+  const beacon = mission?.active.includes('beacon') && mission.beaconUnit ? unitId(mission.beaconUnit) : undefined;
+  const tempting = mission?.active.includes('a-tempting-target') ?
+    objectives.find(goal => goal.index === mission.temptingTarget) : undefined;
+  const occupied = objectiveControlForState(state);
+  const models = state.models ?? [];
+  const previousByUnit = new Map(previous?.units.map(plan => [plan.unit, plan]));
+  const assessments = roster.units.map(unit => {
+    const pieces = models.filter(model => unitId(model.id) === unit.id);
+    const live = pieces.filter(model => model.wounds > 0);
+    const placed = live.find(model => model.position);
+    const index = Number(unit.id.split('-')[1]);
+    const carrier = formation?.passengers.find(entry => entry.unit === index)?.transport;
+    const location: Location = pieces.length && !live.length ? 'lost' : placed ? 'field' : carrier ? 'transport' :
+      unit.aircraft || formation?.reserves.includes(index) ? 'reserve' : state.firstPlayer ? 'reserve' : 'deploy';
+    return { unit, location, carrier, position: placed?.position ?? home?.position, live };
+  });
+  const eligible = assessments.filter(entry => entry.location === 'field' || entry.location === 'deploy');
+  const guard = home && value(home.index) > 0 && value(home.index) >= Math.max(0, ...forward.map(goal => value(goal.index))) && eligible.filter(entry => entry.location === 'field' ?
+    entry.live.some(model => model.oc > 0 && !model.battleShocked) : entry.unit.oc > 0).sort((a, b) => {
+    const value = (entry: typeof a) => (entry.unit.points ?? 100) / 50 -
+      (occupied[home.index]?.contributing.some(id => unitId(id) === entry.unit.id) ? 30 : 0) +
+      dist(entry.position ?? middle, home.position) / Math.max(1, entry.unit.movement);
+    return Number(a.unit.id === beacon) - Number(b.unit.id === beacon) || value(a) - value(b);
+  })[0];
+  const completionTask = tempting ? 'занять назначенную цель для A Tempting Target' :
+    mission?.active.includes('centre-ground') ? 'занять центр для Centre Ground' :
+    mission?.active.includes('beacon') ? 'подготовить позицию для Beacon, если отряд назначен носителем' :
+      'занять цель и подготовить действие по активной миссии';
+  const runner = eligible.filter(entry => entry !== guard && !entry.unit.aircraft && entry.unit.oc > 0)
+    .sort((a, b) => Number(b.unit.id === beacon) - Number(a.unit.id === beacon) ||
+      Number(b.unit.mission) - Number(a.unit.mission) ||
+      ((a.unit.points ?? 125) - (b.unit.points ?? 125)) / 100 ||
+      b.unit.movement - a.unit.movement)[0];
+  const secondRunner = eligible.filter(entry => entry !== guard && entry !== runner && entry.unit.oc > 0 &&
+    (entry.unit.mission || entry.unit.keywords.some(keyword => normalizeKeyword(keyword) === 'infantry')))
+    .sort((a, b) => Number(b.unit.mission) - Number(a.unit.mission) || (a.unit.points ?? 125) - (b.unit.points ?? 125))[0];
+  const attackUnits = eligible.filter(entry => entry !== guard && entry !== runner && entry !== secondRunner && entry.unit.melee);
+  const destination = new Map<string, { role: Role; target?: typeof centre; partner?: string }>();
+  const lanes = targets.length ? targets : centre ? [centre] : [];
+  if (guard) destination.set(guard.unit.id, { role: 'home', target: home });
+  const missionGoal = runner && forward.slice().sort((a, b) => {
+    const priority = (goal: typeof a) => value(goal.index) * 2 - dist(runner.position ?? middle, goal.position) / Math.max(1, runner.unit.movement) +
+      Number(goal.name.startsWith('Центральная') && mission?.active.includes('centre-ground')) * 20;
+    return priority(b) - priority(a);
+  })[0];
+  if (runner) destination.set(runner.unit.id, { role: 'mission', target: tempting ?? missionGoal ?? centre });
+  const assignedLanes = new Map<number, number>();
+  const runnerTarget = runner && destination.get(runner.unit.id)?.target;
+  if (runnerTarget) assignedLanes.set(runnerTarget.index, 1);
+  const secondTarget = secondRunner && forward.filter(goal => goal.index !== runnerTarget?.index).sort((a, b) => {
+    const priority = (goal: typeof a) => value(goal.index) * 2 - dist(secondRunner.position ?? middle, goal.position) /
+      Math.max(1, secondRunner.unit.movement);
+    return priority(b) - priority(a);
+  })[0];
+  if (secondRunner && secondTarget) {
+    destination.set(secondRunner.unit.id, { role: 'mission', target: secondTarget });
+    assignedLanes.set(secondTarget.index, 1);
+  }
+  for (let index = 0; index < attackUnits.length; index++) {
+    const lead = attackUnits[index];
+    if (destination.has(lead.unit.id)) continue;
+    const target = lanes.slice().sort((a, b) => {
+      const rate = (goal: typeof a) => dist(lead.position ?? middle, goal.position) / Math.max(1, lead.unit.movement) +
+        (assignedLanes.get(goal.index) ?? 0) * 3 - value(goal.index) -
+        Number(previousByUnit.get(lead.unit.id)?.next.objective === goal.index) * 1.5;
+      return rate(a) - rate(b);
+    })[0];
+    if (target) assignedLanes.set(target.index, (assignedLanes.get(target.index) ?? 0) + 1);
+    const escort = attackUnits.slice(index + 1).filter(entry => !destination.has(entry.unit.id)).sort((a, b) => {
+      const reach = (entry: typeof a) => dist(entry.position ?? home?.position ?? middle,
+        lead.position ?? home?.position ?? middle) / Math.max(1, entry.unit.movement) +
+        Math.abs(entry.unit.movement - lead.unit.movement) / 3;
+      return reach(a) - reach(b);
+    })[0];
+    destination.set(lead.unit.id, { role: 'lead', target, partner: escort?.unit.id });
+    if (escort) destination.set(escort.unit.id, { role: 'escort', target, partner: lead.unit.id });
+  }
+  const shelters = layout ? coverPositions(layout, danger, 1.5).filter(point =>
+    point.x > 3 && point.x < 57 && point.y > 3 && point.y < 41) : [];
+  const cards = new Map(roster.stratagems.map(card => [card.id, card]));
+  const assignments: Assignment[] = assessments.map(({ unit, location, carrier, position, live }) => {
+    const assigned = destination.get(unit.id);
+    const role: Role = location === 'lost' ? 'lost' : location === 'reserve' || location === 'transport' ? 'reserve' :
+      assigned?.role ?? 'fire';
+    const carrierTarget = carrier && destination.get(unitId(carrier))?.target;
+    const fallback = targets.slice().sort((a, b) => {
+      const priority = (goal: typeof a) => value(goal.index) - dist(position ?? middle, goal.position) / Math.max(1, unit.movement) -
+        (assignedLanes.get(goal.index) ?? 0) * 1.5;
+      return priority(b) - priority(a);
+    })[0];
+    const reserveTarget = role === 'reserve' && !carrier ? targets.slice().sort((a, b) =>
+      (assignedLanes.get(a.index) ?? 0) - (assignedLanes.get(b.index) ?? 0) ||
+      dist(position ?? middle, a.position) - dist(position ?? middle, b.position))[0] : undefined;
+    if (reserveTarget) assignedLanes.set(reserveTarget.index, (assignedLanes.get(reserveTarget.index) ?? 0) + 1);
+    const target = assigned?.target ?? (carrierTarget || undefined) ?? reserveTarget ?? fallback ?? centre;
+    if (target && !assigned && !reserveTarget && role === 'fire') assignedLanes.set(target.index, (assignedLanes.get(target.index) ?? 0) + 1);
+    const shelter = target && shelters.filter(point => dist(point, target.position) <= Math.min(9, Math.max(4, unit.movement)))
+      .sort((a, b) => dist(position ?? middle, a) + dist(a, target.position) - dist(position ?? middle, b) - dist(b, target.position))[0];
+    const staging = role === 'home' || role === 'mission' ? target?.position : shelter ?? target?.position;
+    const qualified = (name: string) => unit.stratagems.map(id => cards.get(id))
+      .find(card => card && normalizeKeyword(card.name) === name);
+    const named = role === 'escort' ? ['heroic intervention', 'counteroffensive'] : role === 'reserve' ? ['rapid ingress'] :
+      role === 'fire' ? ['fire overwatch', 'smokescreen'] : role === 'lead' ? ['crushing impact', 'command re-roll'] :
+        ['insane bravery', 'smokescreen'];
+    const armyCard = unit.stratagems.map(id => cards.get(id)).find(card => card?.detachment &&
+      (!card.phases?.length || card.phases.some(phase => rolePhases[role].includes(normalizeKeyword(phase)))) &&
+      !(unit.aircraft && role === 'reserve') &&
+      usefulEffects[role].test([card.when, card.effect].filter(Boolean).join(' ')));
+    const stratagem = role === 'lost' ? undefined : armyCard ?? named.map(qualified).find(Boolean);
+    const here = role === 'home' && home && layout && live.some(model =>
+      model.position && modelInObjectiveRange(model, layout.objectives[home.index]));
+    const coveredGoal = role === 'mission' && target && layout && live.length > 0 &&
+      live.every(model => model.position && isHidden(state, model)) &&
+      live.some(model => model.position && modelInObjectiveRange(model, layout.objectives[target.index]));
+    const holdReason = here ? 'Отряд уже находится в зоне домашней цели и сохраняет гарнизон.' :
+      coveredGoal ? 'Отряд уже в Hidden в зоне назначенной цели и готов к миссионному действию.' : undefined;
+    const tasks: Record<Role, [string, string]> = {
+      home: ['Удержать домашнюю цель и экранировать подступы.', 'Сохранить контроль. Передать задачу только после прибытия смены.'],
+      mission: [completionTask + '.', 'Перейти к следующей доступной цели или повторить миссионное действие.'],
+      lead: ['Продвинуться через Hidden или за подложку к позиции атаки.', 'Оспорить цель и атаковать подходящую цель в пределах поддержки.'],
+      escort: ['Выйти в укрытие рядом с ведущим, сохранив маршрут для контрчарджа.', 'Прикрыть ведущего. Если угроза сместится, взять его задачу или закрыть подход.'],
+      fire: ['Занять прикрытую позицию с выходом на линию огня по приоритетному направлению.', 'Выйти на огневую позицию для поддержки выбранного направления.'],
+      reserve: [carrier ? 'Согласовать точку высадки с маршрутом транспорта.' : 'Спланировать легальную точку выхода из резерва.',
+        'Выйти при открытии окна и занять назначенное направление или восстановить поддержку.'],
+      lost: ['Выведен из боя.', 'Задача переназначена оставшимся отрядам.'],
+    };
+    const stage = (round: number, task: string, point?: Point): Stage => ({
+      round, task, objective: role === 'lost' ? undefined : target?.index, position: role === 'lost' ? undefined : point,
+    });
+    return { unit: unit.id, name: unit.name, role, location, partner: assigned?.partner, carrier, holdReason,
+      entry: location === 'reserve' ? unit.aircraft ? 'strategic' :
+        formation ? formation.deepStrike?.includes(Number(unit.id.split('-')[1])) ? 'deepStrike' : 'strategic' :
+          unit.deepStrike ? 'deepStrike' : 'strategic' : undefined,
+      now: stage(state.round, tasks[role][0], staging),
+      next: stage(Math.min(5, state.round + 1), state.round === 5 && role !== 'lost' ?
+        'Сохранить вклад отряда до финального подсчёта очков.' : tasks[role][1], target?.position),
+      reconsider: role === 'home' ? 'Контроль потерян или прибыла смена.' :
+        'Маршрут перекрыт, поддержки больше нет, приоритет миссии изменился или цель вышла из доступной зоны.',
+      stratagem: stratagem && { id: stratagem.id, name: stratagem.name, cost: stratagem.cost,
+        when: stratagem.when, target: stratagem.target, restrictions: stratagem.restrictions } };
+  });
+  const cp = state.scores?.[actor]?.cp ?? 0;
+  const reserve = assignments.filter(unit => unit.stratagem?.cost && unit.stratagem.cost <= cp)
+    .sort((a, b) => Number(b.role === 'escort') - Number(a.role === 'escort') ||
+      Number(b.role === 'mission') - Number(a.role === 'mission'))[0];
+  return { actor, round: state.round, revision: (previous?.revision ?? 0) + 1, primary: mission?.primary,
+    secondary: mission?.active ?? [], cp, units: assignments, objectiveValues,
+    cpReservation: reserve?.stratagem?.cost ? { unit: reserve.unit, stratagem: reserve.stratagem.id, cost: reserve.stratagem.cost } : undefined };
+}
+
+export function rankRosterPlanMoves(state: Snapshot, plan: RosterTurnPlan, options: Decision[],
+    preview: (action: Command['action']) => Snapshot | undefined) {
+  const movement = options.filter(option => option.action.type === 'moveUnit' || option.action.type === 'reformUnit');
+  const candidates = movement.slice(0, 18).flatMap(option => {
+    const id = decisionUnit(option);
+    const task = plan.units.find(unit => unit.unit === id);
+    if (!task) return [];
+    const unit = (snapshot: Snapshot) => (snapshot.models ?? []).filter(model =>
+      unitId(model.id) === id && model.position && model.wounds > 0);
+    const current = unit(state);
+    if (!current.length) return [];
+    const projected = preview(option.action);
+    if (!projected) return [];
+    const moved = unit(projected);
+    const first = current[0].position, second = moved[0]?.position;
+    if (!first || !second) return [];
+    const target = task.now.position;
+    const progress = target ? dist(first, target) - dist(second, target) : 0;
+    const hiddenAfter = moved.filter(model => isHidden(projected, model)).length / moved.length;
+    const concealment = hiddenAfter -
+      current.filter(model => isHidden(state, model)).length / current.length;
+    const immediateVP = option.movement?.features.mission ?? 0;
+    const goal = task.now.objective === undefined ? undefined : state.layout?.objectives[task.now.objective];
+    const reachesGoal = goal && !current.some(model => modelInObjectiveRange(model, goal)) &&
+      moved.some(model => modelInObjectiveRange(model, goal));
+    if (task.holdReason && goal && immediateVP <= 0 && !moved.some(model => modelInObjectiveRange(model, goal))) return [];
+    const longStep = progress >= 2 && dist(first, second) >= 2;
+    const firingTargets = (snapshot: Snapshot, shooters: typeof moved) => {
+      const enemies = (snapshot.models ?? []).filter(model => model.owner !== plan.actor && model.position && model.wounds > 0);
+      return new Set(shooters.flatMap(shooter => {
+        const range = Math.max(0, ...(boardModelProfile(snapshot, shooter)?.weapons ?? []).map(weapon => weapon.range ?? 0));
+        return range ? enemies.filter(target => baseDistance(shooter, target) <= range &&
+          visibleToShooter(snapshot, shooter, target)).map(target => unitId(target.id)) : [];
+      }));
+    };
+    const opensFire = !longStep && concealment <= 0 && immediateVP <= 0 && !reachesGoal && (() => {
+      const before = firingTargets(state, current);
+      return [...firingTargets(projected, moved)].some(target => !before.has(target));
+    })();
+    if (!longStep && concealment <= 0 && immediateVP <= 0 && !reachesGoal && !opensFire) return [];
+    const safety = option.movement?.features.safety ?? 0;
+    const edge = Math.min(second.x, second.y, 60 - second.x, 44 - second.y) < 3 && task.role !== 'home';
+    const partner = task.partner && (state.models ?? []).find(model =>
+      unitId(model.id) === task.partner && model.position && model.wounds > 0)?.position;
+    const coordination = partner ? Math.max(-3, Math.min(3, (dist(first, partner) - dist(second, partner)) / 2)) : 0;
+    const score = progress + concealment * 5 + hiddenAfter * 3 + immediateVP * 2 + safety + coordination +
+      Number(!!reachesGoal) * 3 + Number(opensFire) * 2 - Number(edge) * 4;
+    const reason = concealment > 0 ? 'больше моделей в Hidden' : immediateVP > 0 ? 'лучше выполняет миссию' :
+      reachesGoal ? 'выходит в зону назначенной цели' : opensFire ? 'открывает линию огня по дополнительному отряду' :
+        'приближается к назначенной позиции на ' + progress.toFixed(1) + '″';
+    return [{ option: { ...option, reason: [option.reason, reason].filter(Boolean).join(' · ') }, score, unit: task.unit }];
+  });
+  return candidates.sort((a, b) => b.score - a.score);
+}
+
+export function rankRosterPlanDeployments(plan: RosterTurnPlan, options: Decision[],
+    preview: (action: Command['action']) => Snapshot | undefined) {
+  return options.filter(({ action }) => action.type === 'deployGrid' || action.type === 'deployAegis').slice(0, 64)
+    .flatMap(option => {
+      const id = decisionUnit(option);
+      const task = plan.units.find(unit => unit.unit === id);
+      if (!task || task.location !== 'deploy') return [];
+      const projected = preview(option.action);
+      if (!projected) return [];
+      const members = (projected.models ?? []).filter(model => unitId(model.id) === id && model.position && model.wounds > 0);
+      if (!members.length) return [];
+      const goal = task.now.objective === undefined ? undefined : projected.layout?.objectives[task.now.objective];
+      const home = projected.layout?.objectives[homeObjective(projected, plan.actor)];
+      const hidden = members.filter(model => isHidden(projected, model)).length;
+      const protection = option.deployment?.protection ?? 0;
+      const threats = option.deployment?.firstTurnThreats ?? 0;
+      const estimatedDamage = option.deployment?.shootingDamage === undefined ? undefined :
+        option.deployment.shootingDamage + (option.deployment.chargeDamage ?? 0);
+      const response = option.deployment?.response;
+      const damageShare = Math.min(1, (estimatedDamage ?? 0) / members.reduce((sum, model) => sum + model.wounds, 0));
+      const index = Number(id?.split('-')[1]);
+      const unitPoints = projected.armies?.[plan.actor]?.[index]?.points ?? 100;
+      const cargoPoints = projected.setup?.formations?.[plan.actor]?.passengers.filter(entry => unitId(entry.transport) === id)
+        .reduce((sum, entry) => sum + (projected.armies?.[plan.actor]?.[entry.unit]?.points ?? 100), 0) ?? 0;
+      const trade = response && estimatedDamage !== undefined ? response.value * (1 - damageShare) -
+        damageShare * (unitPoints + cargoPoints * damageShare) : undefined;
+      const holdsGoal = goal && members.some(model => model.oc > 0 && modelInObjectiveRange(model, goal));
+      const holdsHome = home && members.some(model => model.oc > 0 && modelInObjectiveRange(model, home));
+      const gap = goal ? Math.min(...members.map(model => distanceToObjective(model, goal))) : 0;
+      const matches = task.role === 'home' ? !!holdsGoal || gap <= 6 : !holdsHome || !!holdsGoal;
+      const edge = Math.min(...members.map(({ position }) => Math.min(position!.x, 60 - position!.x, position!.y, 44 - position!.y)));
+      const allies = (projected.models ?? []).filter(model => model.owner === plan.actor && model.position && model.wounds > 0 && unitId(model.id) !== id);
+      const supportGap = allies.length ? Math.min(...members.flatMap(model => allies.map(ally => dist(model.position!, ally.position!)))) : 0;
+      const score = -gap - Math.max(0, 3 - edge) * 3 - Math.max(0, supportGap - 6) * .8;
+      const reason = matches && goal ? `По плану · ${goal.name} · до цели ${gap.toFixed(1)}″` : undefined;
+      return [{ option: reason ? { ...option, reason: [option.reason, reason].filter(Boolean).join(' · ') } : option,
+        score, hidden, protection, threats, estimatedDamage, trade, matches, unit: task.unit, task: task.role }];
+    }).sort((a, b) => Number(b.matches) - Number(a.matches) ||
+      Number(b.option.deployment?.leavesRoom === true) - Number(a.option.deployment?.leavesRoom === true) ||
+      (a.trade !== undefined && b.trade !== undefined ? b.trade - a.trade : 0) ||
+      (a.estimatedDamage !== undefined && b.estimatedDamage !== undefined ? a.estimatedDamage - b.estimatedDamage : a.threats - b.threats) ||
+      b.hidden - a.hidden || (a.estimatedDamage === undefined && a.threats ? b.protection - a.protection : 0) ||
+      b.score - a.score || b.protection - a.protection);
+}
+
+export function prioritizeRosterPlan(state: Snapshot, plan: RosterTurnPlan, options: Decision[],
+    preview: (action: Command['action']) => Snapshot | undefined): Decision[] {
+  const declaration = options.find(({ action }) => action.type === 'declareFormation')?.action;
+  if (declaration?.type === 'declareFormation') {
+    const protectedUnits = new Set(plan.units.filter(unit => unit.role === 'home' || unit.role === 'mission')
+      .map(unit => Number(unit.unit.split('-')[1])));
+    const formation = declaration.formation;
+    const adjusted = { ...declaration, formation: { ...formation,
+      reserves: formation.reserves.filter(index => !protectedUnits.has(index)),
+      deepStrike: formation.deepStrike?.filter(index => !protectedUnits.has(index)),
+      passengers: formation.passengers.filter(entry => !protectedUnits.has(entry.unit)),
+    } };
+    if (JSON.stringify(adjusted) !== JSON.stringify(declaration) && preview(adjusted)) {
+      return [{ action: adjusted, reason: 'Гарнизон и исполнитель миссии начинают на поле.' }, ...options];
+    }
+    return options;
+  }
+  if (!state.firstPlayer) {
+    const ranked = rankRosterPlanDeployments(plan, options, preview);
+    const administrative = options.filter(({ action }) => action.type !== 'deployGrid' && action.type !== 'deployAegis');
+    return [...ranked.filter(entry => entry.matches).map(({ option }) => option), ...administrative];
+  }
+  if (state.phase !== 1 || state.active !== plan.actor || state.preBattle || state.pending || state.moveImpacts?.length) return options;
+  const isMove = (decision: Decision) => decision.action.type === 'moveUnit' || decision.action.type === 'reformUnit';
+  const ranked = rankRosterPlanMoves(state, plan, options, preview).map(({ option }) => option);
+  const specials = options.filter(option => !isMove(option) && option.action.type !== 'request');
+  const opening = options[0];
+  const tactical = opening && specials.includes(opening) ? [...specials, ...ranked] : [...ranked, ...specials];
+  const close = options.find(option => option.action.type === 'request');
+  const screened = new Set(ranked.map(({ action }) => JSON.stringify(action)));
+  return [...tactical, ...(close ? [{ ...close, reason: ranked.length ? close.reason :
+    'В проверенных вариантах нет движения, которое улучшает позицию, укрытие или задачу.' }] : []),
+    ...options.filter(option => isMove(option) && !screened.has(JSON.stringify(option.action)))];
+}

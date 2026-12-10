@@ -1,0 +1,7 @@
+{
+  "basedOn": "E5C20C4A2C",
+  "tactic": "central-redundancy",
+  "hypothesis": "Второй монстр у центральной цели переживёт первый размен без отдачи центральных VP.",
+  "measure": "Первичные VP Tyranids в R2 и R3, с контролем на начало и конец хода.",
+  "baseline": 14
+}

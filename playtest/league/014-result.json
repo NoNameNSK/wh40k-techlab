@@ -1,0 +1,156 @@
+{
+  "index": 14,
+  "room": "7A6EFAEAB2",
+  "events": 751,
+  "scoredWithReason": 19,
+  "firstPlayer": 2,
+  "map": "armageddon-v1.3-p21",
+  "defender": 2,
+  "listIds": [
+    "d2537efeae366d59b7",
+    "7a64cb97dbe0b1e660"
+  ],
+  "replay": "playtest\\replays\\player-league-014.json",
+  "sha256": "f8e0a3e3d5d9af34515aba5956dd60a82f4a95bde9519b71ac24c2e55f06ade4",
+  "tactic": "late-shadow",
+  "knights": {
+    "tactic": "flank-intercept",
+    "basedOn": "3DF3AC5A0C",
+    "previousFirstPlayer": 2,
+    "hypothesis": "Armiger сдержит фланговых Lictor до того, как они заработают Engage, а тяжёлые Knights сохранят контроль двух целей.",
+    "measure": "VP Tyranids за Engage, раунд первого Engage, первичные VP Knights, сохранность Armiger.",
+    "baseline": {
+      "tyranidsSecondary": 6,
+      "engage": 6,
+      "knightsPrimary": 45
+    }
+  },
+  "picks": "Code Chivalric · We vow to lay low the tyrant: Neurotyrant. Quality: with all our martial valour risen over all.",
+  "scores": {
+    "1": {
+      "cp": 10,
+      "primary": 32,
+      "secondary": 4
+    },
+    "2": {
+      "cp": 10,
+      "primary": 45,
+      "secondary": 16
+    }
+  },
+  "rounds": {
+    "1": {
+      "1": {
+        "cp": 2,
+        "primary": 4,
+        "secondary": 0
+      },
+      "2": {
+        "cp": 2,
+        "primary": 4,
+        "secondary": 0
+      }
+    },
+    "2": {
+      "1": {
+        "cp": 4,
+        "primary": 13,
+        "secondary": 0
+      },
+      "2": {
+        "cp": 4,
+        "primary": 18,
+        "secondary": 12
+      }
+    },
+    "3": {
+      "1": {
+        "cp": 6,
+        "primary": 18,
+        "secondary": 0
+      },
+      "2": {
+        "cp": 6,
+        "primary": 32,
+        "secondary": 12
+      }
+    },
+    "4": {
+      "1": {
+        "cp": 8,
+        "primary": 27,
+        "secondary": 2
+      },
+      "2": {
+        "cp": 8,
+        "primary": 45,
+        "secondary": 16
+      }
+    },
+    "5": {
+      "1": {
+        "cp": 10,
+        "primary": 32,
+        "secondary": 4
+      },
+      "2": {
+        "cp": 10,
+        "primary": 45,
+        "secondary": 16
+      }
+    }
+  },
+  "losses": {
+    "1": {
+      "points": 980,
+      "destroyed": [
+        {
+          "name": "Winged Hive Tyrant",
+          "points": 185
+        },
+        {
+          "name": "Biovores",
+          "points": 60
+        },
+        {
+          "name": "Maleceptor",
+          "points": 180
+        },
+        {
+          "name": "Neurolictor",
+          "points": 80
+        },
+        {
+          "name": "Neurolictor",
+          "points": 80
+        },
+        {
+          "name": "Norn Emissary",
+          "points": 270
+        },
+        {
+          "name": "Screamer-Killer",
+          "points": 125
+        }
+      ]
+    },
+    "2": {
+      "points": 0,
+      "destroyed": []
+    }
+  },
+  "engage": [
+    {
+      "seat": 1,
+      "vp": 2,
+      "round": 4,
+      "event": 654
+    },
+    {
+      "seat": 1,
+      "vp": 2,
+      "round": 5,
+      "event": 747
+    }
+  ]
+}

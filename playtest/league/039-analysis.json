@@ -1,0 +1,55 @@
+{
+  "basedOn": "A12F7AB249",
+  "purpose": "repeat",
+  "tactic": "late-shadow",
+  "hypothesis": "Проверяем повторяемость предыдущего тактического результата на той же раскладке и с теми же ростерами.",
+  "measure": "Разница VP, первичные R2–R3, вторичные, потери и первый ход. Сравнение по роли защитника и первому ходу.",
+  "baseline": {
+    "firstPlayer": 1,
+    "defender": 1,
+    "score": {
+      "1": {
+        "cp": 10,
+        "primary": 45,
+        "secondary": 18
+      },
+      "2": {
+        "cp": 10,
+        "primary": 40,
+        "secondary": 8
+      }
+    }
+  },
+  "room": "CAF78FEE3A",
+  "previousGap": 15,
+  "observedGap": -34,
+  "rounds": [
+    "6–8",
+    "17–20",
+    "26–38",
+    "33–56",
+    "33–67"
+  ],
+  "firstPlayer": 2,
+  "firstPlayerChanged": true,
+  "observed": {
+    "earlyPrimary": 18,
+    "tyranidsSecondary": 6,
+    "tyranidsR4": 5,
+    "knightsR4": 12
+  },
+  "losses": {
+    "tyranids": 1100,
+    "knights": 65
+  },
+  "next": {
+    "tactic": "late-shadow",
+    "hypothesis": "Shadow in the Warp в R4 помешает Knights довести Secure Asset до лимита и вернёт Tyranids большинство.",
+    "measure": "Прирост первичных VP каждой стороны в R4 и число поражённых Battle-shock носителей OC.",
+    "baseline": {
+      "tyranids": 5,
+      "knights": 45,
+      "knightsR4": 12
+    }
+  }
+}

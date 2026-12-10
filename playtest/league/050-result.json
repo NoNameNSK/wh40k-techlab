@@ -1,0 +1,162 @@
+{
+  "index": 50,
+  "room": "D5624BA04C",
+  "events": 847,
+  "scoredWithReason": 22,
+  "firstPlayer": 1,
+  "map": "armageddon-v1.3-p21",
+  "defender": 1,
+  "listIds": [
+    "d2537efeae366d59b7",
+    "7a64cb97dbe0b1e660"
+  ],
+  "replay": "playtest\\replays\\player-league-050.json",
+  "sha256": "150ccc5f7c10faae293e1495bd2495f5e416c990a62f3324b76759ab4241d0d0",
+  "tactic": "late-shadow",
+  "knights": {
+    "tactic": "flank-intercept",
+    "basedOn": "B210C67371",
+    "previousFirstPlayer": 1,
+    "hypothesis": "Armiger сдержит фланговых Lictor до того, как они заработают Engage, а тяжёлые Knights сохранят контроль двух целей.",
+    "measure": "VP Tyranids за Engage, раунд первого Engage, первичные VP Knights, сохранность Armiger.",
+    "baseline": {
+      "tyranidsSecondary": 20,
+      "engage": 12,
+      "knightsPrimary": 18
+    }
+  },
+  "picks": "Code Chivalric · We vow to lay low the tyrant: Neurotyrant. Quality: with all our martial valour risen over all.",
+  "scores": {
+    "1": {
+      "cp": 10,
+      "primary": 45,
+      "secondary": 28
+    },
+    "2": {
+      "cp": 10,
+      "primary": 28,
+      "secondary": 0
+    }
+  },
+  "rounds": {
+    "1": {
+      "1": {
+        "cp": 2,
+        "primary": 4,
+        "secondary": 2
+      },
+      "2": {
+        "cp": 2,
+        "primary": 4,
+        "secondary": 0
+      }
+    },
+    "2": {
+      "1": {
+        "cp": 4,
+        "primary": 13,
+        "secondary": 8
+      },
+      "2": {
+        "cp": 4,
+        "primary": 12,
+        "secondary": 0
+      }
+    },
+    "3": {
+      "1": {
+        "cp": 6,
+        "primary": 22,
+        "secondary": 12
+      },
+      "2": {
+        "cp": 6,
+        "primary": 24,
+        "secondary": 0
+      }
+    },
+    "4": {
+      "1": {
+        "cp": 8,
+        "primary": 35,
+        "secondary": 16
+      },
+      "2": {
+        "cp": 8,
+        "primary": 28,
+        "secondary": 0
+      }
+    },
+    "5": {
+      "1": {
+        "cp": 10,
+        "primary": 45,
+        "secondary": 28
+      },
+      "2": {
+        "cp": 10,
+        "primary": 28,
+        "secondary": 0
+      }
+    }
+  },
+  "losses": {
+    "1": {
+      "points": 0,
+      "destroyed": []
+    },
+    "2": {
+      "points": 755,
+      "destroyed": [
+        {
+          "name": "Knight Crusader",
+          "points": 410
+        },
+        {
+          "name": "Armiger Warglaive",
+          "points": 140
+        },
+        {
+          "name": "Armiger Warglaive",
+          "points": 140
+        },
+        {
+          "name": "Inquisitor",
+          "points": 65
+        }
+      ]
+    }
+  },
+  "engage": [
+    {
+      "seat": 1,
+      "vp": 2,
+      "round": 1,
+      "event": 93
+    },
+    {
+      "seat": 1,
+      "vp": 2,
+      "round": 2,
+      "event": 227
+    },
+    {
+      "seat": 1,
+      "vp": 4,
+      "round": 3,
+      "event": 392
+    },
+    {
+      "seat": 1,
+      "vp": 4,
+      "round": 4,
+      "event": 546
+    },
+    {
+      "seat": 1,
+      "vp": 4,
+      "round": 5,
+      "event": 778
+    }
+  ]
+}

@@ -1,0 +1,124 @@
+{
+  "index": 3,
+  "room": "E0B83DCAB5",
+  "events": 645,
+  "firstPlayer": 1,
+  "map": "armageddon-v1.3-p21",
+  "listIds": [
+    "d2537efeae366d59b7",
+    "7a64cb97dbe0b1e660"
+  ],
+  "replay": "playtest\\replays\\player-league-003.json",
+  "sha256": "427132ca929ba3a6281fcf5547537b7e697671b1b081dd6ea7576a3cd03607d0",
+  "tactic": "quarter-pressure",
+  "picks": "Code Chivalric · We vow to lay low the tyrant: Neurotyrant. Quality: with all our martial valour risen over all.",
+  "scores": {
+    "1": {
+      "cp": 10,
+      "primary": 40,
+      "secondary": 4
+    },
+    "2": {
+      "cp": 10,
+      "primary": 45,
+      "secondary": 12
+    }
+  },
+  "rounds": {
+    "1": {
+      "1": {
+        "cp": 2,
+        "primary": 4,
+        "secondary": 0
+      },
+      "2": {
+        "cp": 2,
+        "primary": 4,
+        "secondary": 0
+      }
+    },
+    "2": {
+      "1": {
+        "cp": 4,
+        "primary": 13,
+        "secondary": 2
+      },
+      "2": {
+        "cp": 4,
+        "primary": 18,
+        "secondary": 8
+      }
+    },
+    "3": {
+      "1": {
+        "cp": 6,
+        "primary": 22,
+        "secondary": 2
+      },
+      "2": {
+        "cp": 6,
+        "primary": 32,
+        "secondary": 12
+      }
+    },
+    "4": {
+      "1": {
+        "cp": 8,
+        "primary": 31,
+        "secondary": 2
+      },
+      "2": {
+        "cp": 8,
+        "primary": 44,
+        "secondary": 12
+      }
+    },
+    "5": {
+      "1": {
+        "cp": 10,
+        "primary": 40,
+        "secondary": 4
+      },
+      "2": {
+        "cp": 10,
+        "primary": 45,
+        "secondary": 12
+      }
+    }
+  },
+  "losses": {
+    "1": {
+      "points": 835,
+      "destroyed": [
+        {
+          "name": "Winged Hive Tyrant",
+          "points": 185
+        },
+        {
+          "name": "Biovores",
+          "points": 60
+        },
+        {
+          "name": "Lictor",
+          "points": 60
+        },
+        {
+          "name": "Maleceptor",
+          "points": 180
+        },
+        {
+          "name": "Neurolictor",
+          "points": 80
+        },
+        {
+          "name": "Norn Emissary",
+          "points": 270
+        }
+      ]
+    },
+    "2": {
+      "points": 0,
+      "destroyed": []
+    }
+  }
+}

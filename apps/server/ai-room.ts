@@ -1,0 +1,278 @@
+import { randomUUID } from 'node:crypto';
+import { movementPhaseKey, phases, type Layout, type MissionPack, type Room, type Snapshot } from '@techlab/protocol';
+import { candidates, decisionHistory, destroyedUnitKeys, playerView } from './ai-policy.ts';
+import { searchPracticePlan } from './ai-background-search.ts';
+import { prioritize, reviseCoordinatedPlan, transportDeliveryLanding, type CoordinatedPlan } from './ai-plan-simulation.ts';
+import { activeTacticalPolicy, type TacticalPolicy } from './ai-tactical-policy.ts';
+import { buildRosterTurnPlan, prioritizeRosterPlan, rosterDeploymentTasks, rosterPlanStage, type RosterTurnPlan } from './ai-roster-plan.ts';
+import { understandRoster, type UnderstoodRoster } from './ai-roster-understanding.ts';
+import { practiceRoster } from './ai-presets.ts';
+import type { Database } from './database.ts';
+import { applyAction, MatchError } from './match.ts';
+import { withEvaluationSeed } from './match-random.ts';
+import { CodexOpponentError, chooseCodexDecision } from './codex-opponent.ts';
+import { chooseDeepSeekDecision, forgetDeepSeekRoomKey } from './deepseek-opponent.ts';
+import { codexGame, codexShouldDecide, modelRedeploymentDecision } from './codex-game.ts';
+import { appendCodexTrace, type CodexTraceSink } from './codex-trace.ts';
+import { canSkipAiPhase } from './empty-ai-phase.ts';
+
+export function practiceOpponent(db: Pick<Database, 'dispatch' | 'replayEvents' | 'turnStartingState'>, layouts: Layout[], missions: MissionPack | undefined,
+  publish: (room: Room) => void, report: (error: unknown) => void, releasedPolicy?: TacticalPolicy,
+  searchLimit: { firstRound: number; maxSearches: number; timeoutMs?: number } = { firstRound: 1, maxSearches: 5 },
+  codexStatus?: (code: string, status: 'thinking' | 'ready' | 'error', detail?: string) => void,
+  codexView: (snapshot: Snapshot) => Snapshot = playerView,
+  askCodex = chooseCodexDecision, askDeepSeek = chooseDeepSeekDecision) {
+  const running = new Set<string>();
+  const pending = new Map<string, Room>();
+  const plans = new Map<string, { round: number; searches: number; plan?: CoordinatedPlan }>();
+  const rosterPlans = new Map<string, { stage: string; roster: UnderstoodRoster; plan: RosterTurnPlan }>();
+  const deploymentFailures = new Map<string, { version: number; entries: { reason: string; action: unknown }[] }>();
+  let searching = false;
+
+  async function skipEmptyPhase(room: Room) {
+    const state = room.snapshot;
+    const marker = 'Движок · ' + phases[state.phase] + ' · у ИИ нет действий · окно ' + movementPhaseKey(state);
+    const transition = state.pending;
+    const approve = state.active === 2 && transition?.type === 'transition' && !transition.endTurn && !transition.reaction &&
+      !transition.approvals.includes(2) && room.events.some(event => !event.voided && event.label.endsWith(' · ИИ: ' + marker));
+    if (!approve && !canSkipAiPhase(state, 2, layouts, missions)) return false;
+    try {
+      const action = { type: approve ? 'approve' : 'request' } as const;
+      const applied = await db.dispatch(room.code, 2, { id: randomUUID(), version: room.version, action }, layouts, missions, marker);
+      if (room.codexOpponent) {
+        appendCodexTrace(room.code, room.version, { type: 'empty-phase', phase: state.phase, action: action.type, reason: marker });
+        codexStatus?.(room.code, 'ready');
+      }
+      publish(applied.room);
+      queue(applied.room);
+      return true;
+    } catch (error) {
+      if (!(error instanceof MatchError)) throw error;
+      return pending.has(room.code);
+    }
+  }
+
+  async function directTurn(room: Room) {
+    const { code, version } = room;
+    const provider = room.modelProvider === 'deepseek' ? 'DeepSeek' : 'Codex';
+    const view = codexView(room.snapshot);
+    if (!codexShouldDecide(view, missions)) return;
+    const trace: CodexTraceSink = event => appendCodexTrace(code, version, { ...event, provider });
+    codexStatus?.(code, 'thinking');
+    try {
+      const redeploy = modelRedeploymentDecision(view);
+      if (redeploy?.automaticPass && redeploy.pass) {
+        const reason = 'Движок · у ИИ нет доступных способностей передислокации';
+        const command = { id: randomUUID(), version, action: redeploy.pass };
+        const applied = await db.dispatch(code, 2, command, layouts, missions, reason);
+        trace({ type: 'action-applied', reason, action: command.action, newVersion: applied.version });
+        codexStatus?.(code, 'ready');
+        publish(applied.room);
+        queue(applied.room);
+        return;
+      }
+      const opening = view.phase >= 2 ? await db.turnStartingState(code, view.round, view.active, version) : undefined;
+      const game = codexGame(room, view, layouts, missions, opening && codexView(opening));
+      const deployment = game.context.deploymentDecision;
+      const positions = deployment?.units.flatMap(unit => unit.positions ?? []);
+      if (deployment && !deployment.drafting && positions?.length === 0 && !deployment.units.some(unit => unit.customCommand)) {
+        const reason = 'Автоматический поиск не нашёл допустимой расстановки. Проверьте свободное место в зоне развёртывания.';
+        trace({ type: 'deployment-search-empty', reason });
+        codexStatus?.(code, 'error', reason);
+        return;
+      }
+      if (room.modelProvider === 'deepseek' && deployment?.units.length === 1 && positions?.length === 1) {
+        const command = game.makeCommand({ type: 'chooseDeploymentPosition', id: positions[0].id });
+        const reason = 'Движок · единственная найденная позиция для последнего отряда';
+        const applied = await db.dispatch(code, 2, command, layouts, missions, reason);
+        trace({ type: 'action-applied', reason, action: command.action, newVersion: applied.version });
+        deploymentFailures.delete(code);
+        codexStatus?.(code, 'ready');
+        publish(applied.room);
+        queue(applied.room);
+        return;
+      }
+      let deploymentLog = deploymentFailures.get(code);
+      if (!game.context.deploymentDecision) { deploymentFailures.delete(code); deploymentLog = undefined; }
+      else if (deploymentLog?.version !== version) {
+        deploymentLog = { version, entries: [] };
+        deploymentFailures.set(code, deploymentLog);
+      }
+      let rejection: string | undefined;
+      for (let attempt = 0; attempt < 2; attempt++) {
+        const log: CodexTraceSink = event => trace({ ...event, attempt: attempt + 1, tacticsVersion: room.codexTactics?.version ?? 'default' });
+        const context = deploymentLog ? { ...game.context, deploymentFailures: deploymentLog.entries } : game.context;
+        const decision = room.modelProvider === 'deepseek' ?
+          await askDeepSeek(context, game.query, rejection, log, undefined, room) :
+          await askCodex(context, game.query, rejection, log);
+        if ((pending.get(code)?.version ?? version) > version) {
+          trace({ type: 'stale-response', reason: 'Версия комнаты изменилась' });
+          codexStatus?.(code, 'ready');
+          return;
+        }
+        if (!decision) {
+          if (game.context.temptingTargetDecision || game.context.deploymentDecision || game.context.redeploymentDecision) {
+            rejection = game.context.redeploymentDecision ? 'Движок ждёт твоё решение по передислокации из redeploymentDecision.' :
+              game.context.deploymentDecision ? 'Движок ждёт твоё развёртывание. Выбери допустимую команду из deploymentDecision.' :
+                'Движок ждёт, пока ты выберешь цель A Tempting Target командой selectTemptingTarget.';
+            trace({ type: 'action-required', reason: rejection });
+            continue;
+          }
+          trace({ type: 'wait', reason: provider + ' ждёт решения другого игрока' });
+          codexStatus?.(code, 'ready');
+          return;
+        }
+        try {
+          const command = game.makeCommand(decision.payload);
+          const applied = await db.dispatch(code, 2, command, layouts, missions,
+            provider + (decision.reason ? ' · ' + decision.reason : ''), decision.plan);
+          trace({ type: 'action-applied', attempt: attempt + 1, action: command.action, newVersion: applied.version,
+            tacticsVersion: room.codexTactics?.version ?? 'default', plan: decision.plan || undefined });
+          codexStatus?.(code, 'ready');
+          deploymentFailures.delete(code);
+          publish(applied.room);
+          queue(applied.room);
+          return;
+        } catch (error) {
+          if (!(error instanceof MatchError)) throw error;
+          trace({ type: 'action-rejected', attempt: attempt + 1, action: decision.payload, reason: error.message });
+          if ((pending.get(code)?.version ?? version) > version) return;
+          if (deploymentLog) {
+            const payload = decision.payload as { type?: unknown; id?: unknown; position?: unknown; angle?: unknown } | null;
+            deploymentLog.entries.push({ reason: error.message.slice(0, 240), action: payload &&
+              { type: payload.type, id: payload.id, position: payload.position, angle: payload.angle } });
+            deploymentLog.entries.splice(0, Math.max(0, deploymentLog.entries.length - 4));
+          }
+          rejection = error.message;
+        }
+      }
+      codexStatus?.(code, 'error', 'Движок отклонил команду ' + provider + ': ' + rejection);
+    } catch (error) {
+      trace({ type: 'turn-error', reason: error instanceof Error ? error.message : String(error) });
+      codexStatus?.(code, 'error', error instanceof CodexOpponentError ? error.message : 'Не удалось обработать ход ' + provider);
+      if (!(error instanceof CodexOpponentError)) report(error);
+    }
+  }
+
+  function queue(room: Room) {
+    if (!room.practice || room.snapshot.finished) {
+      deploymentFailures.delete(room.code);
+      if (room.snapshot.finished) forgetDeepSeekRoomKey(room.code);
+      plans.delete(room.code);
+      rosterPlans.delete(room.code);
+      return;
+    }
+    const queued = pending.get(room.code);
+    if (!queued || queued.version <= room.version) pending.set(room.code, room);
+    if (running.has(room.code)) return;
+    running.add(room.code);
+    setImmediate(() => void tick(room.code).catch(report));
+  }
+
+  async function tick(code: string) {
+    try {
+      const room = pending.get(code);
+      pending.delete(code);
+      if (!room?.practice || room.attackReview !== undefined) return;
+      if (await skipEmptyPhase(room)) return;
+      if (room.codexOpponent) return await directTurn(room);
+      const state = playerView(room.snapshot);
+      const roster = state.armies?.[2] || room.practice === 'listhammer' ? undefined : await practiceRoster(room.practice);
+      const meatgrinder = state.phase >= 2 && state.active === 2 &&
+        ['Meatgrinder', "Destroyer's Wrath"].includes(state.missions?.players?.[2]?.primary ?? '');
+      const needsShootingHistory = state.phase === 2 && state.active === 2 &&
+        state.missions?.players?.[2]?.primary === 'Unstoppable Force';
+      const openingState = state.phase === 4 || meatgrinder || needsShootingHistory
+        ? await db.turnStartingState(code, state.round, state.active, room.version) : undefined;
+      const context = decisionHistory(room.events, state, 2);
+      if (openingState && meatgrinder && state.round >= 2) {
+        const previousRound = state.round - Number(state.firstPlayer === 2);
+        const previous = await db.turnStartingState(code, previousRound, 1, room.version);
+        if (previous) context.previousTurnLosses = destroyedUnitKeys(previous, openingState, 2).size;
+      }
+      const existing = plans.get(code);
+      const guarded = releasedPolicy?.prepareAttacks && !!state.firstPlayer && !state.preBattle;
+      const stage = rosterPlanStage(state, 2, !!missions);
+      let scheduled = rosterPlans.get(code);
+      if (stage && stage !== scheduled?.stage) {
+        const understood = scheduled && JSON.stringify(scheduled.roster.detachments) === JSON.stringify(state.rosterDetachments?.[2] ?? [])
+          ? scheduled.roster : await understandRoster(room.snapshot, 2);
+        scheduled = { stage, roster: understood, plan: buildRosterTurnPlan(state, understood, scheduled?.plan) };
+        rosterPlans.set(code, scheduled);
+      }
+      const deploymentTasks = !state.firstPlayer ? rosterDeploymentTasks(scheduled?.plan) : undefined;
+      const frame = { state, turnStart: playerView(openingState ?? state), actor: 2 as const,
+        layouts, missions, roster, deploymentTasks, profile: 'territory' as const, ...context, automaticMissionScoring: true };
+      const regularChoices = () => candidates({ ...frame, tacticalPolicy: activeTacticalPolicy });
+      const planChoices = (plan?: CoordinatedPlan) => candidates({ ...frame, tacticalPolicy: releasedPolicy,
+        attackUnits: guarded ? plan?.units : undefined });
+      let options = guarded && !existing?.plan ? regularChoices() : planChoices(existing?.plan);
+      let opening: CoordinatedPlan['opening'] | undefined;
+      if (releasedPolicy && state.active === 2) {
+        const searches = existing?.searches ?? 0;
+        const carryLanding = !state.pending && state.phase === 1 && existing?.round === state.round - 1 &&
+          existing.plan && transportDeliveryLanding(existing.plan, options);
+        if (carryLanding && existing?.plan) {
+          plans.set(code, { round: state.round, searches, plan: existing.plan });
+          opening = carryLanding;
+          options = prioritize(options, existing.plan, 2, 2, 'baseline');
+        } else if (!searching && !state.preBattle && !state.pending && state.phase === 1 &&
+            state.round >= searchLimit.firstRound && searches < searchLimit.maxSearches &&
+            existing?.round !== state.round && (options[0]?.movement || options[0]?.transportIntent)) {
+          searching = true;
+          plans.set(code, { round: state.round, searches: searches + 1 });
+          try {
+            const history = (await db.replayEvents(code)).filter(event => event.version <= room.version);
+            const plan = await searchPracticePlan(room.snapshot, history, room.version * 31 + state.round * 67,
+              releasedPolicy, activeTacticalPolicy, existing?.round === state.round - 1 ? existing.plan : undefined, searchLimit.timeoutMs);
+            const queued = pending.get(code);
+            if (queued && queued.version > room.version) return;
+            const coordinated = plan?.continuation === 'baseline' ? undefined : plan;
+            plans.set(code, { round: state.round, searches: searches + 1, plan: coordinated });
+            opening = coordinated?.opening;
+            if (guarded && coordinated) options = planChoices(coordinated);
+            if (opening) options = [opening, ...options.filter(option =>
+              JSON.stringify(option.action) !== JSON.stringify(opening!.action))];
+            else if (guarded && existing?.plan) options = regularChoices();
+          } catch (error) {
+            report(error);
+            if (guarded && existing?.plan) options = regularChoices();
+          } finally {
+            searching = false;
+          }
+        } else if (existing?.plan && existing.round === state.round) {
+          const revised = reviseCoordinatedPlan(existing.plan, state, 2, options);
+          plans.set(code, { round: state.round, searches, plan: revised });
+          if (guarded && revised && revised.units !== existing.plan.units) options = planChoices(revised);
+          if (revised) options = prioritize(options, revised, 2, 2, 'baseline');
+          else if (guarded) options = regularChoices();
+        }
+      }
+      if (scheduled) options = prioritizeRosterPlan(state, scheduled.plan, options, action => {
+        try {
+          return withEvaluationSeed(0, () => applyAction(room.snapshot, [], 2, action, layouts, missions).state);
+        } catch (error) {
+          if (!(error instanceof MatchError)) throw error;
+        }
+      });
+      for (const { action, reason } of options) {
+        try {
+          const applied = await db.dispatch(code, 2, { id: randomUUID(), version: room.version, action }, layouts, missions,
+            reason ?? (action.type === 'approve' ? undefined : 'Соперник'));
+          publish(applied.room);
+          queue(applied.room);
+          break;
+        } catch (error) {
+          if (!(error instanceof MatchError)) throw error;
+          if (action === opening?.action) plans.set(code, { round: state.round, searches: plans.get(code)?.searches ?? 0 });
+          if (pending.has(code)) break;
+        }
+      }
+    } finally {
+      running.delete(code);
+      const next = pending.get(code);
+      if (next) queue(next);
+    }
+  }
+  return queue;
+}

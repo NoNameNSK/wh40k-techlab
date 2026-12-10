@@ -1,0 +1,1019 @@
+{
+  "source": {
+    "event": "https://listhammer.info/events/f20b401f1da8e56e13",
+    "player": "https://listhammer.info/players/40b52246309289b26e",
+    "faction": "Tyranids",
+    "playerName": "Stephen Less",
+    "listUid": "d2537efeae366d59b7",
+    "detachment": "Crusher Stampede | Talons of the Norn Queen",
+    "disposition": "Take and Hold",
+    "list": "Hive Fleet Styx (2000 points)\n\nTyranids\nCrusher Stampede and Talons of the Norn Queen (3 Detachment Points)\nTake and Hold\nStrike Force (2000 points)\n\n\nCHARACTERS\n\nNeurotyrant (120 points)\n• Warlord\n• 1x Neurotyrant claws and lashes\n1x Psychic scream\n\nThe Red Terror (120 points)\n• 1x Gaping maw\n1x Scything talons\n\nWinged Hive Tyrant (185 points)\n• 1x Monstrous scything talons\n1x Tyrant talons\n\n\nOTHER DATASHEETS\n\nBiovores (60 points)\n• 1x Chitin-barbed limbs\n1x Spore Mine launcher\n\nLictor (60 points)\n• 1x Lictor claws and talons\n\nMaleceptor (180 points)\n• 1x Massive scything talons\n1x Psychic overload\n\nNeurolictor (80 points)\n• 1x Piercing claws and talons\n\nNeurolictor (80 points)\n• 1x Piercing claws and talons\n\nNorn Assimilator (280 points)\n• 1x Monstrous scything talons\n1x Toxinjector Harpoon\n• Enhancement: Synaptoprescience (Upgrade)\n\nNorn Emissary (250 points)\n• 1x Monstrous rending claws\n1x Monstrous scything talons\n1x Psychic Tendril\n\nNorn Emissary (270 points)\n• 1x Monstrous rending claws\n1x Monstrous scything talons\n1x Psychic Tendril\n\nScreamer-Killer (125 points)\n• 1x Bio-plasmic scream\n1x Screamer-Killer talons\n\nZoanthropes (190 points)\n• 1x Neurothrope\n• 1x Chitinous claws and teeth\n1x Warp Blast\n• 5x Zoanthrope\n• 5x Chitinous claws and teeth\n5x Warp Blast\n\nExported with App Version: v2.8.1 (149), Data Version: v995"
+  },
+  "roster": [
+    {
+      "name": "Neurotyrant",
+      "models": [
+        {
+          "name": "Neurotyrant",
+          "rules": [
+            "Leader",
+            "Synapse",
+            "Shadow in the Warp",
+            "Node Lash",
+            "Psychic Terror",
+            "Neuroloids"
+          ],
+          "count": 1,
+          "movement": 6,
+          "wounds": 9,
+          "oc": 3,
+          "footprint": {
+            "shape": "round",
+            "diameter": 50
+          },
+          "keywords": [
+            "Monster",
+            "Character",
+            "Fly",
+            "Psyker",
+            "Great Devourer",
+            "Synapse",
+            "Neurotyrant",
+            "Tyranids",
+            "Warlord"
+          ],
+          "toughness": 8,
+          "save": 4,
+          "leadership": 7,
+          "invulnerable": 4,
+          "weapons": [
+            {
+              "attacks": 6,
+              "hit": 3,
+              "strength": 5,
+              "ap": 0,
+              "damage": 1,
+              "name": "Neurotyrant claws and lashes",
+              "count": 1,
+              "range": null,
+              "keywords": []
+            },
+            {
+              "attacks": "2D6",
+              "hit": null,
+              "strength": 5,
+              "ap": -1,
+              "damage": 2,
+              "name": "Psychic scream",
+              "count": 1,
+              "range": 18,
+              "keywords": [
+                "Torrent",
+                "Psychic",
+                "Ignores Cover"
+              ]
+            }
+          ]
+        }
+      ],
+      "points": 120
+    },
+    {
+      "name": "The Red Terror",
+      "models": [
+        {
+          "name": "The Red Terror",
+          "rules": [
+            "Deep Strike",
+            "Synapse",
+            "Swallow Whole",
+            "Subterranean Hunter"
+          ],
+          "count": 1,
+          "movement": 10,
+          "wounds": 9,
+          "oc": 3,
+          "footprint": {
+            "shape": "round",
+            "diameter": 100
+          },
+          "keywords": [
+            "Character",
+            "Epic Hero",
+            "Great Devourer",
+            "Monster",
+            "Burrower",
+            "Vanguard Invader",
+            "The Red Terror",
+            "Mobile",
+            "Tyranids"
+          ],
+          "toughness": 8,
+          "save": 3,
+          "leadership": 8,
+          "weapons": [
+            {
+              "attacks": 1,
+              "hit": 2,
+              "strength": 5,
+              "ap": 0,
+              "damage": "D3+2",
+              "name": "Gaping maw",
+              "count": 1,
+              "range": null,
+              "keywords": [
+                "Precision",
+                "Devastating Wounds",
+                "Extra Attacks"
+              ]
+            },
+            {
+              "attacks": 12,
+              "hit": 2,
+              "strength": 7,
+              "ap": -2,
+              "damage": 2,
+              "name": "Scything talons",
+              "count": 1,
+              "range": null,
+              "keywords": []
+            }
+          ]
+        }
+      ],
+      "points": 120
+    },
+    {
+      "name": "Winged Hive Tyrant",
+      "models": [
+        {
+          "name": "Winged Hive Tyrant",
+          "rules": [
+            "Deadly Demise D3",
+            "Deep Strike",
+            "Shadow in the Warp",
+            "Synapse",
+            "Will of the Hive Mind",
+            "Paroxysm"
+          ],
+          "count": 1,
+          "movement": 12,
+          "wounds": 10,
+          "oc": 3,
+          "footprint": {
+            "shape": "round",
+            "diameter": 60
+          },
+          "keywords": [
+            "Monster",
+            "Character",
+            "Psyker",
+            "Fly",
+            "Great Devourer",
+            "Synapse",
+            "Vanguard Invader",
+            "Hive Tyrant",
+            "Winged Hive Tyrant",
+            "Tyranids"
+          ],
+          "toughness": 9,
+          "save": 2,
+          "leadership": 7,
+          "invulnerable": 4,
+          "weapons": [
+            {
+              "attacks": 4,
+              "hit": 2,
+              "strength": 7,
+              "ap": -2,
+              "damage": 2,
+              "name": "Monstrous scything talons",
+              "count": 1,
+              "range": null,
+              "keywords": [
+                "Extra Attacks"
+              ]
+            },
+            {
+              "attacks": 5,
+              "hit": 2,
+              "strength": 7,
+              "ap": -2,
+              "damage": 2,
+              "name": "Tyrant talons",
+              "count": 1,
+              "range": null,
+              "keywords": []
+            }
+          ]
+        }
+      ],
+      "points": 185
+    },
+    {
+      "name": "Biovores",
+      "models": [
+        {
+          "name": "Biovores",
+          "rules": [
+            "Deadly Demise 1",
+            "Synapse",
+            "Seed Spore Mines"
+          ],
+          "count": 1,
+          "movement": 5,
+          "wounds": 5,
+          "oc": 1,
+          "footprint": {
+            "shape": "round",
+            "diameter": 80
+          },
+          "keywords": [
+            "Infantry",
+            "Great Devourer",
+            "Biovores",
+            "Tyranids"
+          ],
+          "toughness": 6,
+          "save": 3,
+          "leadership": 8,
+          "weapons": [
+            {
+              "attacks": 2,
+              "hit": 4,
+              "strength": 5,
+              "ap": 0,
+              "damage": 1,
+              "name": "Chitin-barbed limbs",
+              "count": 1,
+              "range": null,
+              "keywords": []
+            },
+            {
+              "attacks": "D3",
+              "hit": 4,
+              "strength": 6,
+              "ap": -1,
+              "damage": 2,
+              "name": "Spore Mine launcher",
+              "count": 1,
+              "range": 48,
+              "keywords": [
+                "Indirect Fire",
+                "Heavy",
+                "Devastating Wounds",
+                "Blast"
+              ]
+            }
+          ]
+        }
+      ],
+      "points": 60
+    },
+    {
+      "name": "Lictor",
+      "models": [
+        {
+          "name": "Lictor",
+          "rules": [
+            "Fights First",
+            "Infiltrators",
+            "Lone Operative",
+            "Stealth",
+            "Synapse",
+            "Feeder Tendrils",
+            "Pheromone Trail"
+          ],
+          "count": 1,
+          "movement": 8,
+          "wounds": 6,
+          "oc": 1,
+          "footprint": {
+            "shape": "round",
+            "diameter": 50
+          },
+          "keywords": [
+            "Infantry",
+            "Great Devourer",
+            "Vanguard Invader",
+            "Lictor",
+            "Tyranids"
+          ],
+          "toughness": 6,
+          "save": 4,
+          "leadership": 7,
+          "weapons": [
+            {
+              "attacks": 6,
+              "hit": 2,
+              "strength": 7,
+              "ap": -2,
+              "damage": 2,
+              "name": "Lictor claws and talons",
+              "count": 1,
+              "range": null,
+              "keywords": [
+                "Precision"
+              ]
+            }
+          ]
+        }
+      ],
+      "points": 60
+    },
+    {
+      "name": "Maleceptor",
+      "models": [
+        {
+          "name": "Maleceptor",
+          "rules": [
+            "Deadly Demise D3",
+            "Shadow in the Warp",
+            "Synapse",
+            "Encephalic Diffusion"
+          ],
+          "count": 1,
+          "movement": 8,
+          "wounds": 14,
+          "oc": 4,
+          "footprint": {
+            "shape": "oval",
+            "width": 92,
+            "length": 120
+          },
+          "keywords": [
+            "Monster",
+            "Psyker",
+            "Great Devourer",
+            "Synapse",
+            "Maleceptor",
+            "Tyranids"
+          ],
+          "toughness": 11,
+          "save": 3,
+          "leadership": 7,
+          "invulnerable": 4,
+          "weapons": [
+            {
+              "attacks": 6,
+              "hit": 3,
+              "strength": 7,
+              "ap": -1,
+              "damage": 2,
+              "name": "Massive scything talons – Sweep",
+              "count": 1,
+              "range": null,
+              "keywords": []
+            },
+            {
+              "attacks": 3,
+              "hit": 3,
+              "strength": 9,
+              "ap": -2,
+              "damage": "D6+1",
+              "name": "Massive scything talons – Strike",
+              "count": 1,
+              "range": null,
+              "keywords": []
+            },
+            {
+              "attacks": "D6+3",
+              "hit": 3,
+              "strength": 10,
+              "ap": -2,
+              "damage": 3,
+              "name": "Psychic overload",
+              "count": 1,
+              "range": 18,
+              "keywords": [
+                "Psychic",
+                "Blast"
+              ]
+            }
+          ]
+        }
+      ],
+      "points": 180
+    },
+    {
+      "name": "Neurolictor",
+      "models": [
+        {
+          "name": "Neurolictor",
+          "rules": [
+            "Infiltrators",
+            "Lone Operative",
+            "Stealth",
+            "Shadow in the Warp",
+            "Synapse",
+            "Feeder Tendrils",
+            "Neural Disruption",
+            "Psychological Saboteur"
+          ],
+          "count": 1,
+          "movement": 8,
+          "wounds": 7,
+          "oc": 1,
+          "footprint": {
+            "shape": "round",
+            "diameter": 50
+          },
+          "keywords": [
+            "Infantry",
+            "Great Devourer",
+            "Vanguard Invader",
+            "Synapse",
+            "Neurolictor",
+            "Tyranids"
+          ],
+          "toughness": 5,
+          "save": 4,
+          "leadership": 7,
+          "invulnerable": 4,
+          "weapons": [
+            {
+              "attacks": 6,
+              "hit": 2,
+              "strength": 6,
+              "ap": -2,
+              "damage": 1,
+              "name": "Piercing claws and talons",
+              "count": 1,
+              "range": null,
+              "keywords": [
+                "Precision"
+              ]
+            }
+          ]
+        }
+      ],
+      "points": 80
+    },
+    {
+      "name": "Neurolictor",
+      "models": [
+        {
+          "name": "Neurolictor",
+          "rules": [
+            "Infiltrators",
+            "Lone Operative",
+            "Stealth",
+            "Shadow in the Warp",
+            "Synapse",
+            "Feeder Tendrils",
+            "Neural Disruption",
+            "Psychological Saboteur"
+          ],
+          "count": 1,
+          "movement": 8,
+          "wounds": 7,
+          "oc": 1,
+          "footprint": {
+            "shape": "round",
+            "diameter": 50
+          },
+          "keywords": [
+            "Infantry",
+            "Great Devourer",
+            "Vanguard Invader",
+            "Synapse",
+            "Neurolictor",
+            "Tyranids"
+          ],
+          "toughness": 5,
+          "save": 4,
+          "leadership": 7,
+          "invulnerable": 4,
+          "weapons": [
+            {
+              "attacks": 6,
+              "hit": 2,
+              "strength": 6,
+              "ap": -2,
+              "damage": 1,
+              "name": "Piercing claws and talons",
+              "count": 1,
+              "range": null,
+              "keywords": [
+                "Precision"
+              ]
+            }
+          ]
+        }
+      ],
+      "points": 80
+    },
+    {
+      "name": "Norn Assimilator",
+      "models": [
+        {
+          "name": "Norn Assimilator",
+          "rules": [
+            "Deadly Demise D6",
+            "Shadow in the Warp",
+            "Synapse",
+            "Singular Purpose",
+            "Harpoon Barbs",
+            "Synaptoprescience"
+          ],
+          "count": 1,
+          "movement": 10,
+          "wounds": 16,
+          "oc": 5,
+          "footprint": {
+            "shape": "round",
+            "diameter": 100
+          },
+          "keywords": [
+            "Monster",
+            "Great Devourer",
+            "Harvester",
+            "Synapse",
+            "Norn Assimilator",
+            "Tyranids"
+          ],
+          "toughness": 11,
+          "save": 2,
+          "leadership": 7,
+          "invulnerable": 4,
+          "weapons": [
+            {
+              "attacks": 6,
+              "hit": 2,
+              "strength": 9,
+              "ap": -2,
+              "damage": 3,
+              "name": "Monstrous scything talons",
+              "count": 1,
+              "range": null,
+              "keywords": []
+            },
+            {
+              "attacks": 2,
+              "hit": 2,
+              "strength": 12,
+              "ap": -3,
+              "damage": "D6+1",
+              "name": "Toxinjector Harpoon",
+              "count": 1,
+              "range": 12,
+              "keywords": [
+                "Harpooned"
+              ]
+            },
+            {
+              "attacks": 4,
+              "hit": 2,
+              "strength": 12,
+              "ap": -3,
+              "damage": "D6+1",
+              "name": "Toxinjector Harpoon – Toxinjector harpoon",
+              "count": 1,
+              "range": null,
+              "keywords": [
+                "Extra Attacks"
+              ]
+            }
+          ]
+        }
+      ],
+      "points": 280
+    },
+    {
+      "name": "Norn Emissary",
+      "models": [
+        {
+          "name": "Norn Emissary",
+          "rules": [
+            "Deadly Demise D6",
+            "Shadow in the Warp",
+            "Synapse",
+            "Singular Purpose",
+            "Unnatural Resilience"
+          ],
+          "count": 1,
+          "movement": 10,
+          "wounds": 16,
+          "oc": 5,
+          "footprint": {
+            "shape": "round",
+            "diameter": 100
+          },
+          "keywords": [
+            "Monster",
+            "Psyker",
+            "Great Devourer",
+            "Synapse",
+            "Norn Emissary",
+            "Tyranids"
+          ],
+          "toughness": 11,
+          "save": 2,
+          "leadership": 7,
+          "invulnerable": 4,
+          "weapons": [
+            {
+              "attacks": 4,
+              "hit": 2,
+              "strength": 7,
+              "ap": -2,
+              "damage": 2,
+              "name": "Monstrous rending claws",
+              "count": 1,
+              "range": null,
+              "keywords": [
+                "Extra Attacks"
+              ]
+            },
+            {
+              "attacks": 6,
+              "hit": 2,
+              "strength": 9,
+              "ap": -2,
+              "damage": 3,
+              "name": "Monstrous scything talons",
+              "count": 1,
+              "range": null,
+              "keywords": []
+            },
+            {
+              "attacks": 2,
+              "hit": 2,
+              "strength": 8,
+              "ap": -2,
+              "damage": "D3",
+              "name": "Psychic Tendril – Neuroparasite",
+              "count": 1,
+              "range": 18,
+              "keywords": [
+                "Psychic",
+                "Precision"
+              ]
+            },
+            {
+              "attacks": "2D6",
+              "hit": 2,
+              "strength": 6,
+              "ap": -2,
+              "damage": 1,
+              "name": "Psychic Tendril – Neuroblast",
+              "count": 1,
+              "range": 18,
+              "keywords": [
+                "Psychic",
+                "Blast"
+              ]
+            },
+            {
+              "attacks": 2,
+              "hit": 2,
+              "strength": 12,
+              "ap": -3,
+              "damage": "D6",
+              "name": "Psychic Tendril – Neurolance",
+              "count": 1,
+              "range": 18,
+              "keywords": [
+                "Psychic",
+                "Melta 2"
+              ]
+            }
+          ]
+        }
+      ],
+      "points": 250
+    },
+    {
+      "name": "Norn Emissary",
+      "models": [
+        {
+          "name": "Norn Emissary",
+          "rules": [
+            "Deadly Demise D6",
+            "Shadow in the Warp",
+            "Synapse",
+            "Singular Purpose",
+            "Unnatural Resilience"
+          ],
+          "count": 1,
+          "movement": 10,
+          "wounds": 16,
+          "oc": 5,
+          "footprint": {
+            "shape": "round",
+            "diameter": 100
+          },
+          "keywords": [
+            "Monster",
+            "Psyker",
+            "Great Devourer",
+            "Synapse",
+            "Norn Emissary",
+            "Tyranids"
+          ],
+          "toughness": 11,
+          "save": 2,
+          "leadership": 7,
+          "invulnerable": 4,
+          "weapons": [
+            {
+              "attacks": 4,
+              "hit": 2,
+              "strength": 7,
+              "ap": -2,
+              "damage": 2,
+              "name": "Monstrous rending claws",
+              "count": 1,
+              "range": null,
+              "keywords": [
+                "Extra Attacks"
+              ]
+            },
+            {
+              "attacks": 6,
+              "hit": 2,
+              "strength": 9,
+              "ap": -2,
+              "damage": 3,
+              "name": "Monstrous scything talons",
+              "count": 1,
+              "range": null,
+              "keywords": []
+            },
+            {
+              "attacks": 2,
+              "hit": 2,
+              "strength": 8,
+              "ap": -2,
+              "damage": "D3",
+              "name": "Psychic Tendril – Neuroparasite",
+              "count": 1,
+              "range": 18,
+              "keywords": [
+                "Psychic",
+                "Precision"
+              ]
+            },
+            {
+              "attacks": "2D6",
+              "hit": 2,
+              "strength": 6,
+              "ap": -2,
+              "damage": 1,
+              "name": "Psychic Tendril – Neuroblast",
+              "count": 1,
+              "range": 18,
+              "keywords": [
+                "Psychic",
+                "Blast"
+              ]
+            },
+            {
+              "attacks": 2,
+              "hit": 2,
+              "strength": 12,
+              "ap": -3,
+              "damage": "D6",
+              "name": "Psychic Tendril – Neurolance",
+              "count": 1,
+              "range": 18,
+              "keywords": [
+                "Psychic",
+                "Melta 2"
+              ]
+            }
+          ]
+        }
+      ],
+      "points": 270
+    },
+    {
+      "name": "Screamer-Killer",
+      "models": [
+        {
+          "name": "Screamer-Killer",
+          "rules": [
+            "Deadly Demise 1",
+            "Synapse",
+            "Death Scream"
+          ],
+          "count": 1,
+          "movement": 8,
+          "wounds": 10,
+          "oc": 3,
+          "footprint": {
+            "shape": "round",
+            "diameter": 90
+          },
+          "keywords": [
+            "Monster",
+            "Great Devourer",
+            "Screamer-Killer",
+            "Tyranids"
+          ],
+          "toughness": 9,
+          "save": 2,
+          "leadership": 8,
+          "weapons": [
+            {
+              "attacks": "D6+3",
+              "hit": 4,
+              "strength": 8,
+              "ap": -2,
+              "damage": 1,
+              "name": "Bio-plasmic scream",
+              "count": 1,
+              "range": 18,
+              "keywords": [
+                "Blast",
+                "Assault"
+              ]
+            },
+            {
+              "attacks": 10,
+              "hit": 3,
+              "strength": 10,
+              "ap": -2,
+              "damage": 3,
+              "name": "Scream-Killer talons",
+              "count": 1,
+              "range": null,
+              "keywords": []
+            }
+          ]
+        }
+      ],
+      "points": 125
+    },
+    {
+      "name": "Zoanthropes",
+      "models": [
+        {
+          "name": "Neurothrope",
+          "rules": [
+            "Shadow in the Warp",
+            "Synapse",
+            "Spirit Leech",
+            "Warp Field"
+          ],
+          "count": 1,
+          "movement": 5,
+          "wounds": 3,
+          "oc": 1,
+          "footprint": {
+            "shape": "round",
+            "diameter": 40
+          },
+          "keywords": [
+            "Infantry",
+            "Psyker",
+            "Fly",
+            "Great Devourer",
+            "Synapse",
+            "Zoanthropes",
+            "Tyranids"
+          ],
+          "toughness": 5,
+          "save": 5,
+          "leadership": 7,
+          "invulnerable": 4,
+          "weapons": [
+            {
+              "attacks": "D3",
+              "hit": 3,
+              "strength": 7,
+              "ap": -2,
+              "damage": "D3",
+              "name": "Warp Blast – Witchfire",
+              "count": 1,
+              "range": 24,
+              "keywords": [
+                "Psychic",
+                "Blast"
+              ]
+            },
+            {
+              "attacks": 1,
+              "hit": 3,
+              "strength": 12,
+              "ap": -3,
+              "damage": "D6+1",
+              "name": "Warp Blast – Focused witchfire",
+              "count": 1,
+              "range": 24,
+              "keywords": [
+                "Psychic",
+                "Lethal Hits"
+              ]
+            },
+            {
+              "attacks": 2,
+              "hit": 5,
+              "strength": 3,
+              "ap": 0,
+              "damage": 1,
+              "name": "Chitinous claws and teeth",
+              "count": 1,
+              "range": null,
+              "keywords": []
+            }
+          ]
+        },
+        {
+          "name": "Zoanthrope",
+          "rules": [
+            "Shadow in the Warp",
+            "Synapse",
+            "Spirit Leech",
+            "Warp Field"
+          ],
+          "count": 5,
+          "movement": 5,
+          "wounds": 3,
+          "oc": 1,
+          "footprint": {
+            "shape": "round",
+            "diameter": 40
+          },
+          "keywords": [
+            "Infantry",
+            "Psyker",
+            "Fly",
+            "Great Devourer",
+            "Synapse",
+            "Zoanthropes",
+            "Tyranids"
+          ],
+          "toughness": 5,
+          "save": 5,
+          "leadership": 7,
+          "invulnerable": 4,
+          "weapons": [
+            {
+              "attacks": "D3",
+              "hit": 3,
+              "strength": 7,
+              "ap": -2,
+              "damage": "D3",
+              "name": "Warp Blast – Witchfire",
+              "count": 1,
+              "range": 24,
+              "keywords": [
+                "Psychic",
+                "Blast"
+              ]
+            },
+            {
+              "attacks": 1,
+              "hit": 3,
+              "strength": 12,
+              "ap": -3,
+              "damage": "D6+1",
+              "name": "Warp Blast – Focused witchfire",
+              "count": 1,
+              "range": 24,
+              "keywords": [
+                "Psychic",
+                "Lethal Hits"
+              ]
+            },
+            {
+              "attacks": 2,
+              "hit": 5,
+              "strength": 3,
+              "ap": 0,
+              "damage": 1,
+              "name": "Chitinous claws and teeth",
+              "count": 1,
+              "range": null,
+              "keywords": []
+            }
+          ]
+        }
+      ],
+      "points": 190
+    }
+  ],
+  "dispositions": [
+    "Take and Hold"
+  ],
+  "detachments": [
+    "Crusher Stampede",
+    "Talons of the Norn Queen"
+  ],
+  "audit": [
+    "Neurotyrant #1 · 120 pt · 1× Neurotyrant claws and lashes, 1× Psychic scream",
+    "The Red Terror #1 · 120 pt · 1× Gaping maw, 1× Scything talons",
+    "Winged Hive Tyrant #1 · 185 pt · 1× Monstrous scything talons, 1× Tyrant talons",
+    "Biovores #1 · 60 pt · 1× Chitin-barbed limbs, 1× Spore Mine launcher",
+    "Lictor #1 · 60 pt · 1× Lictor claws and talons",
+    "Maleceptor #1 · 180 pt · 1× Massive scything talons – Sweep, 1× Massive scything talons – Strike, 1× Psychic overload",
+    "Neurolictor #1 · 80 pt · 1× Piercing claws and talons",
+    "Neurolictor #2 · 80 pt · 1× Piercing claws and talons",
+    "Norn Assimilator #1 · 280 pt · 1× Monstrous scything talons, 1× Toxinjector Harpoon, 1× Toxinjector Harpoon – Toxinjector harpoon",
+    "Norn Emissary #1 · 250 pt · 1× Monstrous rending claws, 1× Monstrous scything talons, 1× Psychic Tendril – Neuroparasite, 1× Psychic Tendril – Neuroblast, 1× Psychic Tendril – Neurolance",
+    "Norn Emissary #2 · 270 pt · 1× Monstrous rending claws, 1× Monstrous scything talons, 1× Psychic Tendril – Neuroparasite, 1× Psychic Tendril – Neuroblast, 1× Psychic Tendril – Neurolance",
+    "Screamer-Killer #1 · 125 pt · 1× Bio-plasmic scream, 1× Scream-Killer talons",
+    "Zoanthropes #1 · 190 pt · 1× Warp Blast – Witchfire, 1× Warp Blast – Focused witchfire, 1× Chitinous claws and teeth, 1× Warp Blast – Witchfire, 1× Warp Blast – Focused witchfire, 1× Chitinous claws and teeth"
+  ]
+}

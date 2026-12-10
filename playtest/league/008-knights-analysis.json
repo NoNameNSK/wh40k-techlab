@@ -1,0 +1,48 @@
+{
+  "tactic": "flank-intercept",
+  "basedOn": "E7A3DABB45",
+  "previousFirstPlayer": 2,
+  "hypothesis": "Armiger сдержит фланговых Lictor до того, как они заработают Engage, а тяжёлые Knights сохранят контроль двух целей.",
+  "measure": "VP Tyranids за Engage, раунд первого Engage, первичные VP Knights, сохранность Armiger.",
+  "baseline": {
+    "tyranidsSecondary": 4,
+    "engage": 4,
+    "knightsPrimary": 45
+  },
+  "room": "73889349EE",
+  "firstPlayer": 2,
+  "defender": 1,
+  "nearestMatchWithSameDeploymentAndFirstPlayer": null,
+  "observed": {
+    "engage": [
+      {
+        "seat": 1,
+        "vp": 2,
+        "round": 1,
+        "event": 157
+      },
+      {
+        "seat": 1,
+        "vp": 2,
+        "round": 2,
+        "event": 362
+      },
+      {
+        "seat": 1,
+        "vp": 2,
+        "round": 4,
+        "event": 749
+      },
+      {
+        "seat": 1,
+        "vp": 4,
+        "round": 5,
+        "event": 902
+      }
+    ],
+    "knightsPrimary": 36,
+    "roundReached45": null,
+    "knightsR3": 28,
+    "armigerLost": 2
+  }
+}

@@ -1,0 +1,568 @@
+import assert from 'node:assert/strict';
+import { test } from 'node:test';
+import { initial, layout, missionPack, type Command, type ModelProfile, type Room, type Snapshot } from '@techlab/protocol';
+import { candidates, controlEffect, decisionHistory, homeDefenseValue, secondaryScoringOptions } from '../apps/server/ai-policy.ts';
+import { deploymentOptions } from '../apps/server/ai-deployment.ts';
+import { practiceOpponent } from '../apps/server/ai-room.ts';
+import type { Database } from '../apps/server/database.ts';
+import { applyAction, MatchError } from '../apps/server/match.ts';
+import { awardMissionsAtTransition, type MissionAward } from '../apps/server/mission-scoring.ts';
+import { withMissionScoring } from '../apps/server/mission-scoring-hook.ts';
+import { unitActionMarkers } from '../apps/web/unit-action-markers.ts';
+
+const rect = (x: number, y: number, right: number, bottom: number) =>
+  [{ x, y }, { x: right, y }, { x: right, y: bottom }, { x, y: bottom }];
+const board = layout.parse({ id: 'rear-test', name: 'Rear defense', terrain: [],
+  zones: { defender: rect(0, 36, 60, 44), attacker: rect(0, 0, 60, 10) }, objectives: [
+    { name: 'Домашняя цель защитника 1', marker: { x: 20, y: 40 } },
+    { name: 'Центральная цель 2', marker: { x: 28, y: 25 } },
+    { name: 'Домашняя цель атакующего 3', marker: { x: 40, y: 6 } },
+  ] });
+const pack = missionPack.parse({ name: 'Test', dispositions: ['A', 'B'],
+  primary: { A: { A: 'Sabotage', B: 'Sabotage' }, B: { A: 'Battlefield Dominance', B: 'Sabotage' } },
+  secondary: [{ id: 'defend-stronghold', name: 'Defend Stronghold' }, { id: 'cleanse', name: 'Cleanse' },
+    { id: 'plunder', name: 'Plunder' }] });
+const infantry: ModelProfile = { name: 'Infantry', count: 1, movement: 6, oc: 2, wounds: 2, keywords: ['Infantry'],
+  footprint: { shape: 'round', diameter: 32 } };
+
+function prepare(primary: string, deepStrike = true, active: string[] = []): Snapshot {
+  const first = applyAction(initial, [], 1, { type: 'setRoster', roster: [
+    { name: 'Expensive guard', points: 350, models: [{ ...infantry, count: 2 }] },
+    { name: 'Budget screen', points: 60, models: [infantry] },
+  ] }).state;
+  const state = applyAction(first, [], 2, { type: 'setRoster', roster: [{
+    name: 'Reserve', models: [{ ...infantry, rules: deepStrike ? ['Deep Strike'] : [] }],
+  }] }).state;
+  const [front, rear, screen] = state.models!;
+  front.position = { x: 20, y: 40 };
+  rear.position = { x: 21.4, y: 40 };
+  screen.position = { x: 25.5, y: 41 };
+  const common = { mode: 'tactical' as const, active: [], spent: [], earned: {}, replaced: false };
+  return { ...state, layout: board, firstPlayer: 1, active: 1, round: 2, phase: 1,
+    setup: { sideWinner: 1, defender: 1, ready: [] },
+    missions: { pack, queued: [], players: { 1: { ...common, primary, active }, 2: { ...common, primary: 'Sabotage' } } } };
+}
+
+test('the home objective matters for applicable primary or tactical scoring', () => {
+  assert.equal(homeDefenseValue(prepare('Sabotage'), 1).primary, 0);
+  assert.equal(homeDefenseValue(prepare('Battlefield Dominance'), 1).primary, 3);
+  const defend = prepare('Sabotage', false, ['defend-stronghold']);
+  assert.equal(homeDefenseValue(defend, 1).tactical, 5);
+  const player = defend.missions?.players?.[1];
+  assert.ok(player);
+  player.earned['defend-stronghold'] = 5;
+  assert.equal(homeDefenseValue(defend, 1).tactical, 0);
+});
+
+test('Vanguard Operation starts in an unoccupied enemy terrain area and scores once', () => {
+  const state = prepare('Vanguard Operation', false);
+  state.layout = { ...board, terrainAreas: [rect(10, 10, 16, 16)] };
+  state.phase = 2;
+  state.models![2].position = { x: 13, y: 13 };
+  const attempt = (snapshot: Snapshot) => candidates({ state: snapshot, turnStart: state, actor: 1, layouts: [board] })
+    .find(option => option.action.type === 'setUnitAction' && option.reason?.startsWith('Vanguard Operation'));
+  const start = attempt(state);
+  assert.ok(start);
+  const next = applyAction(state, [], 1, start.action).state;
+  const events = [{ version: 1, actor: 1 as const, voided: false, label: 'ИИ: ' + start.reason, after: next }];
+  const end = { ...next, phase: 4, phaseOpening: undefined };
+  const score = (snapshot: Snapshot) => candidates({ state: snapshot, turnStart: state, actor: 1, layouts: [board],
+    ...decisionHistory(events, snapshot, 1) }).find(option => option.action.type === 'proposeScore');
+  const award = score(end);
+  assert.ok(award?.action.type === 'proposeScore');
+  assert.equal(award.action.value, 4);
+  const receipt = applyAction(end, events, 1, award.action);
+  events.push({ version: 2, actor: 1, voided: false, label: receipt.label + ' · ИИ: Соперник', after: receipt.state });
+  assert.equal(score(receipt.state), undefined);
+  assert.equal(decisionHistory(events, { ...receipt.state, phase: 0 }, 1).primaryScored, false);
+  const contested = structuredClone(state);
+  contested.models![3].position = { x: 15, y: 15 };
+  assert.equal(attempt(contested), undefined);
+});
+
+test('Sabotage keeps an eligible unit free to complete the second objective', () => {
+  const state = prepare('Sabotage', false);
+  state.phase = 2;
+  state.layout = { ...board, objectives: [board.objectives[0],
+    { name: 'Цель расширения 2', marker: { x: 24, y: 25 } },
+    { name: 'Цель расширения 3', marker: { x: 29, y: 25 } }, board.objectives[2]] };
+  state.models![0].position = { x: 22, y: 25 };
+  state.models![1].position = { x: 23.4, y: 25 };
+  state.models![2].position = { x: 26.5, y: 25 };
+  const pick = (snapshot: Snapshot, prior: Parameters<typeof decisionHistory>[0] = []) =>
+    candidates({ state: snapshot, turnStart: state, actor: 1, layouts: [state.layout!], ...decisionHistory(prior, snapshot, 1) })
+      .find(option => option.action.type === 'setUnitAction' && option.reason?.startsWith('Sabotage'));
+  const first = pick(state);
+  assert.match(first?.reason ?? '', /отряд 1-1 · цель 2/);
+  const next = applyAction(state, [], 1, first!.action).state;
+  const second = pick(next, [{ version: 1, actor: 1, voided: false, label: 'ИИ: ' + first!.reason, after: next }]);
+  assert.match(second?.reason ?? '', /отряд 1-0 · цель 1/);
+});
+
+test('a unit touching two Sabotage objectives leaves a movement assignment for another unit', () => {
+  const state = prepare('Sabotage', false);
+  state.layout = { ...board, objectives: [board.objectives[0],
+    { name: 'Цель расширения 2', marker: { x: 27, y: 22 } },
+    { name: 'Цель расширения 3', marker: { x: 32, y: 22 } }, board.objectives[2]] };
+  state.models![0].position = { x: 33, y: 29 };
+  state.models![1].position = { x: 34.5, y: 29 };
+  state.models![2].position = { x: 29.5, y: 22 };
+  const move = candidates({ state, turnStart: state, actor: 1, layouts: [state.layout] })
+    .find(option => option.reason?.includes('Tactical · Sabotage · Expensive guard'));
+  assert.ok(move);
+  assert.doesNotThrow(() => applyAction(state, [], 1, move.action));
+});
+
+test('Sabotage leaves the only legal Plunder unit free when another unit can sabotage', () => {
+  const state = prepare('Sabotage', false, ['plunder']);
+  state.phase = 2;
+  state.layout = { ...board, terrainAreas: [rect(11, 13, 14, 17)], objectives: [board.objectives[0],
+    { name: 'Цель расширения 2', marker: { x: 15.5, y: 15 } }, board.objectives[2]] };
+  state.models![0].position = { x: 17, y: 15 };
+  state.models![1].position = { x: 18.4, y: 15 };
+  state.models![2].position = { x: 13, y: 15 };
+  const options = (snapshot: Snapshot) => candidates({ state: snapshot, turnStart: state, actor: 1, layouts: [state.layout!] });
+  const primary = options(state).find(option => option.action.type === 'setUnitAction' && option.reason?.startsWith('Sabotage'));
+  assert.match(primary?.reason ?? '', /отряд 1-0/);
+  const next = applyAction(state, [], 1, primary!.action).state;
+  const plunder = options(next).find(option => option.action.type === 'beginPlunder');
+  assert.deepEqual(plunder?.action, { type: 'beginPlunder', unit: '1-1', area: 0 });
+  const result = applyAction(next, [], 1, plunder!.action).state;
+  assert.equal(result.missions!.players![1].plunderTurn, 5);
+});
+
+test('the bot uses the free opening redraw for unreachable Forward Position once', () => {
+  const state = prepare('Sabotage', false, ['forward-position']);
+  state.round = 1;
+  state.phase = 0;
+  state.missions!.pack = { ...pack, secondary: [...pack.secondary,
+    { id: 'forward-position', name: 'Forward Position', fixed: false, roundOneRedraw: true }] };
+  state.missions!.players![1].lastDraw = 3;
+  state.missions!.players![1].drawn = ['forward-position'];
+  const pick = (snapshot: Snapshot, history: Parameters<typeof decisionHistory>[0] = []) =>
+    candidates({ state: snapshot, turnStart: state, actor: 1, layouts: [board], ...decisionHistory(history, snapshot, 1) })
+      .find(option => option.action.type === 'redrawRoundOne');
+  const redraw = pick(state);
+  assert.deepEqual(redraw?.action, { type: 'redrawRoundOne', card: 'forward-position' });
+  const receipt = applyAction(state, [], 1, redraw!.action).state;
+  assert.equal(receipt.missions!.players![1].active.includes('forward-position'), false);
+  assert.equal(pick(state, [{ version: 1, actor: 1, voided: false, label: 'ИИ: ' + redraw!.reason, after: receipt }]), undefined);
+  state.models![2].position = { x: 40, y: 11 };
+  assert.equal(pick(state), undefined);
+});
+
+test('Plunder awards five only after a legal objective action outside the unit owner’s territory', () => {
+  const state = prepare('Meatgrinder', false, ['plunder']);
+  state.phase = 2;
+  state.layout = { ...board, terrainAreas: [rect(10, 20, 16, 25), rect(12, 12, 18, 18)] };
+  const source = state.models![2];
+  source.position = { x: 13, y: 21 };
+  const pick = (input: Snapshot) => candidates({ state: input, turnStart: state, actor: 1, layouts: [board] })
+    .find(({ action }) => action.type === 'beginPlunder');
+  assert.equal(pick(state), undefined);
+  source.position = { x: 14, y: 15 };
+  const start = pick(state);
+  assert.deepEqual(start?.action, { type: 'beginPlunder', unit: '1-1', area: 1 });
+  const result = applyAction(state, [], 1, start!.action).state;
+  assert.deepEqual(unitActionMarkers(result).filter(marker => marker.icons.some(icon => icon.label === 'Plunder'))
+    .map(marker => marker.id), ['1-1']);
+  assert.equal(pick(result), undefined);
+  const end: Snapshot = { ...result, phase: 4, pending: { type: 'transition', approvals: [], reaction: null, endTurn: true } };
+  const award = candidates({ state: end, turnStart: state, actor: 1, layouts: [board] })
+    .find(({ action }) => action.type === 'scoreSecondary');
+  assert.equal(award?.action.type === 'scoreSecondary' && award.action.points, 5);
+  assert.equal(applyAction(end, [], 1, award!.action).state.scores?.[1]?.secondary, 5);
+  const [playerAward] = secondaryScoringOptions(end, 1, state);
+  assert.equal(playerAward?.points, 5);
+  assert.equal(applyAction(end, [], 1, playerAward).state.missions?.players?.[1]?.earned.plunder, 5);
+  assert.throws(() => applyAction({ ...end, missions: state.missions }, [], 1, award!.action), MatchError);
+});
+
+test('Fixed Assassination uses the destroyed characters and can be confirmed during turn scoring', () => {
+  const opening = prepare('Sabotage', false, ['assassination']);
+  const target = opening.models!.find(model => model.owner === 2)!;
+  target.keywords = ['CHARACTER'];
+  target.maxWounds = 4;
+  opening.missions!.players![1].mode = 'fixed';
+  const end = structuredClone(opening);
+  end.models!.find(model => model.id === target.id)!.wounds = 0;
+  end.phase = 4;
+  end.pending = { type: 'transition', approvals: [2], reaction: null, endTurn: true };
+  const [award] = secondaryScoringOptions(end, 1, opening);
+  assert.equal(award?.card, 'assassination');
+  assert.equal(award.points, 4);
+  const scored = applyAction(end, [], 1, award).state;
+  assert.equal(scored.scores?.[1]?.secondary, 4);
+  assert.deepEqual(scored.pending?.type === 'transition' && scored.pending.approvals, []);
+  assert.deepEqual(secondaryScoringOptions(scored, 1, opening), []);
+});
+
+test('Approved Command transition automatically scores the primary mission once', () => {
+  const state = prepare('Battlefield Dominance', false);
+  state.phase = 0;
+  state.pending = { type: 'transition', approvals: [], reaction: null };
+  const awards: MissionAward[] = [];
+  const approve = (snapshot: Snapshot, actor: 1 | 2) => withMissionScoring((current, timing) => {
+    awards.push(...awardMissionsAtTransition(current, timing, [], state));
+    return [];
+  }, () => applyAction(snapshot, [], actor, { type: 'approve' }).state);
+  const first = approve(state, 1);
+  assert.equal(first.scores?.[1]?.primary ?? 0, 0);
+  const second = approve(first, 2);
+  assert.equal(second.phase, 1);
+  assert.equal(second.scores?.[1]?.primary, 3);
+  assert.deepEqual(awards.map(({ player, category, delta }) => [player, category, delta]), [[1, 'primary', 3]]);
+});
+
+test('End of turn scores active and opposing secondaries and leaves spent cards adjustable', () => {
+  const state = prepare('Sabotage', false, ['plunder']);
+  state.missions!.players![1].plunderTurn = 5;
+  state.missions!.players![2].active = ['assassination'];
+  state.models![2].keywords = ['CHARACTER'];
+  const opening = structuredClone(state);
+  const ending = structuredClone(state);
+  ending.models![2].wounds = 0;
+  ending.phase = 4;
+  ending.pending = { type: 'transition', approvals: [1], reaction: null, endTurn: true };
+  const awards: MissionAward[] = [];
+  const result = withMissionScoring((current, timing) => {
+    awards.push(...awardMissionsAtTransition(current, timing, [], opening));
+    return [];
+  }, () => applyAction(ending, [], 2, { type: 'approve' }).state);
+  assert.equal(result.scores?.[1]?.secondary, 5);
+  assert.equal(result.scores?.[2]?.secondary, 5);
+  assert.equal(result.missions!.players![1].active.includes('plunder'), false);
+  assert.equal(result.missions!.players![2].active.includes('assassination'), false);
+  assert.deepEqual(awards.map(entry => entry.source), ['Plunder', 'assassination']);
+  const corrected = applyAction(result, [], 1, { type: 'adjustMissionVP', card: 'plunder', delta: -1 }).state;
+  assert.equal(corrected.missions!.players![1].earned.plunder, 4);
+  assert.equal(corrected.scores?.[1]?.secondary, 4);
+});
+
+test('End-of-battle mission awards use the game cap separately from the fifth-round cap', () => {
+  const state = prepare('Unstoppable Force', false);
+  state.round = 5;
+  state.phase = 4;
+  state.finalScoring = true;
+  state.models![0].position = { x: 28, y: 25 };
+  state.missions!.pack.scoring = { primaryMax: 45, primaryPerRound: 15, secondaryMax: 45 };
+  state.scores = { 1: { primary: 42, secondary: 0, cp: 0 } };
+  state.scoringByRound = { 1: { 5: { primary: 15 } } };
+  const [award] = awardMissionsAtTransition(state, 'battle', []);
+  assert.equal(award?.delta, 3);
+  assert.equal(state.scores[1]?.primary, 45);
+  assert.equal(state.scoringByRound[1]?.final?.primary, 3);
+});
+
+test('Immovable Object scores the centre and applies round-five timing', () => {
+  const state = prepare('Immovable Object', false);
+  state.models![2].position = { x: 28, y: 25 };
+  const score = (round: number, phase: number) => candidates({ state: { ...state, round, phase }, turnStart: state,
+    actor: 1, layouts: [board] }).find(option => option.action.type === 'proposeScore')?.action;
+  assert.deepEqual([score(2, 0), score(2, 4), score(5, 0), score(5, 4)].map(action =>
+    action?.type === 'proposeScore' ? action.value : 0), [5, 3, 0, 8]);
+});
+
+test('Outmanoeuvre scores non-home objectives at the printed times and enemy home each turn', () => {
+  const state = prepare('Outmanoeuvre', false);
+  state.models![2].position = { x: 28, y: 25 };
+  const score = (round: number, phase: number) => {
+    const action = candidates({ state: { ...state, round, phase }, turnStart: state,
+      actor: 1, layouts: [board] }).find(option => option.action.type === 'proposeScore')?.action;
+    return action?.type === 'proposeScore' ? action.value : 0;
+  };
+  assert.deepEqual([score(1, 4), score(2, 0), score(3, 4), score(4, 0), score(5, 0), score(5, 4)], [4, 5, 0, 0, 0, 6]);
+  state.models![2].position = { x: 40, y: 6 };
+  state.models![3].position = { x: 50, y: 6 };
+  assert.deepEqual([score(1, 4), score(2, 0), score(2, 4), score(5, 0), score(5, 4)], [14, 5, 10, 0, 15]);
+});
+
+test('Delaying Action requires both objective types for its end-of-turn control bonus', () => {
+  const opening = prepare('Delaying Action', false);
+  opening.models![3].position = { x: 40, y: 6 };
+  const state = structuredClone(opening);
+  state.layout = { ...board, objectives: [...board.objectives, { name: 'Цель расширения 4', marker: { x: 24, y: 32 } }] };
+  state.models![2].position = { x: 28, y: 25 };
+  state.models![0].position = { x: 24, y: 32 };
+  state.models![1].position = { x: 25.4, y: 32 };
+  state.models![3].wounds = 0;
+  const score = (round: number, phase: number) => {
+    const action = candidates({ state: { ...state, round, phase }, turnStart: opening,
+      actor: 1, layouts: [state.layout!] }).find(option => option.action.type === 'proposeScore')?.action;
+    return action?.type === 'proposeScore' ? action.value : 0;
+  };
+  assert.deepEqual([score(1, 4), score(2, 0), score(2, 4), score(5, 4)], [2, 4, 5, 9]);
+  state.models![0].position = { x: 20, y: 40 };
+  state.models![1].position = { x: 21.4, y: 40 };
+  assert.equal(score(2, 4), 2);
+});
+
+test('Reconnaissance Sweep scores distinct quarters and every destroyed enemy unit', () => {
+  const opening = prepare('Reconnaissance Sweep', false);
+  const state = structuredClone(opening);
+  const [a, b, c, enemy] = state.models!;
+  a.position = { x: 10, y: 10 };
+  b.position = { x: 12, y: 10 };
+  c.position = { x: 48, y: 10 };
+  state.models!.push({ ...c, id: '1-8-0-0', position: { x: 10, y: 35 } });
+  enemy.wounds = 0;
+  state.phase = 4;
+  const get = () => candidates({ state, turnStart: opening, actor: 1, layouts: [board] })
+    .find(option => option.action.type === 'proposeScore')?.action;
+  const score = get();
+  assert.equal(score?.type === 'proposeScore' && score.value, 4);
+  c.position = { x: 31, y: 23 };
+  const tooCentral = get();
+  assert.equal(tooCentral?.type === 'proposeScore' && tooCentral.value, 1);
+});
+
+test('Purge and Secure awards one kill bonus for an enemy that opened on an objective', () => {
+  const opening = prepare('Purge and Secure', false);
+  opening.models![3].position = { x: 28, y: 25 };
+  const state = structuredClone(opening);
+  state.phase = 4;
+  state.models![3].wounds = 0;
+  state.models![2].position = { x: 28, y: 25 };
+  const options = candidates({ state, turnStart: opening, actor: 1, layouts: [board], destroyedFromObjective: true });
+  const score = options.find(option => option.action.type === 'proposeScore')?.action;
+  assert.equal(score?.type === 'proposeScore' && score.value, 6);
+  assert.doesNotThrow(() => applyAction(state, [], 1, score!));
+});
+
+test('Purge and Secure attributes a confirmed kill to the firing unit on an objective', () => {
+  const opening = prepare('Purge and Secure', false);
+  const attacker = opening.models![0];
+  const target = opening.models![3];
+  target.position = { x: 30, y: 33 };
+  const shot: Snapshot = { ...opening, phase: 2, pending: { type: 'shot', player: 1, attacker: attacker.id,
+    target: target.id, weapon: 0, approvals: [] } };
+  const result: Snapshot = { ...opening, phase: 2, models: opening.models!.map(model =>
+    model.id === target.id ? { ...model, wounds: 0 } : model) };
+  const event = (after: Snapshot, version: number) => ({ after, version, actor: 1 as const, label: '', voided: false });
+  const end: Snapshot = { ...result, phase: 4 };
+  const frame = { state: end, turnStart: opening, actor: 1 as const, layouts: [board] };
+  const sawKill = decisionHistory([event(shot, 1), event(result, 2)], end, 1);
+  assert.equal(sawKill.destroyedFromObjective, true);
+  const award = candidates({ ...frame, ...sawKill }).find(option => option.action.type === 'proposeScore')?.action;
+  assert.equal(award?.type === 'proposeScore' && award.value, 3);
+  assert.equal(decisionHistory([event(opening, 1), event(result, 2)], end, 1).destroyedFromObjective, false);
+});
+
+test('Purge and Secure tracks an approved manual attack from the objective in the server state', () => {
+  const state = prepare('Purge and Secure', false);
+  state.phase = 2;
+  const attacker = state.models![0];
+  const target = state.models![3];
+  target.position = { x: 30, y: 33 };
+  state.pending = { type: 'manualShooting', player: 1, approvals: [1], attacker: attacker.id,
+    targets: [{ unit: '2-0', hit: true }], remaining: [{ id: target.id, wounds: 0 }] };
+  const result = applyAction(state, [], 2, { type: 'approve' }).state;
+  assert.equal(result.primaryObjectiveKillTurn, 5);
+  assert.equal(result.models?.find(model => model.id === target.id)?.wounds, 0);
+});
+
+test('Unstoppable Force scores a kill, a newly captured point and final control separately', () => {
+  const opening = prepare('Unstoppable Force', false);
+  opening.models![3].position = { x: 29, y: 25 };
+  const state = structuredClone(opening);
+  state.phase = 4;
+  state.models![2].position = { x: 28, y: 25 };
+  state.models![3].wounds = 0;
+  const score = (input: Snapshot) => candidates({ state: input, turnStart: opening, actor: 1, layouts: [board] })
+    .find(option => option.action.type === 'proposeScore')?.action;
+  const regular = score(state);
+  assert.equal(regular?.type === 'proposeScore' && regular.value, 6);
+  assert.doesNotThrow(() => applyAction(state, [], 1, regular!));
+  const final = score({ ...state, round: 5, finalScoring: true });
+  assert.equal(final?.type === 'proposeScore' && final.value, 5);
+});
+
+test('Meatgrinder makes a legal risky shot worth taking if the kill still scores', () => {
+  const weakGun = { name: 'Test gun', range: 24, count: 1, attacks: 4, hit: 3, strength: 4, ap: 0, damage: 1, keywords: [] };
+  const army = applyAction(initial, [], 1, { type: 'setRoster', roster: [{ name: 'Shooter', points: 200,
+    models: [{ ...infantry, weapons: [weakGun], toughness: 4, save: 4 }] }] }).state;
+  const battle = applyAction(army, [], 2, { type: 'setRoster', roster: [{ name: 'Target', points: 50,
+    models: [{ ...infantry, wounds: 2, toughness: 4, save: 4 }] }] }).state;
+  const state: Snapshot = { ...prepare('Meatgrinder', false), armies: battle.armies, models: battle.models,
+    phase: 2 };
+  state.models![0].position = { x: 20, y: 25 };
+  state.models![1].position = { x: 26, y: 25 };
+  const pick = (input: Snapshot) => candidates({ state: input, turnStart: state, actor: 1,
+    layouts: [board], previousTurnLosses: 0 }).find(option => option.action.type === 'proposeShot');
+  const shot = pick(state);
+  assert.match(shot?.reason ?? '', /8 VP/);
+  assert.doesNotThrow(() => applyAction(state, [], 1, shot!.action));
+  assert.equal(pick({ ...state, scores: { ...state.scores, 1: { primary: 45, secondary: 0, cp: 0 } } }), undefined);
+});
+
+test('Purge and Secure values a target that has moved off its opening objective', () => {
+  const gun = { name: 'Test gun', range: 24, count: 1, attacks: 4, hit: 3, strength: 4, ap: 0, damage: 1, keywords: [] };
+  const first = applyAction(initial, [], 1, { type: 'setRoster', roster: [{ name: 'Shooter', points: 200,
+    models: [{ ...infantry, weapons: [gun], toughness: 4, save: 4 }] }] }).state;
+  const battle = applyAction(first, [], 2, { type: 'setRoster', roster: [{ name: 'Target', points: 50,
+    models: [{ ...infantry, toughness: 4, save: 4 }] }] }).state;
+  const state: Snapshot = { ...prepare('Purge and Secure', false), armies: battle.armies, models: battle.models, phase: 2 };
+  state.models![0].position = { x: 16, y: 25 };
+  state.models![1].position = { x: 22, y: 25 };
+  const opening = structuredClone(state);
+  opening.models![1].position = { x: 28, y: 25 };
+  const shot = (input: Snapshot, turnStart: Snapshot) => candidates({ state: input, turnStart, actor: 1, layouts: [board] })
+    .find(option => option.action.type === 'proposeShot');
+  assert.match(shot(state, opening)?.reason ?? '', /3 VP/);
+  assert.equal(shot(state, state), undefined);
+  assert.equal(shot({ ...state, primaryObjectiveKillTurn: 5 }, opening), undefined);
+});
+
+test('live Meatgrinder scoring uses previous-turn losses without asking the bot to submit VP', { timeout: 5000 }, async () => {
+  const state = prepare('Meatgrinder', false);
+  state.missions!.players![2]!.primary = 'Meatgrinder';
+  state.phase = 4;
+  state.active = 2;
+  const start = { ...structuredClone(state), phase: 0 };
+  const previous = { ...structuredClone(start), active: 1 };
+  for (const model of state.models!.slice(0, 2)) model.wounds = 0;
+  const room: Room = { code: 'game', version: 9, seats: 2, events: [], snapshot: state, practice: 'tyranids' };
+  const requested: unknown[][] = [];
+  const action = await new Promise<Command['action']>((resolve, reject) => {
+    const db = {
+      turnStartingState: async (...args: [string, number, number, number]) => {
+        requested.push(args);
+        return args[2] === 2 ? start : previous;
+      },
+      dispatch: async (_code: string, actor: 2, command: Command) => {
+        const result = applyAction(state, [], actor, command.action);
+        resolve(command.action);
+        return { room: { ...room, snapshot: { ...result.state, finished: 'Test finished' } } };
+      },
+    } as unknown as Database;
+    practiceOpponent(db, [board], pack, () => {}, reject)(room);
+  });
+  assert.deepEqual(requested, [['game', 2, 2, 9], ['game', 2, 1, 9]]);
+  assert.equal(action.type, 'request');
+  const awards = awardMissionsAtTransition(state, 'turn', [], start, previous);
+  assert.equal(awards.find(award => award.player === 2 && award.category === 'primary')?.delta, 8);
+});
+
+test('an inexpensive unit can relieve an expensive guard and reserve threat can justify staying home', () => {
+  for (const state of [prepare('Battlefield Dominance', false), prepare('Sabotage')]) {
+    const options = candidates({ state, turnStart: state, actor: 1, layouts: [board] });
+    const relief = options.find(option => option.reason?.startsWith('Гарнизон'));
+    assert.ok(relief);
+    assert.ok((relief.action.type === 'moveUnit' || relief.action.type === 'reformUnit') && relief.action.id === '1-1-0-0');
+    assert.doesNotThrow(() => applyAction(state, [], 1, relief.action));
+  }
+  const quiet = prepare('Sabotage', false);
+  assert.equal(candidates({ state: quiet, turnStart: quiet, actor: 1, layouts: [board] })
+    .some(option => option.reason?.startsWith('Гарнизон')), false);
+});
+
+test('the movement planner treats a committed zero-distance reform as a move', () => {
+  const state = prepare('Sabotage', false);
+  const screen = state.models![2];
+  screen.shape = 'oval';
+  screen.length = screen.width * 1.4;
+  assert.ok(screen.position);
+  const movesScreen = (snapshot: Snapshot) => candidates({ state: snapshot, turnStart: state, actor: 1, layouts: [board] }).some(({ action }) =>
+    (action.type === 'moveUnit' || action.type === 'reformUnit') && action.id === screen.id);
+  assert.ok(movesScreen(state));
+  const next = applyAction(state, [], 1, { type: 'reformUnit', id: screen.id,
+    moves: [{ id: screen.id, position: screen.position, angle: 30 }] }).state;
+  assert.equal(next.models![2].angle, 30);
+  assert.deepEqual(next.models![2].movementUsed, { phase: '2:1:1', distance: 0 });
+  assert.equal(movesScreen(next), false);
+});
+
+test('deployment gives the inexpensive garrison a placement on the home objective', () => {
+  const state = prepare('Battlefield Dominance', false);
+  const formation = { reserves: [], passengers: [] };
+  state.setup = { ...state.setup!, deployment: { next: 1, completed: ['1-0'], skip: [] },
+    formations: { 1: formation, 2: formation } };
+  for (const model of state.models ?? []) model.position = null;
+  const [choice] = deploymentOptions(state, 1, true);
+  assert.match(choice.reason, /гарнизон домашней цели/);
+  assert.ok(Math.hypot(choice.action.position.x - 20, choice.action.position.y - 40) <= 3);
+});
+
+test('reducing OC on a scoring objective is worth more than reducing higher OC away from it', () => {
+  const state = prepare('Battlefield Dominance', false);
+  const friendly = state.models![2];
+  const enemy = state.models![3];
+  friendly.position = { x: 27, y: 25 };
+  enemy.position = { x: 29, y: 25 };
+  const distant = { ...enemy, id: '2-1-0-0', oc: 9, position: { x: 55, y: 10 } };
+  state.models!.push(distant);
+  const project = (id: string) => ({ ...state, models: state.models!.map(model =>
+    model.id === id ? { ...model, battleShocked: true } : model) });
+  assert.equal(controlEffect(state, 1, project(distant.id)).vp, 0);
+  assert.ok(controlEffect(state, 1, project(enemy.id)).vp > 0);
+});
+
+test('movement values a legal approach on the next turn only while another turn remains', () => {
+  const state = prepare('Sabotage', false);
+  const [first, second] = state.models!;
+  first.position = { x: 27, y: 37 };
+  second.position = { x: 28.5, y: 37 };
+  const plans = (snapshot: Snapshot) =>
+    candidates({ state: snapshot, turnStart: snapshot, actor: 1, layouts: [board] });
+  const move = plans(state).find(option => option.reason?.includes('следующий ход:'));
+  assert.ok(move);
+  assert.doesNotThrow(() => applyAction(state, [], 1, move.action));
+  assert.equal(plans({ ...state, round: 5 }).some(option => option.reason?.includes('следующий ход:')), false);
+});
+
+test('AI places the whole mine unit where it can threaten a legal approach to an objective', () => {
+  const state = prepare('Sabotage', false);
+  state.layout = layout.parse({ id: 'mine-test', name: 'Mine test', terrain: [],
+    objectives: [{ name: 'Scoring point', marker: { x: 25, y: 22 } }],
+  });
+  state.phase = 2;
+  state.armies![1]![0].models[0].rules = ['Seed Spore Mines'];
+  const [first, second, screen, enemy] = state.models!;
+  first.position = { x: 12, y: 20 };
+  second.position = { x: 13.5, y: 20 };
+  screen.position = { x: 10, y: 20 };
+  enemy.position = { x: 36, y: 22 };
+  const mine = candidates({ state, turnStart: state, actor: 1, layouts: [state.layout] })
+    .find(option => option.action.type === 'seedSporeMines');
+  assert.ok(mine && mine.action.type === 'seedSporeMines');
+  assert.equal(mine.action.positions.length, 2);
+  assert.match(mine.reason ?? '', /под угрозой: [1-9]/);
+  assert.doesNotThrow(() => applyAction(state, [], 1, mine.action));
+});
+
+test('backline support deploys to relieve a valuable combat unit on the home objective', () => {
+  const state = prepare('Sabotage', false);
+  state.firstPlayer = undefined;
+  state.phase = 0;
+  const formation = { reserves: [], passengers: [] };
+  state.setup = { ...state.setup!, deployment: { next: 1, completed: ['1-0'], skip: [] },
+    formations: { 1: formation, 2: formation } };
+  state.armies![1]![1].models[0].rules = ['Seed Spore Mines'];
+  state.models![2].position = null;
+  const [choice] = deploymentOptions(state, 1);
+  assert.match(choice.reason, /гарнизон домашней цели/);
+  assert.match(choice.reason, /поддержка тыла/);
+  assert.doesNotThrow(() => applyAction(state, [], 1, choice.action));
+});
+
+test('an assault unit can declare Advance to reach safe cover beyond its Normal Move', () => {
+  const state = prepare('Sabotage', false);
+  state.layout = layout.parse({ id: 'staging-test', name: 'Staging test',
+    objectives: [{ name: 'Forward objective', marker: { x: 35, y: 20 } }],
+    terrainAreas: [rect(19, 18, 23, 22)],
+    terrain: [{ name: 'Ruin', category: 'dense', height: 4, polygon: rect(22.6, 21.5, 23, 22) }],
+  });
+  state.armies![1]![0].models[0].weapons = [
+    { name: 'Blades', range: null, attacks: 4, hit: 3, strength: 5, ap: -1, damage: 1, count: 1, keywords: [] },
+  ];
+  const [first, second, screen, enemy] = state.models!;
+  first.position = { x: 12, y: 20 };
+  second.position = { x: 13.5, y: 20 };
+  screen.position = { x: 7, y: 20 };
+  enemy.position = { x: 54, y: 20 };
+  const advance = candidates({ state, turnStart: state, actor: 1, layouts: [state.layout] })
+    .find(option => option.action.type === 'rollAdvance');
+  assert.ok(advance);
+  assert.match(advance.reason ?? '', /между укрытиями/);
+  assert.doesNotThrow(() => applyAction(state, [], 1, advance.action));
+});

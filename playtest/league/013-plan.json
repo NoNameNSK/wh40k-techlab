@@ -1,0 +1,8 @@
+{
+  "basedOn": "5F30CB3825",
+  "purpose": "exploration",
+  "tactic": "central-redundancy",
+  "hypothesis": "Второй монстр у центральной цели переживёт первый размен без отдачи центральных VP.",
+  "measure": "Первичные VP Tyranids в R2 и R3, с контролем на начало и конец хода.",
+  "baseline": 14
+}
