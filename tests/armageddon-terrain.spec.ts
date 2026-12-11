@@ -1,8 +1,41 @@
 import { readFile } from 'node:fs/promises';
 import { expect, test, type Page } from '@playwright/test';
-import { fitsZone, initial, layout, replay, roster, routeLength, solidTerrainAt, touchesZone, validateTerrain, type Piece } from '@techlab/protocol';
+import { fitsZone, initial, inside, layout, missionTerritory, objectiveAreas, replay, roster, routeLength, solidTerrainAt, touchesZone, validateTerrain, type Piece } from '@techlab/protocol';
 import { applyAction } from '../apps/server/match.ts';
 import { loadConfiguration, withCurrentTerrain } from '../apps/server/configuration.ts';
+
+test('Armageddon v1.4 exposes all updated boards for mission selection', async () => {
+  const { layouts, missions, report } = await loadConfiguration('data/armageddon-layout-v1.4.json', 'data/armageddon-mission-pack-2026-27.json');
+  const updated = layouts.filter(board => board.source?.version === '1.4');
+  expect(layouts).toHaveLength(45);
+  expect(updated).toHaveLength(26);
+  expect(report.missingVariants).toEqual([]);
+  for (const board of updated) {
+    expect(board.terrainAreas).toHaveLength(16);
+    expect(board.objectives.every(objective => objectiveAreas(objective).length)).toBe(true);
+    for (const role of ['attacker', 'defender'] as const) {
+      const home = board.objectives.find(objective => objective.name.startsWith(role === 'attacker' ?
+        'Домашняя цель атакующего' : 'Домашняя цель защитника'));
+      expect(inside(home!.marker!, board.zones![role])).toBe(true);
+      expect(missionTerritory({ ...initial, layout: board, setup: { defender: 2, sideWinner: 2, ready: [] } },
+        role === 'defender' ? 2 : 1)).toBeDefined();
+    }
+  }
+  const board = updated.find(board => board.id === 'armageddon-v1.4-p10')!;
+  const corner = board.terrain.find(feature => feature.category === 'light' && feature.name.startsWith('Small L'))!;
+  const turns = corner.polygon.map((a, index, points) => {
+    const b = points[(index + 1) % points.length], c = points[(index + 2) % points.length];
+    return (b.x - a.x) * (c.y - b.y) - (b.y - a.y) * (c.x - b.x);
+  });
+  expect(turns.some(turn => turn > 0) && turns.some(turn => turn < 0)).toBe(true);
+  expect(corner.solids).toHaveLength(2);
+  expect(withCurrentTerrain({ ...initial, layout: { ...board, terrainRevision: 1 } }, board).layout?.terrainRevision).toBe(2);
+  const deployedMissions = { ...initial, missions: { pack: missions!, queued: [],
+    dispositions: { 1: 'Take and Hold', 2: 'Take and Hold' } } };
+  const selected = applyAction(deployedMissions, [], 1, { type: 'chooseLayout', id: board.id }, layouts).state.layout;
+  expect(selected).toEqual(board);
+  expect(selected?.objectives.find(objective => objective.name.startsWith('Центральная'))?.areas).toHaveLength(2);
+});
 
 test('Armageddon 52 B показывает все подложки террейна при просмотре повтора', async ({ page }) => {
   const pack = JSON.parse(await readFile('data/armageddon-layout-provisional-v1.3.json', 'utf8')) as unknown[];

@@ -4056,7 +4056,8 @@ for (const rule of attackBoostStratagemNames) {
         return played.lastShot;
       });
       const fixed = config.fixedWeaponAttacks?.[ready.armies![1]![0].models[0].weapons![0].name] ?? Math.max(3, (config.attackBonus ?? 0) + 1);
-      if (config.criticalWoundAp) return withEvaluationSeed(260, () => applyAction(pending, [], 2, { type: 'approve' })).state.lastShot;
+      if (config.criticalWoundAp) return withEvaluationSeed(config.grants?.ignoresCover ? 690 : 260,
+        () => applyAction(pending, [], 2, { type: 'approve' })).state.lastShot;
       if (config.criticalHit || config.successfulCriticalHit) return withRecordedMatchRandom([5, 1, 1],
         () => applyAction(pending, [], 2, { type: 'approve' })).state.lastShot;
       if (config.damageBonus) return withRecordedMatchRandom([6, 6, 1],
@@ -4148,7 +4149,8 @@ for (const rule of attackBoostStratagemNames) {
     if (config.criticalWoundAp) {
       assert.equal(result?.dicePools?.[0]?.saves?.[0]?.ap, -1);
       const pending = applyAction(prepared, [], 1, { type: 'proposeShot', attacker: source.id, target: target.id, weapon: 0 }).state;
-      const ordinary = withEvaluationSeed(258, () => applyAction(pending, [], 2, { type: 'approve' })).state;
+      const ordinary = withEvaluationSeed(config.grants?.ignoresCover ? 688 : 258,
+        () => applyAction(pending, [], 2, { type: 'approve' })).state;
       assert.equal(ordinary.lastShot?.dicePools?.[0]?.saves[0]?.ap, 0);
     }
     if (config.apUnitKeyword) {
@@ -4171,7 +4173,7 @@ for (const rule of attackBoostStratagemNames) {
         assert.equal(attack(excluded)?.dicePools?.[0]?.hit.threshold, 3);
       }
     }
-    if (config.grants?.ignoresCover && !config.torrentAttackMode) assert.equal(result?.dicePools?.[0]?.hit.threshold, 3);
+    if (config.grants?.ignoresCover && !config.torrentAttackMode) assert.equal(result?.dicePools?.[0]?.hit.threshold, 4);
     if (config.strengthBonus) assert.equal(result?.dicePools?.[0]?.wound.threshold, 4);
     if (config.weapons) {
       const unlisted = structuredClone(prepared);
@@ -4250,7 +4252,7 @@ for (const rule of attackBoostStratagemNames) {
       const conventional = structuredClone(prepared);
       conventional.armies![1]![0].models[0].weapons = [{ ...shooter.weapons![0] }];
       assert.deepEqual(attack(conventional)?.dicePools?.[0]?.attackCounts, [1]);
-      if (config.grants?.ignoresCover) assert.equal(attack(conventional)?.dicePools?.[0]?.hit.threshold, 3);
+      if (config.grants?.ignoresCover) assert.equal(attack(conventional)?.dicePools?.[0]?.hit.threshold, 4);
       if (config.torrentAttackMode === 'purgation') {
         const shocked = structuredClone(prepared);
         shocked.models![1].battleShocked = true;
@@ -8722,7 +8724,7 @@ for (const rule of ['Courage and Honour!', 'Might of angels', 'Unbridled Feroici
   }
 }
 
-test('Ordo Xenos Dragonfire Rounds lets Deathwatch Infantry shoot after Advancing and ignore Cover', () => {
+test('Ordo Xenos Dragonfire Rounds lets Deathwatch Infantry shoot after Advancing while Stealth retains Cover', () => {
   const rule = 'Dragonfire Rounds';
   const opening = lethalFixture('Ordo Xenos, Alien Hunters', ['DEATHWATCH', 'INFANTRY']);
   opening.advances = { '1-0': { roll: 4, turn: 3 } };
@@ -8735,7 +8737,7 @@ test('Ordo Xenos Dragonfire Rounds lets Deathwatch Infantry shoot after Advancin
   assert.deepEqual(attackBoostWeaponGrant(active, attacker, false, [defender]), { assault: true, ignoresCover: true, sustainedHits: undefined });
   const pending = applyAction(active, [], 1, shot).state;
   const rolled = withRecordedMatchRandom([6, 1], () => applyAction(pending, [], 2, { type: 'approve' })).state.lastShot;
-  assert.equal(rolled?.dicePools?.[0]?.hit.threshold, 3);
+  assert.equal(rolled?.dicePools?.[0]?.hit.threshold, 4);
   assert.equal(rolled?.woundRerolls?.length ?? 0, 0);
 });
 

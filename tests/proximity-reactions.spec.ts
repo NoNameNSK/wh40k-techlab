@@ -3600,7 +3600,6 @@ test('Emergency Disembark offers the closest safe position for a lone passenger 
       const land = async () => {
         await page.getByRole('button', { name: `Passengers · Passenger · ${passenger.id}`, exact: true }).click();
         await page.getByRole('button', { name: 'Ближайшая позиция', exact: true }).click();
-        await page.getByRole('button', { name: 'Подтвердить аварийную высадку', exact: true }).click();
         await expect.poll(position).not.toBeNull();
       };
       await land();
@@ -4930,9 +4929,8 @@ for (const [description, blocked, grouped] of [
         await expect(a.getByRole('option', { name: 'Tactical', exact: true })).toHaveCount(1);
         if (grouped) {
           const propose = a.getByRole('button', { name: 'Предложить расстановку Tactical' });
-          const confirm = a.getByRole('button', { name: 'Подтвердить высадку', exact: true });
+          await expect(a.getByRole('button', { name: 'Подтвердить высадку', exact: true })).toHaveCount(0);
           await propose.click();
-          await confirm.click();
           await expect.poll(() => remote.current().snapshot.models?.slice(1).filter(model => model.position).length).toBe(3);
           await expect(b.getByLabel('Игровое поле').getByRole('button', { name: /^Passenger 1-1-/ })).toHaveCount(3);
           const version = remote.current().version;
@@ -4942,21 +4940,18 @@ for (const [description, blocked, grouped] of [
           await expect.poll(() => remote.current().snapshot.models?.slice(1).every(model => !model.position)).toBe(true);
           if (!await propose.isVisible()) await a.getByRole('button', { name: 'Passenger · Passenger · 1-1-0-0', exact: true }).click();
           await propose.click();
-          await confirm.click();
           await expect.poll(() => remote.current().snapshot.models?.slice(1).every(model => !!model.position)).toBe(true);
         }
         return;
       }
       await a.getByLabel('Режим высадки').selectOption('combat');
-      const confirm = a.getByRole('button', { name: 'Подтвердить высадку', exact: true });
+      await expect(a.getByRole('button', { name: 'Подтвердить высадку', exact: true })).toHaveCount(0);
       const field = a.getByLabel('Игровое поле');
       const area = (await field.boundingBox())!;
       await field.click({ position: { x: area.width * 14.5 / 60, y: area.height * 25 / 44 } });
-      await expect(confirm).toBeDisabled();
+      expect(remote.current().snapshot.models?.[1].position).toBeNull();
       await a.getByRole('button', { name: 'Tactical Disembark невозможна · бросить опасность' }).click();
       await expect.poll(() => remote.current().snapshot.diceStats?.[1]?.d6?.count).toBe(1);
-      expect(remote.current().snapshot.models?.[1].position).toBeNull();
-      await confirm.click();
       await expect(b.getByLabel('Игровое поле').getByRole('button', { name: 'Passenger 1-1-0-0', exact: true })).toBeVisible();
       await expect.poll(() => remote.current().snapshot.arrivals?.['1-1']?.combat).toBe(true);
       const version = remote.current().version;
@@ -8009,7 +8004,6 @@ for (const { rule, mode, name } of [
         const field = page.getByLabel('Игровое поле');
         const bounds = (await field.boundingBox())!;
         await field.click({ position: { x: bounds.width * 25 / 60, y: bounds.height / 2 } });
-        await page.getByRole('button', { name: 'Подтвердить высадку' }).click();
         await expect.poll(() => observing.current().snapshot.arrivals?.['1-1']?.rapid).toBe(true);
         expect(observing.current().snapshot.arrivals?.['1-1']?.assault).toBe(mode === 'shock' ? undefined : true);
       };
@@ -8163,7 +8157,6 @@ for (const card of [
         }
         const bounds = (await field.boundingBox())!;
         await field.click({ position: { x: bounds.width * (combat ? 22 : 25) / 60, y: bounds.height / 2 } });
-        await a.getByRole('button', { name: 'Подтвердить высадку' }).click();
       };
       await place();
       await expect.poll(() => live.current().snapshot.arrivals?.['1-1']?.rapid).toBe(!tactical);
@@ -8805,7 +8798,6 @@ test('Makari and Idol of Belligerence inspire different units without removing B
         await a.getByLabel('Режим высадки').selectOption('tactical');
         const bounds = (await field.boundingBox())!;
         await field.click({ position: { x: bounds.width * 22 / 60, y: bounds.height * 25 / 44 } });
-        await a.getByRole('button', { name: 'Подтвердить высадку', exact: true }).click();
         await expect.poll(() => live.current().snapshot.riledUp).toEqual(['1-0', '1-1', '1-3']);
         expect(live.current().snapshot.models?.[3].battleShocked).toBe(true);
       };
@@ -12028,8 +12020,9 @@ for (const movement of ['Advance', 'Fall Back'] as const) test(`Acrobatic Gladia
       await page.getByRole('button', { name: 'Acrobatic Gladiators · 1 Pain token', exact: true }).click();
       await expect.poll(() => live.current().snapshot.painTokens?.[1]).toBe(0);
       await page.getByRole('button', { name: 'Чардж', exact: true }).click();
+      await page.getByRole('button', { name: 'Бросить 2D6', exact: true }).click();
       await page.getByRole('button', { name: 'Foe 2-0-0-0', exact: true }).click();
-      await page.getByRole('button', { name: 'Бросить 2D6 (1)', exact: true }).click();
+      await page.getByRole('button', { name: 'Подтвердить цели (1)', exact: true }).click();
       await expect.poll(() => live.current().snapshot.charges?.['1-0']?.targets).toEqual(['2-0']);
       const initialDice = live.current().snapshot.charges?.['1-0']?.dice;
       const reroll = async () => {
@@ -12228,8 +12221,9 @@ for (const card of [
         const open = page.getByRole('button', { name: 'Чардж', exact: true });
         if (!await open.isVisible()) await page.getByRole('button', { name: `${source.name} ${source.id}`, exact: true }).click();
         await open.click();
+        await page.getByRole('button', { name: 'Бросить 2D6', exact: true }).click();
         await page.getByRole('button', { name: `${rival.name} ${rival.id}`, exact: true }).click();
-        await page.getByRole('button', { name: 'Бросить 2D6 (1)', exact: true }).click();
+        await page.getByRole('button', { name: 'Подтвердить цели (1)', exact: true }).click();
         await expect.poll(() => observing.current().snapshot.charges?.['1-0']?.targets).toEqual(['2-0']);
       };
       await charge();
@@ -12353,8 +12347,9 @@ for (const mode of ['Pulse Jet', 'Shokk Attack Engine', 'Turbo Engine'] as const
           const open = page.getByRole('button', { name: 'Чардж', exact: true });
           if (!await open.isVisible()) await token.click();
           await open.click();
+          await page.getByRole('button', { name: 'Бросить 2D6', exact: true }).click();
           await page.getByRole('button', { name: `${rival.name} ${rival.id}`, exact: true }).click();
-          await page.getByRole('button', { name: 'Бросить 2D6 (1)', exact: true }).click();
+          await page.getByRole('button', { name: 'Подтвердить цели (1)', exact: true }).click();
           await expect.poll(() => observing.current().snapshot.charges?.['1-0']?.targets).toEqual(['2-0']);
         };
         await charge();
@@ -13705,8 +13700,9 @@ test('Runes of Fortune modifies the announced charge to two Warlocks once and ro
         const field = a.getByLabel('Игровое поле');
         await field.getByRole('button', { name: `Charger ${charger.id}` }).click();
         await a.getByRole('button', { name: 'Чардж', exact: true }).click();
+        await a.getByRole('button', { name: 'Бросить 2D6', exact: true }).click();
         for (const target of warlocks) await field.getByRole('button', { name: `${target.name} ${target.id}` }).click();
-        await a.getByRole('button', { name: 'Бросить 2D6 (2)', exact: true }).click();
+        await a.getByRole('button', { name: 'Подтвердить цели (2)', exact: true }).click();
         await expect.poll(() => wire.current().snapshot.charges?.['1-0']?.runesOfFortune).toBe(true);
       };
       await declare();
@@ -13933,7 +13929,6 @@ test('Drop Pod passengers must disembark after Rapid Ingress and rollback reopen
       await expect(a.getByRole('status').filter({ hasText: 'Drop Pod · высадите Passenger' })).toBeVisible();
       await a.getByRole('button', { name: 'Passenger · Passenger · 1-1-0-0' }).click();
       await place(4, 23);
-      await a.getByRole('button', { name: 'Подтвердить высадку', exact: true }).click();
       const placed = b.getByLabel('Игровое поле').getByRole('button', { name: 'Passenger 1-1-0-0' });
       await expect(placed).toBeVisible();
       await expect(finish).toBeEnabled();
@@ -14461,14 +14456,22 @@ for (const borrow of [true, false]) test(`Firing Deck locks passengers after ${b
     const active = await connect(owner.request, baseURL!, code);
     const rival = await connect(enemy.request, baseURL!, code);
     try {
-      const weapon = a.getByLabel('Оружие модели');
-      await a.getByLabel('Игровое поле').getByRole('button', { name: 'Rhino 1-0-0-0', exact: true }).click();
-      await a.getByRole('button', { name: 'Firing Deck 2', exact: true }).click();
-      const identifier = rhino.id + ':deck:' + passenger.id + ':0';
-      await expect(weapon).toHaveValue(identifier);
-      if (!borrow) await weapon.selectOption(rhino.id + ':0');
-      await a.getByLabel('Целевой отряд').selectOption(target.id);
-      await a.getByRole('button', { name: 'Предложить стрельбу' }).click();
+      const field = a.getByLabel('Игровое поле');
+      await field.getByRole('button', { name: 'Rhino 1-0-0-0', exact: true }).click();
+      if (borrow) await a.getByRole('button', { name: 'Firing Deck 2', exact: true }).click();
+      const source = (await field.getByRole('button', { name: 'Rhino 1-0-0-0', exact: true }).boundingBox())!;
+      const destination = (await field.getByRole('button', { name: 'Target 2-0-0-0', exact: true }).boundingBox())!;
+      await a.mouse.move(source.x + source.width / 2, source.y + source.height / 2);
+      await a.mouse.down();
+      await a.mouse.move(destination.x + destination.width / 2, destination.y + destination.height / 2, { steps: 8 });
+      await a.mouse.up();
+      if (borrow) {
+        const picker = a.getByRole('dialog', { name: 'Firing Deck · выберите оружие' });
+        await expect(picker.getByText('Carrier rifle')).toHaveCount(0);
+        await picker.getByRole('checkbox', { name: /Passenger rifle/ }).check();
+        await picker.getByRole('button', { name: 'Добавить в атаку' }).click();
+      }
+      await a.getByRole('button', { name: 'Рассчитать', exact: true }).click();
       const approve = b.getByRole('dialog', { name: 'Стрельба' }).getByRole('button', { name: 'Подтвердить' });
       await approve.click();
       await expect.poll(() => rival.current().snapshot.firingDeckLocked?.['1-1']).toBe(3);
@@ -14519,7 +14522,6 @@ test('Speed of the Kill places Wyches beyond ordinary Tactical Disembark range a
         await page.getByLabel('Режим высадки').selectOption('tactical');
         const bounds = (await field.boundingBox())!;
         await field.click({ position: { x: bounds.width * 29 / 60, y: bounds.height / 2 } });
-        await page.getByRole('button', { name: 'Подтвердить высадку', exact: true }).click();
         await expect.poll(() => live.current().snapshot.arrivals?.['1-1']?.rapid).toBe(false);
         expect(live.current().snapshot.models?.[1].position?.x).toBeGreaterThan(28);
       };
@@ -14586,9 +14588,7 @@ for (const pain of [false, true]) test(`Rapid Deployment selects Shock Disembark
         await expect(a.getByLabel('Режим высадки')).toHaveValue('shock');
         const bounds = (await field.boundingBox())!;
         await field.click({ position: { x: bounds.width * (pain ? 27 : 26) / 60, y: bounds.height / 2 } });
-        const confirm = a.getByRole('button', { name: 'Подтвердить высадку', exact: true });
-        await expect(confirm).toBeEnabled();
-        await confirm.click();
+        await expect(a.getByRole('button', { name: 'Подтвердить высадку', exact: true })).toHaveCount(0);
       };
       await place();
       await expect.poll(() => live.current().snapshot.arrivals?.['1-1']?.rapid).toBe(true);

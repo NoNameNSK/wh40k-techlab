@@ -223,17 +223,22 @@ test('пять раундов с сохранёнными армиями, сет
         const [card] = state().missions!.players![actor].active;
         await send(actor, { type: 'scoreSecondary', card, points: 1 });
         expect(state().missions!.players![actor].earned[card]).toBe(1);
-        if (actor === 1) {
+      }
+      await send(actor, { type: 'request' });
+      await send(actor, { type: 'approve' });
+      await send(actor === 1 ? 2 : 1, { type: 'approve' });
+      const closing = state().pending;
+      if (closing?.type === 'transition' && closing.endTurn) {
+        if (state().round === 1 && actor === 1) {
           const [remaining] = state().missions!.players![1].active;
           const cp = state().scores![1]!.cp;
           await send(1, { type: 'discardSecondaries', cards: [remaining] });
           expect(state().missions!.players![1].spent).toContain(remaining);
           expect(state().scores![1]!.cp).toBe(cp + 1);
         }
+        await send(actor, { type: 'approve' });
+        await send(actor === 1 ? 2 : 1, { type: 'approve' });
       }
-      await send(actor, { type: 'request' });
-      await send(actor, { type: 'approve' });
-      await send(actor === 1 ? 2 : 1, { type: 'approve' });
     }
     if (pack.scoring?.endOfBattleScoring) {
       expect(clients[1].current().snapshot.finalScoring).toBe(true);

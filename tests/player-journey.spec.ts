@@ -64,14 +64,15 @@ test('два игрока проходят пять раундов через и
     const [fieldBounds, scoreBounds] = await Promise.all([table.boundingBox(), scores.boundingBox()]);
     expect(scoreBounds!.y).toBeLessThan(fieldBounds!.y);
     const unitCard = left.locator('.army-unit-card').first();
+    const rosterProfile = left.locator('.roster-datasheet');
     await unitCard.hover();
-    await expect(left.getByRole('tooltip')).toContainText('OC');
-    await left.getByText('Правила армии', { exact: true }).hover();
-    await expect(left.getByRole('tooltip')).toHaveCount(0);
+    await expect(rosterProfile).toHaveCount(0);
     await unitCard.focus();
-    await expect(left.getByRole('tooltip')).toContainText('Sv');
+    await expect(rosterProfile).toHaveCount(0);
+    await unitCard.click({ modifiers: ['Alt'] });
+    await expect(rosterProfile).toContainText('OC');
     await unitCard.press('Escape');
-    await expect(left.getByRole('tooltip')).toHaveCount(0);
+    await expect(rosterProfile).toHaveCount(0);
     if (process.env.TECHLAB_LIVE_REFERENCE === '1') {
       await click(a, 'Моя армия');
       await left.getByText('Правила армии', { exact: true }).click();

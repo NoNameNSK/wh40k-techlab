@@ -80,3 +80,29 @@ test('live attack waits for the defender to assign wounds and removes the chosen
   const afterFirst = act(volleyAwaiting, 2, { type: 'resolveAttackRoll', choice: { casualtyTarget: third.id } });
   assert.equal(afterFirst.attackRollWindow?.remainingCasualties, 2);
 });
+
+test('manual wound allocation follows the ordered defence groups before offering the next group', () => {
+  const infantry = { name: 'Guard', count: 2, movement: 6, wounds: 1, toughness: 3, save: 6, oc: 1,
+    keywords: ['Infantry'], footprint: { shape: 'round' as const, diameter: 25.4 } };
+  const attacker = applyAction(initial, [], 1, { type: 'setRoster', roster: [{ name: 'Shooter', models: [{
+    ...infantry, name: 'Shooter', count: 1, weapons: [{
+      name: 'Gun', range: 24, attacks: 8, hit: 2, strength: 10, ap: -6, damage: 2, count: 1, keywords: ['Torrent'],
+    }],
+  }] }] }).state;
+  const state = applyAction(attacker, [], 2, { type: 'setRoster', roster: [{ name: 'Guard', models: [
+    infantry, { ...infantry, name: 'Veteran', save: 4 },
+  ] }] }).state;
+  Object.assign(state, { firstPlayer: 1, round: 1, active: 1, phase: 2 });
+  const [shooter, first, second, veteran, otherVeteran] = state.models!;
+  state.models!.forEach((model, index) => { model.position = { x: index ? 16 + index : 10, y: 10 }; });
+  const act = (snapshot: Snapshot, actor: 1 | 2, command: Parameters<typeof applyAction>[3]) =>
+    withEvaluationSeed(200000, () => applyAction(snapshot, [], actor, command, [], undefined,
+      false, false, false, undefined, undefined, undefined, [1, 2]).state);
+  const declared = act(state, 1, { type: 'proposeShot', attacker: shooter.id, target: first.id, weapon: 0 });
+  const waiting = act(declared, 2, { type: 'approve', allocationOrder: [veteran.id, first.id] });
+  assert.deepEqual(waiting.attackRollWindow?.casualtyTargets, [veteran.id, otherVeteran.id]);
+  assert.throws(() => act(waiting, 2, { type: 'resolveAttackRoll', choice: { casualtyTarget: first.id } }));
+  const next = act(waiting, 2, { type: 'resolveAttackRoll', choice: { casualtyTarget: otherVeteran.id } });
+  assert.deepEqual(next.attackRollWindow?.casualtyTargets, [first.id, second.id]);
+  assert.deepEqual(new Set(next.attackRollWindow?.casualtiesResolved), new Set([veteran.id, otherVeteran.id]));
+});

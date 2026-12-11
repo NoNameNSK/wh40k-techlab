@@ -1,7 +1,8 @@
 import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
 import { test } from 'node:test';
-import { initial, layout, missionPack, type Command, type ModelProfile, type Room, type Snapshot } from '@techlab/protocol';
-import { candidates, controlEffect, decisionHistory, homeDefenseValue, secondaryScoringOptions } from '../apps/server/ai-policy.ts';
+import { initial, layout, missionPack, missionTerritory, objectiveControlForState, type Command, type ModelProfile, type Room, type Snapshot } from '@techlab/protocol';
+import { candidates, controlEffect, decisionHistory, homeDefenseValue, objectiveDenialChoices, secondaryScoringOptions } from '../apps/server/ai-policy.ts';
 import { deploymentOptions } from '../apps/server/ai-deployment.ts';
 import { practiceOpponent } from '../apps/server/ai-room.ts';
 import type { Database } from '../apps/server/database.ts';
@@ -9,9 +10,24 @@ import { applyAction, MatchError } from '../apps/server/match.ts';
 import { awardMissionsAtTransition, type MissionAward } from '../apps/server/mission-scoring.ts';
 import { withMissionScoring } from '../apps/server/mission-scoring-hook.ts';
 import { unitActionMarkers } from '../apps/web/unit-action-markers.ts';
+import { chooseCoordinatedPlan, generateCoordinatedPlans, prioritize, reviseCoordinatedPlan, simulateCoordinatedPlan } from '../apps/server/ai-plan-simulation.ts';
+import { activeTacticalPolicy } from '../apps/server/ai-tactical-policy.ts';
 
 const rect = (x: number, y: number, right: number, bottom: number) =>
   [{ x, y }, { x: right, y }, { x: right, y: bottom }, { x, y: bottom }];
+
+test('Armageddon territory follows the diagonal across both sides of the vertical midline', () => {
+  const boards = JSON.parse(readFileSync(new URL('../data/armageddon-layout-provisional-v1.3.json', import.meta.url), 'utf8'));
+  const battlefield = layout.parse(boards.find((entry: { id: string }) => entry.id === 'armageddon-v1.3-p52'));
+  const state = { ...initial, layout: battlefield, setup: { ready: [], declared: [], defender: 2 as const } };
+  const defender = missionTerritory(state, 2);
+  const attacker = missionTerritory(state, 1);
+  assert.ok(defender && attacker);
+  assert.ok(defender.signedDistance({ x: 20, y: 40 }) > 0);
+  assert.ok(attacker.signedDistance({ x: 40, y: 5 }) > 0);
+  assert.deepEqual(missionTerritory({ ...state, setup: { ...state.setup, defender: 1 } }, 1)?.territory, defender.territory);
+});
+
 const board = layout.parse({ id: 'rear-test', name: 'Rear defense', terrain: [],
   zones: { defender: rect(0, 36, 60, 44), attacker: rect(0, 0, 60, 10) }, objectives: [
     { name: 'Домашняя цель защитника 1', marker: { x: 20, y: 40 } },
@@ -24,6 +40,48 @@ const pack = missionPack.parse({ name: 'Test', dispositions: ['A', 'B'],
     { id: 'plunder', name: 'Plunder' }] });
 const infantry: ModelProfile = { name: 'Infantry', count: 1, movement: 6, oc: 2, wounds: 2, keywords: ['Infantry'],
   footprint: { shape: 'round', diameter: 32 } };
+
+test('a threatened objective gets distinct guard, screen and countercharge assignments', () => {
+  const defender = { ...infantry, toughness: 4, save: 4, leadership: 7,
+    weapons: [{ name: 'Knife', range: null, attacks: 1, hit: 5, strength: 3, ap: 0, damage: 1, count: 1, keywords: [] }] };
+  const melee: ModelProfile = { ...defender, weapons: [
+    { name: 'Blade', range: null, attacks: 6, hit: 3, strength: 7, ap: -2, damage: 2, count: 1, keywords: [] },
+  ] };
+  const own = applyAction(initial, [], 1, { type: 'setRoster', roster: [
+    { name: 'Guard', points: 60, models: [defender] },
+    { name: 'Screen', points: 60, models: [defender] },
+    { name: 'Reserve', points: 140, models: [melee] },
+  ] }).state;
+  const setup = applyAction(own, [], 2, { type: 'setRoster', roster: [{ name: 'Threat', models: [melee] }] }).state;
+  const positions = [{ x: 20, y: 40 }, { x: 24, y: 36 }, { x: 16, y: 37 }, { x: 20, y: 28 }];
+  const state: Snapshot = { ...setup, layout: board, firstPlayer: 1, active: 1, round: 2, phase: 1,
+    setup: { sideWinner: 1, defender: 1, ready: [] },
+    models: setup.models?.map((model, index) => ({ ...model, position: positions[index] })) };
+  const plans = generateCoordinatedPlans(state, []);
+  assert.equal(plans[0]?.name, 'baseline');
+  const defense = plans.find(plan => plan.name === 'screened-home');
+  assert.ok(defense);
+  assert.deepEqual([defense.homeGuard, defense.screen?.unit, defense.counterchargeSupport], ['1-0', '1-1', '1-2']);
+  const moved = applyAction(state, [], 1, defense.opening.action, [board]).state;
+  assert.deepEqual(moved.models?.[0].position, positions[0]);
+  assert.deepEqual(moved.models?.[2].position, positions[2]);
+  const close = { action: { type: 'request' as const } };
+  const reserveMove = { action: { type: 'moveUnit' as const, id: state.models![2].id, position: { x: 18, y: 36 } },
+    movement: defense.opening.movement };
+  assert.equal(prioritize([reserveMove, close], defense, 1, 1, 'baseline')[0], close);
+  const lost = { ...moved, models: moved.models?.map((model, index) => index === 1 ? { ...model, wounds: 0 } : model) };
+  assert.equal(reviseCoordinatedPlan(defense, lost, 1, []), undefined);
+  const reply = simulateCoordinatedPlan(state, [], defense, 41, 'attack', undefined, 1);
+  assert.equal(reply.status, 'complete', 'rejections' in reply ? reply.rejections.join(' · ') : undefined);
+  assert.ok(reply.actions.some(action => action.seat === 2));
+  assert.equal(reply.actions.some(({ seat, phase, action }) => seat === 1 && phase === 1 &&
+    action.type === 'moveUnit' && (action.id.startsWith('1-0-') || action.id.startsWith('1-2-'))), false);
+  const comparison = chooseCoordinatedPlan(state, [], 41, activeTacticalPolicy, activeTacticalPolicy,
+    undefined, undefined, undefined, true);
+  assert.ok(comparison?.evaluations.some(entry => entry.plan.name === 'baseline'));
+  assert.ok(comparison.evaluations.some(entry => entry.plan.name === 'screened-home'));
+  assert.ok(comparison.evaluations.some(entry => entry.plan.name === 'assault'));
+});
 
 function prepare(primary: string, deepStrike = true, active: string[] = []): Snapshot {
   const first = applyAction(initial, [], 1, { type: 'setRoster', roster: [
@@ -43,6 +101,45 @@ function prepare(primary: string, deepStrike = true, active: string[] = []): Sna
     missions: { pack, queued: [], players: { 1: { ...common, primary, active }, 2: { ...common, primary: 'Sabotage' } } } };
 }
 
+test('Determined Acquisition excludes home and awards a flat 2 VP for new objectives', () => {
+  const opening = { ...prepare('Determined Acquisition'), phase: 0 };
+  assert.deepEqual(awardMissionsAtTransition(opening, 'command', []), []);
+  const end: Snapshot = {
+    ...opening,
+    phase: 4,
+    models: opening.models?.map((model, index) => model.owner === 1 ?
+      { ...model, position: board.objectives[index].marker } : model),
+  };
+  const awards = awardMissionsAtTransition(end, 'turn', [], opening);
+  assert.deepEqual(awards.map(award => award.delta), [2]);
+});
+
+test('Death Trap scores a destroyed unit even when its starting area is trapped later that turn', () => {
+  const opening = prepare('Death Trap');
+  const area = rect(25, 22, 31, 28);
+  const trapBoard = layout.parse({ ...board, terrainAreas: [area],
+    objectives: board.objectives.map((objective, index) => index === 1 ? { ...objective, areas: [area] } : objective) });
+  opening.layout = trapBoard;
+  opening.models!.find(model => model.owner === 2)!.position = { x: 28, y: 25 };
+  const end: Snapshot = {
+    ...opening,
+    phase: 4,
+    models: opening.models?.map(model => model.owner === 2 ? { ...model, wounds: 0 } : model),
+    missionObjectiveTokens: [{ owner: 1, objective: 1, kind: 'trap', turn: 5 }],
+  };
+  assert.deepEqual(awardMissionsAtTransition(end, 'turn', [], opening).map(award => award.delta), [8]);
+});
+
+test('Surveil the Foe scores cleared enemy operation markers from round two', () => {
+  const opening = prepare('Surveil the Foe');
+  const pending: Snapshot = { ...opening, phase: 4, missionObjectiveTokens: [
+    { owner: 2, objective: 1, kind: 'decoy', turn: 4 },
+  ] };
+  assert.deepEqual(awardMissionsAtTransition(pending, 'turn', [], opening), []);
+  const cleared = { ...pending, missionObjectiveTokens: [] };
+  assert.deepEqual(awardMissionsAtTransition(cleared, 'turn', [], opening).map(award => award.delta), [5]);
+});
+
 test('the home objective matters for applicable primary or tactical scoring', () => {
   assert.equal(homeDefenseValue(prepare('Sabotage'), 1).primary, 0);
   assert.equal(homeDefenseValue(prepare('Battlefield Dominance'), 1).primary, 3);
@@ -52,6 +149,25 @@ test('the home objective matters for applicable primary or tactical scoring', ()
   assert.ok(player);
   player.earned['defend-stronghold'] = 5;
   assert.equal(homeDefenseValue(defend, 1).tactical, 0);
+});
+
+test('objective denial searches beyond the ordinary move list and considers Advance when needed', () => {
+  const state = prepare('Sabotage', false);
+  const screen = state.models![2];
+  const holder = state.models![3];
+  holder.position = { x: 28, y: 25 };
+  screen.position = { x: 19, y: 25 };
+  const preview = (action: Command['action'], from = state) => {
+    try { return applyAction(from, [], 1, action).state; }
+    catch (error) { if (!(error instanceof MatchError)) throw error; }
+  };
+  const request = [{ action: { type: 'request' } as const }];
+  const [move] = objectiveDenialChoices(state, 1, request, preview);
+  assert.equal(move.action.type, 'moveUnit');
+  assert.equal(objectiveControlForState(preview(move.action)!)[1].controller, null);
+  screen.position = { x: 17, y: 25 };
+  const [advance] = objectiveDenialChoices(state, 1, request, preview);
+  assert.equal(advance.action.type, 'rollAdvance');
 });
 
 test('Vanguard Operation starts in an unoccupied enemy terrain area and scores once', () => {
@@ -237,6 +353,63 @@ test('End of turn scores active and opposing secondaries and leaves spent cards 
   const corrected = applyAction(result, [], 1, { type: 'adjustMissionVP', card: 'plunder', delta: -1 }).state;
   assert.equal(corrected.missions!.players![1].earned.plunder, 4);
   assert.equal(corrected.scores?.[1]?.secondary, 4);
+});
+
+test('Opening the mission scoring panel awards VP and confirming it does not award twice', () => {
+  const opening = prepare('Sabotage', false, ['plunder', 'cleanse']);
+  const ending = structuredClone(opening);
+  ending.missions!.players![1].plunderTurn = 5;
+  ending.phase = 4;
+  ending.pending = { type: 'transition', approvals: [1], reaction: null };
+  const awards: MissionAward[] = [];
+  const apply = (snapshot: Snapshot, actor: 1 | 2, action: Command['action']) => withMissionScoring((current, timing) => {
+    awards.push(...awardMissionsAtTransition(current, timing, [], opening));
+    return [];
+  }, () => applyAction(snapshot, [], actor, action).state);
+  const panel = apply(ending, 2, { type: 'approve' });
+  assert.equal(panel.pending?.type === 'transition' && panel.pending.missionsSettled, true);
+  assert.equal(panel.scores?.[1]?.secondary, 5);
+  assert.throws(() => apply(panel, 1, { type: 'discardSecondaries', cards: ['plunder'] }), MatchError);
+  const discarded = apply(panel, 1, { type: 'discardSecondaries', cards: ['cleanse'] });
+  assert.equal(discarded.scores?.[1]?.cp, (panel.scores?.[1]?.cp ?? 0) + 1);
+  const first = apply(discarded, 1, { type: 'approve' });
+  const next = apply(first, 2, { type: 'approve' });
+  assert.equal(next.scores?.[1]?.secondary, 5);
+  assert.equal(awards.filter(award => award.source === 'Plunder').length, 1);
+});
+
+test('Triangulate completes at turn scoring, persists on the objective and counts once', () => {
+  const opening = prepare('Triangulation', false);
+  opening.phase = 2;
+  opening.models![2].position = { x: 28, y: 25 };
+  const started = applyAction(opening, [], 1, { type: 'beginObjectiveMissionAction', unit: '1-1', objective: 1 }).state;
+  assert.equal(started.missionObjectiveTokens?.length ?? 0, 0);
+  const ending: Snapshot = { ...started, phase: 4, pending: { type: 'transition', approvals: [1], reaction: null } };
+  const apply = (state: Snapshot, actor: 1 | 2, action: Command['action']) => withMissionScoring((current, timing) => {
+    awardMissionsAtTransition(current, timing, [], opening);
+    return [];
+  }, () => applyAction(state, [], actor, action).state);
+  const panel = apply(ending, 2, { type: 'approve' });
+  assert.deepEqual(panel.missionObjectiveTokens?.map(({ owner, objective, kind }) => [owner, objective, kind]), [[1, 1, 'triangulated']]);
+  assert.equal(panel.scores?.[1]?.primary, 3);
+  const next = apply(apply(panel, 1, { type: 'approve' }), 2, { type: 'approve' });
+  assert.equal(next.scores?.[1]?.primary, 3);
+  assert.equal(next.missionObjectiveTokens?.length, 1);
+  assert.throws(() => apply(next, 2, { type: 'setMissionObjectiveToken', present: false, objective: 1 }), MatchError);
+  const removed = apply(next, 1, { type: 'setMissionObjectiveToken', present: false, objective: 1 });
+  assert.equal(removed.missionObjectiveTokens?.length, 0);
+});
+
+test('Surveil the Foe removes only enemy mission tokens at the objective reached by a move', () => {
+  const state = prepare('Surveil the Foe', false);
+  state.models![2].position = { x: 23, y: 25 };
+  state.missionObjectiveTokens = [
+    { owner: 2, objective: 1, kind: 'triangulated', turn: 4 },
+    { owner: 1, objective: 1, kind: 'manual', turn: 4 },
+    { owner: 2, objective: 2, kind: 'triangulated', turn: 4 },
+  ];
+  const moved = applyAction(state, [], 1, { type: 'moveUnit', id: '1-1-0-0', position: { x: 27, y: 25 } }).state;
+  assert.deepEqual(moved.missionObjectiveTokens?.map(token => [token.owner, token.objective]), [[1, 1], [2, 2]]);
 });
 
 test('End-of-battle mission awards use the game cap separately from the fifth-round cap', () => {
@@ -437,7 +610,7 @@ test('live Meatgrinder scoring uses previous-turn losses without asking the bot 
     } as unknown as Database;
     practiceOpponent(db, [board], pack, () => {}, reject)(room);
   });
-  assert.deepEqual(requested, [['game', 2, 2, 9], ['game', 2, 1, 9]]);
+  assert.deepEqual(requested, []);
   assert.equal(action.type, 'request');
   const awards = awardMissionsAtTransition(state, 'turn', [], start, previous);
   assert.equal(awards.find(award => award.player === 2 && award.category === 'primary')?.delta, 8);

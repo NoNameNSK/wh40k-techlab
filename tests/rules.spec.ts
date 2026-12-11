@@ -33,6 +33,52 @@ const model = (id: string, x: number, y: number, z = 0, extra: Partial<Piece> = 
   id, owner: 1, position: { x,y,z }, name: id, width: 25.4, length: 25.4, shape: 'round', oc: 2, wounds: 1, ...extra,
 });
 
+test('GDC import reapplies permanent profile changes only to the equipped bearer', async () => {
+  const [base] = profiles('ADEPTUS ASTARTES');
+  const terminator = { ...base.models[0], name: 'Terminator', wounds: 3 };
+  const [assault, cavalry, blades, bullgryn] = await prepareRoster([
+    { name: 'Terminator Assault Squad', models: [{ ...terminator, unresolvedWeapons: ['Storm Shield'] }, terminator] },
+    { name: 'Thunderwolf Cavalry', models: [{ ...terminator, name: 'Thunderwolf Cavalry', wargear: ['Storm Shield'] }] },
+    { name: 'Tomb Blades', models: [{ ...terminator, name: 'Tomb Blade', wargear: ['Shieldvanes'] }] },
+    { name: 'Bullgryn Squad', models: [{ ...terminator, name: 'Bullgryn', wargear: ['Slabshield'] }] },
+  ]);
+  expect(assault.models.map(model => model.wounds)).toEqual([4, 3]);
+  expect(assault.models[0]).toMatchObject({ wargear: ['storm shield'], unresolvedWeapons: [] });
+  expect(cavalry.models[0]).toMatchObject({ wounds: 4, invulnerable: 4 });
+  expect(blades.models[0]).toMatchObject({ movement: 8, save: 3 });
+  expect(bullgryn.models[0].wounds).toBe(4);
+  const [again] = await prepareRoster([assault]);
+  expect(again.models.map(model => model.wounds)).toEqual([4, 3]);
+  const deployed = action(initial, 1, { type: 'setRoster', roster: [again] });
+  expect(deployed.models?.map(model => [model.wounds, model.maxWounds])).toEqual([[4, 4], [3, 3]]);
+});
+
+test('GDC takes priority for Rhino in normalized and YellowScribe roster imports', async () => {
+  const [base] = profiles('ADEPTUS ASTARTES');
+  const exported = { ...base.models[0], name: 'Rhino', keywords: ['VEHICLE'], movement: 5, wounds: 3,
+    toughness: 2, save: 6, leadership: 10, oc: 1, rules: ['Firing Deck 6'],
+    transport: { capacity: 1, accepts: [] },
+    weapons: [{ name: 'Storm Bolter', range: 9, attacks: 1, hit: 5, strength: 2, ap: 0, damage: 1, count: 1, keywords: [] }] };
+  const ally = { ...base, name: 'Blood Claws' };
+  const [normalized, yellowScribe] = await Promise.all([
+    prepareRoster([{ name: 'Rhino', models: [exported] }, ally]),
+    prepareRoster({ armyData: { rhino: { name: 'Rhino', factionKeywords: ['ADEPTUS ASTARTES'],
+      modelProfiles: { Rhino: { m: 5, w: 3, t: 2, sv: 6, ld: 10, oc: 1 } },
+      models: { models: { rhino: { name: 'Rhino', number: 1, keywords: ['VEHICLE'], transport: exported.transport,
+        weapons: exported.weapons } } },
+    } } }),
+  ]);
+  for (const [rhino] of [normalized, yellowScribe]) {
+    expect(rhino.models[0]).toMatchObject({ movement: 12, wounds: 10, toughness: 9, save: 3, leadership: 6, oc: 2,
+      keywords: expect.arrayContaining(['DEDICATED TRANSPORT', 'TRANSPORT']),
+      transport: { capacity: 12 }, weapons: [{ name: 'Storm Bolter', range: 24, count: 1 }],
+    });
+    expect(rhino.models[0].rules).toContain('Firing Deck 2');
+    expect(rhino.models[0].rules).not.toContain('Firing Deck 6');
+  }
+  expect(await prepareRoster(normalized)).toEqual(normalized);
+});
+
 test('Dice statistics count every throw once and survive clearing the pool', () => {
   const rolled = action(initial, 1, { type: 'roll', model: null, count: 6 });
   const sum = rolled.dicePools![1]!.dice.reduce((total, die) => total + die.value, 0);
@@ -1040,6 +1086,27 @@ test('Fiery Conviction exchanges one Miracle Die or a successful Leadership test
   const passed = withEvaluationSeed(685, () => action(state, 1, use));
   expect(passed.scores?.[1]?.cp).toBe(1);
   expect(passed.miracleDice?.[1]).toHaveLength(2);
+});
+
+test('Thievin’ Scavengers secures a controlled objective at the end of its own Movement phase', async () => {
+  const [base] = profiles('ORKS', 'INFANTRY');
+  const [gretchin] = await enrichGdcRoster([{ ...base, name: 'Gretchin', models: [
+    { ...base.models[0], name: 'Gretchin', oc: 1 },
+  ] }]);
+  expect(gretchin.models[0].rules).toContain('Thievin’ Scavengers');
+  const ready = action(action(initial, 1, { type: 'setRoster', roster: [gretchin] }), 2, { type: 'setRoster', roster: [base] });
+  ready.models![0].position = { x: 23, y: 25 };
+  ready.models![1].position = { x: 44, y: 25 };
+  const movement: Snapshot = { ...ready, firstPlayer: 1, active: 1, phase: 1,
+    layout: layout.parse({ ...board, objectives: [{ name: 'Point', marker: { x: 23, y: 25 } }] }) };
+  const finish = (state: Snapshot, active: 1 | 2) =>
+    action(action(action(state, active, { type: 'request' }), active, { type: 'approve' }),
+      active === 1 ? 2 : 1, { type: 'approve' });
+  expect(finish(movement, 1).objectiveState?.[0].secured).toBe(1);
+  expect(finish({ ...movement, active: 2 }, 2).objectiveState?.[0].secured).toBeUndefined();
+  expect(finish({ ...movement, phase: 0 }, 1).objectiveState?.[0].secured).toBeUndefined();
+  const shocked = { ...movement, models: movement.models?.map(model => ({ ...model, battleShocked: model.owner === 1 })) };
+  expect(finish(shocked, 1).objectiveState?.[0].secured).toBeUndefined();
 });
 
 test('Banner of Macragge secures a Movement objective and boosts melee once per army', async () => {
@@ -3701,7 +3768,7 @@ test('Singular Purpose rerolls both attack steps only against the chosen enemy',
 for (const [name, rule] of [
   ['Wyches', 'No Escape'], ['Ynnari Wyches', 'No Escape'], ['Bloodletters', 'Bane of Cowards'],
   ['Fiends', 'Soporific Musk'], ['Daemon Prince of Nurgle with Wings', 'Enfeebling Miasma'],
-  ['Goliath Rockgrinder', 'Grinding Line-breaker'], ['Ironkin Steeljacks with Melee Weapons', 'Merciless Eradication'],
+  ['Ironkin Steeljacks with Melee Weapons', 'Merciless Eradication'],
   ['Knight‑Centura', 'Corner the Quarry'], ['Sammael', 'Cut Off Their Escape'], ['Wulfen', 'Savage Frenzy'],
 ] as const) test(name + ' ' + rule + ' forces Desperate Escape, applies the hazard penalty, and records restrictions after Fall Back', async () => {
   const [base] = profiles('INFANTRY');
@@ -3734,15 +3801,13 @@ for (const [name, rule] of [
     const large = { ...fleeing, keywords: [keyword], battleShocked: false };
     expect(action({ ...state, models: [large, enemy] }, 1, ordered).fallBacks?.['1-0']?.mode).toBe('ordered');
   }
-  if (rule === 'Enfeebling Miasma' || rule === 'Grinding Line-breaker') {
+  if (rule === 'Enfeebling Miasma') {
     const engaged = { ...enemy, id: '2-0-1-0' };
     const distant = { ...enemy, position: { x: 29, y: 25 } };
     const alternative = { ...state, models: [{ ...fleeing, battleShocked: false }, distant, engaged] };
-    if (rule === 'Enfeebling Miasma') {
-      expect(() => action(alternative, 1, ordered)).toThrow(/допустимый режим/);
-      const tooFar = { ...distant, position: { x: 45, y: 25 } };
-      expect(action({ ...alternative, models: [alternative.models[0], tooFar, engaged] }, 1, ordered).fallBacks?.['1-0']?.mode).toBe('ordered');
-    } else expect(action(alternative, 1, ordered).fallBacks?.['1-0']?.mode).toBe('ordered');
+    expect(() => action(alternative, 1, ordered)).toThrow(/допустимый режим/);
+    const tooFar = { ...distant, position: { x: 45, y: 25 } };
+    expect(action({ ...alternative, models: [alternative.models[0], tooFar, engaged] }, 1, ordered).fallBacks?.['1-0']?.mode).toBe('ordered');
   }
 });
 
@@ -8043,6 +8108,7 @@ test('Super-heavy Walker chooses MOBILE before the move and rolls exactly once o
   const ready = action(action(initial, 1, { type: 'setRoster', roster: [knight] }), 2, { type: 'setRoster', roster: [enemy] });
   const [source, obstacle] = ready.models!;
   source.position = { x: 18, y: 25 };
+  source.wounds = 10;
   obstacle.position = { x: 42, y: 25 };
   const spec = (height: number) => layout.parse({ ...board, terrain: [
     { name: 'Wall', category: 'dense', polygon: rectangle(20, 23, 20.5, 27), height },
@@ -8059,9 +8125,13 @@ test('Super-heavy Walker chooses MOBILE before the move and rolls exactly once o
   const cancelled = action(mobile, 1, { ...select, mobile: false });
   expect(() => action(cancelled, 1, move)).toThrow(/Wall/);
   const moved = withEvaluationSeed(2100, () => applyAction(mobile, [], 1, move));
-  expect(moved.label).toContain('Super-heavy Walker · 1-0 · D6: 1 · Battle-shocked');
-  expect(moved.state.models?.[0].battleShocked).toBe(true);
+  const wounds = moved.state.superHeavyMoves?.['1-0']?.mortalWounds;
+  expect(wounds).toBeGreaterThanOrEqual(1);
+  expect(wounds).toBeLessThanOrEqual(3);
+  expect(moved.label).toContain('Super-heavy Walker · 1-0 · D6: 1 · D3 mortal wounds: ' + wounds);
+  expect(moved.state.models?.[0].battleShocked).toBeFalsy();
   expect(moved.state.diceStats?.[1]?.d6?.count).toBe(1);
+  expect(moved.state.diceStats?.[1]?.d3?.count).toBe(1);
   expect(() => action(moved.state, 1, select)).toThrow(/до перемещения/);
   const blocked = { ...mobile, models: [source, { ...obstacle, position: { x: 22, y: 25 } }] };
   expect(() => action(blocked, 1, move)).toThrow(/TITANIC/);
@@ -9326,6 +9396,7 @@ test('миссии раскрываются вместе, Tactical заменя�
   state = action(state, 1, { type: 'scoreSecondary', card: active, points: 3 });
   expect(state.scores?.[1].secondary).toBe(3);
   expect(state.missions?.players?.[1].active).not.toContain(active);
+  state = { ...state, pending: { type: 'transition', approvals: [], reaction: null, endTurn: true, missionsSettled: true } };
   state = action(state, 1, { type: 'discardSecondaries', cards: state.missions!.players![1].active });
   expect(state.scores?.[1].cp).toBe(0);
   expect(state.missions?.players?.[1].active).toHaveLength(0);
@@ -9919,6 +9990,35 @@ test('Grav-chutes, Teleport Crest, and Nazdreg grant their printed Deep Strike p
     } });
     expect(formed.setup?.privateFormations?.[1]?.deepStrike).toEqual([0]);
   }
+});
+
+test('Nazdreg can select all three Kustom Blasta X ranged profiles in one attack', async () => {
+  const [base] = profiles('ORKS');
+  const blasta = ['Skorcha', 'Shoota', 'Gatler'].map(mode => ({
+    name: 'Kustom Blasta X – ' + mode, count: 1, range: 12, attacks: 3, hit: 4, strength: 5, ap: 0, damage: 1, keywords: [],
+  }));
+  const [nazdreg] = await enrichGdcRoster([{ ...base, name: 'Nazdreg',
+    models: [{ ...base.models[0], name: 'Nazdreg', weapons: [...blasta, blasta[0]] }] }]);
+  const opponent = { ...base, models: [{ ...base.models[0], toughness: 4, save: 5, wounds: 20 }] };
+  const ready = action(action(initial, 1, { type: 'setRoster', roster: [nazdreg] }), 2,
+    { type: 'setRoster', roster: [opponent] });
+  const [source, target] = ready.models!;
+  source.position = { x: 12, y: 12 };
+  target.position = { x: 18, y: 12 };
+  const state: Snapshot = { ...ready, firstPlayer: 1, active: 1, phase: 2 };
+  const indices = boardModelProfile(state, source)!.weapons!.flatMap((weapon, index) =>
+    weapon.range !== null && weapon.name.includes('Kustom Blasta X') ? [index] : []);
+  expect(indices).toHaveLength(4);
+  const [first, shoota, gatler, duplicate] = indices;
+  const additional = [shoota, gatler];
+  const proposal = { type: 'proposeShot' as const, attacker: source.id, target: target.id, weapon: first,
+    additionalWeapons: additional.map(weapon => ({ attacker: source.id, weapon })) };
+  const pending = action(state, 1, proposal);
+  expect(pending.pending?.type).toBe('shot');
+  expect(() => action(state, 1, { ...proposal, additionalWeapons: [{ attacker: source.id, weapon: duplicate }] }))
+    .toThrow(/экземпляры оружия/);
+  const ordinary = { ...state, models: [{ ...source, name: 'Warboss' }, target] };
+  expect(() => action(ordinary, 1, proposal)).toThrow(/экземпляры оружия/);
 });
 
 test('Nazdreg grants Ignores Cover to the ranged weapons of his attached bodyguards', async () => {

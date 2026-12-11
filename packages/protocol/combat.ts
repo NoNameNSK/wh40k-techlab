@@ -124,7 +124,7 @@ export function resolveOrderedAttackPool(
   toughness: number,
   targets: readonly (z.infer<typeof modelDefence> & { remainingWounds: number; maximumWounds?: number; character?: boolean;
     feelNoPain?: number; mortalFeelNoPain?: number; damageBonus?: number; damageReduction?: number; damageSetToOne?: boolean; halveDamage?: boolean; benefitOfCover?: boolean;
-    armourSaveBonus?: number;
+    armourSaveBonus?: number; allocationGroup?: string;
     miracleSaveSucceeds?: boolean; invulnerableRerollOnes?: string })[],
   rollD6: (sides?: 3) => number,
   abilities: AttackAbilities = {},
@@ -402,7 +402,10 @@ export function resolveOrderedAttackPool(
     const bodyguards = live.filter(index => !targets[index].character);
     const group = bodyguards.length ? bodyguards : live;
     const wounded = group.filter(index => remainingWounds[index] < (targets[index].maximumWounds ?? targets[index].remainingWounds));
-    const candidates = wounded.length ? wounded : group;
+    const byPriority = wounded.length ? wounded : group;
+    const allocationGroup = targets[byPriority[0]]?.allocationGroup;
+    const candidates = allocationGroup === undefined ? byPriority :
+      byPriority.filter(index => targets[index].allocationGroup === allocationGroup);
     if (candidates.length <= 1) {
       chosenDefender = candidates[0];
       return chosenDefender ?? fallback;

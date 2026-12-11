@@ -4,7 +4,6 @@ import type { AttackPair } from './attack-arrows';
 import { isRedoEvent, isRollbackEvent } from '@techlab/protocol';
 import { ReplayFormations } from './replay-formations';
 import type { MovementPreview, TemplateAction, TemplateToken } from '@techlab/protocol';
-import { deepSeekModel, type DeepSeekModel } from '@techlab/protocol';
 import { useEffect, useMemo, useRef, useState, type FormEvent } from 'react';
 import { createPortal } from 'react-dom';
 import { createRoot } from 'react-dom/client';
@@ -32,7 +31,7 @@ import { mortalWoundTargets, scoutRange, scoutReserveOption } from '@techlab/pro
 import { Approval } from './approval';
 import { DecisionError, DecisionPrompt, DecisionQueue } from './decision-prompt';
 import { TableDrawer } from './table-drawer';
-import { SelfPlaySpectator } from './self-play-spectator';
+import { SelfPlaySetup, SelfPlaySpectator } from './self-play-spectator';
 
 type Session = { code: string; seat: Seat; recovery?: string };
 type Replay = z.infer<typeof replay>;
@@ -56,51 +55,6 @@ function PhaseAnnouncement({ snapshot, me }: { snapshot: Snapshot; me?: Seat }) 
     <strong>{phases[phase]}</strong>
     <span lang="en">{officialPhaseNames[phase]}</span>
   </div>, document.body);
-}
-
-function DeepSeekFields({ model, setModel, apiKey, setApiKey }: {
-  model: DeepSeekModel; setModel: (model: DeepSeekModel) => void; apiKey: string; setApiKey: (key: string) => void;
-}) {
-  return <>
-    <label>Модель DeepSeek <select value={model} onChange={event => setModel(deepSeekModel.parse(event.target.value))}>
-      <option value="deepseek-flash">DeepSeek Flash · экономичная, рекомендую для начала</option>
-      <option value="deepseek-v4-pro">DeepSeek V4 Pro · для сравнения качества решений</option>
-    </select></label>
-    <label>Ключ API DeepSeek <input type="password" value={apiKey} onChange={event => setApiKey(event.target.value)}
-      maxLength={256} autoComplete="off" spellCheck={false} /></label>
-    <small>Ключ действует до перезапуска сервера. Если ключ задан на сервере, поле можно оставить пустым.</small>
-    <a href="https://api-docs.deepseek.com/quick_start/pricing/" target="_blank" rel="noreferrer">Тарифы DeepSeek</a>
-  </>;
-}
-
-function DeepSeekRoomSettings({ room }: { room: Room }) {
-  const [model, setModel] = useState<DeepSeekModel>(room.deepSeek?.model ?? 'deepseek-flash');
-  const [apiKey, setApiKey] = useState('');
-  const [status, setStatus] = useState('');
-  const [saving, setSaving] = useState(false);
-  return <details>
-    <summary>Настройки DeepSeek</summary>
-    <form onSubmit={async event => {
-      event.preventDefault();
-      setSaving(true);
-      setStatus('');
-      try {
-        const response = await fetch('/api/rooms/' + room.code + '/deepseek-settings', {
-          method: 'POST', headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ model, apiKey: apiKey.trim() || undefined }),
-        });
-        if (!response.ok) throw new Error((await response.json()).error);
-        setApiKey('');
-        setStatus('Настройки применены');
-      } catch (error) {
-        setStatus(error instanceof Error ? error.message : 'Не удалось сохранить настройки');
-      } finally { setSaving(false); }
-    }}>
-      <DeepSeekFields model={model} setModel={setModel} apiKey={apiKey} setApiKey={setApiKey} />
-      <button disabled={saving}>Применить</button>
-      {status && <small role="status">{status}</small>}
-    </form>
-  </details>;
 }
 
 function OpponentThinking({ waiting, provider }: { waiting: boolean; provider: string }) {
@@ -316,11 +270,10 @@ function App() {
   const [movementPreviews, setMovementPreviews] = useState<Partial<Record<Seat, MovementPreview>>>({});
   const previewQueue = useRef<{ timer?: number; queued?: string; sent?: string }>({});
   const [unitRequest, setUnitRequest] = useState<{ code: string; id: string }>();
-  const [firingDeckRequest, setFiringDeckRequest] = useState<{ code: string; selection: string }>();
-  const [mapAttackRequest, setMapAttackRequest] = useState<{ code: string; turn: string; attacker: string; target: string }>();
+  const [mapAttackRequest, setMapAttackRequest] = useState<{ code: string; turn: string; attacker: string; target: string; firingDeck?: boolean }>();
   const [attackDraft, setAttackDraft] = useState<AttackPair[]>([]);
   const [patronDraft, setPatronDraft] = useState<{ key: string; unit: string }>();
-  const [profileTargets, setProfileTargets] = useState<Partial<Record<Seat, { code: string; id: string; request?: number; open?: boolean }>>>({});
+  const [profileTargets, setProfileTargets] = useState<Partial<Record<Seat, { code: string; id: string; request?: number }>>>({});
   const profileRequest = useRef(0);
   const [focusedModel, setFocusedModel] = useState<{ code: string; id: string }>();
   const [configuration, setConfiguration] = useState<{ code: string; layouts: Pick<Layout, 'id' | 'name' | 'missionPair' | 'variant'>[];
@@ -329,14 +282,6 @@ function App() {
   const [code, setCode] = useState(() => new URLSearchParams(location.hash.slice(1)).get('join') ?? '');
   const [error, setError] = useState('');
   const [loadingBot, setLoadingBot] = useState(false);
-  const [deepSeekDraftModel, setDeepSeekDraftModel] = useState<DeepSeekModel>('deepseek-flash');
-  const [deepSeekDraftKey, setDeepSeekDraftKey] = useState('');
-  const [codexTactics, setCodexTactics] = useState(() => {
-    try { return localStorage.getItem('techlab-codex-tactics') ?? ''; }
-    catch { return ''; }
-  });
-  const [codexStatus, setCodexStatus] = useState<'thinking' | 'ready' | 'error'>('ready');
-  const [codexDetail, setCodexDetail] = useState<string>();
   const [phaseError, setPhaseError] = useState<{ id: string; message: string }>();
   const [coherenceDraft, setCoherenceDraft] = useState<{ key: string; ids: string[] }>();
   const phaseCommands = useRef(new Set<string>());
@@ -409,17 +354,6 @@ function App() {
     }
   }
 
-  function startModelGame(provider: 'codex' | 'deepseek') {
-    setLoadingBot(true);
-    const tactics = codexTactics.trim();
-    try { localStorage.setItem('techlab-codex-tactics', tactics); } catch {}
-    const mode = provider === 'codex' ? { codex: true } : { modelProvider: provider,
-      deepSeek: { model: deepSeekDraftModel, apiKey: deepSeekDraftKey.trim() || undefined } };
-    void enter('create', { practice: 'listhammer', ...mode, codexTactics: tactics }).then(created => {
-      if (created && provider === 'deepseek') setDeepSeekDraftKey('');
-    }).finally(() => setLoadingBot(false));
-  }
-
   const recovery = new URLSearchParams(hash.slice(1)).get('recover');
   const resumeRoom = new URLSearchParams(hash.slice(1)).get('resume');
   const resumeSeat = new URLSearchParams(hash.slice(1)).get('seat');
@@ -473,7 +407,6 @@ function App() {
 
   useEffect(() => {
     if (!session || recovery) return;
-    setCodexStatus('ready');
     setTemplates([]);
     setMovementPreviews({});
     let disposed = false;
@@ -488,10 +421,6 @@ function App() {
         if (disposed) return;
         const payload = JSON.parse(message.data);
         if (payload.type === 'templates') setTemplates(payload.tokens);
-        if (payload.type === 'codex-status' && ['thinking', 'ready', 'error'].includes(payload.status)) {
-          setCodexStatus(payload.status);
-          setCodexDetail(typeof payload.detail === 'string' ? payload.detail : undefined);
-        }
         if (payload.type === 'movementPreview' && (payload.actor === 1 || payload.actor === 2)) {
           setMovementPreviews(previous => ({ ...previous, [payload.actor]: payload }));
         }
@@ -571,7 +500,7 @@ function App() {
     }, 40);
   }
 
-  function targetProfile(id: string, operation?: 'toggle' | 'open') {
+  function targetProfile(id: string, operation?: 'toggle') {
     const model = room?.snapshot.models?.find(entry => entry.id === id);
     if (!room || !model) return;
     const code = room.code;
@@ -579,7 +508,7 @@ function App() {
     setProfileTargets(previous => {
       const target = previous[model.owner];
       if (!operation && target?.code === code && target.id === id) return previous;
-      return { ...previous, [model.owner]: { code, id, request, open: operation === 'open' } };
+      return { ...previous, [model.owner]: { code, id, request } };
     });
   }
 
@@ -685,7 +614,6 @@ function App() {
     : demiseDamage ? mortalWoundTargets(room.snapshot, demiseDamage.target)[0]?.owner === me
     : room.snapshot.deadlyDemise?.[0]?.startsWith(me + '-')));
   const botDeployment = !battleStarted && (room?.snapshot.setup?.redeployment?.next ?? room?.snapshot.setup?.deployment?.next) === 2;
-  const modelName = room?.modelProvider === 'deepseek' ? 'DeepSeek' : 'Codex';
   const opponentThinking = !!(connected && room?.practice && me === 1 && (battleStarted || botDeployment) && !pending &&
     room.attackReview === undefined && !room.snapshot.finished && !room.snapshot.finalScoring && !mySmokescreen && !myDeadlyDemise &&
     !coherenceLosses.length && !openingMorale.length && room.snapshot.attackRollWindow?.owner !== me &&
@@ -755,69 +683,34 @@ function App() {
       <button onClick={() => void enter('recover', { recovery })}>Восстановить место</button>
     </section> : !session || !!invitation && invitation !== session.code ? <section>
       <h1>Комната партии</h1>
-      <button onClick={() => void enter('create', {})}>Создать комнату</button>
+      <button onClick={() => void enter('create', {})}>Играть против человека</button>
       <button type="button" disabled={loadingBot} onClick={() => {
         setLoadingBot(true);
         void enter('create', { practice: 'listhammer' }).finally(() => setLoadingBot(false));
       }}>{loadingBot ? 'Подбираем ростер…' : 'Играть против бота'}</button>
-      <details>
-        <summary>Тактика ИИ для Codex и DeepSeek</summary>
-        <div className="actions">
-          <button type="button" onClick={() => setCodexTactics('')}>Стандартная</button>
-          <button type="button" onClick={() => setCodexTactics('Перед развёртыванием оцени, откуда противник сможет стрелять и чарджить после своего первого движения. Используй Hidden и укрытия по правилам модели. Из безопасных позиций выбирай те, откуда проще выйти к целям на следующий ход.')}>Безопасный деплой</button>
-          <button type="button" onClick={() => setCodexTactics('Назначь отрядам роли. Планируй размены на два хода: выбирай цели по их влиянию на план противника, связывай движение, стрельбу и чардж. Дешёвым отрядам поручай миссии и прикрытие.')}>Агрессивные размены</button>
-        </div>
-        <label htmlFor="codex-tactics">Тактические инструкции</label>
-        <textarea id="codex-tactics" rows={5} maxLength={4000} value={codexTactics}
-          style={{ display: 'block', width: '100%' }}
-          onChange={event => setCodexTactics(event.target.value)} />
-      </details>
-      <button type="button" disabled={loadingBot} onClick={() => startModelGame('codex')}>Играть против Codex</button>
-      <details>
-        <summary>Настройки DeepSeek</summary>
-        <div className="actions">
-          <DeepSeekFields model={deepSeekDraftModel} setModel={setDeepSeekDraftModel} apiKey={deepSeekDraftKey} setApiKey={setDeepSeekDraftKey} />
-          <button type="button" disabled={loadingBot} onClick={() => startModelGame('deepseek')}>Играть против DeepSeek</button>
-        </div>
-      </details>
+      <button type="button" onClick={() => { location.hash = 'watch=new'; }}>Смотреть матч двух ботов</button>
       <form onSubmit={join}><label>Код комнаты <input value={code} onChange={event => setCode(event.target.value)} required /></label>
         <button>Присоединиться</button></form>
     </section> : <section className="match-room">
-      <h1>Комната {session.code}</h1>
-      {room?.practice && <OpponentThinking provider={room.codexOpponent ? modelName : 'ИИ'}
-        waiting={room.codexOpponent ? connected && codexStatus === 'thinking' : opponentThinking} />}
-      {room?.codexOpponent && <div className="actions">
-        {room.modelProvider === 'deepseek' && me === 1 && !room.snapshot.finished && <DeepSeekRoomSettings key={room.code} room={room} />}
-        <a href={'/api/rooms/' + room.code + '/codex-trace'}>Скачать журнал {modelName}</a>
-        {(room.codexTactics || room.codexPlan) && <details>
-          <summary>Тактика {modelName} · {room.codexTactics?.version ?? 'стандартная'}</summary>
-          {room.codexTactics && <p style={{ whiteSpace: 'pre-wrap' }}>{room.codexTactics.text}</p>}
-          {room.codexPlan && <p><strong>Текущий план</strong><br />{room.codexPlan}</p>}
-        </details>}
-        {codexStatus === 'error' && <div className="actions" role="status">
-          <span>{codexDetail ?? modelName + ' не завершил выбор хода.'}</span>
-          <button type="button" disabled={!connected} onClick={() => {
-            if (socket.current?.readyState !== WebSocket.OPEN) return;
-            setCodexStatus('ready');
-            socket.current.send(JSON.stringify({ type: 'retryCodexOpponent' }));
-          }}>Повторить запрос к {modelName}</button>
-        </div>}
-      </div>}
-      {room?.practice === 'listhammer' && room.snapshot.botRosterSource && <p>{room.codexOpponent ? 'Противник ' + modelName : 'Противник под управлением ИИ'} · {room.snapshot.botRosterSource.faction}
+      <div className="room-identity">
+        <h1>Комната {session.code}</h1>
+        <span className="room-connection" data-connected={connected}>{connected ? 'На связи' : 'Подключение…'}</span>
+      {recoveryLink && <details><summary>Личная ссылка восстановления</summary>
+        <input aria-label="Личная ссылка" readOnly value={recoveryLink} onFocus={event => event.target.select()} />
+      </details>}
+      <button onClick={() => { localStorage.removeItem('techlab-session'); setSession(null); setRoom(undefined); setConnected(false); }}>К выбору комнаты</button>
+      </div>
+      {room?.practice && !room.codexOpponent && <OpponentThinking provider="Бот" waiting={opponentThinking} />}
+      {room?.practice === 'listhammer' && room.snapshot.botRosterSource && <p>Ростер соперника · {room.snapshot.botRosterSource.faction}
         {' · '}{room.snapshot.rosterDetachments?.[2]?.join(', ')}{' · '}
         <a href={room.snapshot.botRosterSource.event} target="_blank" rel="noreferrer">Listhammer · {room.snapshot.botRosterSource.date}</a>
       </p>}
       {room?.practice && room.practice !== 'listhammer' && <p>Противник под управлением ИИ · {{ tyranids: 'Tyranids', knights: 'Imperial Knights',
         'tyranids-incursion': 'Tyranids · Incursion', 'emperors-children': 'Emperor’s Children · Incursion' }[room.practice]}</p>}
-      <p>{connected ? 'На связи' : 'Подключение…'}</p>
       {room && room.seats < 2 && <label>Ссылка для второго игрока
         <input className="room-invite" readOnly value={new URL('/#join=' + session.code, location.origin).href}
           onFocus={event => event.target.select()} />
       </label>}
-      {recoveryLink && <details><summary>Личная ссылка восстановления</summary>
-        <input aria-label="Личная ссылка" readOnly value={recoveryLink} onFocus={event => event.target.select()} />
-      </details>}
-      <button onClick={() => { localStorage.removeItem('techlab-session'); setSession(null); setRoom(undefined); setConnected(false); }}>К выбору комнаты</button>
       {room && <>
         <PhaseAnnouncement key={room.code} snapshot={room.snapshot} me={me} />
         {room.seats < 2 && <p>Ожидаем второго игрока</p>}
@@ -1111,15 +1004,11 @@ function App() {
           connected={connected} error={error} act={act}
           missionScoring={pending.type === 'transition' && pending.endTurn && room.snapshot.missions?.players ? <>
             <Scoreboard snapshot={room.snapshot} events={room.events} controls={{ me, connected, act }} />
-            <Missions room={room} me={me} connected={connected} act={act} compact />
+            <Missions room={room} me={me} connected={connected} act={act} compact endTurnScoring />
           </> : undefined} />}
         {room.seats === 2 && me && <div className={room.snapshot.layout || battleStarted ? 'match-workspace match-table' : 'match-setup'}>
           {(room.snapshot.layout || room.snapshot.missions?.players || battleStarted) && <div className="match-score-panel">
-            <Scoreboard snapshot={room.snapshot} events={room.events} controls={{ me, connected, act }} />
-            {room.snapshot.missions?.players && <Missions room={room} me={me} connected={connected} act={act} compact
-              highlighted={secondaryArea?.code === room.code ? secondaryArea : undefined}
-              onToggleArea={selection => setSecondaryArea(previous => previous?.code === room.code &&
-                previous.player === selection.player && previous.card === selection.card ? undefined : { code: room.code, ...selection })} />}
+            <Scoreboard snapshot={room.snapshot} events={room.events} controls={{ me, connected, act }} compact />
           </div>}
           <div className="match-field">
             <Battlefield room={room} me={me} templates={templates} actOnTemplates={actOnTemplates}
@@ -1144,10 +1033,19 @@ function App() {
                 targetProfile(id);
               }}
               onToggleProfile={id => targetProfile(id, 'toggle')}
-              onFiringDeck={selection => setFiringDeckRequest({ code: room.code, selection })}
-              onPlanAttack={(attacker, target) => setMapAttackRequest({ code: room.code,
-                turn: [room.snapshot.round, room.snapshot.active, room.snapshot.phase].join(':'), attacker, target })}
+              onPlanAttack={(attacker, target, firingDeck) => setMapAttackRequest({ code: room.code,
+                turn: [room.snapshot.round, room.snapshot.active, room.snapshot.phase].join(':'), attacker, target, firingDeck })}
               referenceControls={<>
+                {room.snapshot.missions?.players && <TableDrawer label="Миссии" closeLabel="Закрыть миссии">
+                  {close => <Missions room={room} me={me} connected={connected} act={act} compact
+                    highlighted={secondaryArea?.code === room.code ? secondaryArea : undefined}
+                    onToggleArea={selection => {
+                      setSecondaryArea(previous => previous?.code === room.code && previous.player === selection.player &&
+                        previous.card === selection.card ? undefined : { code: room.code, ...selection });
+                      close();
+                    }} />}
+                </TableDrawer>}
+
                 <LatestAttackReport key={room.code} roomCode={room.code} shot={room.snapshot.lastShot} models={room.snapshot.models}
                   rollback={latestRollback} review={me === 1 ? room.attackReview : undefined}
                   choosingModel={room.snapshot.attackRollWindow?.stage === 'casualty' && room.snapshot.attackRollWindow.owner === me}
@@ -1158,8 +1056,7 @@ function App() {
                   {close => <ArmyPanel code={room.code} snapshot={room.snapshot} player={player} me={me} connected={connected}
                     act={act} focusedUnit={selectedModel?.id.split('-').slice(0, 2).join('-')}
                     onSelectUnit={id => {
-                      if (player === me) setUnitRequest({ code: room.code, id });
-                      else targetProfile(id, 'open');
+                      setUnitRequest({ code: room.code, id });
                       close();
                     }} />}
                 </TableDrawer>)}
@@ -1169,8 +1066,7 @@ function App() {
                   return <TableDrawer key={'profile-' + player + '-' + (model?.id ?? '')}
                     label={player === me ? 'Показать профиль' : 'Показать профиль соперника'}
                     hideTrigger
-                    disabled={!model} panelEdge={player === me ? 'left' : 'right'} independent toggleRequest={model ? target?.request : undefined}
-                    openOnRequest={target?.open}>
+                    disabled={!model} panelEdge={player === me ? 'left' : 'right'} independent toggleRequest={model ? target?.request : undefined}>
                     {close => model && <ModelDatasheet code={room.code} snapshot={room.snapshot}
                       id={model.id} me={me} onClose={close} />}
                   </TableDrawer>;
@@ -1187,8 +1083,7 @@ function App() {
                 onAttackDraft={setAttackDraft}
                 patronSelection={patronSelection} onPatronSelection={selectPatrons}
                 mapAttackRequest={mapAttackRequest?.code === room.code &&
-                  mapAttackRequest.turn === [room.snapshot.round, room.snapshot.active, room.snapshot.phase].join(':') ? mapAttackRequest : undefined}
-                firingDeckRequest={firingDeckRequest?.code === room.code ? firingDeckRequest : undefined} />}
+                  mapAttackRequest.turn === [room.snapshot.round, room.snapshot.active, room.snapshot.phase].join(':') ? mapAttackRequest : undefined} />}
               {battleStarted && <MatchFinishControls room={room} me={me} connected={connected} act={act} />}
                 <a href={'/api/rooms/' + session.code + '/replay'}>Скачать повтор</a>
                 {settingsBelowMap && replayPicker}
@@ -1215,6 +1110,7 @@ function Root() {
     window.addEventListener('hashchange', update);
     return () => window.removeEventListener('hashchange', update);
   }, []);
+  if (watchedGame === 'new') return <SelfPlaySetup />;
   return watchedGame ? <SelfPlaySpectator key={watchedGame} code={watchedGame} /> : <App />;
 }
 

@@ -1,6 +1,6 @@
 import { createHash } from 'node:crypto';
 import { baseDistance, chargeFor, totalPoints, type MatchEvent, type Seat, type Snapshot } from '@techlab/protocol';
-import { candidates, decisionHistory, effectiveControl, homeDefenseValue, homeObjective, playerView, type Decision } from './ai-policy.ts';
+import { candidates, decisionHistory, effectiveControl, homeDefenseValue, homeObjective, objectivePoint, playerView, type Decision } from './ai-policy.ts';
 import { rosterRoles } from './ai-roles.ts';
 import { activeTacticalPolicy, type TacticalPolicy } from './ai-tactical-policy.ts';
 import { applyAction, MatchError } from './match.ts';
@@ -14,6 +14,7 @@ export type CoordinatedPlan = {
   targetUnit?: string;
   targetSetupRound?: number;
   homeGuard?: string;
+  screen?: { unit: string; position: { x: number; y: number } };
   missionRunner?: string;
   counterchargeSupport?: string;
   closeSupport?: boolean;
@@ -157,6 +158,41 @@ function decisionDestination({ action }: Decision) {
   if (action.type === 'arriveUnit') return action.placements.find(move => move.id === action.id)?.position ?? action.placements[0]?.position;
 }
 
+export function threatenedHome(state: Snapshot, actor: Seat) {
+  const index = homeObjective(state, actor);
+  const objective = state.layout?.objectives[index];
+  if (!objective) return;
+  const point = objectivePoint(objective);
+  const control = effectiveControl(state)[index];
+  if (!point || control?.controller !== actor) return;
+  const guards = [...new Set(control.contributing.filter(id => id.startsWith(actor + '-'))
+    .map(id => id.split('-').slice(0, 2).join('-')))];
+  if (guards.length !== 1) return;
+  const models = state.models ?? [];
+  const enemies = models.filter(model => model.owner !== actor && model.wounds > 0 && model.position);
+  const nearest = enemies.reduce<{ point: typeof point; gap: number } | undefined>((best, enemy) => {
+    const location = enemy.position!;
+    const gap = Math.hypot(location.x - point.x, location.y - point.y);
+    return !best || gap < best.gap ? { point: location, gap } : best;
+  }, undefined);
+  if (!nearest || nearest.gap < 4 || nearest.gap > 16 ||
+      new Set(models.filter(model => model.owner === actor && model.wounds > 0 && model.position)
+        .map(model => model.id.split('-').slice(0, 2).join('-'))).size < 3) return;
+  const offset = Math.min(6, nearest.gap * .55) / nearest.gap;
+  return { guard: guards[0], point, screenPoint: { x: point.x + (nearest.point.x - point.x) * offset,
+    y: point.y + (nearest.point.y - point.y) * offset } };
+}
+
+function screenMoves(options: Decision[], unit: string | undefined, position: { x: number; y: number }) {
+  return options.flatMap(decision => {
+    if (!decision.movement || decision.movement.features.mission < 0 || unit && decisionUnit(decision) !== unit) return [];
+    const end = decisionDestination(decision);
+    if (!end) return [];
+    const gap = Math.hypot(end.x - position.x, end.y - position.y);
+    return gap <= 3 ? [{ decision, score: decision.movement.features.safety * .2 - gap }] : [];
+  }).sort((a, b) => b.score - a.score).map(({ decision }) => decision);
+}
+
 export function generateCoordinatedPlans(state: Snapshot, history: MatchEvent[], policy = activeTacticalPolicy,
     onRejected?: (decision: Decision, reason: string) => void, previousPlan?: CoordinatedPlan,
     referencePolicy = policy): CoordinatedPlan[] {
@@ -201,6 +237,29 @@ export function generateCoordinatedPlans(state: Snapshot, history: MatchEvent[],
   const plans: CoordinatedPlan[] = [baseline];
   const chosen = new Set<string>();
   const offensiveSearch = !!policy.prepareAttacks && policy !== referencePolicy;
+  const defense = threatenedHome(state, state.active);
+  if (defense) {
+    for (const [unit, position] of stationed) {
+      if (unit === defense.guard || Math.hypot(position.x - defense.point.x, position.y - defense.point.y) > 10) continue;
+      const role = roles.get(unit);
+      if (!role?.melee && !role?.trade) continue;
+      const eligibleScreen = (screen: string | undefined) => !!screen && stationed.has(screen) &&
+        screen !== unit && screen !== defense.guard;
+      const existing = screenMoves(openings.filter(option => eligibleScreen(decisionUnit(option))), undefined, defense.screenPoint);
+      const direct: Decision[] = (state.models ?? []).flatMap(model => {
+        const screen = model.id.split('-').slice(0, 2).join('-');
+        if (!eligibleScreen(screen) || model.position !== stationed.get(screen)) return [];
+        return [{ action: { type: 'moveUnit', id: model.id, position: defense.screenPoint } }];
+      });
+      const opening = [...existing, ...direct].find(passes);
+      const screen = opening && decisionUnit(opening);
+      if (!opening || !screen) continue;
+      plans.push({ name: 'screened-home', opening: { ...opening, reason: 'Прикрыть домашнюю цель · гарнизон и резерв остаются на месте' },
+        units: [screen, defense.guard, unit], continuation: 'protect',
+        homeGuard: defense.guard, screen: { unit: screen, position: defense.screenPoint }, counterchargeSupport: unit });
+      break;
+    }
+  }
   const home = homeObjective(state, state.active);
   const homeControl = home >= 0 ? effectiveControl(state)[home] : undefined;
   const homeUnits = new Set(homeControl?.contributing.map(id => id.split('-').slice(0, 2).join('-')));
@@ -338,6 +397,11 @@ export function reviseCoordinatedPlan(plan: CoordinatedPlan, state: Snapshot, ac
       !reroll.has(model.id.split('-').slice(0, 2).join('-'))))
     .map(model => model.id.split('-').slice(0, 2).join('-')));
   const units = plan.units.filter(unit => living.has(unit));
+  if (plan.screen && (!units.includes(plan.screen.unit) || !units.includes(plan.counterchargeSupport ?? ''))) return;
+  if (plan.screen && state.active === actor && state.phase === 1) {
+    const control = effectiveControl(state)[homeObjective(state, actor)];
+    if (control?.controller !== actor || !control.contributing.some(id => id.startsWith(plan.homeGuard + '-'))) return;
+  }
   if (plan.homeGuard && (!units.includes(plan.homeGuard) || !plan.counterchargeSupport && state.active === actor && state.phase === 1 &&
       !Object.values(homeDefenseValue(state, actor)).some(value => value > 0))) return;
   const delivery = plan.delivery ?? plan.opening.transportIntent;
@@ -408,12 +472,18 @@ export function prioritize(ranked: Decision[], plan: CoordinatedPlan, owner: Sea
     movement && movement.targetUnit === plan.targetUnit && movement.attackSetup) : [];
   const missionMoves = plan.missionRunner ? ranked.filter(decision => decisionUnit(decision) === plan.missionRunner &&
     (decision.movement?.features.mission ?? 0) > 0) : [];
-  const ordered = [...new Set([...(landing ? [landing] : []), ...missionMoves, ...attacksOnTarget, ...supportAttack, ...coordinated, ...ranked])];
+  const screening = plan.screen ? screenMoves(ranked, plan.screen.unit, plan.screen.position) : [];
+  const countercharge = plan.screen ? ranked.filter(decision =>
+    decisionUnit(decision) === plan.counterchargeSupport && decision.action.type === 'rollCountercharge') : [];
+  const ordered = [...new Set([...(landing ? [landing] : []), ...countercharge, ...screening, ...missionMoves,
+    ...attacksOnTarget, ...supportAttack, ...coordinated, ...ranked])];
   if (!plan.homeGuard && !plan.counterchargeSupport) return ordered;
   const defer = (decision: Decision) => {
     const unit = decisionUnit(decision);
-    return !!unit && (unit === plan.homeGuard && (decision.movement || decision.action.type === 'rollAdvance') ||
-      unit === plan.counterchargeSupport && (decision.action.type === 'rollCharge' || decision.action.type === 'chooseChargeTargets'));
+    const movement = decision.action.type === 'moveUnit' || decision.action.type === 'reformUnit' || decision.action.type === 'rollAdvance';
+    return !!unit && (unit === plan.homeGuard && movement ||
+      unit === plan.counterchargeSupport && (decision.action.type === 'rollCharge' || decision.action.type === 'chooseChargeTargets' ||
+        !!plan.screen && movement));
   };
   return [...ordered.filter(decision => !defer(decision)), ...ordered.filter(defer)];
 }
@@ -452,19 +522,22 @@ export function chooseCoordinatedPlan(state: Snapshot, history: MatchEvent[], se
     policy: TacticalPolicy, opponentPolicy: TacticalPolicy = policy,
     onTrial?: (trial: { plan: string; response: OpponentResponse; seed: number; status: string;
       milliseconds: number; actions: number; rejections?: string[] }) => void, previousPlan?: CoordinatedPlan,
-    referencePolicy = policy.prepareAttacks ? activeTacticalPolicy : policy) {
+    referencePolicy = policy.prepareAttacks ? activeTacticalPolicy : policy, defenseOnly = false) {
   const rejectedOpenings: { action: Decision['action']; reason: string }[] = [];
-  const plans = generateCoordinatedPlans(state, history, policy,
+  const generated = generateCoordinatedPlans(state, history, policy,
     (decision, reason) => rejectedOpenings.push({ action: decision.action, reason }), previousPlan, referencePolicy);
+  if (defenseOnly && !generated.some(plan => plan.screen)) return;
+  const plans = defenseOnly ? generated.filter(plan => plan.screen || plan.name === 'baseline' || plan.name === 'assault') : generated;
   if (plans.length < 2) return;
   const memo: PlanMemo = {
     decisions: new Map(), views: new WeakMap(), layouts: new WeakMap(), missionPacks: new WeakMap(), policies: new WeakMap(),
   };
   const responses: OpponentResponse[] = ['baseline', 'contest', 'attack'];
+  const turns = defenseOnly ? 1 : 2;
   const trial = (plan: CoordinatedPlan, response: OpponentResponse, trialSeed: number, fullSearch = false) => {
     const started = performance.now();
     const continuationPolicy = plan.continuation === 'baseline' ? referencePolicy : policy;
-    const outcome = simulateCoordinatedPlan(state, history, plan, trialSeed, response, continuationPolicy, 2, 420, opponentPolicy,
+    const outcome = simulateCoordinatedPlan(state, history, plan, trialSeed, response, continuationPolicy, turns, 420, opponentPolicy,
       memo, fullSearch ? 'expanded' : 'rollout', referencePolicy);
     onTrial?.({ plan: plan.name, response, seed: trialSeed, status: outcome.status,
       milliseconds: Math.round(performance.now() - started), actions: outcome.actions.length,
@@ -472,7 +545,7 @@ export function chooseCoordinatedPlan(state: Snapshot, history: MatchEvent[], se
     return { response, outcome };
   };
   const evaluations = [];
-  const finishInHorizon = state.round >= 4;
+  const finishInHorizon = state.round + turns > 5;
   const openingMargin = totalPoints(state.scores?.[state.active]) - totalPoints(state.scores?.[state.active === 1 ? 2 : 1]);
   let baselineWorstVP: number | undefined;
   for (const plan of plans) {

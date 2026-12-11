@@ -4,6 +4,7 @@ import { coverPositions, type DeploymentTasks } from './ai-deployment.ts';
 import { decisionUnit } from './ai-plan-simulation.ts';
 import { homeObjective, objectiveMissionValues, type Decision } from './ai-policy.ts';
 import type { UnderstoodRoster } from './ai-roster-understanding.ts';
+import { incomingPressure, type OpponentCapabilities } from './ai-opponent-understanding.ts';
 
 type Point = { x: number; y: number; z?: number };
 type Role = 'home' | 'mission' | 'lead' | 'escort' | 'fire' | 'reserve' | 'lost';
@@ -19,6 +20,7 @@ export type RosterTurnPlan = {
   actor: Seat; round: number; revision: number; primary?: string; secondary: string[]; cp: number;
   objectiveValues?: number[];
   cpReservation?: { unit: string; stratagem: string; cost: number };
+  opponent?: OpponentCapabilities;
   units: Assignment[];
 };
 
@@ -54,7 +56,8 @@ const rolePhases: Record<Role, string[]> = {
   reserve: ['movement'], lost: [],
 };
 
-export function buildRosterTurnPlan(state: Snapshot, roster: UnderstoodRoster, previous?: RosterTurnPlan): RosterTurnPlan {
+export function buildRosterTurnPlan(state: Snapshot, roster: UnderstoodRoster, previous?: RosterTurnPlan,
+    opponent?: OpponentCapabilities): RosterTurnPlan {
   const actor = roster.actor;
   const mission = state.missions?.players?.[actor];
   const formation = state.setup?.formations?.[actor];
@@ -68,6 +71,8 @@ export function buildRosterTurnPlan(state: Snapshot, roster: UnderstoodRoster, p
   const home = objectives.find(goal => goal.index === homeIndex);
   const objectiveValues = objectiveMissionValues(state, actor);
   const value = (index: number) => objectiveValues[index] ?? 0;
+  const pressure = new Map(objectives.map(goal => [goal.index, incomingPressure(state, opponent, goal.position)]));
+  const riskAt = (index: number) => pressure.get(index) ?? 0;
   const targets = objectives.filter(goal => goal.index !== homeIndex && (goal.index !== enemyHomeIndex || value(goal.index) > 0));
   const centre = targets.find(goal => goal.name.startsWith('Центральная')) ?? targets[0];
   const forward = targets.filter(goal => goal.index !== enemyHomeIndex);
@@ -112,7 +117,7 @@ export function buildRosterTurnPlan(state: Snapshot, roster: UnderstoodRoster, p
   const lanes = targets.length ? targets : centre ? [centre] : [];
   if (guard) destination.set(guard.unit.id, { role: 'home', target: home });
   const missionGoal = runner && forward.slice().sort((a, b) => {
-    const priority = (goal: typeof a) => value(goal.index) * 2 - dist(runner.position ?? middle, goal.position) / Math.max(1, runner.unit.movement) +
+    const priority = (goal: typeof a) => value(goal.index) * 2 - riskAt(goal.index) * .45 - dist(runner.position ?? middle, goal.position) / Math.max(1, runner.unit.movement) +
       Number(goal.name.startsWith('Центральная') && mission?.active.includes('centre-ground')) * 20;
     return priority(b) - priority(a);
   })[0];
@@ -121,7 +126,7 @@ export function buildRosterTurnPlan(state: Snapshot, roster: UnderstoodRoster, p
   const runnerTarget = runner && destination.get(runner.unit.id)?.target;
   if (runnerTarget) assignedLanes.set(runnerTarget.index, 1);
   const secondTarget = secondRunner && forward.filter(goal => goal.index !== runnerTarget?.index).sort((a, b) => {
-    const priority = (goal: typeof a) => value(goal.index) * 2 - dist(secondRunner.position ?? middle, goal.position) /
+    const priority = (goal: typeof a) => value(goal.index) * 2 - riskAt(goal.index) * .45 - dist(secondRunner.position ?? middle, goal.position) /
       Math.max(1, secondRunner.unit.movement);
     return priority(b) - priority(a);
   })[0];
@@ -134,7 +139,7 @@ export function buildRosterTurnPlan(state: Snapshot, roster: UnderstoodRoster, p
     if (destination.has(lead.unit.id)) continue;
     const target = lanes.slice().sort((a, b) => {
       const rate = (goal: typeof a) => dist(lead.position ?? middle, goal.position) / Math.max(1, lead.unit.movement) +
-        (assignedLanes.get(goal.index) ?? 0) * 3 - value(goal.index) -
+        (assignedLanes.get(goal.index) ?? 0) * 3 - value(goal.index) + riskAt(goal.index) * .2 -
         Number(previousByUnit.get(lead.unit.id)?.next.objective === goal.index) * 1.5;
       return rate(a) - rate(b);
     })[0];
@@ -150,6 +155,7 @@ export function buildRosterTurnPlan(state: Snapshot, roster: UnderstoodRoster, p
   }
   const shelters = layout ? coverPositions(layout, danger, 1.5).filter(point =>
     point.x > 3 && point.x < 57 && point.y > 3 && point.y < 41) : [];
+  const shelterRisk = new Map(shelters.map(point => [point, incomingPressure(state, opponent, point, true)]));
   const cards = new Map(roster.stratagems.map(card => [card.id, card]));
   const assignments: Assignment[] = assessments.map(({ unit, location, carrier, position, live }) => {
     const assigned = destination.get(unit.id);
@@ -157,7 +163,7 @@ export function buildRosterTurnPlan(state: Snapshot, roster: UnderstoodRoster, p
       assigned?.role ?? 'fire';
     const carrierTarget = carrier && destination.get(unitId(carrier))?.target;
     const fallback = targets.slice().sort((a, b) => {
-      const priority = (goal: typeof a) => value(goal.index) - dist(position ?? middle, goal.position) / Math.max(1, unit.movement) -
+      const priority = (goal: typeof a) => value(goal.index) - riskAt(goal.index) * .25 - dist(position ?? middle, goal.position) / Math.max(1, unit.movement) -
         (assignedLanes.get(goal.index) ?? 0) * 1.5;
       return priority(b) - priority(a);
     })[0];
@@ -168,7 +174,8 @@ export function buildRosterTurnPlan(state: Snapshot, roster: UnderstoodRoster, p
     const target = assigned?.target ?? (carrierTarget || undefined) ?? reserveTarget ?? fallback ?? centre;
     if (target && !assigned && !reserveTarget && role === 'fire') assignedLanes.set(target.index, (assignedLanes.get(target.index) ?? 0) + 1);
     const shelter = target && shelters.filter(point => dist(point, target.position) <= Math.min(9, Math.max(4, unit.movement)))
-      .sort((a, b) => dist(position ?? middle, a) + dist(a, target.position) - dist(position ?? middle, b) - dist(b, target.position))[0];
+      .sort((a, b) => dist(position ?? middle, a) + dist(a, target.position) + (shelterRisk.get(a) ?? 0) -
+        dist(position ?? middle, b) - dist(b, target.position) - (shelterRisk.get(b) ?? 0))[0];
     const staging = role === 'home' || role === 'mission' ? target?.position : shelter ?? target?.position;
     const qualified = (name: string) => unit.stratagems.map(id => cards.get(id))
       .find(card => card && normalizeKeyword(card.name) === name);
@@ -217,7 +224,7 @@ export function buildRosterTurnPlan(state: Snapshot, roster: UnderstoodRoster, p
     .sort((a, b) => Number(b.role === 'escort') - Number(a.role === 'escort') ||
       Number(b.role === 'mission') - Number(a.role === 'mission'))[0];
   return { actor, round: state.round, revision: (previous?.revision ?? 0) + 1, primary: mission?.primary,
-    secondary: mission?.active ?? [], cp, units: assignments, objectiveValues,
+    secondary: mission?.active ?? [], cp, units: assignments, objectiveValues, opponent,
     cpReservation: reserve?.stratagem?.cost ? { unit: reserve.unit, stratagem: reserve.stratagem.id, cost: reserve.stratagem.cost } : undefined };
 }
 
@@ -266,12 +273,15 @@ export function rankRosterPlanMoves(state: Snapshot, plan: RosterTurnPlan, optio
     const partner = task.partner && (state.models ?? []).find(model =>
       unitId(model.id) === task.partner && model.position && model.wounds > 0)?.position;
     const coordination = partner ? Math.max(-3, Math.min(3, (dist(first, partner) - dist(second, partner)) / 2)) : 0;
+    const exposure = incomingPressure(projected, plan.opponent, second, hiddenAfter > .5) -
+      incomingPressure(state, plan.opponent, first, current.every(model => isHidden(state, model)));
     const score = progress + concealment * 5 + hiddenAfter * 3 + immediateVP * 2 + safety + coordination +
-      Number(!!reachesGoal) * 3 + Number(opensFire) * 2 - Number(edge) * 4;
+      Number(!!reachesGoal) * 3 + Number(opensFire) * 2 - Number(edge) * 4 - exposure * .45;
     const reason = concealment > 0 ? 'больше моделей в Hidden' : immediateVP > 0 ? 'лучше выполняет миссию' :
       reachesGoal ? 'выходит в зону назначенной цели' : opensFire ? 'открывает линию огня по дополнительному отряду' :
         'приближается к назначенной позиции на ' + progress.toFixed(1) + '″';
-    return [{ option: { ...option, reason: [option.reason, reason].filter(Boolean).join(' · ') }, score, unit: task.unit }];
+    return [{ option: { ...option, reason: [option.reason, reason, Math.abs(exposure) >= 1 &&
+      (exposure > 0 ? 'выше ответная угроза соперника' : 'ниже ответная угроза соперника')].filter(Boolean).join(' · ') }, score, unit: task.unit }];
   });
   return candidates.sort((a, b) => b.score - a.score);
 }
@@ -305,11 +315,13 @@ export function rankRosterPlanDeployments(plan: RosterTurnPlan, options: Decisio
       const holdsGoal = goal && members.some(model => model.oc > 0 && modelInObjectiveRange(model, goal));
       const holdsHome = home && members.some(model => model.oc > 0 && modelInObjectiveRange(model, home));
       const gap = goal ? Math.min(...members.map(model => distanceToObjective(model, goal))) : 0;
-      const matches = task.role === 'home' ? !!holdsGoal || gap <= 6 : !holdsHome || !!holdsGoal;
+      const shelteredApproach = hidden === members.length && (response?.progress ?? 0) >= 1;
+      const matches = task.role === 'home' ? !!holdsGoal || gap <= 6 : !holdsHome || !!holdsGoal || shelteredApproach;
       const edge = Math.min(...members.map(({ position }) => Math.min(position!.x, 60 - position!.x, position!.y, 44 - position!.y)));
       const allies = (projected.models ?? []).filter(model => model.owner === plan.actor && model.position && model.wounds > 0 && unitId(model.id) !== id);
       const supportGap = allies.length ? Math.min(...members.flatMap(model => allies.map(ally => dist(model.position!, ally.position!)))) : 0;
-      const score = -gap - Math.max(0, 3 - edge) * 3 - Math.max(0, supportGap - 6) * .8;
+      const pressure = incomingPressure(projected, plan.opponent, members[0].position!, hidden * 2 >= members.length);
+      const score = -gap - Math.max(0, 3 - edge) * 3 - Math.max(0, supportGap - 6) * .8 - pressure * .5;
       const reason = matches && goal ? `По плану · ${goal.name} · до цели ${gap.toFixed(1)}″` : undefined;
       return [{ option: reason ? { ...option, reason: [option.reason, reason].filter(Boolean).join(' · ') } : option,
         score, hidden, protection, threats, estimatedDamage, trade, matches, unit: task.unit, task: task.role }];

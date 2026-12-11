@@ -5,10 +5,10 @@ import type { TacticalPolicy } from './ai-tactical-policy.ts';
 
 export async function searchPracticePlan(state: Snapshot, history: MatchEvent[], seed: number,
     policy: TacticalPolicy, opponentPolicy: TacticalPolicy, previousPlan?: CoordinatedPlan,
-    timeoutMs?: number): Promise<CoordinatedPlan | undefined> {
+    timeoutMs?: number, defenseOnly = false): Promise<CoordinatedPlan | undefined> {
   return new Promise((resolve, reject) => {
     const worker = new Worker(new URL('./ai-search-worker.ts', import.meta.url), {
-      workerData: { state, history, seed, policy, opponentPolicy, previousPlan },
+      workerData: { state, history, seed, policy, opponentPolicy, previousPlan, defenseOnly },
     });
     let timedOut = false;
     const timer = timeoutMs === undefined ? undefined : setTimeout(() => {

@@ -165,14 +165,12 @@ test('выставление резерва и высадка ' + scenario + ' �
         await carrierToken.hover();
         await expect(board.locator('.placement-invalid')).toBeVisible();
         await carrierToken.click();
-        const confirm = page.getByRole('button', { name: 'Подтвердить высадку', exact: true });
-        await expect(confirm).toBeDisabled();
+        await expect(page.getByRole('button', { name: 'Подтвердить высадку', exact: true })).toHaveCount(0);
         const box = (await board.boundingBox())!;
         const position = { x: placements[0].position.x * box.width / 60, y: placements[0].position.y * box.height / 44 };
         await board.hover({ position });
         await expect(board.locator('.deployment-preview:not(.placement-invalid)')).toBeVisible();
         await board.click({ position });
-        await confirm.click();
         await expect.poll(() => players[1].current().snapshot.arrivals?.['1-1']?.method).toBe('transport');
         await expect(board.getByRole('img', { name: 'Высадился из транспорта' })).toBeVisible();
         await carrierToken.click();

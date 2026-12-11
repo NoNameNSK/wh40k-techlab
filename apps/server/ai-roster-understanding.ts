@@ -1,4 +1,4 @@
-import { hasDeepStrike, hasKeyword, normalizeKeyword, transportAcceptsRoster, transportCapacityAvailable,
+import { automaticWeaponAbilities, hasDeepStrike, hasKeyword, normalizeKeyword, transportAcceptsRoster, transportCapacityAvailable,
   type ReferenceCard, type Seat, type Snapshot } from '@techlab/protocol';
 import { armyReference } from './army-reference.ts';
 import { meanCharacteristic, rosterRoles, type UnitRole } from './ai-roles.ts';
@@ -21,6 +21,9 @@ export type UnderstoodUnit = {
   aircraft: boolean;
   deepStrike: boolean;
   stratagems: string[];
+  rules: string[];
+  abilities: { name: string; description?: string }[];
+  weapons: { assault: boolean; indirect: boolean; rangedPower: number; meleePower: number };
 };
 
 export type UnderstoodRoster = Awaited<ReturnType<typeof understandRoster>>;
@@ -83,6 +86,14 @@ export async function understandRoster(state: Snapshot, actor: Seat) {
         !(aircraft && ['rapid ingress', 'heroic intervention'].includes(name)) &&
         !(hasKeyword(keywords, 'TITANIC') && name === 'fire overwatch');
     });
+    const names = new Set([unit.name, ...models.flatMap(model => model.sourceUnit ? [model.sourceUnit] : [])].map(normalizeKeyword));
+    const profiles = reference.profiles.filter(profile => names.has(normalizeKeyword(profile.unit)));
+    const rules = [...new Set([...models.flatMap(model => model.rules ?? []), ...profiles.flatMap(profile => profile.rules ?? [])])];
+    const abilities = [...new Map(profiles.flatMap(profile => profile.abilities ?? []).map(ability => [ability.name, ability])).values()];
+    const weapons = models.flatMap(model => (model.weapons ?? []).map(weapon => ({ weapon, count: model.count,
+      rules: automaticWeaponAbilities(weapon) })));
+    const power = (melee: boolean) => weapons.filter(({ weapon }) => (weapon.range === null) === melee)
+      .reduce((sum, { weapon, count }) => sum + count * weapon.count * meanCharacteristic(weapon.attacks) * meanCharacteristic(weapon.damage), 0);
     return [{
       id, name: role.name, points: role.points, keywords, melee: role.melee, mission: role.action || role.control,
       support: role.support, specialist: role.specialist, aircraft, deepStrike: hasDeepStrike(unit, dets),
@@ -92,10 +103,13 @@ export async function understandRoster(state: Snapshot, actor: Seat) {
         meanCharacteristic(weapon.attacks) > 0).map(weapon => weapon.range ?? 0))),
       leaders: [...new Set(models.flatMap(model => model.sourceUnit && normalizeKeyword(model.sourceUnit) !== normalizeKeyword(unit.name) ?
         [model.sourceUnit] : []).concat(army.filter(other => other.attachedTo === index).map(other => other.name)))],
-      transports, stratagems: relevant.map(card => card.id),
+      transports, stratagems: relevant.map(card => card.id), rules, abilities,
+      weapons: { assault: weapons.some(profile => profile.rules?.assault), indirect: weapons.some(profile => profile.rules?.indirectFire),
+        rangedPower: power(false), meleePower: power(true) },
     }];
   });
   return { actor, faction, detachments: dets, units, stratagems,
+    factionRules: reference.factions.flatMap(entry => [...entry.rules, ...entry.detachments.flatMap(detachment => detachment.rules)]),
     capabilities: { meleeUnits: units.filter(unit => unit.melee).map(unit => unit.id),
       rangedUnits: units.filter(unit => unit.weaponRange > 0 && !unit.melee).map(unit => unit.id),
       missionUnits: units.filter(unit => unit.mission).map(unit => unit.id),

@@ -5,13 +5,54 @@ type Point = { x: number; y: number };
 type Area = readonly Point[] | { center: Point; radius: number };
 type Guide = { primary: Area[]; additional?: Area[]; exclude?: Area[]; legend?: string };
 export type SecondaryAreaSelection = { player: Seat; card: string };
+export type TerritorySelection = 'centre' | 'quarters' | 'reserves' | 'own' | 'opponent';
 
-const rect = (x1: number, y1: number, x2: number, y2: number): Area =>
+const rect = (x1: number, y1: number, x2: number, y2: number): Point[] =>
   [{ x: x1, y: y1 }, { x: x2, y: y1 }, { x: x2, y: y2 }, { x: x1, y: y2 }];
 const center = { x: 30, y: 22 };
 const field = rect(0, 0, 60, 44);
 const centerArea = (radius: number) => ({ center, radius });
 const edgeBands = [[0, 0, 6, 44], [54, 0, 60, 44], [0, 0, 60, 6], [0, 38, 60, 44]] as const;
+const quarters = [rect(0, 0, 30, 22), rect(30, 0, 60, 22), rect(0, 22, 30, 44), rect(30, 22, 60, 44)];
+
+function territoryGuides(snapshot: Snapshot, seat?: Seat) {
+  const viewer = seat ?? 1;
+  const opponent = viewer === 1 ? 2 : 1;
+  const territory = snapshot.setup?.defender && missionTerritory(snapshot, viewer)?.territory;
+  const opponentTerritory = snapshot.setup?.defender && missionTerritory(snapshot, opponent)?.territory;
+  const enemyDeployment = seat && snapshot.setup?.defender && snapshot.round < 3 ?
+    snapshot.layout?.zones?.[snapshot.setup.defender === seat ? 'attacker' : 'defender'] : undefined;
+  const reserveBands = [rect(0, 0, 60, 6), rect(0, 38, 60, 44), rect(0, 6, 6, 38), rect(54, 6, 60, 38)];
+  return {
+    centre: { name: 'Центр 6″', guide: { primary: [centerArea(6)] } },
+    quarters: { name: 'Четверти', guide: { primary: quarters, exclude: [centerArea(6)] }, title: 'Игровые четверти за пределами 6″ от центра' },
+    reserves: { name: 'Резервы 6″', guide: { primary: reserveBands, exclude: enemyDeployment ? [enemyDeployment] : undefined },
+      title: enemyDeployment ? '6″ от края, вне зоны развёртывания соперника до 3-го раунда. Дистанции до врагов проверяются при размещении.' :
+        '6″ от края. Дистанции до врагов и ограничения способности проверяются при размещении.' },
+    own: { name: seat ? 'Своя часть стола' : 'Часть стола игрока 1', guide: territory ? { primary: [territory] } : undefined },
+    opponent: { name: seat ? 'Часть стола соперника' : 'Часть стола игрока 2', guide: opponentTerritory ? { primary: [opponentTerritory] } : undefined },
+  } satisfies Record<TerritorySelection, { name: string; guide: Guide | undefined; title?: string }>;
+}
+
+export function TerritoryControls({ snapshot, seat, selected, onSelect }: {
+  snapshot: Snapshot; seat?: Seat; selected?: TerritorySelection; onSelect: (selected?: TerritorySelection) => void;
+}) {
+  if (!snapshot.layout) return null;
+  const entries = Object.entries(territoryGuides(snapshot, seat)) as
+    [TerritorySelection, { name: string; guide?: Guide; title?: string }][];
+  return <div className="territory-controls" role="group" aria-label="Подсветка территорий">
+    {entries.map(([id, { name, guide, title }]) => <button key={id} type="button" className="secondary-area-toggle"
+      aria-pressed={selected === id && !!guide} disabled={!guide}
+      title={guide ? title : 'Для этой расстановки движок не определил половины поля'}
+      onClick={() => onSelect(selected === id ? undefined : id)}>{name}</button>)}
+  </div>;
+}
+
+export function TerritoryOverlay({ snapshot, seat, selected }: { snapshot: Snapshot; seat?: Seat; selected?: TerritorySelection }) {
+  if (!selected || !snapshot.layout) return null;
+  const { name, guide } = territoryGuides(snapshot, seat)[selected];
+  return guide ? <SecondaryAreaOverlay guide={guide} name={name} className={'territory-overlay territory-' + selected} /> : null;
+}
 
 export function secondaryAreas(snapshot: Snapshot, player: Seat, card: string): Guide | undefined {
   const layout = snapshot.layout;
@@ -41,18 +82,12 @@ export function secondaryAreas(snapshot: Snapshot, player: Seat, card: string): 
     case 'display-of-might':
       return own && enemy && { primary: [field], exclude: [own, enemy], legend: 'Нейтральная зона' };
     case 'engage-on-all-fronts':
-      return { primary: [rect(0, 0, 30, 22), rect(30, 0, 60, 22), rect(0, 22, 30, 44), rect(30, 22, 60, 44)],
+      return { primary: quarters,
         exclude: [centerArea(6)], legend: 'Четверти поля за пределами 6″ от центра' };
     case 'outflank': {
       if (!opponentTerritory) return;
-      const lines = opponentTerritory.territory;
-      const xMin = Math.min(...lines.map(p => p.x)), xMax = Math.max(...lines.map(p => p.x));
-      const yMin = Math.min(...lines.map(p => p.y)), yMax = Math.max(...lines.map(p => p.y));
-      const primary = edgeBands.flatMap(([x1, y1, x2, y2]) => {
-        const left = Math.max(x1, xMin), top = Math.max(y1, yMin);
-        const right = Math.min(x2, xMax), bottom = Math.min(y2, yMax);
-        return left < right && top < bottom ? [rect(left, top, right, bottom)] : [];
-      });
+      const primary = edgeBands.map(([x1, y1, x2, y2]) => opponentTerritory.clip(rect(x1, y1, x2, y2)))
+        .filter(polygon => polygon.length >= 3);
       return { primary, additional: edgeBands.map(([x1, y1, x2, y2]) => rect(x1, y1, x2, y2)),
         legend: '6″ от краёв · хотя бы один отряд за пределами своей территории' };
     }
@@ -108,14 +143,14 @@ export function TemptingTargetOverlay({ snapshot }: { snapshot: Snapshot }) {
   });
 }
 
-export function SecondaryAreaOverlay({ guide, name }: { guide: Guide; name: string }) {
+export function SecondaryAreaOverlay({ guide, name, className }: { guide: Guide; name: string; className?: string }) {
   const mask = useId();
   function shape(area: Area, key: number) {
     return 'center' in area ? <circle key={key} cx={area.center.x} cy={area.center.y} r={area.radius} /> :
       <polygon key={key} points={area.map(point => point.x + ',' + point.y).join(' ')} />;
   }
   return <>
-    <svg className="secondary-area-overlay" viewBox="0 0 60 44" preserveAspectRatio="none" role="img" aria-label={name}>
+    <svg className={className ? 'secondary-area-overlay ' + className : 'secondary-area-overlay'} viewBox="0 0 60 44" preserveAspectRatio="none" role="img" aria-label={name}>
       {guide.exclude && <defs><mask id={mask} maskUnits="userSpaceOnUse" x="0" y="0" width="60" height="44">
         <rect width="60" height="44" fill="white" />
         <g fill="black">{guide.exclude.map(shape)}</g>

@@ -215,6 +215,7 @@ export const modelProfile = z.object({
   markerDrone: z.literal(true).optional(),
   guardianDrone: z.literal(true).optional(),
   shieldDrones: z.number().int().min(1).max(2).optional(),
+  wargear: z.array(z.string().trim().min(1).max(160)).max(100).optional(),
   count: z.number().int().min(1).max(100),
   movement: z.number().min(0).max(100).nullable(),
   wounds: z.number().int().min(1).max(500).nullable(),

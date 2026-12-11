@@ -1,6 +1,6 @@
 import pg from 'pg';
 import { createHash, randomBytes } from 'node:crypto';
-import { initial, manualStratagemAllowsOffBoard, manualStratagemCards, manualStratagemTargets, manualStratagemUsageIssue, type Command, type Layout, type MatchEvent, type MissionPack, type PracticeRosterKey,
+import { initial, manualStratagemAllowsOffBoard, manualStratagemCards, manualStratagemTargets, manualStratagemUsageIssue, phases, type Command, type Layout, type MatchEvent, type MissionPack, type PracticeRosterKey,
   type Room, type RoomEvent, type Seat, type Snapshot } from '@techlab/protocol';
 import { applyAction, MatchError } from './match.ts';
 import { withCurrentTerrain } from './configuration.ts';
@@ -106,7 +106,8 @@ export class Database {
   }, codexOpponent = false, codexTactics?: string, modelProvider?: 'deepseek', deepSeek?: Room['deepSeek']) {
     return this.transaction(async client => {
       const code = randomBytes(5).toString('hex').toUpperCase();
-      const roster = imported && applyAction(initial, [], 2, imported.action);
+      const roster = imported && applyAction(initial, [], 2, { ...imported.action,
+        roster: await enrichGdcRoster(imported.action.roster, true) });
       const state = roster && imported ? { ...roster.state, botRosterSource: imported.source } : initial;
       await client.query('INSERT INTO rooms(code,version,snapshot,practice_preset,codex_opponent,codex_tactics,model_provider,deepseek_settings) VALUES ($1,$2,$3,$4,$5,$6,$7,$8)',
         [code, roster ? 1 : 0, state, practicePreset ?? null, codexOpponent, codexOpponent ? codexTactics || null : null, modelProvider ?? null, deepSeek ?? null]);
@@ -291,7 +292,7 @@ export class Database {
         if (issue) throw new MatchError(issue);
         action = { ...action, allowOffBoard: allowOffBoard ? true : undefined };
       }
-      if (action.type === 'setRoster') action = { ...action, roster: await enrichGdcRoster(action.roster) };
+      if (action.type === 'setRoster') action = { ...action, roster: await enrichGdcRoster(action.roster, true) };
       if (action.type === 'setRosterDetachments' && !current.firstPlayer) {
         const selection = await detachmentSelection(current.armies?.[actor], action.detachments, current.armyFactions?.[actor]);
         if (!selection.ready) {
@@ -320,7 +321,8 @@ export class Database {
         }
       }
       const awardsByWindow = new Map<string, MissionAward[]>();
-      const closingTurn = current.pending?.type === 'transition' && current.pending.endTurn && action.type === 'approve';
+      const closingTurn = current.phase === phases.length - 1 && current.pending?.type === 'transition' &&
+        !current.pending.reaction && !current.pending.missionsSettled && (action.type === 'approve' || action.type === 'settleTurnMissions');
       const opening = closingTurn ? await this.turnStartingState(code, current.round, current.active, row.version, client) : undefined;
       const previousRound = current.round - Number(current.firstPlayer === current.active);
       const previousOpening = closingTurn && current.round >= 2 ?

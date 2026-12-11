@@ -4,12 +4,26 @@ import { missionRulesDatasetUrl } from '@techlab/protocol';
 
 const deck = 'https://wahapedia.ru/wh40k11ed/the-rules/mission-deck-2026-27/';
 type Tier = { when: string; mode?: string; max?: string | number; items: { vp: string | number; text: string }[] };
-type Rules = { setup?: string; whenDrawn?: string; action?: string; score: Tier[] };
+type MissionAction = { name: string; units?: string; start?: string; complete?: string; effect?: string; limit?: string; restriction?: string };
+type Rules = { setup?: string; lore?: string; description?: string; whenDrawn?: string; action?: string; actions?: MissionAction[]; score: Tier[] };
+const actionFields = [
+  ['units', 'Кто выполняет'], ['start', 'Начало'], ['complete', 'Завершение'],
+  ['effect', 'Эффект'], ['limit', 'Лимит'], ['restriction', 'Ограничения'],
+] as const;
 type Dataset = { version: string;
   primaries: { matrix: Record<string, Record<string, Rules & { mission: string }>> };
   secondaries: { cards: (Rules & { name: string })[] };
 };
 let cached: Promise<Dataset> | undefined;
+let localCards: Promise<Record<'primary' | 'secondary', (Rules & { name: string })[]>> | undefined;
+
+function loadLocalCards() {
+  localCards ??= fetch('/api/mission-cards').then(response => {
+    if (!response.ok) throw new Error('Mission rules unavailable');
+    return response.json();
+  }).catch(error => { localCards = undefined; throw error; });
+  return localCards;
+}
 
 function loadRules() {
   cached ??= fetch(missionRulesDatasetUrl).then(response => {
@@ -32,13 +46,16 @@ export function MissionName({ name, version, kind, url, onAdjust }: {
     if (!open) return;
     let cancelled = false;
     setContent(undefined);
-    loadRules().then(dataset => {
-      const rules = version && dataset.version !== version ? undefined :
-        kind === 'primary' ? Object.values(dataset.primaries.matrix).flatMap(row => Object.values(row))
+    const rulesForCard = version?.startsWith('2026.12.09') ?
+      loadLocalCards().then(cards => cards[kind].find(entry => entry.name.toLowerCase() === name.toLowerCase())) :
+      loadRules().then(dataset => {
+        if (version && dataset.version !== version) return;
+        return kind === 'primary' ? Object.values(dataset.primaries.matrix).flatMap(row => Object.values(row))
           .find(entry => entry.mission.toLowerCase() === name.toLowerCase()) :
           dataset.secondaries.cards.find(entry => entry.name.toLowerCase() === name.toLowerCase());
-      if (!cancelled) setContent({ rules });
-    }).catch(() => { if (!cancelled) setContent({}); });
+      });
+    rulesForCard.then(rules => { if (!cancelled) setContent({ rules }); })
+      .catch(() => { if (!cancelled) setContent({}); });
     return () => { cancelled = true; };
   }, [open, kind, name, version]);
   useEffect(() => () => window.clearTimeout(timer.current), []);
@@ -70,9 +87,16 @@ export function MissionName({ name, version, kind, url, onAdjust }: {
       onMouseEnter={() => window.clearTimeout(timer.current)} onMouseLeave={hideSoon}>
       <strong>{name}</strong>
       {rules ? <>
+        {rules.lore && <p className="muted">{rules.lore}</p>}
+        {rules.description && <p>{rules.description}</p>}
         {rules.setup && <p>{rules.setup}</p>}
         {rules.whenDrawn && <p>{rules.whenDrawn}</p>}
         {rules.action && <p>{rules.action}</p>}
+        {rules.actions?.map((action, index) => <section key={index}>
+          <b>{action.name}</b>
+          {actionFields.map(([field, label]) => action[field] &&
+            <p key={field}><b>{label}</b> · {action[field]}</p>)}
+        </section>)}
         {rules.score.map((tier, index) => <div key={index}>
           <b>{[tier.mode, tier.when, tier.max && 'Max ' + tier.max + ' VP'].filter(Boolean).join(' · ')}</b>
           <ul>{tier.items.map(({ vp, text }, row) => <li key={row}>{vp} VP · {text}</li>)}</ul>

@@ -226,29 +226,19 @@ function ScoreHistory({ player, category, value, events, mission }: {
   </span>;
 }
 
-export function Scoreboard({ snapshot, controls, events }: {
-  snapshot: Snapshot; controls?: Pick<Props, 'me' | 'connected' | 'act'>; events?: RoomEvent[];
+export function Scoreboard({ snapshot, controls, events, compact = false }: {
+  snapshot: Snapshot; controls?: Pick<Props, 'me' | 'connected' | 'act'>; events?: RoomEvent[]; compact?: boolean;
 }) {
   const [reason, setReason] = useState('');
   const idle = !!controls?.connected && !snapshot.finished;
   const canChangeCp = !!controls?.connected && !snapshot.finished;
   const pair = primaryPair(snapshot.missions);
-  return <div className="scoreboard table-scoreboard" aria-label="Счёт на столе">{deploymentOrder(deploymentEdges(snapshot)).map(player => {
+  return <div className={compact ? "scoreboard table-scoreboard compact-scoreboard" : "scoreboard table-scoreboard"} aria-label="Счёт на столе">{deploymentOrder(deploymentEdges(snapshot)).map(player => {
     const score = snapshot.scores?.[player];
     const own = controls?.me === player ? controls : undefined;
     const primary = pair?.[player - 1];
-    return <div className={'score-card side-' + player} key={player}>
-      <span>{playerLabel(player, controls?.me)}{(primary || own) && <small className="primary-name"> · <MissionName
-        name={primary ?? 'Основная миссия'} kind="primary" version={snapshot.missions?.pack.source?.version}
-        onAdjust={idle && own ? delta => own.act({ type: 'adjustMissionVP', delta, reason: reason.trim() || undefined }) : undefined} /></small>}</span>
-      <strong><small>Всего</small> {totalPoints(score)} <small>VP</small></strong>
-      <span className="score-cp">
-        {own && canChangeCp ? <button type="button" className="cp-counter" title="ЛКМ +1 CP · ПКМ −1 CP"
-          onClick={() => own.act({ type: 'adjustCP', delta: 1 })}
-          onContextMenu={event => { event.preventDefault(); if (score?.cp) own.act({ type: 'adjustCP', delta: -1 }); }}>
-          {score?.cp ?? 0} CP
-        </button> : <span>{score?.cp ?? 0} CP</span>}
-      </span>
+    const disposition = snapshot.missions?.dispositions?.[player];
+    const details = <>
       <ArmySubtitle snapshot={snapshot} player={player} />
       <div className="score-breakdown">
         <ScoreHistory player={player} category="primary" value={score?.primary ?? 0} events={events} mission={primary} />
@@ -262,6 +252,24 @@ export function Scoreboard({ snapshot, controls, events }: {
         <input aria-label="За что VP (основная миссия)" maxLength={240} value={reason}
           onChange={event => setReason(event.target.value)} />
       </details>}
+    </>;
+    return <div className={'score-card side-' + player} key={player}>
+      <span>{playerLabel(player, controls?.me)}{(primary || own) && <small className="primary-name"> · <MissionName
+        name={primary ?? 'Основная миссия'} kind="primary" version={snapshot.missions?.pack.source?.version}
+        onAdjust={idle && own ? delta => own.act({ type: 'adjustMissionVP', delta, reason: reason.trim() || undefined }) : undefined} /></small>}</span>
+      <strong><small>Всего</small> {totalPoints(score)} <small>VP</small></strong>
+      <span className="score-cp">
+        {own && canChangeCp ? <button type="button" className="cp-counter" title="ЛКМ +1 CP · ПКМ −1 CP"
+          onClick={() => own.act({ type: 'adjustCP', delta: 1 })}
+          onContextMenu={event => { event.preventDefault(); if (score?.cp) own.act({ type: 'adjustCP', delta: -1 }); }}>
+          {score?.cp ?? 0} CP
+        </button> : <span>{score?.cp ?? 0} CP</span>}
+      </span>
+      {disposition && <small className="army-subtitle">Force Disposition · <b>{disposition}</b></small>}
+      {compact ? <details className="score-card-details">
+        <summary>Детали счёта</summary>
+        {details}
+      </details> : details}
     </div>;
   })}</div>;
 }
