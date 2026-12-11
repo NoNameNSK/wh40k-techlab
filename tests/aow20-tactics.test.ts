@@ -27,8 +27,8 @@ test('AoW 01: do not consolidate away from a scoring position just to touch anot
   const phase = movementPhaseKey(init);
   const state: Snapshot = { ...init, phaseOpening: phase, fighting: { phase, used: ['1-0'], eligible: ['1-0'] },
     fightMovement: { phase, pileIn: { moved: [], passes: [1, 2] }, consolidate: { moved: [], passes: [] } } };
-  const first = (s: Snapshot, aowPositioning: boolean) => candidates({ state: s, turnStart: s, actor: 1, layouts: [board],
-    tacticalPolicy: { ...activeTacticalPolicy, aowPositioning } })[0]?.action;
+  const first = (s: Snapshot, aowConsolidation: boolean) => candidates({ state: s, turnStart: s, actor: 1, layouts: [board],
+    tacticalPolicy: { ...activeTacticalPolicy, aowConsolidation } })[0]?.action;
   const before = first(state, false);
   const after = first(state, true);
   assert.equal(before?.type, 'reformUnit');
@@ -109,7 +109,7 @@ test('AoW 20: a scoring incentive cannot create a legal consolidation through an
   const state: Snapshot = { ...init, phaseOpening: phase, fighting: { phase, used: ['1-0'], eligible: ['1-0'] },
     fightMovement: { phase, pileIn: { moved: [], passes: [1, 2] }, consolidate: { moved: [], passes: [] } } };
   const choice = candidates({ state, turnStart: state, actor: 1, layouts: [wall],
-    tacticalPolicy: { ...activeTacticalPolicy, aowPositioning: true } })[0]?.action;
+    tacticalPolicy: { ...activeTacticalPolicy, aowConsolidation: true } })[0]?.action;
   assert.deepEqual(choice, { type: 'passFightMovement', step: 'consolidate' });
   assert.doesNotThrow(() => applyAction(state, [], 1, choice!, [wall], pack));
 });

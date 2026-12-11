@@ -27,6 +27,7 @@ export const tacticalPolicySchema = z.strictObject({
   verifiedCharges: z.boolean().optional(),
   missionExecution: z.boolean().optional(),
   aowPositioning: z.boolean().optional(),
+  aowConsolidation: z.boolean().optional(),
   aowActionPlanning: z.boolean().optional(),
   aowPressure: z.boolean().optional(),
 });

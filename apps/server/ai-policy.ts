@@ -5411,7 +5411,7 @@ function rankedCandidates(frame: DecisionFrame): Decision[] {
     const repeat = state.riseToChallenge;
     const movers = repeat ? new Map([...fightOwn].map(([unit, group]) => [unit, group.filter(model => model.id === repeat.id)] as const)
       .filter(([, group]) => group.length)) : fightOwn;
-    return fightMoves(state, actor, movers, fight, policy.aowPositioning ? frame : undefined);
+    return fightMoves(state, actor, movers, fight, (policy.aowConsolidation ?? policy.aowPositioning) ? frame : undefined);
   }
   const order = state.phase === 4 ? fightOrder(state) : undefined;
   if (order?.next) {
