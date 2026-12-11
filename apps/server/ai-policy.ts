@@ -2844,7 +2844,7 @@ function plunderDecision(state: Snapshot, actor: Seat) {
     reason: 'Plunder · действие выполнено на подложке вне своей территории' });
 }
 
-function secondaries(frame: Pick<DecisionFrame, 'state' | 'turnStart' | 'actor'>, own: Map<string, Unit>) {
+function secondaries(frame: Pick<DecisionFrame, 'state' | 'turnStart' | 'actor'>, own: Map<string, Unit>, sharedControl?: () => ReturnType<typeof effectiveControl>) {
   const { state, turnStart, actor } = frame;
   const mission = state.missions?.players?.[actor];
   if (!mission || state.phase !== 4) return [];
@@ -2865,7 +2865,7 @@ function secondaries(frame: Pick<DecisionFrame, 'state' | 'turnStart' | 'actor'>
     }
   };
   if (!fixed && state.layout) {
-    const controls = effectiveControl(state);
+    const controls = sharedControl?.() ?? effectiveControl(state);
     const home = homeObjective(state, actor);
     const hostileHome = homeObjective(state, enemySeat(actor));
     const zones = state.layout.zones;
@@ -2988,8 +2988,8 @@ function secondaries(frame: Pick<DecisionFrame, 'state' | 'turnStart' | 'actor'>
   return out;
 }
 
-export function secondaryScoringOptions(state: Snapshot, actor: Seat, turnStart: Snapshot) {
-  return secondaries({ state, actor, turnStart }, unitsOf((state.models ?? []).filter(onField), actor))
+export function secondaryScoringOptions(state: Snapshot, actor: Seat, turnStart: Snapshot, sharedControl?: () => ReturnType<typeof effectiveControl>) {
+  return secondaries({ state, actor, turnStart }, unitsOf((state.models ?? []).filter(onField), actor), sharedControl)
     .flatMap(({ action }) => {
       if (action.type !== 'scoreSecondary') return [];
       const mission = state.missions?.players?.[actor];
@@ -3017,9 +3017,8 @@ export function missionTradeForecast(frame: DecisionFrame): ((projected: Snapsho
   const scoreEnd = !(state.pending?.type === 'transition' && state.pending.missionsSettled);
   const futureCommand = nextSeat === opponent && nextRound >= 2 && nextRound < 5;
   if (!scoreEnd && !futureCommand) return;
-  const total = (projected: Snapshot, seat: Seat) => {
-    const end: Snapshot = { ...projected, phase: 4, pending: null };
-    const available = scoreEnd ? secondaryScoringOptions(end, seat, turnStart) : [];
+  const total = (projected: Snapshot, end: Snapshot, seat: Seat, sharedControl: () => ReturnType<typeof effectiveControl>) => {
+    const available = scoreEnd ? secondaryScoringOptions(end, seat, turnStart, sharedControl) : [];
     const cards = new Map<string, number>();
     let secondary = 0;
     const limit = Math.max(0, Math.min(
@@ -3038,7 +3037,7 @@ export function missionTradeForecast(frame: DecisionFrame): ((projected: Snapsho
       ? primaryVP({ ...frame, state: end, actor: seat, turnStart, ...(seat === actor ? {} : {
           primaryScored: false, previousTurnLosses: undefined, destroyedFromObjective: undefined,
           secureAssetObjective: undefined, sabotageObjectives: undefined, vanguardAction: undefined,
-        }) })?.action : undefined;
+        }) }, sharedControl())?.action : undefined;
     const endPrimary = atEnd?.type === 'proposeScore' ? atEnd.value - old : 0;
     // The enemy's next Command starts before their next move. Don't credit
     // their end-of-turn scoring as if it could be awarded a second time.
@@ -3047,9 +3046,17 @@ export function missionTradeForecast(frame: DecisionFrame): ((projected: Snapsho
     const deniedBeforeMove = command ? (primaryScoringOption(command, seat, command, {})?.value ?? old) - old : 0;
     return { current: endPrimary + secondary, next: deniedBeforeMove, cards };
   };
-  const mine = total(state, actor), enemy = total(state, opponent);
+  const forBoth = (projected: Snapshot) => {
+    // Both actors score over the identical immutable end-of-fight board.
+    // Command uses a different board/time and must not reuse this cache.
+    const end: Snapshot = { ...projected, phase: 4, pending: null };
+    let control: ReturnType<typeof effectiveControl> | undefined;
+    const sharedControl = () => control ??= effectiveControl(end);
+    return [total(projected, end, actor, sharedControl), total(projected, end, opponent, sharedControl)] as const;
+  };
+  const [mine, enemy] = forBoth(state);
   return projected => {
-    const afterMine = total(projected, actor), afterEnemy = total(projected, opponent);
+    const [afterMine, afterEnemy] = forBoth(projected);
     const own = afterMine.current - mine.current;
     const deniedVP = enemy.current - afterEnemy.current + .75 * (enemy.next - afterEnemy.next);
     const denied = [...enemy.cards].filter(([card, points]) => points > (afterEnemy.cards.get(card) ?? 0)).map(([card]) => card);
