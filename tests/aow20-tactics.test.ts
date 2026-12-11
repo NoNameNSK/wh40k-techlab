@@ -95,3 +95,21 @@ test('AoW 08: equivalent melee lanes are not equal if one defeated target can fi
   assert.equal((choice as { target: string }).target, '2-1-0-0');
   assert.doesNotThrow(() => applyAction(state, [], 1, choice!, [board], pack));
 });
+
+test('AoW 20: a scoring incentive cannot create a legal consolidation through an impassable wall', () => {
+  const profile = { ...body, keywords: ['VEHICLE', 'WALKER'] };
+  const a = applyAction(initial, [], 1, { type: 'setRoster', roster: [{ name: 'Walker', points: 80, models: [profile] }] }).state;
+  const b = applyAction(a, [], 2, { type: 'setRoster', roster: [{ name: 'Defender', points: 70, models: [body] }] }).state;
+  const wall = layout.parse({ ...board, terrain: [{ name: 'Solid wall', category: 'dense', height: 8,
+    polygon: [{ x: 27, y: 0 }, { x: 28, y: 0 }, { x: 28, y: 44 }, { x: 27, y: 44 }] }] });
+  const init: Snapshot = { ...b, phase: 4, active: 1, firstPlayer: 1, round: 3, layout: wall,
+    models: b.models!.map((model, index) => ({ ...model, position: { x: [26, 30][index], y: 22 } })),
+    missions: { pack, queued: [], players: { 1: cards(['centre-ground']), 2: cards([]) } } };
+  const phase = movementPhaseKey(init);
+  const state: Snapshot = { ...init, phaseOpening: phase, fighting: { phase, used: ['1-0'], eligible: ['1-0'] },
+    fightMovement: { phase, pileIn: { moved: [], passes: [1, 2] }, consolidate: { moved: [], passes: [] } } };
+  const choice = candidates({ state, turnStart: state, actor: 1, layouts: [wall],
+    tacticalPolicy: { ...activeTacticalPolicy, aowPositioning: true } })[0]?.action;
+  assert.deepEqual(choice, { type: 'passFightMovement', step: 'consolidate' });
+  assert.doesNotThrow(() => applyAction(state, [], 1, choice!, [wall], pack));
+});
