@@ -5978,10 +5978,20 @@ function rankedCandidates(frame: DecisionFrame): Decision[] {
       const others = scoring ? (state.models ?? []).filter(model => unitOf(model) !== unitOf(charge[0])) : [];
       const options = chargeMovement(state, charge, rolled, rival, projected =>
         control(projected) + (scoring ? 3 * scoring({ ...state, models: [...others, ...projected] }).vp : 0));
-      if (verify && options[0]?.action.type !== 'reformUnit') {
-        const route = verifiedChargeRoute(state, charge, targets, rival, scoring, rolled,
-          rolled.dice[0] + rolled.dice[1])?.route;
-        if (route) return [route, ...options];
+      if (verify && options[0]?.action.type !== 'reformUnit' && !rolled.failed) {
+        const total = rolled.dice[0] + rolled.dice[1];
+        const exact = verifiedChargeRoute(state, charge, targets, rival, scoring, rolled, total)?.route;
+        if (exact) return [exact, ...options];
+        // The declaration checked a larger route portfolio and can find a
+        // witness at 12 that revalidates at this roll. The tighter search can
+        // miss that geometry. Reopen the original samples, never the budget.
+        const witness = total < 12 ? verifiedChargeRoute(state, charge, targets, rival, scoring, rolled) : undefined;
+        const route = witness?.route;
+        if (witness && witness.firstLegal <= total && route?.action.type === 'reformUnit' &&
+            !chargeDraftIssues(state, charge, targets, chargeLimit(rolled),
+              Object.fromEntries(route.action.moves.map(move => [move.id, move]))).issues.size) {
+          return [{ ...route, reason: ['Восстановлен подтверждённый маршрут чарджа',route.reason].filter(Boolean).join(' · ') }, ...options];
+        }
       }
       return options;
     }
