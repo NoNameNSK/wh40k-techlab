@@ -1,3 +1,4 @@
+import { acceptsPracticeMovementEndpoint } from './ai-movement-endpoint.ts';
 import { forwardTeamOpening } from './ai-forward-team.ts';
 import { randomUUID } from 'node:crypto';
 import { movementPhaseKey, phases, type Layout, type MissionPack, type Room, type Snapshot } from '@techlab/protocol';
@@ -296,6 +297,7 @@ export function practiceOpponent(db: Pick<Database, 'dispatch' | 'replayEvents' 
       const coordinated = continuation ?? team?.opening;
       if (coordinated) options = [coordinated, ...options.filter(option => option.action !== coordinated.action)];
       for (const { action, reason } of options) {
+        if (!acceptsPracticeMovementEndpoint(state, 2, action, preview)) continue;
         try {
           const applied = await db.dispatch(code, 2, { id: randomUUID(), version: room.version, action }, layouts, missions,
             reason ?? (action.type === 'approve' ? undefined : 'Соперник'));

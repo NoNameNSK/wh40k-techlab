@@ -433,11 +433,12 @@ export function priorityAttackChoices(state: Snapshot, actor: Seat, options: Dec
           return damage >= initialDamage + minGain ? [{ damage, action: { type: 'reformUnit', id: anchor.id, moves } as Action }] : [];
         }).sort((a, b) => b.damage - a.damage);
       };
+      const movingIDs = new Set(group.map(model => model.id));
       const legalMove = (from: Snapshot, extra = 0) => {
         const trial = extra ? { ...from, advances: { ...from.advances, [key]: { roll: extra, turn: cpTurn(state) } } } : from;
         return moving(from, extra).slice(0, 10).find(({ action }) => {
           const moved = preview(action, trial);
-          return moved && verifiedShot(moved, key);
+          return moved && !invalidMovementPositions(moved, movingIDs).length && verifiedShot(moved, key);
         });
       };
       const normal = legalMove(state);
@@ -464,7 +465,7 @@ export function priorityAttackChoices(state: Snapshot, actor: Seat, options: Dec
           if (!movement || action.type !== 'reformUnit' && action.type !== 'moveUnit' ||
               action.id.split('-').slice(0, 2).join('-') !== key) continue;
           const moved = preview(action, state);
-          if (!moved) continue;
+          if (!moved || invalidMovementPositions(moved, movingIDs).length) continue;
           const members = (moved.models ?? []).filter(onField).filter(model => unitOf(model) === key);
           if (members.length !== group.length || gap(members) > reach + movementCharacteristic(state, anchor) ||
               initialGap - gap(members) < 3) continue;
