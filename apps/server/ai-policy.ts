@@ -4047,7 +4047,9 @@ export function candidates(frame: DecisionFrame): Decision[] {
   const options = rankedCandidates(frame);
   if (!options.some(({ action }) => action.type === 'request')) return options;
   const opponent = enemySeat(frame.actor);
-  if (frame.state.models?.some(model => model.owner === opponent && huntedUnitOptions(frame.state, opponent, model.id))) {
+  if (temptingTargetChoices(state, opponent).length ||
+      state.models?.some(model => model.owner === opponent &&
+        (huntedUnitOptions(state, opponent, model.id) || canSelectSingularPurpose(state, opponent, model.id)))) {
     return options.filter(({ action }) => action.type !== 'request');
   }
   return options;
@@ -4834,6 +4836,10 @@ function rankedCandidates(frame: DecisionFrame): Decision[] {
       if (target) return admin({ type: 'useMoraleAbility', id: model.id, rule: option.rule, target: target.key });
     }
     if (recovery.length) return admin({ type: 'skipPhaseMoraleRecovery' });
+    // The other player's morale recovery is a real phase-opening window.
+    // Ordinary movement would be rejected by the reducer until it resolves.
+    if (state.active === actor && models.some(model => model.owner !== actor &&
+        moraleAbilityOptions(state, model.owner, model.id).some(option => option.recovery))) return [];
   }
   const barriers = models.flatMap(model => psychicBarrierOption(state, model.owner, model.id) ?? []);
   if (barriers.length) {
