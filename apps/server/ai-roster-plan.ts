@@ -396,7 +396,13 @@ export function prioritizeRosterPlan(state: Snapshot, plan: RosterTurnPlan, opti
   if (!state.firstPlayer) {
     const ranked = rankRosterPlanDeployments(plan, options, preview);
     const administrative = options.filter(({ action }) => action.type !== 'deployGrid' && action.type !== 'deployAegis');
-    return [...ranked.filter(entry => entry.matches).map(({ option }) => option), ...administrative];
+    const preferred = ranked.filter(entry => entry.matches).map(({ option }) => option);
+    if (preferred.length || administrative.length) return [...preferred, ...administrative];
+    // The roster assignment is a preference, never a new deployment rule.
+    // If even every reducer-approved placement fails the role preference,
+    // retain all legal choices in the original order rather than stalling.
+    const legal = new Set(ranked.map(({ option }) => option.action));
+    return legal.size ? options.filter(({ action }) => legal.has(action)) : options;
   }
   if (state.phase !== 1 || state.active !== plan.actor || state.preBattle || state.pending || state.moveImpacts?.length) return options;
   const isMove = (decision: Decision) => decision.action.type === 'moveUnit' || decision.action.type === 'reformUnit';

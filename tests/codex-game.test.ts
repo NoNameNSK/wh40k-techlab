@@ -145,6 +145,12 @@ test('Deployment excludes the home position when a squad is assigned to the forw
   const ranked = prioritizeRosterPlan(state, plan, options, action => action.type === 'deployGrid'
     ? { ...state, models: [{ ...model, oc: 1, position: action.position }] } : undefined);
   assert.deepEqual(ranked.map(option => option.action), [forward]);
+  // A lawful placement must survive even if it is the only choice and does
+  // not match the preferred lane. Otherwise a deployment stalls before turn 1.
+  const fallback = prioritizeRosterPlan(state, plan,
+    [{ action: forward }, { action: home }], action => action === home
+      ? { ...state, models: [{ ...model, oc: 1, position: home.position }] } : undefined);
+  assert.deepEqual(fallback.map(option => option.action), [home]);
   const flanking = { ...forward, position: { x: 11, y: 11 } };
   const safer = prioritizeRosterPlan(state, plan, [
     { action: forward, deployment: { protection: 9, firstTurnThreats: 1, shootingDamage: 1, chargeDamage: 6 } },
