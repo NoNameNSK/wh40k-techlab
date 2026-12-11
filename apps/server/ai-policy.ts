@@ -5757,7 +5757,12 @@ function rankedCandidates(frame: DecisionFrame): Decision[] {
     });
     const action = (() => {
       const primary = state.missions?.players?.[actor]?.primary;
-      const markerAction = objectiveMissionActions(state, actor).filter(option => objectiveMissionRules[option.mission].token && !keepForCharge.has(option.unit))
+      // Triangulation pays for the first three tokens. A fourth cannot
+      // improve that award or substitute for controlling four board objectives.
+      const triangulationComplete = primary === 'Triangulation' &&
+        (state.missionObjectiveTokens ?? []).filter(token => token.owner === actor && token.kind === 'triangulated').length >= 3;
+      const markerAction = (triangulationComplete ? [] : objectiveMissionActions(state, actor))
+        .filter(option => objectiveMissionRules[option.mission].token && !keepForCharge.has(option.unit))
         .filter(option => !objectiveMissionRules[option.mission].controlled || effectiveControl(state)[option.objective]?.controller === actor)
         .sort((a, b) => (rosterRoles(state).get(a.unit)?.points ?? 100) - (rosterRoles(state).get(b.unit)?.points ?? 100))[0];
       if (markerAction) return describe({ type: 'beginObjectiveMissionAction', unit: markerAction.unit, objective: markerAction.objective }, markerAction.name);
