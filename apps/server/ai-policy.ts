@@ -1,3 +1,5 @@
+import { attackBoostChargeTargetIssue } from '@techlab/protocol';
+import { declaredChargeModifiers } from './charge-modifiers.ts';
 import { bileAugmentationOptions, canOutflankIntoEnemyZone, commandSupportTargets, delayedMutationOptions, divineInterventionOption, kindredSorceryOptions, leaderAdvanceReroll, outOfPhaseChargeOptions, plagueMiasmaOptions, risenRubricaeOptions, screamingDescentTargets, sekhetarSupportOptions, shieldOfFaithOptions, spiderSpecimensTargets, unravelledFatesTargets } from '@techlab/protocol';
 import { arcaneFocusPayments, cabalRituals, cabalRitualTargets, extendedMeleeTarget, warpmeldSacrificeOptions, warpSyphonTargets } from '@techlab/protocol';
 import { battleFocusMovementOptions, battleTurnIndex, discardableSecondaries, invalidMovementPositions, missionTerritory, objectiveMissionActions, objectiveMissionRules, registeredReserveExitStratagems, subterraneanArrivalEffect } from '@techlab/protocol';
@@ -75,7 +77,8 @@ export type Decision = { action: Action; reason?: string; trade?: number; missio
   deployment?: { protection: number; firstTurnThreats: number; shootingDamage?: number; chargeDamage?: number;
     response?: { value: number; progress: number; attackValue: number; passengers: number }; leavesRoom?: boolean };
   movement?: { fixed: number; features: MovementFeatures; score: number; intent?: MovementIntent; targetUnit?: string; attackSetup?: number; replyExposure?: number };
-  transportIntent?: { carrier: string; passenger: string } };
+  transportIntent?: { carrier: string; passenger: string };
+  verifiedCharge?: { chance: number; firstLegal: number; control: number; controlChance: number }; };
 export type AgentProfile = 'balanced' | 'territory';
 export type DecisionFrame = {
   state: Snapshot;
@@ -911,7 +914,8 @@ export function controlEffect(state: Snapshot, actor: Seat, projected: Snapshot)
 }
 
 export function objectiveDenialChoices(state: Snapshot, actor: Seat, options: Decision[],
-    preview: (action: Action, from?: Snapshot) => Snapshot | undefined, original = options): Decision[] {
+    preview: (action: Action, from?: Snapshot) => Snapshot | undefined, original = options,
+    requireVerifiedCharge = activeTacticalPolicy.verifiedCharges === true): Decision[] {
   if (!state.firstPlayer || state.active !== actor || state.pending || state.preBattle || state.phase < 1 ||
       !state.layout || invalidMovementPositions(state).length || !original.some(({ action }) => ['request', 'arriveUnit', 'moveUnit', 'reformUnit', 'rollAdvance',
         'proposeShot', 'rollCharge'].includes(action.type))) return options;
@@ -1056,6 +1060,23 @@ export function objectiveDenialChoices(state: Snapshot, actor: Seat, options: De
       include(option, Math.min(1, damage / wounds) * removing(key), Math.max(0, opportunity - damage) / 3, 'убрать ' + targets[0].unit + ' с точки');
     }
     if (state.phase === 3 && !options.some(option => option.action.type === 'reformUnit' || option.action.type === 'moveUnit')) {
+      const verified = options.filter(option => option.verifiedCharge && option.action.type === 'rollCharge');
+      for (const option of verified) {
+        const action = option.action as Extract<Action, { type: 'rollCharge' }>;
+        if (action.targets?.length !== 1) continue;
+        const targetKey = action.targets[0].split('-').slice(0, 2).join('-');
+        const targets = rival.get(targetKey);
+        const group = own.get(action.id.split('-').slice(0, 2).join('-'));
+        if (!targets || !group || !objectives.some(({ point }) => targets.some(model => distanceToObjective(model, point) <= 4))) continue;
+        const witness = option.verifiedCharge!;
+        const removal = holders.has(targetKey) ? Math.min(1,
+          meleePotential(state, group, targets) / targets.reduce((n, m) => n + m.wounds, 0)) * removing(targetKey) * witness.chance : 0;
+        const reply = meleePotential(state, targets, group) / group.reduce((n, m) => n + m.wounds, 0);
+        include(option, Math.max(witness.control * witness.controlChance, removal),
+          Math.min(1, reply) * witness.chance * (roles.get(unitOf(group[0]))?.points ?? 100) / 45,
+          'чардж в ' + targets[0].unit + ' · проверенный маршрут');
+      }
+      if (!requireVerifiedCharge) {
       for (const [unit, group] of own) {
         if (declareChargeIssue(state, actor, group)) continue;
         for (const key of eligibleChargeTargets(state, actor, group).keys()) {
@@ -1073,6 +1094,7 @@ export function objectiveDenialChoices(state: Snapshot, actor: Seat, options: De
           include({ action }, gain, Math.min(1, reply) * chance * (roles.get(unit)?.points ?? 100) / 45,
             'чардж в ' + targets[0].unit + ' · ' + Math.round(chance * 100) + '%');
         }
+      }
       }
     }
   }
@@ -3422,6 +3444,85 @@ function chargeForecast(state: Snapshot, members: Unit, targets: string[], gap: 
   return { firstLegal, control, controlRoll, expectedVP: bestMission };
 }
 
+type ChargeRoll = NonNullable<ReturnType<typeof chargeFor>>;
+type ChargeReach = Pick<ChargeRoll, 'penalty' | 'bonus' | 'gravitic' | 'runesOfFortune' | 'countercharge'>;
+
+// A successful declaration only checks reach to the target(s); it does not
+// establish a legal formation/path. Estimate from routes we can actually play.
+export function verifiedChargeRoute(state: Snapshot, members: Unit, targets: string[], rival: Map<string, Unit>,
+    missionEffect?: (projected: Snapshot) => MissionTradeEffect, previousRoll?: ChargeReach) {
+  const actor = members[0].owner;
+  const targetGroups = targets.map(key => rival.get(key) ?? []);
+  if (targetGroups.some(group => !group.length) || !targets.length) return;
+  const { penalty, bonus, gravitic, runesOfFortune, countercharge } =
+    previousRoll ?? { ...declaredChargeModifiers(state, actor, members, targets), countercharge: undefined };
+  const modifier = { penalty, bonus, gravitic, runesOfFortune, countercharge };
+  const phase = movementPhaseKey(state);
+  const roll = (total: number): ChargeRoll => ({
+    ...modifier, phase, targets, dice: [Math.floor(total / 2), Math.ceil(total / 2)], moved: false,
+  });
+  // Same reach test as the engine, including vertical movement and the natural
+  // double-one failure for countercharges. Monotone in the raw sum.
+  const canReach = (total: number) => {
+    if (countercharge && total === 2) return false;
+    const limit = chargeLimit(roll(total));
+    const eligible = countercharge ? counterchargeTargets(state, actor, members, countercharge, limit) :
+      eligibleChargeTargets(state, actor, members, limit);
+    return targets.every(key => eligible.has(key));
+  };
+  const totals = Array.from({ length: 11 }, (_, i) => i + 2);
+  let lower = 0, upper = totals.length;
+  while (lower < upper) {
+    const mid = (lower + upper) >>> 1;
+    if (canReach(totals[mid])) upper = mid;
+    else lower = mid + 1;
+  }
+  if (lower === totals.length) return;
+  const reachable = totals.slice(lower);
+  const samples = [...new Set([reachable[0], reachable[1] ?? 12, Math.max(reachable[0], 8), Math.max(reachable[0], 10), 12])];
+  const key = unitOf(members[0]);
+  const others = state.models?.filter(model => unitOf(model) !== key) ?? [];
+  const ready = chargeControl(state, actor, members);
+  let firstLegal = 0;
+  let control = 0, controlRoll = 0, expectedVP = 0;
+  let directFighters = 0;
+  for (const sum of samples) {
+    // One extra search after finding a cheap route can reveal a better endpoint
+    // at an ordinary roll; no reason to repeat the same search on open ground.
+    if (firstLegal && !missionEffect && sum > Math.max(8, firstLegal)) break;
+    const solutions = chargeMovement(state, members, roll(sum), rival, projected =>
+      ready(projected) + (missionEffect?.({ ...state, models: [...others, ...projected] }).vp ?? 0) * 3, true);
+    for (const { action } of solutions) {
+      if (action.type !== 'reformUnit') continue;
+      const draft = Object.fromEntries(action.moves.map(move => [move.id, move]));
+      // Revalidate this exact witness at lower budgets. A route found with 8
+      // can be legal with a 5; don't score it as needing 8 if it doesn't.
+      let from = 0, to = reachable.indexOf(sum);
+      while (from < to) {
+        const mid = (from + to) >>> 1;
+        if (chargeDraftIssues(state, members, targets, chargeLimit(roll(reachable[mid])), draft).issues.size) from = mid + 1;
+        else to = mid;
+      }
+      const needed = reachable[from];
+      const chance = chargeChance(needed);
+      firstLegal = firstLegal ? Math.min(firstLegal, needed) : needed;
+      const projected = members.map(model => draft[model.id] ? { ...model,
+        position: draft[model.id].position, angle: draft[model.id].angle ?? model.angle } : model);
+      const score = ready(projected);
+      if (score > 0 && (!controlRoll || score * chance > control * chargeChance(controlRoll))) {
+        control = score;
+        controlRoll = needed;
+      }
+      const vp = missionEffect?.({ ...state, models: [...others, ...projected] }).vp ?? 0;
+      expectedVP = Math.max(expectedVP, vp * chance);
+      const engagedCount = projected.filter(model => targetGroups.some(group => engaged(model, group))).length;
+      if (chance >= .45 || needed === firstLegal) directFighters = Math.max(directFighters, engagedCount);
+    }
+  }
+  return firstLegal ? { firstLegal, chance: chargeChance(firstLegal), control, controlRoll,
+    controlChance: controlRoll ? chargeChance(controlRoll) : 0, expectedVP, directFighters } : undefined;
+}
+
 // Value only actual changes in who controls the marker, never raw OC movement.
 export function defensiveControlChange(before: ReportedControl[], after: ReportedControl[], actor: Seat) {
   return before.reduce((change, objective, index) => {
@@ -5597,6 +5698,7 @@ function rankedCandidates(frame: DecisionFrame): Decision[] {
         return admin({ type: 'useCrushingImpact', id: source.id, target, free: impact.free ? true : undefined });
       }
     }
+    const verify = policy.verifiedCharges === true;
     const reroll = [...own.values()].flatMap(group => {
       const id = group[0].id;
       if (!chargeFor(state, id)?.failed) return [];
@@ -5608,10 +5710,17 @@ function rankedCandidates(frame: DecisionFrame): Decision[] {
     if (reroll) {
       const { group: failed, discount, free } = reroll;
       const targets = chargeTargetUnits(chargeFor(state, failed[0].id)!);
-      const chance = chargeChance(Math.max(2, ...targets.map(target =>
+      const stored = chargeFor(state, failed[0].id)!;
+      const plan = verify ? verifiedChargeRoute(state, failed, targets, rival, undefined, stored) : undefined;
+      const guess = chargeChance(Math.max(2, ...targets.map(target =>
         Math.min(...failed.flatMap(model => (rival.get(target) ?? []).map(enemy => baseDistance(model, enemy)))) - 2)));
-      if (chance >= .45) return [describe({ type: 'rerollCharge', id: failed[0].id, discount },
-        (free ?? 'Command Re-roll') + ' · примерно ' + Math.round(chance * 100) + '% на вход в бой')];
+      const chance = verify && targets.length ? plan?.chance ?? 0 : guess;
+      const cost = free || discount ? 0 : 1;
+      const cp = state.scores?.[actor]?.cp ?? 0;
+      const threshold = verify ? cost ? (cp <= 1 && !plan?.control ? .58 : .45) : .25 : .45;
+      if (chance >= threshold) return [describe({ type: 'rerollCharge', id: failed[0].id, discount },
+        (free ?? 'Command Re-roll') + ' · примерно ' + Math.round(chance * 100) + '% на вход в бой' +
+        (verify && plan ? ' · маршрут подтверждён · ' + cost + ' CP' : ''))];
     }
     const charge = [...own.values()].find(group => chargeFor(state, group[0].id)?.moved === false);
     if (charge) return chargeMovement(state, charge, chargeFor(state, charge[0].id)!, rival, chargeControl(state, actor, charge));
@@ -5623,7 +5732,8 @@ function rankedCandidates(frame: DecisionFrame): Decision[] {
       const anchor = group[0];
       if (!legalTargets.has(unitOf(targetGroup[0]))) return [];
       const obsession = lethalObsessionTarget(state, anchor.id);
-      if (obsession && obsession !== unitOf(targetGroup[0])) return [];
+      if (obsession && obsession !== unitOf(targetGroup[0]) ||
+          verify && attackBoostChargeTargetIssue(state, anchor, [unitOf(targetGroup[0])])) return [];
       const ranked = targetGroup.map(model => ({ model, gap: Math.min(...group.map(member => baseDistance(member, model))) }))
         .sort((a, b) => a.gap - b.gap);
       const { model: target, gap } = ranked[0];
@@ -5644,7 +5754,7 @@ function rankedCandidates(frame: DecisionFrame): Decision[] {
       const reply = meleePotential(state, targetGroup, group);
       const fraction = Math.min(1, strike / targetGroup.reduce((sum, model) => sum + model.wounds, 0));
       const loss = Math.min(1, reply / group.reduce((sum, model) => sum + model.wounds, 0)) * (1 - fraction);
-      const swap = fraction * enemyCost - loss * ownCost;
+      let swap = fraction * enemyCost - loss * ownCost;
       const positionMatters = state.layout?.objectives.some(objective =>
         group.some(model => model.oc > 0 && distanceToObjective(model, objective) <= 15) &&
         targetGroup.some(model => distanceToObjective(model, objective) <= 5));
@@ -5652,9 +5762,20 @@ function rankedCandidates(frame: DecisionFrame): Decision[] {
       if (policy.rules.requireChargeDisruption && !positionMatters && !opposingAction && !projectedScore &&
           (mine || swap < -30 || role?.action && swap < 15)) return [];
       const requiresProof = mobileHunter || policy.rules.requireChargeDisruption && (onPoint || alreadyEngaged || swap < -30 || !!role?.action);
-      const forecast = requiresProof || mine || projectedScore ?
+      const proof = verify ? verifiedChargeRoute(state, group, [unitOf(target)], rival, projectedScore) : undefined;
+      if (verify && !proof) return [];
+      const forecast = verify ? proof : requiresProof || mine || projectedScore ?
         chargeForecast(state, group, [unitOf(target)], gap, rival, projectedScore) : undefined;
       if (forecast && !forecast.firstLegal) return [];
+      if (proof && group.length > 1) {
+        // Don't charge as if a whole column could already fight. Keep partial
+        // credit for a legal pile-in / second rank, but cap unconfirmed output.
+        const contact = Math.min(1, (proof.directFighters + (group.length - proof.directFighters) * .45) /
+          Math.max(1, usable.length || group.length));
+        const realised = Math.min(1, strike * contact / targetGroup.reduce((sum, model) => sum + model.wounds, 0));
+        swap = realised * enemyCost - Math.min(1, reply / group.reduce((sum, model) => sum + model.wounds, 0)) *
+          (1 - realised) * ownCost;
+      }
       const control = forecast?.control ?? 0;
       if (role?.support && control < 3) return [];
       if (mine && control <= 0) return [];
@@ -5668,23 +5789,37 @@ function rankedCandidates(frame: DecisionFrame): Decision[] {
         disruption * (role?.trade ? 2 : 1) + (fitsRole ? 2 : 0) + swap / 30;
       if (impact <= 0 && !sacrifice) return [];
       const required = forecast?.firstLegal ?? gap - 1;
-      const ourTimeIsNigh = ourTimeIsNighOption(state, anchor.id) && required >= 5 && impact >= 5 ? true as const : undefined;
-      const chance = chargeChance(ourTimeIsNigh ? Math.max(3, required - 2) : required);
+      const boosted = chargeChance(Math.max(2, required - 2));
+      const ourTimeIsNigh = ourTimeIsNighOption(state, anchor.id) && required >= 5 && impact >= 5 &&
+        (!verify || boosted - chargeChance(required) >= .12) ? true as const : undefined;
+      const chance = verify && ourTimeIsNigh ? boosted : chargeChance(ourTimeIsNigh ? Math.max(3, required - 2) : required);
+      const witness = proof && { chance, firstLegal: Math.max(2, proof.firstLegal - (ourTimeIsNigh ? 2 : 0)),
+        control: proof.control, controlChance: proof.controlRoll ? chargeChance(Math.max(2, proof.controlRoll - (ourTimeIsNigh ? 2 : 0))) : 0 };
       const options = [{ value: chance * impact + (projectedScore ? vp * 3 : 0),
-        action: describe({ type: 'rollCharge', id: anchor.id, targets: [target.id], ourTimeIsNigh },
+        action: { ...describe({ type: 'rollCharge', id: anchor.id, targets: [target.id], ourTimeIsNigh },
           'Оспорить позицию · ' + target.unit + ' · ' + Math.round(chance * 100) + '%' +
           (roleLabel(role) ? ' · роль: ' + roleLabel(role) : '') + ' · оценка размена ' + swap.toFixed(0) +
           (control > 0 ? ' · легальная позиция меняет контроль при броске ' + forecast?.controlRoll + '+' : '') +
-          (vp >= .25 ? ' · к начислению ΔVP ' + vp.toFixed(1) : '')) }];
+          (vp >= .25 ? ' · к начислению ΔVP ' + vp.toFixed(1) : '') +
+          (witness ? ' · подтверждённый маршрут при ' + witness.firstLegal + '+ · сразу в контакте ' +
+            proof!.directFighters + '/' + group.length : '')), ...(witness ? { verifiedCharge: witness } : {}) } }];
       if (group.length > 2 && chance >= .58) {
         const second = opponent.find(model => unitOf(model) !== unitOf(target) && distance(model.position, target.position) <= 3 &&
           closeEnough(anchor, model, 6) && baseDistance(anchor, model) <= gap + 1);
-        if (second) {
-          const combined = chargeForecast(state, group, [unitOf(target), unitOf(second)], gap, rival);
-          if (combined.firstLegal && (!forecast || combined.control >= control)) options.push({
-            value: chargeChance(ourTimeIsNigh ? Math.max(3, combined.firstLegal - 2) : combined.firstLegal) * (impact + .5),
-            action: describe({ type: 'rollCharge', id: anchor.id, targets: [target.id, second.id], ourTimeIsNigh }, 'Мультичардж по соседним отрядам'),
-          });
+        const keys = second && [unitOf(target), unitOf(second)];
+        if (second && keys && (!verify || !attackBoostChargeTargetIssue(state, anchor, keys))) {
+          const combined = verify ? verifiedChargeRoute(state, group, keys, rival, projectedScore) :
+            chargeForecast(state, group, keys, gap, rival);
+          if (combined?.firstLegal && (!forecast || combined.control >= control)) {
+            const combinedChance = chargeChance(ourTimeIsNigh ? Math.max(verify ? 2 : 3, combined.firstLegal - 2) : combined.firstLegal);
+            const extraRisk = verify && !inMeleeRange(second, models) ? 1 : 0;
+            if (!verify || combinedChance >= chance - .08 && (combined.control > control ||
+                combined.expectedVP > vp + .25 || !extraRisk && opposingAction)) options.push({
+              value: combinedChance * (impact + .5 - extraRisk),
+              action: describe({ type: 'rollCharge', id: anchor.id, targets: [target.id, second.id], ourTimeIsNigh },
+                'Мультичардж по соседним отрядам' + (verify ? ' · обе цели достижимы одним маршрутом' : '')),
+            });
+          }
         }
       }
       return options;

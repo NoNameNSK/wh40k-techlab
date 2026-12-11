@@ -273,7 +273,8 @@ export function practiceOpponent(db: Pick<Database, 'dispatch' | 'replayEvents' 
       const originalOptions = options;
       if (scheduled) options = prioritizeRosterPlan(state, { ...scheduled.plan, opponent }, options, preview);
       options = priorityAttackChoices(state, 2, options, preview, opponent);
-      options = objectiveDenialChoices(state, 2, options, preview, originalOptions);
+      options = objectiveDenialChoices(state, 2, options, preview, originalOptions,
+        (releasedPolicy ?? activeTacticalPolicy).verifiedCharges === true);
       options = enemyReplyChoices(state, 2, options, preview, opponent);
       const defense = plans.get(code);
       if (defense?.plan?.screen && (defense.round === state.round || state.active !== 2 && defense.round === state.round - 1)) {

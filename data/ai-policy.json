@@ -1,5 +1,5 @@
 {
-  "version": "forward-trades-vp-tactical-v1",
+  "version": "forward-trades-verified-charge-v2",
   "rules": {
     "freeMinePoints": true,
     "lastTurnShots": true,
@@ -20,5 +20,6 @@
   },
   "aggressiveTrade": true,
   "missionTrade": true,
+  "verifiedCharges": true,
   "tacticalMovement": true
 }
