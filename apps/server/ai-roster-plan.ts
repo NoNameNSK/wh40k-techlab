@@ -13,12 +13,14 @@ type Stage = { round: number; task: string; objective?: number; position?: Point
 type Assignment = {
   unit: string; name: string; role: Role; location: Location; partner?: string; carrier?: string; entry?: 'deepStrike' | 'strategic';
   now: Stage; next: Stage; holdReason?: string; reconsider: string;
+  link?: 'combat-pair' | 'bio-stimulus' | 'symbiotic-targeting';
   stratagem?: { id: string; name: string; cost?: number; when?: string; target?: string; restrictions?: string };
 };
 
 export type RosterTurnPlan = {
   actor: Seat; round: number; revision: number; primary?: string; secondary: string[]; cp: number;
   objectiveValues?: number[];
+  strategicLanes?: boolean;
   cpReservation?: { unit: string; stratagem: string; cost: number };
   opponent?: OpponentCapabilities;
   units: Assignment[];
@@ -40,6 +42,11 @@ export function rosterPlanMissionKey(state: Snapshot, actor: Seat) {
   return JSON.stringify([mission?.primary ?? null, [...cards].sort(),
     cards.includes('beacon') ? mission?.beaconUnit ?? null : null,
     cards.includes('a-tempting-target') ? mission?.temptingTarget ?? null : null]);
+}
+
+export function strategicRosterKey(state: Snapshot, actor: Seat) {
+  const alive = new Set((state.models ?? []).filter(model => model.wounds > 0).map(model => unitId(model.id)));
+  return JSON.stringify([rosterPlanMissionKey(state, actor), [...alive].sort(), state.scores?.[actor]?.cp ?? 0]);
 }
 
 export function rosterDeploymentTasks(plan?: RosterTurnPlan): DeploymentTasks | undefined {
@@ -65,7 +72,7 @@ const rolePhases: Record<Role, string[]> = {
 };
 
 export function buildRosterTurnPlan(state: Snapshot, roster: UnderstoodRoster, previous?: RosterTurnPlan,
-    opponent?: OpponentCapabilities): RosterTurnPlan {
+    opponent?: OpponentCapabilities, strategicLanes = false): RosterTurnPlan {
   const actor = roster.actor;
   const mission = state.missions?.players?.[actor];
   const secondaryCards = actionableTacticalCards(state, actor);
@@ -122,7 +129,7 @@ export function buildRosterTurnPlan(state: Snapshot, roster: UnderstoodRoster, p
     (entry.unit.mission || entry.unit.keywords.some(keyword => normalizeKeyword(keyword) === 'infantry')))
     .sort((a, b) => Number(b.unit.mission) - Number(a.unit.mission) || (a.unit.points ?? 125) - (b.unit.points ?? 125))[0];
   const attackUnits = eligible.filter(entry => entry !== guard && entry !== runner && entry !== secondRunner && entry.unit.melee);
-  const destination = new Map<string, { role: Role; target?: typeof centre; partner?: string }>();
+  const destination = new Map<string, { role: Role; target?: typeof centre; partner?: string; link?: Assignment['link'] }>();
   const lanes = targets.length ? targets : centre ? [centre] : [];
   if (guard) destination.set(guard.unit.id, { role: 'home', target: home });
   const missionGoal = runner && forward.slice().sort((a, b) => {
@@ -143,6 +150,9 @@ export function buildRosterTurnPlan(state: Snapshot, roster: UnderstoodRoster, p
     destination.set(secondRunner.unit.id, { role: 'mission', target: secondTarget });
     assignedLanes.set(secondTarget.index, 1);
   }
+  if (strategicLanes) attackUnits.sort((a, b) =>
+    (b.unit.weapons.meleePower * Math.min(1, b.unit.movement / 8)) -
+    (a.unit.weapons.meleePower * Math.min(1, a.unit.movement / 8)) || a.unit.id.localeCompare(b.unit.id));
   for (let index = 0; index < attackUnits.length; index++) {
     const lead = attackUnits[index];
     if (destination.has(lead.unit.id)) continue;
@@ -153,14 +163,24 @@ export function buildRosterTurnPlan(state: Snapshot, roster: UnderstoodRoster, p
       return rate(a) - rate(b);
     })[0];
     if (target) assignedLanes.set(target.index, (assignedLanes.get(target.index) ?? 0) + 1);
-    const escort = attackUnits.slice(index + 1).filter(entry => !destination.has(entry.unit.id)).sort((a, b) => {
+    const supportAbility = (entry: typeof lead): Assignment['link'] => {
+      if (!strategicLanes) return;
+      const rules = [...entry.unit.rules, ...entry.unit.abilities.map(item => item.name)].map(normalizeKeyword);
+      if ((rules.includes('bio stimulus') || rules.includes('bio-stimulus')) && lead.unit.weapons.meleePower > 0) return 'bio-stimulus';
+      if (rules.includes('symbiotic targeting') && lead.unit.weapons.rangedPower > 0) return 'symbiotic-targeting';
+    };
+    const escortOptions = strategicLanes ? eligible.filter(entry =>
+      entry !== lead && entry !== guard && entry !== runner && entry !== secondRunner &&
+      (attackUnits.slice(index + 1).includes(entry) || !!supportAbility(entry))) : attackUnits.slice(index + 1);
+    const escort = escortOptions.filter(entry => !destination.has(entry.unit.id)).sort((a, b) => {
       const reach = (entry: typeof a) => dist(entry.position ?? home?.position ?? middle,
         lead.position ?? home?.position ?? middle) / Math.max(1, entry.unit.movement) +
-        Math.abs(entry.unit.movement - lead.unit.movement) / 3;
+        Math.abs(entry.unit.movement - lead.unit.movement) / 3 - Number(!!supportAbility(entry)) * 2;
       return reach(a) - reach(b);
     })[0];
-    destination.set(lead.unit.id, { role: 'lead', target, partner: escort?.unit.id });
-    if (escort) destination.set(escort.unit.id, { role: 'escort', target, partner: lead.unit.id });
+    const link = escort && strategicLanes ? supportAbility(escort) ?? 'combat-pair' : undefined;
+    destination.set(lead.unit.id, { role: 'lead', target, partner: escort?.unit.id, link });
+    if (escort) destination.set(escort.unit.id, { role: 'escort', target, partner: lead.unit.id, link });
   }
   const shelters = layout ? coverPositions(layout, danger, 1.5).filter(point =>
     point.x > 3 && point.x < 57 && point.y > 3 && point.y < 41) : [];
@@ -225,6 +245,7 @@ export function buildRosterTurnPlan(state: Snapshot, roster: UnderstoodRoster, p
         'Сохранить вклад отряда до финального подсчёта очков.' : tasks[role][1], target?.position),
       reconsider: role === 'home' ? 'Контроль потерян или прибыла смена.' :
         'Маршрут перекрыт, поддержки больше нет, приоритет миссии изменился или цель вышла из доступной зоны.',
+      ...(assigned?.link ? { link: assigned.link } : {}),
       stratagem: stratagem && { id: stratagem.id, name: stratagem.name, cost: stratagem.cost,
         when: stratagem.when, target: stratagem.target, restrictions: stratagem.restrictions } };
   });
@@ -233,7 +254,7 @@ export function buildRosterTurnPlan(state: Snapshot, roster: UnderstoodRoster, p
     .sort((a, b) => Number(b.role === 'escort') - Number(a.role === 'escort') ||
       Number(b.role === 'mission') - Number(a.role === 'mission'))[0];
   return { actor, round: state.round, revision: (previous?.revision ?? 0) + 1, primary: mission?.primary,
-    secondary: secondaryCards, cp, units: assignments, objectiveValues, opponent,
+    secondary: secondaryCards, cp, units: assignments, objectiveValues, opponent, ...(strategicLanes ? { strategicLanes } : {}),
     cpReservation: reserve?.stratagem?.cost ? { unit: reserve.unit, stratagem: reserve.stratagem.id, cost: reserve.stratagem.cost } : undefined };
 }
 
@@ -284,13 +305,26 @@ export function rankRosterPlanMoves(state: Snapshot, plan: RosterTurnPlan, optio
     const coordination = partner ? Math.max(-3, Math.min(3, (dist(first, partner) - dist(second, partner)) / 2)) : 0;
     const exposure = incomingPressure(projected, plan.opponent, second, hiddenAfter > .5) -
       incomingPressure(state, plan.opponent, first, current.every(model => isHidden(state, model)));
-    const score = progress + concealment * 5 + hiddenAfter * 3 + immediateVP * 2 + safety + coordination +
+    // Only credit preparation that can be converted by another living unit.
+    // A shorter gap alone must not pull the lead through an exposed lane.
+    const partnerTask = plan.strategicLanes && task.partner ? plan.units.find(unit => unit.unit === task.partner) : undefined;
+    const partnerModels = partnerTask ? (state.models ?? []).filter(model =>
+      unitId(model.id) === partnerTask.unit && model.position && model.wounds > 0) : [];
+    const partnerReach = partnerModels.length ? Math.min(...partnerModels.map(model => boardModelProfile(state, model)?.movement ?? 0)) : 0;
+    const team = plan.strategicLanes && task.link && target && partner && partnerReach > 0 && progress > 0
+      ? Math.max(-4, Math.min(4,
+          (Math.max(0, dist(first, partner) - partnerReach) - Math.max(0, dist(second, partner) - partnerReach)) * .75
+          + (dist(second, target) <= partnerReach + 3 && dist(partner, target) <= partnerReach + 3 ? 2 : 0)
+          - (exposure > 0 && dist(second, partner) > partnerReach + 3 && immediateVP <= 0 ? 3 : 0)))
+      : 0;
+    const score = progress + concealment * 5 + hiddenAfter * 3 + immediateVP * 2 + safety + coordination + team +
       Number(!!reachesGoal) * 3 + Number(opensFire) * 2 - Number(edge) * 4 - exposure * .45;
     const reason = concealment > 0 ? 'больше моделей в Hidden' : immediateVP > 0 ? 'лучше выполняет миссию' :
       reachesGoal ? 'выходит в зону назначенной цели' : opensFire ? 'открывает линию огня по дополнительному отряду' :
         'приближается к назначенной позиции на ' + progress.toFixed(1) + '″';
     return [{ option: { ...option, reason: [option.reason, reason, Math.abs(exposure) >= 1 &&
-      (exposure > 0 ? 'выше ответная угроза соперника' : 'ниже ответная угроза соперника')].filter(Boolean).join(' · ') }, score, unit: task.unit }];
+      (exposure > 0 ? 'выше ответная угроза соперника' : 'ниже ответная угроза соперника'),
+      Math.abs(team) >= 1 && (team > 0 ? 'движение в связке · ' + task.link : 'поддержка не успевает')].filter(Boolean).join(' · ') }, score, unit: task.unit }];
   });
   return candidates.sort((a, b) => b.score - a.score);
 }

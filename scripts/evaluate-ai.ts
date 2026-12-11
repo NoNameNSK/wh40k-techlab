@@ -9,6 +9,10 @@ import { gzipSync } from 'node:zlib';
 import { isMainThread, parentPort, Worker, workerData } from 'node:worker_threads';
 import { command, initial, matchesMissionPair, phases, totalPoints, type Command, type MatchEvent, type Seat } from '@techlab/protocol';
 import { candidates, decisionHistory, playerView } from '../apps/server/ai-policy.ts';
+import { buildRosterTurnPlan, prioritizeRosterPlan, rosterDeploymentTasks, rosterPlanMissionKey, rosterPlanStage,
+  strategicRosterKey, type RosterTurnPlan } from '../apps/server/ai-roster-plan.ts';
+import { understandRoster, type UnderstoodRoster } from '../apps/server/ai-roster-understanding.ts';
+import { assessOpponent } from '../apps/server/ai-opponent-understanding.ts';
 import { practiceRoster } from '../apps/server/ai-presets.ts';
 import { detachmentSelection } from '../apps/server/army-reference.ts';
 import { loadConfiguration } from '../apps/server/configuration.ts';
@@ -55,7 +59,7 @@ const fileHash = async (file: string) => createHash('sha256').update(await readF
 const packEvidence = { pack, layoutFile, missionFile, layoutFileSha256: await fileHash(layoutFile), missionFileSha256: await fileHash(missionFile) };
 const matchSettings = ['TECHLAB_AI_LAYOUT', 'TECHLAB_AI_HOLDOUT', 'TECHLAB_AI_MIRROR_POLICY', 'TECHLAB_AI_COORDINATED',
   'TECHLAB_AI_COORDINATED_LIMIT', 'TECHLAB_AI_COORDINATED_FROM_ROUND', 'TECHLAB_AI_OPPONENT_COORDINATED_LIMIT', 'TECHLAB_AI_SELF_PLAY',
-  'TECHLAB_AI_SETUP_ONLY', 'TECHLAB_AI_DEPLOYMENT_VARIANT', 'TECHLAB_AI_DEPLOYMENT_VARIANT_SEAT'].map(key => process.env[key] ?? null);
+  'TECHLAB_AI_ROSTER_PLANNING', 'TECHLAB_AI_SETUP_ONLY', 'TECHLAB_AI_DEPLOYMENT_VARIANT', 'TECHLAB_AI_DEPLOYMENT_VARIANT_SEAT'].map(key => process.env[key] ?? null);
 const setupOnly = process.env.TECHLAB_AI_SETUP_ONLY === '1';
 const runFingerprint = createHash('sha256').update(JSON.stringify([rulesFingerprint, activeTacticalPolicy, inputFiles, matchSettings, packEvidence])).digest('hex');
 type MatchRow = Awaited<ReturnType<typeof play>>;
@@ -187,8 +191,18 @@ async function play(game: number) {
     army.detachments = selection.selected;
   }
   const { layouts, missions } = await loadConfiguration(layoutFile, missionFile);
+  const rosterPlanning = process.env.TECHLAB_AI_ROSTER_PLANNING === '1';
   const { seed } = assignment;
   const [first, second] = game % 2 === 0 ? [tyranids, opponent] : [opponent, tyranids];
+  const understood = new Map<Seat, UnderstoodRoster>();
+  if (rosterPlanning) {
+    const firstRoster = applyAction(initial, [], 1, first, layouts, missions).state;
+    const both = applyAction(firstRoster, [], 2, second, layouts, missions).state;
+    await Promise.all(([1, 2] as const).map(async actor => understood.set(actor, await understandRoster(both, actor))));
+  }
+  const rosterPlans = new Map<Seat, { stage: string; key: string; plan: RosterTurnPlan }>();
+  const movementSamples: number[] = [];
+  const strategyTelemetry = { moves: 0, reranked: 0, linked: 0 };
   const result = withEvaluationSeed(seed, () => {
     let state = structuredClone(initial);
     const events: MatchEvent[] = [];
@@ -240,9 +254,21 @@ async function play(game: number) {
         const searchLimit = actor === testedSeat ? (useCoordinated ? coordinatedLimit : 0) : opponentLimit;
         const tacticalPolicy = actor === testedSeat ? alternativePolicy : baselinePolicy;
         const guarded = searchLimit > 0 && tacticalPolicy.prepareAttacks && !!state.firstPlayer && !state.preBattle;
-        const frame = { state: playerView(state, actor), turnStart: playerView(turnStart, actor), actor,
+        const view = playerView(state, actor);
+        const clockStart = rosterPlanning && view.phase === 1 && view.firstPlayer && !view.pending && view.active === actor
+          ? performance.now() : undefined;
+        const stage = rosterPlanning ? rosterPlanStage(view, actor, !!missions) : undefined;
+        let rosterPlan = rosterPlans.get(actor);
+        const key = stage ? (tacticalPolicy.strategicLanes ? strategicRosterKey(view, actor) : rosterPlanMissionKey(view, actor)) : undefined;
+        const known = understood.get(actor);
+        if (stage && key && known && (stage !== rosterPlan?.stage || key !== rosterPlan.key)) {
+          rosterPlan = { stage, key, plan: buildRosterTurnPlan(view, known, rosterPlan?.plan,
+            assessOpponent(view, actor, understood.get(actor === 1 ? 2 : 1)), tacticalPolicy.strategicLanes) };
+          rosterPlans.set(actor, rosterPlan);
+        }
+        const frame = { state: view, turnStart: playerView(turnStart, actor), actor,
           ...decisionHistory(events, state, actor), autoFinish: true, layouts: rotatedLayouts, missions, roster: actor === 1 ? first : second,
-          formation,
+          formation, deploymentTasks: !view.firstPlayer ? rosterDeploymentTasks(rosterPlan?.plan) : undefined,
           profile: custom ? 'territory' as const : actor === balanced ? 'balanced' as const : 'territory' as const };
         const active = activePlans.get(actor);
         const regularChoices = () => candidates({ ...frame, tacticalPolicy: baselinePolicy });
@@ -313,6 +339,19 @@ async function play(game: number) {
               event: events.at(-1)?.version, round: state.round, actor, status: 'plan-revised',
               previous: activePlan.units, replacement: revised?.units,
             }) + '\n');
+          }
+        }
+        const original = choices[0]?.action;
+        if (rosterPlan) choices = prioritizeRosterPlan(view, rosterPlan.plan, choices, action => {
+          try { return withEvaluationSeed(0, () => applyAction(state, [], actor, action, rotatedLayouts, missions).state); }
+          catch (error) { if (!(error instanceof MatchError)) throw error; }
+        });
+        if (clockStart !== undefined) {
+          movementSamples.push(performance.now() - clockStart);
+          if (tacticalPolicy.strategicLanes) {
+            strategyTelemetry.moves++;
+            strategyTelemetry.reranked += Number(JSON.stringify(original) !== JSON.stringify(choices[0]?.action));
+            strategyTelemetry.linked += Number(choices[0]?.reason?.includes('движение в связке') ?? false);
           }
         }
         for (const [index, { action, reason, movement }] of choices.entries()) {
@@ -405,7 +444,7 @@ async function play(game: number) {
     candidateRoster: createHash('sha256').update(JSON.stringify(testedSeat === 1 ? first : second)).digest('hex'),
     baselineRoster: createHash('sha256').update(JSON.stringify(testedSeat === 1 ? second : first)).digest('hex'),
     tacticalPolicy: { baseline: baselinePolicy.version, tested: alternativePolicy.version },
-    moves: result.moves, eventCount: result.events.length, error: result.error };
+    moves: result.moves, ...(rosterPlanning ? { strategyTelemetry, movementSamplesMs: movementSamples } : {}), eventCount: result.events.length, error: result.error };
   const checkpoint = new URL(name + '-result.json', output);
   const temporary = new URL(name + '-result.json.tmp', output);
   await writeFile(temporary, JSON.stringify(row));

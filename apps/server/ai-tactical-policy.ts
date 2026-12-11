@@ -30,6 +30,7 @@ export const tacticalPolicySchema = z.strictObject({
   aowConsolidation: z.boolean().optional(),
   aowActionPlanning: z.boolean().optional(),
   aowPressure: z.boolean().optional(),
+  strategicLanes: z.boolean().optional(),
 });
 
 export type TacticalPolicy = z.infer<typeof tacticalPolicySchema>;

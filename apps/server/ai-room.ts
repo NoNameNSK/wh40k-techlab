@@ -5,7 +5,7 @@ import { candidates, prioritizeFavorableTrades, decisionHistory, destroyedUnitKe
 import { searchPracticePlan } from './ai-background-search.ts';
 import { prioritize, reviseCoordinatedPlan, threatenedHome, transportDeliveryLanding, type CoordinatedPlan } from './ai-plan-simulation.ts';
 import { activeTacticalPolicy, type TacticalPolicy } from './ai-tactical-policy.ts';
-import { buildRosterTurnPlan, prioritizeRosterPlan, rosterDeploymentTasks, rosterPlanMissionKey, rosterPlanStage, type RosterTurnPlan } from './ai-roster-plan.ts';
+import { buildRosterTurnPlan, prioritizeRosterPlan, rosterDeploymentTasks, rosterPlanMissionKey, rosterPlanStage, strategicRosterKey, type RosterTurnPlan } from './ai-roster-plan.ts';
 import { understandRoster, type UnderstoodRoster } from './ai-roster-understanding.ts';
 import { assessOpponent } from './ai-opponent-understanding.ts';
 import { practiceRoster } from './ai-presets.ts';
@@ -197,7 +197,8 @@ export function practiceOpponent(db: Pick<Database, 'dispatch' | 'replayEvents' 
       const existing = plans.get(code);
       const guarded = releasedPolicy?.prepareAttacks && !!state.firstPlayer && !state.preBattle;
       const stage = rosterPlanStage(state, 2, !!missions);
-      const missionKey = stage ? rosterPlanMissionKey(state, 2) : undefined;
+      const strategic = (releasedPolicy ?? activeTacticalPolicy).strategicLanes === true;
+      const missionKey = stage ? (strategic ? strategicRosterKey(state, 2) : rosterPlanMissionKey(state, 2)) : undefined;
       let scheduled = rosterPlans.get(code);
       if (stage && missionKey && (stage !== scheduled?.stage || missionKey !== scheduled?.missionKey)) {
         const reuse = (entry: UnderstoodRoster | undefined, actor: 1 | 2) => entry &&
@@ -207,7 +208,7 @@ export function practiceOpponent(db: Pick<Database, 'dispatch' | 'replayEvents' 
           reuse(scheduled?.enemyRoster, 1) ?? (state.armies?.[1]?.length ? understandRoster(state, 1) : undefined),
         ]);
         scheduled = { stage, missionKey, roster: understood, enemyRoster,
-          plan: buildRosterTurnPlan(state, understood, scheduled?.plan, assessOpponent(state, 2, enemyRoster)) };
+          plan: buildRosterTurnPlan(state, understood, scheduled?.plan, assessOpponent(state, 2, enemyRoster), strategic) };
         rosterPlans.set(code, scheduled);
       }
       const opponent = assessOpponent(state, 2, scheduled?.enemyRoster);
