@@ -15488,13 +15488,13 @@ export function unitActionPermissions(state: Snapshot, id: string) {
   };
 }
 
-export function invalidMovementPositions(state: Snapshot) {
+export function invalidMovementPositions(state: Snapshot, affected?: ReadonlySet<string>) {
   if (!state.firstPlayer || state.phase !== 1 || state.preBattle) return [];
   const models = state.models ?? [];
   const phase = movementPhaseKey(state);
   return models.flatMap(model => {
     const position = model.position;
-    if (!position || model.wounds <= 0 || model.owner !== state.active) return [];
+    if (affected && !affected.has(model.id) || !position || model.wounds <= 0 || model.owner !== state.active) return [];
     const angle = model.angle ?? 0;
     const overlap = overlapsAt(model, position, angle, models);
     const issues = overlap ? ['Пересечение с моделью ' + overlap.name] : [];

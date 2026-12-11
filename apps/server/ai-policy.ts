@@ -988,6 +988,7 @@ export function objectiveDenialChoices(state: Snapshot, actor: Seat, options: De
   };
   const direct = (group: Unit, from: Snapshot, destination: Point, budget: number) => {
     const anchor = group[0];
+    const moving = new Set(group.map(model => model.id));
     const gap = distance(anchor.position, destination);
     const reach = Math.min(gap, budget);
     const bearing = Math.atan2(destination.y - anchor.position.y, destination.x - anchor.position.x);
@@ -999,13 +1000,15 @@ export function objectiveDenialChoices(state: Snapshot, actor: Seat, options: De
       const action: Action = group.length === 1 ? { type: 'moveUnit', id: anchor.id, position } :
         { type: 'reformUnit', id: anchor.id, moves: translation(group, position) };
       const projected = preview(action, from);
-      return projected ? [{ action, projected }] : [];
+      // A temporary placement accepted by the reducer can still be rejected
+      // when ending Movement. Do not use it as evidence for the tactical plan.
+      return projected && !invalidMovementPositions(projected, moving).length ? [{ action, projected }] : [];
     }));
   };
   const seen = new Set<string>();
   const placement = (option: Decision, projected = preview(option.action)) => {
       const action = option.action;
-      if (!projected || !('id' in action) || typeof action.id !== 'string') return;
+      if (!projected || !('id' in action) || typeof action.id !== 'string' || invalidMovementPositions(projected).length) return;
       const key = JSON.stringify(action);
       if (seen.has(key)) return;
       seen.add(key);
