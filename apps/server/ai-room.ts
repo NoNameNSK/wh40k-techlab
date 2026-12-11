@@ -1,3 +1,4 @@
+import { forwardTeamOpening } from './ai-forward-team.ts';
 import { randomUUID } from 'node:crypto';
 import { movementPhaseKey, phases, type Layout, type MissionPack, type Room, type Snapshot } from '@techlab/protocol';
 import { candidates, prioritizeFavorableTrades, decisionHistory, destroyedUnitKeys, enemyReplyChoices, objectiveDenialChoices, playerView, priorityAttackChoices } from './ai-policy.ts';
@@ -26,6 +27,7 @@ export function practiceOpponent(db: Pick<Database, 'dispatch' | 'replayEvents' 
   const running = new Set<string>();
   const pending = new Map<string, Room>();
   const plans = new Map<string, { round: number; searches: number; plan?: CoordinatedPlan }>();
+  const forwardFollowUp = new Map<string, { version: number; decision: ReturnType<typeof candidates>[number] }>();
   const rosterPlans = new Map<string, { stage: string; missionKey: string; roster: UnderstoodRoster; enemyRoster?: UnderstoodRoster; plan: RosterTurnPlan }>();
   const deploymentFailures = new Map<string, { version: number; entries: { reason: string; action: unknown }[] }>();
   let searching = false;
@@ -160,6 +162,7 @@ export function practiceOpponent(db: Pick<Database, 'dispatch' | 'replayEvents' 
       deploymentFailures.delete(room.code);
       if (room.snapshot.finished) forgetDeepSeekRoomKey(room.code);
       plans.delete(room.code);
+      forwardFollowUp.delete(room.code);
       rosterPlans.delete(room.code);
       return;
     }
@@ -280,11 +283,22 @@ export function practiceOpponent(db: Pick<Database, 'dispatch' | 'replayEvents' 
           if (opening) options = [opening, ...options.filter(option => JSON.stringify(option.action) !== JSON.stringify(opening!.action))];
         }
       }
-      if ((releasedPolicy ?? activeTacticalPolicy).aggressiveTrade) options = prioritizeFavorableTrades(options);
+      const aggressive = !!(releasedPolicy ?? activeTacticalPolicy).aggressiveTrade;
+      if (aggressive) options = prioritizeFavorableTrades(options);
+      const follow = forwardFollowUp.get(code);
+      forwardFollowUp.delete(code);
+      const continuation = follow?.version === room.version && state.active === 2 && state.phase === 1 && !state.pending
+        && preview(follow.decision.action) ? follow.decision : undefined;
+      const team = aggressive && !follow && !opening && !plans.get(code)?.plan
+        ? forwardTeamOpening(state, 2, options, (action, from) => preview(action, from)) : undefined;
+      const coordinated = continuation ?? team?.opening;
+      if (coordinated) options = [coordinated, ...options.filter(option => option.action !== coordinated.action)];
       for (const { action, reason } of options) {
         try {
           const applied = await db.dispatch(code, 2, { id: randomUUID(), version: room.version, action }, layouts, missions,
             reason ?? (action.type === 'approve' ? undefined : 'Соперник'));
+          if (team && action === team.opening.action) forwardFollowUp.set(code, { version: applied.room.version,
+            decision: { ...team.followUp, reason: 'Передовая группа · удар в той же фазе · ' + (team.followUp.reason ?? '') } });
           publish(applied.room);
           queue(applied.room);
           break;

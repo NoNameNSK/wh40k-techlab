@@ -32,7 +32,7 @@ import {
   tauPrototypeOptions, tauStudentOptions, tauSupportOptions,
   canChooseDaemonicAllegiance, canSelectChivalricTyrant, canSelectFatedHero, canSelectSingularPurpose, canSelectVulkanObjective, canUseInsaneBravery, fatedHeroKeywords,
   canChooseNurglePlague, canUnleashShadowInTheWarp,
-  chargeContacts, chargeDraftIssues, chargeFor, chargeLimit, chargeRunesOfFortune, chargeTargetUnits, closeDeepStrikeRules, coherenceCasualtyUnits, coherenceViolations, combatDisembarkOption, commandBattleShockTests, consolidationObjectives, counterchargeIssue, counterchargeTargets, ctanPowerOption, deffFromShadowsOptions,
+  chargeContacts, chargeDraftIssues, chargeFor, chargeLimit, chargeRunesOfFortune, chargeTargetUnits, closeDeepStrikeRules, coherenceCasualtyUnits, coherenceViolations, combatDisembarkOption, commandBattleShockTests, consolidationObjectives, counterchargeBaseCost, counterchargeIssue, counterchargeTargets, ctanPowerOption, deffFromShadowsOptions,
   commanderModeOptions, currentFightMovement, daemonicPatronsUnit, declareChargeIssue, displayOfMightPoints, distanceToObjective, fightGeometryModels, fightMoveDistance, fightOrder, fightStanceOption, inevitableDeathOption,
   emergencyCircularLanding, enemyWithin, fallBackFor, fitsBattlefield, fitsZone, fixedAdvance, floatingDeathTargets, gridPositions, groundMineOptions, guardOrderOptions, hasDeepStrike, hasKeyword, hasModelRule, hasSecondaryTarget, helbruteFrenzyOptions, inMeleeRange, loneOperativeDistance, matchesMissionPair, mortalWoundTargets, transportDisembarkFormations,
   inside, krootPackmatesOptions, lordOfTheStormOption, manualDefenceOptions, matriarchRelicOption, movementCharacteristic, movementPhaseKey, movementSpent, nearestFootprintPoint, neuralDisruptionTargets, neuroloidTargets, normalMoveCrossesEnemy, objectiveAreas, objectiveControlForState, phaseDefenceOption,
@@ -46,7 +46,7 @@ import { proximityChoiceDuringTransition } from '@techlab/protocol';
 import { adrenalSurgeActive, adrenalSurgeTargets, canSelectHyperAdaptation, canShootAfterRetreat, coteriePactPoints,
   coteriePledgeOptions, eligibleChargeTargets, hyperAdaptationEffects, maximumCharge, rosterStratagemActive,
   rosterStratagemTargets, thrillSeekersTargetIssue, type RosterStratagem } from '@techlab/protocol';
-import { coverPositions, deploymentOptions, rangedThreat, type DeploymentTasks } from './ai-deployment.ts';
+import { coverPositions, deploymentOptions, rangedThreat, rangedThreatEvaluator, type DeploymentTasks } from './ai-deployment.ts';
 import { casualtyOrder } from './ai-casualties.ts';
 import { closingObjectiveStratagemOptions, destroyedObjectiveStratagemOptions, hiddenBeyondDetection, isHidden, isReserveDenialStratagem, openingObjectiveStratagemOptions, openingRosterStratagemOptions, pendingAttackStratagemOptions,
   postShotStratagem, postShotStratagemPayments, reservePlacementDenial } from '@techlab/protocol';
@@ -1373,6 +1373,15 @@ function moves(frame: DecisionFrame, own: Map<string, Unit>, enemy: Positioned[]
   const { state, actor } = frame;
   const layout = state.layout;
   if (!layout) return [];
+  const evaluateRisk = rangedThreatEvaluator(state, enemy, false);
+  const movementByModel = new Map<Model, number>();
+  const speedOf = (model: Model) => {
+    const cached = movementByModel.get(model);
+    if (cached !== undefined) return cached;
+    const speed = movementCharacteristic(state, model);
+    movementByModel.set(model, speed);
+    return speed;
+  };
   const controls = effectiveControl(state);
   const controlled = controls.map(({ controller }): Controller => controller === 1 || controller === 2 ? controller : null);
   const home = homeObjective(state, actor);
@@ -1391,7 +1400,7 @@ function moves(frame: DecisionFrame, own: Map<string, Unit>, enemy: Positioned[]
   const bids = [...own].flatMap(([key, members]) => {
     if (key === defense?.guardian || rosterRoles(state).get(key)?.support || assignments.has(key) ||
         members.some(model => movementSpent(model, phase) > 0 || engaged(model, enemy))) return [];
-    const speed = Math.min(...members.map(model => movementCharacteristic(state, model)));
+    const speed = Math.min(...members.map(model => speedOf(model)));
     const oc = members.reduce((sum, model) => sum + (model.battleShocked ? 0 : model.oc), 0);
     if (speed <= 0 || oc <= 0) return [];
     return layout.objectives.flatMap((objective, index) => {
@@ -1437,8 +1446,8 @@ function moves(frame: DecisionFrame, own: Map<string, Unit>, enemy: Positioned[]
       arrival.round === state.round && arrival.active === actor;
     const guarding = !!defense && (defense.guardian === key || !!role?.support);
     const assignment = guarding ? undefined : assignments.get(key);
-    const nextBudget = Math.min(...members.map(model => movementCharacteristic(state, model)));
-    const remaining = Math.min(...members.map(model => movementCharacteristic(state, model) + (advanceFor(state, model.id) ?? 0)));
+    const nextBudget = Math.min(...members.map(model => speedOf(model)));
+    const remaining = Math.min(...members.map(model => speedOf(model) + (advanceFor(state, model.id) ?? 0)));
     if (remaining < .1) continue;
     const purpose = state.singularPurpose?.[anchor.id];
     const marker = layout.objectives.map((objective, index) => {
@@ -1460,11 +1469,23 @@ function moves(frame: DecisionFrame, own: Map<string, Unit>, enemy: Positioned[]
     const secondariesBefore = forecastTactical(state, actor, controlled, members, quarters);
     const configured = members.map(model => boardModelProfile(state, model));
     const titanic = state.models?.filter(model => hasKeyword(model.keywords, 'TITANIC')) ?? [];
+    // Model position is an input to rule modifiers. Cache by the exact pose
+    // object, never by unit ID (lookahead can use a different pose).
+    const routeTraits = new WeakMap<Positioned, {
+      traversal: ReturnType<typeof unrestrictedModelMovement>; scuttling: boolean;
+      bypass: NonNullable<Parameters<typeof traceTemporaryMovement>[5]>;
+    }>();
     const illegalRoute = (model: Positioned, point: Point, angle: number, path: Point[] = []) => {
-      const traversal = unrestrictedModelMovement(state, model, 'move');
-      const scuttling = canScuttle(state, model);
-      const bypass = fliesForMove(state, model) ? 'flight' : scuttling ||
-        (translocationShroud(state, model.id) ? 'horizontal' : terrainBypassMode(traversal));
+      let traits = routeTraits.get(model);
+      if (!traits) {
+        const traversal = unrestrictedModelMovement(state, model, 'move');
+        const scuttling = canScuttle(state, model);
+        const bypass = fliesForMove(state, model) ? 'flight' : scuttling ||
+          (translocationShroud(state, model.id) ? 'horizontal' : terrainBypassMode(traversal));
+        traits = { traversal, scuttling, bypass };
+        routeTraits.set(model, traits);
+      }
+      const { traversal, scuttling, bypass } = traits;
       return validateTerrain(layout, { ...model, position: null }, point, angle, []).length > 0 ||
         traceTemporaryMovement(layout, model, point, angle, path, bypass).issues.length > 0 ||
         !!traversal?.titanicBlocks && crossesModels(model, point, angle, path, titanic) ||
@@ -1477,7 +1498,7 @@ function moves(frame: DecisionFrame, own: Map<string, Unit>, enemy: Positioned[]
     const staging = (!assignment || distantAction) && (!!role?.support || !guarding && (!!role?.melee || large));
     const nearestEnemy = [...enemy].sort((a, b) => distance(a.position, anchor.position) - distance(b.position, anchor.position))[0];
     const shelter = staging && nearestEnemy ? coverPositions(layout, nearestEnemy.position, radius(anchor) + .3) : [];
-    const baselineThreat = staging || guardedAdvance ? rangedThreat(state, { members }, enemy, others, false) : undefined;
+    const baselineThreat = staging || guardedAdvance ? evaluateRisk({ members }, others) : undefined;
     const baselineHidden = members.every(model => isHidden(state, model));
     const canPlanShock = state.round < 5 && objectiveEnemies.size > 0 &&
       configured.some(profile => !!profile && hasModelRule(profile, 'Neural Disruption'));
@@ -1550,7 +1571,7 @@ function moves(frame: DecisionFrame, own: Map<string, Unit>, enemy: Positioned[]
     })) : Infinity;
     const meleeThreats = enemy.filter(model => openCharges.has(unitOf(model)) &&
         boardModelProfile(state, model)?.weapons?.some(weapon => weapon.range === null))
-      .map(model => ({ model, range: radius(anchor) + radius(model) + movementCharacteristic(state, model) + 1,
+      .map(model => ({ model, range: radius(anchor) + radius(model) + speedOf(model) + 1,
         advance: openCharges.get(unitOf(model)) }));
     const threatAt = (point: Point) => Math.max(0, ...meleeThreats.map(({ model, range, advance }) => {
       const needed = distance(point, model.position) - range;
@@ -1618,7 +1639,7 @@ function moves(frame: DecisionFrame, own: Map<string, Unit>, enemy: Positioned[]
           if (projected.some((model, index) => !fitsBattlefield(model, model.position, model.angle ?? 0) ||
               overlapsAt(model, model.position, model.angle ?? 0, others) || engaged(model, enemy) ||
               illegalRoute(members[index], model.position, model.angle ?? 0))) return false;
-          const risk = rangedThreat(state, { members: projected }, enemy, others, false);
+          const risk = evaluateRisk({ members: projected }, others);
           const hidden = projected.filter(model => isHidden(state, model)).length;
           return !risk.direct && (hidden >= Math.ceil(projected.length / 2) || risk.afterMove <= Number(protectedPush)) &&
             threatAt(point) <= Math.max(.25, threatBefore);
@@ -1771,7 +1792,7 @@ function moves(frame: DecisionFrame, own: Map<string, Unit>, enemy: Positioned[]
       const opponentDelta = opponentBefore - forecastPrimary(state, enemySeat(actor), control, opponentActions);
       const secondaryDelta = forecastTactical(state, actor, control, translated, quarters) - secondariesBefore;
       if (staging && ++scans > (search === 'probe' ? 75 : rollout ? (large ? 16 : 9) : large ? 45 : 22)) break;
-      const exposed = staging || guardedAdvance ? rangedThreat(state, { members: translated }, enemy, others, false) : undefined;
+      const exposed = staging || guardedAdvance ? evaluateRisk({ members: translated }, others) : undefined;
       const exposureCost = (risk: typeof exposed) => (risk?.direct ?? 0) * (large ? 10 : 6) +
         (risk?.afterMove ?? 0) * (large ? 5 : 3);
       const harm = exposureCost(exposed);
@@ -1787,7 +1808,7 @@ function moves(frame: DecisionFrame, own: Map<string, Unit>, enemy: Positioned[]
       const goalProgress = Math.max(focusProgress, objectiveProgress);
       const threat = threatAt(translated[0].position) - threatBefore;
       const controlExposure = role?.control ? Math.max(0, ...enemy.map(model =>
-        1 - Math.min(1, Math.max(0, baseDistance(translated[0], model) - movementCharacteristic(state, model) - 8) / 8))) : 0;
+        1 - Math.min(1, Math.max(0, baseDistance(translated[0], model) - speedOf(model) - 8) / 8))) : 0;
       const nextGap = distance(translated[0].position, transitGoal);
       const responseObjective = layout.objectives.findIndex(goal => goal === (usingObjective ? transit?.objective : marker.objective));
       const exposure = heavyShooter && (tacticalMovement ? rivalRound <= 5 : state.round < 5) ?
@@ -3401,28 +3422,87 @@ function chargeForecast(state: Snapshot, members: Unit, targets: string[], gap: 
   return { firstLegal, control, controlRoll, expectedVP: bestMission };
 }
 
-function defensiveCharge(state: Snapshot, actor: Seat, own: Map<string, Unit>) {
+// Value only actual changes in who controls the marker, never raw OC movement.
+export function defensiveControlChange(before: ReportedControl[], after: ReportedControl[], actor: Seat) {
+  return before.reduce((change, objective, index) => {
+    const next = after[index]?.controller;
+    if (objective.controller === actor && next !== actor) change.lost++;
+    if (objective.controller !== actor && next === actor) change.gained++;
+    return change;
+  }, { lost: 0, gained: 0 });
+}
+
+type ReportedControl = Pick<ReturnType<typeof effectiveControl>[number], 'controller'>;
+
+function counterchargePositionValue(state: Snapshot, actor: Seat, members: Unit, before = effectiveControl(state)) {
+  const id = unitOf(members[0]);
+  const others = state.models?.filter(model => unitOf(model) !== id) ?? [];
+  return (projected: Unit) => {
+    const after = effectiveControl({ ...state, models: [...others, ...projected] });
+    const change = defensiveControlChange(before, after, actor);
+    return 18 * (change.gained - change.lost);
+  };
+}
+
+function defensiveCharge(state: Snapshot, actor: Seat, own: Map<string, Unit>, rival: Map<string, Unit>, positionAware: boolean) {
+  const roles = rosterRoles(state);
   const opportunities = [...own.values()].flatMap(group => {
     const anchor = group[0];
-    const role = rosterRoles(state).get(unitOf(anchor));
+    const role = roles.get(unitOf(anchor));
     const discounts = stratagemDiscounts(state, actor, anchor.id, 'heroicIntervention');
     const selected = [...discounts.keys(), undefined].filter(discount => !counterchargeIssue(state, actor, group, 'defend', discount));
     if (!selected.length) return [];
     const [discount] = selected;
     const targets = counterchargeTargets(state, actor, group, 'defend');
     return [...targets.values()].flatMap(target => {
-      const distance = Math.min(...group.flatMap(model => target.map(enemy => baseDistance(model, enemy))));
-      const chance = chargeChance(Math.max(2, distance - 2));
-      const pressure = state.layout?.objectives.some(objective => target.some(model => onField(model) && onObjective(model, objective)));
+      const gap = Math.min(...group.flatMap(model => target.map(enemy => baseDistance(model, enemy))));
+      const chance = chargeChance(Math.max(2, gap - 2));
+      const pressure = state.layout?.objectives.some(objective => target.some(model => onObjective(model, objective)));
       if (role?.support && !pressure) return [];
       if (chance < .55 || !pressure && (chance < .8 || role?.action)) return [];
-      return [{ value: chance + Number(pressure) + (role?.trade ? .25 : 0) - (role?.action ? .2 : 0), decision: describe({
-        type: 'rollCountercharge', id: anchor.id, mode: 'defend', targets: [target[0].id], discount,
-      }, 'Heroic Intervention · ' + anchor.unit + ' защищает ' + (pressure ? 'точку' : 'связанный отряд') +
-        (roleLabel(role) ? ' · роль: ' + roleLabel(role) : '')) }];
+      return [{ group, anchor, target, role, discount, pressure, gap, chance,
+        value: chance + Number(pressure) + (role?.trade ? .25 : 0) - (role?.action ? .2 : 0) }];
     });
   }).sort((a, b) => b.value - a.value);
-  return opportunities.map(option => option.decision);
+  if (!positionAware || !state.layout) return opportunities.map(({ anchor, target, discount, role, pressure }) => describe({
+    type: 'rollCountercharge', id: anchor.id, mode: 'defend', targets: [target[0].id], discount,
+  }, 'Heroic Intervention · ' + anchor.unit + ' защищает ' + (pressure ? 'точку' : 'связанный отряд') +
+    (roleLabel(role) ? ' · роль: ' + roleLabel(role) : '')));
+  const before = effectiveControl(state);
+  const cp = state.scores?.[actor]?.cp ?? 0;
+  return opportunities.slice(0, 5).flatMap(({ group, anchor, target, discount, pressure, gap }) => {
+    const targetUnits = [unitOf(target[0])];
+    const cost = Math.max(0, counterchargeBaseCost(state, anchor.id, 'defend') - Number(!!discount));
+    const positionValue = counterchargePositionValue(state, actor, group, before);
+    const dealt = Math.min(1, meleePotential(state, group, target) / target.reduce((sum, model) => sum + model.wounds, 0));
+    const suffered = Math.min(1, meleePotential(state, target, group) / group.reduce((sum, model) => sum + model.wounds, 0));
+    const material = dealt * (unitPoints(state, target[0]) ?? 90) - suffered * (unitPoints(state, anchor) ?? 90);
+    const values = [...new Set([Math.max(3, Math.ceil(gap - 1 + .05)), 7, 10, 12])]
+      .filter(total => total <= 12).flatMap(total => {
+        const dice: [number, number] = [Math.floor(total / 2), Math.ceil(total / 2)];
+        const roll = { phase: movementPhaseKey(state), targets: targetUnits, dice,
+          countercharge: 'defend' as const, moved: false, runesOfFortune: chargeRunesOfFortune(state, targetUnits) };
+        if (!counterchargeTargets(state, actor, group, 'defend', chargeLimit(roll)).has(targetUnits[0])) return [];
+        let position = -Infinity;
+        chargeMovement(state, group, roll, rival, projected => {
+          const score = positionValue(projected);
+          position = Math.max(position, score);
+          return score;
+        }, true);
+        if (!Number.isFinite(position)) return [];
+        const chance = chargeChance(total);
+        const gain = chance * (position + material * .14 + (pressure ? 4 : 0)) - cost * (cp <= cost ? 4 : 2.5);
+        return [{ chance, gain, position }];
+      }).sort((a, b) => b.gain - a.gain);
+    const best = values[0];
+    // The zero alternative is holding position and keeping the CP.
+    if (!best || best.gain <= 0) return [];
+    return [{ value: best.gain, decision: describe({
+      type: 'rollCountercharge', id: anchor.id, mode: 'defend', targets: [target[0].id], discount,
+    }, 'Heroic Intervention · ' + anchor.unit + ' → ' + target[0].unit + ' · ' + cost + ' CP · ' +
+      'оценка достижения ' + Math.round(best.chance * 100) + '% · ' +
+      (best.position < 0 ? 'риск потерять контроль' : best.position > 0 ? 'усилит контроль' : 'контроль останется прежним')) }];
+  }).sort((a, b) => b.value - a.value).map(option => option.decision);
 }
 
 export function candidates(frame: DecisionFrame): Decision[] {
@@ -4663,8 +4743,14 @@ function rankedCandidates(frame: DecisionFrame): Decision[] {
           const charge = chargeFor(state, model.id);
           return charge?.countercharge && !charge.moved;
         });
-        return anchor ? chargeMovement(state, own.get(unitOf(anchor))!, chargeFor(state, anchor.id)!, rival) :
-          [...defensiveCharge(state, actor, own), describe({ type: 'finishReaction' })];
+        const disciplined = (frame.tacticalPolicy ?? activeTacticalPolicy).aggressiveTrade === true;
+        if (anchor) {
+          const group = own.get(unitOf(anchor))!;
+          const roll = chargeFor(state, anchor.id)!;
+          return chargeMovement(state, group, roll, rival,
+            disciplined && roll.countercharge === 'defend' && state.layout ? counterchargePositionValue(state, actor, group) : undefined);
+        }
+        return [...defensiveCharge(state, actor, own, rival, disciplined), describe({ type: 'finishReaction' })];
       }
       const cp = state.scores?.[actor]?.cp ?? 0;
       const standard = state.overwatchTurn !== cpTurn(state);

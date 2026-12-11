@@ -865,3 +865,44 @@ button[data-drawer-edge="bottom"] { top: auto; bottom: .2rem; }
 .unit-radial button:nth-child(9) { grid-area: 4 / 1; }
 .unit-radial button:nth-child(10) { grid-area: 4 / 3; }
 .unit-radial:has(button:nth-child(9)) button:nth-child(4) { grid-area: 4 / 2; }
+
+/* Tactical HUD: all markers use the existing game coordinates. */
+.hud-zoom { display: inline-flex; align-items: center; gap: .22rem; }
+.hud-zoom button { min-width: 2.1rem; min-height: 2rem; }
+.map-toolbar [aria-pressed=true] { box-shadow: inset 0 -2px #eac484; }
+.map-terrain-legend { font-size: .83rem; color: #d4d9d9; }
+.board-painted {
+  background-color: #4b4237;
+  background-image: linear-gradient(#fff2df20 1px, transparent 1px), linear-gradient(90deg, #fff2df20 1px, transparent 1px),
+    radial-gradient(ellipse at 23% 26%, #bb98505c, transparent 44%),
+    radial-gradient(ellipse at 77% 78%, #1e1c18a0, transparent 55%),
+    repeating-linear-gradient(35deg, #fff1ce07 0 1px, transparent 2px 5px);
+}
+.objective-hud {
+  position: absolute; display: grid; top: calc(100% + .08rem); left: 50%; translate: -50% 0;
+  min-width: max-content; text-align: center; padding: .11rem .26rem; line-height: 1.09;
+  border: 1px solid #929895; border-radius: .23rem; background: #151d20f5; color: #fff4de;
+  font: 650 clamp(.58rem, 1.14vw, .75rem)/1.12 system-ui, sans-serif;
+  font-variant-numeric: tabular-nums; box-shadow: 0 1px 3px #0008; pointer-events: none;
+}
+.objective-hud small { color: #e0e3df; font-size: .91em; }
+.objective-hud[data-control="1"] { border-color: #8ecffc; }
+.objective-hud[data-control="2"] { border-color: #ffab8d; }
+.objective-hud[data-edge=left] { left: 0; translate: -12% 0; }
+.objective-hud[data-edge=right] { left: auto; right: 0; translate: 12% 0; }
+.objective-hud[data-above] { top: auto; bottom: calc(100% + .08rem); }
+.hud-field .aura-distance-label { display: none; }
+.hud-measure .aura-distance-label { opacity: .95; }
+.model-token[data-attack-participant=attacker] { border-style: dashed; box-shadow: 0 0 0 2px #f3c669; }
+.model-token[data-attack-participant=target] { border-style: double; box-shadow: 0 0 0 2px #fa9b89; }
+.model-token:focus-visible { outline: 3px solid #f8db9a; outline-offset: 3px; }
+.attack-target-chip { display: inline-block; margin: .13rem .25rem .13rem 0; padding: .08rem .35rem; background: #263437; border-radius: .25rem; }
+.reaction-choices { margin: .45rem 0; }
+.movement-local-issue { pointer-events: none; z-index: 8; }
+.setup-brief { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 11rem), 1fr));
+  gap: .38rem; margin-block: .45rem; }
+.setup-brief > div { display: grid; gap: .12rem; padding: .36rem .55rem; border: 1px solid #546366; border-radius: .35rem; }
+.setup-brief span { color: #d4dada; font-size: .83rem; overflow-wrap: anywhere; }
+.approval-action-hint { padding: .45rem .58rem; border-inline-start: 3px solid #d7b97b; background: #2c2a22; }
+.model-token.counts-oc[data-attack-participant=attacker] { box-shadow: 0 0 0 2px #f3c669; }
+.model-token.counts-oc[data-attack-participant=target] { box-shadow: 0 0 0 2px #fa9b89; }

@@ -1,4 +1,5 @@
-import { useEffect, useId, useRef, useState } from 'react';
+import { attackHudUnits, hudUnit, profileDamageEstimate, unspentChargeUnits } from './battle-hud';
+import { useEffect, useId, useMemo, useRef, useState } from 'react';
 import { daemonDetachmentAbilityOptions } from '@techlab/protocol';
 import { attackDefenceStratagem, attackDefenceStratagemNames, pendingAttackStratagemOptions, rosterStratagemPayments, rosterStratagemTargets } from '@techlab/protocol';
 import { choosesHitRerolls, fightStanceOption, unitPsychicOptions, warpmeldSacrificeOptions } from '@techlab/protocol';
@@ -17,16 +18,18 @@ type Pending = NonNullable<Snapshot['pending']>;
 
 function attackParticipants(snapshot: Snapshot, pending: Pending) {
   if (pending.type !== 'shot' && pending.type !== 'manualShooting' && pending.type !== 'manualFight') return;
-  const unitKey = (id: string) => id.split('-').slice(0, 2).join('-');
-  const name = (id: string) => snapshot.models?.find(model => model.id === id)?.unit ??
-    snapshot.models?.find(model => unitKey(model.id) === id)?.unit ?? id;
-  const targets = pending.type === 'shot' ? [
-    pending.target, ...(pending.splitTargets ?? []).map(entry => entry.target),
-    ...(pending.additionalWeapons ?? []).flatMap(weapon => [weapon.target, ...(weapon.splitTargets ?? []).map(entry => entry.target)]),
-  ] : pending.targets.map(target => target.unit);
-  const uniqueTargets = new Map<string, string>();
-  for (const id of targets) if (id && !uniqueTargets.has(unitKey(id))) uniqueTargets.set(unitKey(id), name(id));
-  return { attacker: name(pending.attacker), targets: [...uniqueTargets.values()],
+  const models = snapshot.models ?? [];
+  const units = pending.type === 'shot' ? attackHudUnits(pending) : {
+    attackers: [hudUnit(pending.attacker)], targets: [...new Set(pending.targets.map(target => hudUnit(target.unit)))],
+  };
+  const name = (unit: string) => models.find(model => hudUnit(model.id) === unit)?.unit ?? unit;
+  const targets = units.targets.map(unit => {
+    const living = models.filter(model => hudUnit(model.id) === unit && model.position && model.wounds > 0);
+    return { unit, name: name(unit), count: living.length };
+  });
+  const actual = pending.type === 'shot' ? undefined : pending.remaining.reduce((sum, row) =>
+    sum + Math.max(0, (models.find(model => model.id === row.id)?.wounds ?? row.wounds) - row.wounds), 0);
+  return { attacker: units.attackers.map(name).join(' · '), targets, actual,
     melee: pending.type === 'manualFight' || pending.type === 'shot' && pending.mode === 'melee' };
 }
 
@@ -129,9 +132,20 @@ export function Approval({ room, pending, me, connected, error, act, missionScor
     ? { title: 'Guardians of the Machine', detail: 'Techmarine может выполнить Heroic Intervention после чарджа соперника' }
     : requestDetails(room, pending, me);
   const attack = attackParticipants(room.snapshot, pending);
+  const chargeUnits = useMemo(() => needsApproval ? unspentChargeUnits(room.snapshot, me) : [],
+    [room.snapshot, me, needsApproval]);
+  const estimate = useMemo(() => pending.type === 'shot' && !attackRoll
+    ? profileDamageEstimate(room.snapshot, pending) : undefined, [room.snapshot, pending, attackRoll]);
   const participants = attack && <div className="attack-participants" aria-label="Участники атаки">
     <span><b>{attack.melee ? 'Атакует' : 'Стреляет'}</b> {attack.attacker}</span>
-    {!!attack.targets.length && <span><b>{attack.targets.length === 1 ? 'Цель' : 'Цели'}</b> {attack.targets.join(' · ')}</span>}
+    {!!attack.targets.length && <span><b>{attack.targets.length === 1 ? 'Цель' : 'Цели'}</b>{attack.targets.map(target =>
+      <span className="attack-target-chip" key={target.unit}>{target.name} · моделей: {target.count}</span>)}</span>}
+    {pending.type === 'shot' && !attackRoll && <small>{estimate === undefined
+      ? 'Прогноз недоступен для этой атаки.'
+      : 'Прогноз по профилю: ≈ ' + estimate.toFixed(1) + ' ран (без укрытия и реакций).'}</small>}
+    {attack.actual !== undefined && <small>Введённый результат: потеряно ран — {attack.actual}</small>}
+    {pending.type === 'shot' && pending.player !== me &&
+      <small>Ваш запас: {room.snapshot.scores?.[me]?.cp ?? 0} CP. Цена указана на кнопках защиты.</small>}
   </div>;
   const groups = pending.type === 'shot' ? pending.defenceGroups ?? [] : [];
   const miracleSaveOptions = needsApproval && pending.type === 'shot' && pending.player !== me
@@ -462,7 +476,7 @@ export function Approval({ room, pending, me, connected, error, act, missionScor
   if (actionable && collapsed) return <aside className="approval-dialog decision-dialog is-inline" aria-label={title}>
     <div className="decision-inline">
       <strong>{title}</strong>
-      {attack && <span>{attack.attacker}{attack.targets.length ? ' → ' + attack.targets.join(' · ') : ''}</span>}
+      {attack && <span>{attack.attacker}{attack.targets.length ? ' → ' + attack.targets.map(target => target.name).join(' · ') : ''}</span>}
       <button type="button" onClick={() => setCollapsed(false)}>Открыть подтверждение</button>
     </div>
   </aside>;
@@ -513,6 +527,10 @@ export function Approval({ room, pending, me, connected, error, act, missionScor
     </header>
     {participants}
     <p id={detailId}>{detail}</p>
+    {chargeUnits.length > 0 && <p className="approval-action-hint">
+      Ещё могут объявить чардж: {chargeUnits.slice(0, 5).join(' · ')}{chargeUnits.length > 5 ? ' · ещё ' + (chargeUnits.length - 5) : ''}.
+      Чтобы остаться в фазе, отмените запрос.
+    </p>}
     {endTurn && missionScoring}
     <p role="status">{status}{orbNotice}{embarkNotice}{reserveNotice}{repairNotice}{orderNotice}{packmatesNotice}</p>
     {(retreatBelowAvailable || invisibleHunterAvailable || scannerGheistAvailable || warpPlungeAvailable || enfiladingAvailable || networkAvailable || micronodesAvailable || detachmentExits.length > 0) && <div className="actions">
@@ -526,7 +544,12 @@ export function Approval({ room, pending, me, connected, error, act, missionScor
     {daemonEndFight}
     {stanceControls}
     {psychicControls}
-    {detachmentDefences}
+    {detachmentDefences.length > 0 && pending.type === 'shot' && pending.player !== me && <fieldset className="reaction-choices">
+      <legend>Необязательная защита</legend>
+      <div className="actions">{detachmentDefences}</div>
+      <small>Чтобы продолжить без дополнительной защиты, нажмите «Подтвердить».</small>
+    </fieldset>}
+    {!(pending.type === 'shot' && pending.player !== me) && detachmentDefences}
     {ability}
     {canOrderPhaseDamage && <fieldset>
       <legend>Порядок эффектов конца фазы</legend>
@@ -551,6 +574,7 @@ export function Approval({ room, pending, me, connected, error, act, missionScor
       </li>)}</ol>
     </fieldset>}
     <div className="actions">
+      {attack && <button type="button" onClick={() => setCollapsed(true)}>Участники на карте</button>}
       {orbAvailable && <button type="button" onClick={() => setCollapsed(true)}>К радиальному меню Resurrection Orb</button>}
       {embarkAvailable && <button type="button" onClick={() => setCollapsed(true)}>К радиальному меню посадки</button>}
       {reserveAvailable && <button type="button" onClick={() => setCollapsed(true)}>К радиальному меню резерва</button>}

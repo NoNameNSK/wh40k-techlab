@@ -99,12 +99,21 @@ export function MovementGuides({ guide, boardModels, layout, candidate, level, c
         style={{ ...footprint(position, model.width / 25.4, model.length / 25.4),
           transform: `translate(-50%, -50%) rotate(${angle}deg)` }} />
     </div>)}
+    {!committed && projected.filter(({ issues }) => issues.length).map(({ model, position, issues }) => {
+      const above = position.y >= 40;
+      return <span key={model.id} className="fight-issue-label movement-local-issue" data-movement-issue-model={model.id}
+        style={{ left: `clamp(4px, calc(${position.x / 60 * 100}% - 4.75rem), 100% - 9.75rem)`,
+          top: Math.max(0, Math.min(100, position.y / 44 * 100)) + '%',
+          translate: above ? '0 calc(-100% - .55rem)' : '0 .55rem' }}>{issues[0]}</span>;
+    })}
     <div className="movement-caption" aria-label="Лимит движения">
       {active.some(entry => !Number.isFinite(entry.remaining)) ? 'Дистанция без ограничения' :
         (guide.group ? 'Группа · ' + (groupLimit ?? 0).toFixed(1) : 'Модель · ' +
           (anchors.find(entry => entry.model.id === guide.anchorId)?.distance ?? 0).toFixed(1)) + '″ доступно'}
       {active.some(entry => entry.model.id === guide.anchorId && entry.scuttling) && <span> · Scuttling Walker</span>}
-      {projected.length > 0 && <span> · путь {Math.max(...projected.map(entry => entry.distance)).toFixed(1)}″</span>}
+      {projected.length > 0 && <span> · путь {Math.max(...projected.map(entry => entry.distance)).toFixed(1)}″
+        {projected.every(entry => Number.isFinite(entry.remaining)) &&
+          ' · остаток ' + Math.max(0, Math.min(...projected.map(entry => entry.remaining - entry.distance))).toFixed(1) + '″'}</span>}
       {issues.length > 0 && <span className="movement-issue"> · {issues[0]}</span>}
     </div>
   </div>;

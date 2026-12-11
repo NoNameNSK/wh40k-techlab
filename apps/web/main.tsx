@@ -1,3 +1,4 @@
+import { replayPointSwings } from './battle-hud';
 import { MissionName } from './mission-name';
 import { factionWarlordOptions, officialPhaseNames, roundCpWarlordRule } from '@techlab/protocol';
 import type { AttackPair } from './attack-arrows';
@@ -71,6 +72,19 @@ function OpponentThinking({ waiting, provider }: { waiting: boolean; provider: s
     <span className="opponent-thinking-spinner" aria-hidden="true" />
     <strong>{provider} думает…</strong>
   </div>, document.body) : null;
+}
+
+function ReplayTurningPoints({ record, onJump }: { record: Replay; onJump: (frame: number) => void }) {
+  const swings = useMemo(() => replayPointSwings(record.initial, record.events), [record]);
+  if (!swings.length) return null;
+  return <details className="replay-board-details">
+    <summary>Ключевые начисления VP</summary>
+    <p>До трёх событий, сильнее всего изменивших разницу в счёте. Только фактические очки.</p>
+    <ol>{swings.map(point => <li key={point.version}>
+      <button type="button" onClick={() => onJump(point.frame)}>К событию №{point.version}</button>
+      <span> · Игрок 1 +{point.deltas[0]} · Игрок 2 +{point.deltas[1]} · {point.label}</span>
+    </li>)}</ol>
+  </details>;
 }
 
 function ReplayScoring({ snapshot, record, frame, onJump }: {
@@ -672,6 +686,7 @@ function App() {
           </div>
           <ReplayFormations snapshot={current} />
           <ReplayScoring snapshot={current} record={record} frame={frame} onJump={setFrame} />
+          <ReplayTurningPoints record={record} onJump={setFrame} />
           <details className="replay-board-details"><summary>Цели и последний выстрел</summary>
             <ObjectiveStatus snapshot={current} />
             {current.lastShot && <ShotResult shot={current.lastShot} />}
@@ -742,6 +757,20 @@ function App() {
         {me && <ArmyAbilitySetup snapshot={room.snapshot} me={me} connected={connected} act={act} />}
         {room.seats === 2 && me && !battleStarted && room.snapshot.armies?.[me] &&
           <DetachmentSetup setup={detachmentSetup} me={me} connected={connected} act={act} />}
+        {!battleStarted && <aside className="setup-brief" aria-label="Готовность к партии">
+          {([1, 2] as const).map(seat => {
+            const army = room.snapshot.armies?.[seat];
+            const points = army?.reduce((sum, unit) => sum + (unit.points ?? 0), 0);
+            return <div key={seat}>
+              <strong>{seat === 2 && room.practice ? 'Бот' : playerLabel(seat, me)}</strong>
+              <span>{army?.length ? army.length + ' отр. · ' + (army.every(unit => unit.points !== undefined)
+                ? points + ' очков' : 'очки указаны не у всех отрядов') : 'Ростер не подтверждён'}</span>
+            </div>;
+          })}
+          <div><strong>Условия матча</strong><span>{waitingDisposition ? 'Ожидается Force Disposition обеих сторон'
+            : waitingMissions ? 'Ожидается выбор миссий'
+              : room.snapshot.layout?.name ?? (config?.layouts.length ? 'Выберите раскладку' : 'Без заданной раскладки')}</span></div>
+        </aside>}
         {detachmentSetup.ready && room.seats === 2 && me && !room.snapshot.missions?.players && !battleStarted &&
           (!pack?.stagedSelection || !room.snapshot.missions?.dispositions) &&
           <Missions room={room} me={me} connected={connected} act={act} />}

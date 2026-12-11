@@ -464,7 +464,7 @@ export function objectiveControl(spec: Layout, models: Piece[], present: (model:
       const marker = objective.marker;
       const inRange = footprintPieces(model).some(part => {
         const base = outline(part, part.position!);
-        return areas.length ? areas.some(area => gap(base, area) <= epsilon) :
+        return areas.length ? areas.some(area => gap(base, area, epsilon) <= epsilon) :
           marker && (part.position!.z ?? 0) <= 5 + epsilon && (inside(marker, base) ||
             base.some((vertex, index) => pointSegment(marker, vertex, base[(index + 1) % base.length]) <= 3 + 20 * inchesPerMillimeter + epsilon));
       });

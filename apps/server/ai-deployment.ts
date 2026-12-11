@@ -301,54 +301,70 @@ export function coverPositions(layout: Layout, danger: Point, depth: number) {
   });
 }
 
+// Keep stable shooter profiles in the lifetime of a single read-only decision.
+export function rangedThreatEvaluator(state: Snapshot, opponents: Positioned[], broad = true) {
+  const profiles = new Map<Positioned, { range: number; advanceRange: number; move: number } | null>();
+  return (candidate: Pick<Candidate, 'members'>, models: Model[]) => {
+    const seen = [...models, ...candidate.members];
+    const view = { ...state, models: seen };
+    const lone = loneOperativeDistance(state, candidate.members) ?? Infinity;
+    const shooters = opponents.flatMap(model => {
+      if (!profiles.has(model)) {
+        const guns = (boardModelProfile(state, model)?.weapons ?? []).filter(weapon => weapon.range !== null);
+        profiles.set(model, guns.length ? {
+          range: Math.max(...guns.map(weapon => weapon.range!)),
+          advanceRange: Math.max(0, ...guns.filter(weapon =>
+            automaticWeaponAbilities(weapon)?.assault).map(weapon => weapon.range!)),
+          move: movementCharacteristic(state, model),
+        } : null);
+      }
+      const profile = profiles.get(model);
+      if (!profile) return [];
+      const range = Math.min(lone, profile.range);
+      const advanceRange = Math.min(lone, profile.advanceRange);
+      const move = profile.move;
+      const gap = Math.min(...candidate.members.map(target =>
+        distance(model.position, target.position) - radius(model) - radius(target)));
+      return gap <= Math.max(range + move, advanceRange ? advanceRange + move + 6 : 0)
+        ? [{ model, gap, move, range, advanceRange }] : [];
+    }).sort((a, b) => a.gap - a.range - (b.gap - b.range)).slice(0, broad ? 5 : 3);
+    let direct = 0, afterMove = 0;
+    for (const { model, gap, move, range, advanceRange } of shooters) {
+      const geometry = sightGeometry(state.layout, seen, model, model.id);
+      if (gap <= range && candidate.members.some(target => baseDistance(model, target) <= range &&
+        visibleToShooter(view, model, target, geometry))) {
+        direct++;
+        continue;
+      }
+      const target = candidate.members.reduce((closest, member) =>
+        baseDistance(model, member) < baseDistance(model, closest) ? member : closest);
+      const bearing = Math.atan2(target.position.y - model.position.y, target.position.x - model.position.x);
+      const modes = [{ budget: move, weaponRange: range }, ...(advanceRange ?
+        [{ budget: move + 6, weaponRange: advanceRange }] : [])];
+      const angles = broad ? [0, Math.PI / 4, -Math.PI / 4, Math.PI / 2, -Math.PI / 2] : [0, Math.PI / 4, -Math.PI / 4];
+      const exposed = modes.some(({ budget, weaponRange }) => angles.some(delta => (broad ? [1, .55] : [1]).some(scale => {
+        const step = Math.min(budget * scale, Math.max(0, distance(model.position, target.position) - radius(model) - radius(target) - 2));
+        if (step < .1) return false;
+        const position = { ...model.position, x: model.position.x + Math.cos(bearing + delta) * step,
+          y: model.position.y + Math.sin(bearing + delta) * step };
+        if (!fitsBattlefield(model, position, model.angle ?? 0) || overlapsAt(model, position, model.angle ?? 0, seen) ||
+            enemyWithin(model, position, model.angle ?? 0, seen, 1) ||
+            validateTerrain(state.layout!, model, position, model.angle ?? 0, []).length) return false;
+        const moved = { ...model, position };
+        const projected = { ...view, models: seen.map(piece => piece.id === model.id ? moved : piece) };
+        const projectedGeometry = sightGeometry(state.layout, projected.models, moved, moved.id);
+        return candidate.members.some(member => baseDistance(moved, member) <= weaponRange &&
+          visibleToShooter(projected, moved, member, projectedGeometry));
+      })));
+      if (exposed) afterMove++;
+    }
+    return { direct, afterMove };
+  };
+}
+
 export function rangedThreat(state: Snapshot, candidate: Pick<Candidate, 'members'>, opponents: Positioned[],
   models: Model[], broad = true) {
-  const seen = [...models, ...candidate.members];
-  const view = { ...state, models: seen };
-  const lone = loneOperativeDistance(state, candidate.members) ?? Infinity;
-  const shooters = opponents.flatMap(model => {
-    const guns = (boardModelProfile(state, model)?.weapons ?? []).filter(weapon => weapon.range !== null);
-    if (!guns.length) return [];
-    const range = Math.min(lone, Math.max(...guns.map(weapon => weapon.range!)));
-    const advanceRange = Math.min(lone, Math.max(0, ...guns.filter(weapon =>
-      automaticWeaponAbilities(weapon)?.assault).map(weapon => weapon.range!)));
-    const move = movementCharacteristic(state, model);
-    const gap = Math.min(...candidate.members.map(target =>
-      distance(model.position, target.position) - radius(model) - radius(target)));
-    return gap <= Math.max(range + move, advanceRange ? advanceRange + move + 6 : 0)
-      ? [{ model, gap, move, range, advanceRange }] : [];
-  }).sort((a, b) => a.gap - a.range - (b.gap - b.range)).slice(0, broad ? 5 : 3);
-  let direct = 0, afterMove = 0;
-  for (const { model, gap, move, range, advanceRange } of shooters) {
-    const geometry = sightGeometry(state.layout, seen, model, model.id);
-    if (gap <= range && candidate.members.some(target => baseDistance(model, target) <= range &&
-      visibleToShooter(view, model, target, geometry))) {
-      direct++;
-      continue;
-    }
-    const target = candidate.members.reduce((closest, member) =>
-      baseDistance(model, member) < baseDistance(model, closest) ? member : closest);
-    const bearing = Math.atan2(target.position.y - model.position.y, target.position.x - model.position.x);
-    const modes = [{ budget: move, weaponRange: range }, ...(advanceRange ?
-      [{ budget: move + 6, weaponRange: advanceRange }] : [])];
-    const angles = broad ? [0, Math.PI / 4, -Math.PI / 4, Math.PI / 2, -Math.PI / 2] : [0, Math.PI / 4, -Math.PI / 4];
-    const exposed = modes.some(({ budget, weaponRange }) => angles.some(delta => (broad ? [1, .55] : [1]).some(scale => {
-      const step = Math.min(budget * scale, Math.max(0, distance(model.position, target.position) - radius(model) - radius(target) - 2));
-      if (step < .1) return false;
-      const position = { ...model.position, x: model.position.x + Math.cos(bearing + delta) * step,
-        y: model.position.y + Math.sin(bearing + delta) * step };
-      if (!fitsBattlefield(model, position, model.angle ?? 0) || overlapsAt(model, position, model.angle ?? 0, seen) ||
-          enemyWithin(model, position, model.angle ?? 0, seen, 1) ||
-          validateTerrain(state.layout!, model, position, model.angle ?? 0, []).length) return false;
-      const moved = { ...model, position };
-      const projected = { ...view, models: seen.map(piece => piece.id === model.id ? moved : piece) };
-      const projectedGeometry = sightGeometry(state.layout, projected.models, moved, moved.id);
-      return candidate.members.some(member => baseDistance(moved, member) <= weaponRange &&
-        visibleToShooter(projected, moved, member, projectedGeometry));
-    })));
-    if (exposed) afterMove++;
-  }
-  return { direct, afterMove };
+  return rangedThreatEvaluator(state, opponents, broad)(candidate, models);
 }
 
 function deploymentRank(state: Snapshot, candidate: Candidate,
@@ -807,8 +823,9 @@ export function deploymentOptions(state: Snapshot, actor: Seat, defendHome = fal
       ...evaluated.filter(option => option.hidden).slice(0, 4),
       ...evaluated.filter(option => option.candidate.members.every(model => hides(model) || !onRuin(state, model))).slice(0, 4),
     ])] : evaluated;
+    const evaluateRisk = rangedThreatEvaluator(state, opponents);
     for (const { candidate, target, hidden, hiddenCount, hidingCount, positional } of tradeShortlist) {
-      const risk = rangedThreat(state, candidate, opponents, onBoard);
+      const risk = evaluateRisk(candidate, onBoard);
       const damage = estimate && projectedDamage(state, firingPositions, candidate.members, estimate);
       const response = !aggressive && damage && target && estimate && responseOpportunity(state, candidate, target.objective,
         onBoard, damage.threats, estimate, roles);

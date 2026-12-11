@@ -1,3 +1,4 @@
+import { forwardTeamOpening } from './ai-forward-team.ts';
 import { createHash } from 'node:crypto';
 import { baseDistance, chargeFor, totalPoints, type MatchEvent, type Seat, type Snapshot } from '@techlab/protocol';
 import { candidates, decisionHistory, effectiveControl, homeDefenseValue, homeObjective, objectivePoint, playerView, type Decision } from './ai-policy.ts';
@@ -18,6 +19,7 @@ export type CoordinatedPlan = {
   missionRunner?: string;
   counterchargeSupport?: string;
   closeSupport?: boolean;
+  forwardFollowUp?: Decision;
   continuation: 'mission' | 'assault' | 'protect' | 'baseline';
 };
 export type OpponentResponse = 'baseline' | 'contest' | 'attack';
@@ -236,6 +238,17 @@ export function generateCoordinatedPlans(state: Snapshot, history: MatchEvent[],
   const availablePartners = [...new Set([...groups.keys(), ...stationed.keys()])];
   const plans: CoordinatedPlan[] = [baseline];
   const chosen = new Set<string>();
+  const team = policy.aggressiveTrade && forwardTeamOpening(state, state.active, openings, (action, from) => {
+    try {
+      return withEvaluationSeed(1717, () => applyAction(from, history, state.active, action,
+        state.layout ? [state.layout] : [], state.missions?.pack).state);
+    } catch (error) {
+      if (!(error instanceof MatchError)) throw error;
+    }
+  });
+  if (team) plans.push({ name: 'forward-team', opening: team.opening, units: [team.strike, team.screen, team.holder],
+    targetUnit: team.target, missionRunner: team.holder, continuation: 'assault', homeGuard: team.holder,
+    forwardFollowUp: team.followUp });
   const offensiveSearch = !!policy.prepareAttacks && policy !== referencePolicy;
   const defense = threatenedHome(state, state.active);
   if (defense) {
@@ -402,7 +415,7 @@ export function reviseCoordinatedPlan(plan: CoordinatedPlan, state: Snapshot, ac
     const control = effectiveControl(state)[homeObjective(state, actor)];
     if (control?.controller !== actor || !control.contributing.some(id => id.startsWith(plan.homeGuard + '-'))) return;
   }
-  if (plan.homeGuard && (!units.includes(plan.homeGuard) || !plan.counterchargeSupport && state.active === actor && state.phase === 1 &&
+  if (plan.homeGuard && (!units.includes(plan.homeGuard) || !plan.counterchargeSupport && !plan.forwardFollowUp && state.active === actor && state.phase === 1 &&
       !Object.values(homeDefenseValue(state, actor)).some(value => value > 0))) return;
   const delivery = plan.delivery ?? plan.opening.transportIntent;
   const lostDelivery = delivery && (!units.includes(delivery.carrier) || !units.includes(delivery.passenger));
@@ -457,6 +470,8 @@ export function prioritize(ranked: Decision[], plan: CoordinatedPlan, owner: Sea
     return [...new Set([...options, ...ranked])];
   }
   if (plan.continuation === 'baseline') return ranked;
+  const followUp = plan.forwardFollowUp && ranked.find(decision =>
+    JSON.stringify(decision.action) === JSON.stringify(plan.forwardFollowUp!.action));
   const landing = transportDeliveryLanding(plan, ranked);
   const coordinated = ranked.filter(decision => {
     const unit = decisionUnit(decision);
@@ -475,7 +490,7 @@ export function prioritize(ranked: Decision[], plan: CoordinatedPlan, owner: Sea
   const screening = plan.screen ? screenMoves(ranked, plan.screen.unit, plan.screen.position) : [];
   const countercharge = plan.screen ? ranked.filter(decision =>
     decisionUnit(decision) === plan.counterchargeSupport && decision.action.type === 'rollCountercharge') : [];
-  const ordered = [...new Set([...(landing ? [landing] : []), ...countercharge, ...screening, ...missionMoves,
+  const ordered = [...new Set([...(followUp ? [followUp] : []), ...(landing ? [landing] : []), ...countercharge, ...screening, ...missionMoves,
     ...attacksOnTarget, ...supportAttack, ...coordinated, ...ranked])];
   if (!plan.homeGuard && !plan.counterchargeSupport) return ordered;
   const defer = (decision: Decision) => {

@@ -1,3 +1,4 @@
+import { attackHudUnits, hudPresets, hudUnit, objectiveBadge, type HudPreset } from './battle-hud';
 import type { MovementPreview, TemplateAction, TemplateToken } from '@techlab/protocol';
 import { artillerySupportModes, artillerySupportOptions, canSelectChivalricOath, knightDefensiveLine, knightFoundationOptions,
   deathGuardPlagueChoice, dreadAspectOptions, dreadLordEnhancementOptions, maleficSurgeOptions, miasmicBombardmentOptions, nurglePlagues,
@@ -130,7 +131,7 @@ export function ObjectiveStatus({ snapshot, me, act }: {
   if (!snapshot.layout?.objectives.length) return null;
   return <div>
     <h3>Контроль целей</h3>
-    {objectiveControlForState(snapshot).map((entry, index) => {
+    {objectiveControlForState(snapshot, false).map((entry, index) => {
       const confirmed = snapshot.objectiveState?.[index];
       return <div key={index} className="objective-status">
         <p>{entry.name} · текущий OC {entry.oc[1]} : {entry.oc[2]} · {
@@ -231,7 +232,10 @@ export function Board({ models = [], templates = noTemplates, onPasteTemplates, 
   rotationGroup, followPivot, deploymentIssue, radial, onZoom, auras, onEscape, threatIds, sight,
   chargeTargets, selectedChargeTargets, chargeNotice, chargeMoveUnit, chargeControls, chargeDraft,
   onMovementPreview, remoteMoves, chargeIssues, legalPilePositions, fightReadyModels, showFightIssues, showChargeRoute, missionOverlay, coherenceRemoval, woundAllocation, attackDraft,
-  placeOnSelectedToken, engagementGuide, showLastSight }: {
+  placeOnSelectedToken, engagementGuide, showLastSight, viewer, hud = 'tactics', painted }: {
+  viewer?: Seat;
+  hud?: HudPreset;
+  painted?: boolean;
   placeOnSelectedToken?: boolean;
   showLastSight?: boolean;
   engagementGuide?: { owner: Seat; mode: 'movement' | 'combat' };
@@ -619,8 +623,10 @@ export function Board({ models = [], templates = noTemplates, onPasteTemplates, 
   }, []);
   const polygon = (points: { x: number; y: number }[]) =>
     'polygon(' + points.map(({ x, y }) => x / 60 * 100 + '% ' + y / 44 * 100 + '%').join(',') + ')';
-  const control = useMemo(() => objectiveControlForState({ ...snapshot, layout, models }), [layout, models, snapshot]);
+  const control = useMemo(() => objectiveControlForState({ ...snapshot, layout, models }, false), [layout, models, snapshot]);
   const occupants = new Set(control.flatMap(entry => entry.contributing));
+  const hudStyle = hudPresets[hud];
+  const attackRoles = useMemo(() => snapshot?.pending?.type === 'shot' ? attackHudUnits(snapshot.pending) : undefined, [snapshot?.pending]);
   const following = followPivot && placementPoint ? { id: followPivot, position: placementPoint, degrees: 0 } : undefined;
   const pointerPose = preview ?? following;
   const ghost = pointerPose ?? (destination && selected ? { id: selected, position: destination } : undefined);
@@ -630,6 +636,7 @@ export function Board({ models = [], templates = noTemplates, onPasteTemplates, 
   const liveFormation = pointerPose && dragged && movingGroup?.some(model => model.id === dragged.id) ?
     formationPose(movingGroup, dragged, pointerPose.position, pointerPose.degrees, chargeDraft ?? draftMoves) : undefined;
   const liveMoves = new Map(liveFormation?.map(move => [move.id, move]));
+  const optionalGuideUnit = (inspected ?? selected) && hudUnit((inspected ?? selected)!);
   const focused = models.find(model => model.id === (inspected ?? selected) && model.position && model.wounds > 0 &&
     (level === undefined || (model.position.z ?? 0) === level));
   const trace = dragged?.position && ghost ?
@@ -695,7 +702,7 @@ export function Board({ models = [], templates = noTemplates, onPasteTemplates, 
     model.id === radial.id && model.position && (model.wounds > 0 || snapshot && canActAsFighter(snapshot, model) ||
       snapshot?.officersAwaitingDemise?.includes(model.id)) &&
     (level === undefined || (model.position.z ?? 0) === level));
-  return <div ref={field} className={'battlefield' + (onMark ? ' has-marquee' : '') + (draggingToken || rectangle ? ' is-dragging' : '')} style={{ width: zoom + '%' }} aria-label="Игровое поле"
+  return <div ref={field} className={'battlefield hud-' + hud + (painted ? ' board-painted' : '') + (onMark ? ' has-marquee' : '') + (draggingToken || rectangle ? ' is-dragging' : '')} style={{ width: zoom + '%' }} aria-label="Игровое поле"
     onPointerDown={event => {
       if (!onMark || event.button !== 0 || !event.isPrimary || gesture.current) return;
       const start = boardPoint(event.clientX, event.clientY);
@@ -809,6 +816,7 @@ export function Board({ models = [], templates = noTemplates, onPasteTemplates, 
     </svg>}
     {!!auraShapes.length && <svg className="model-auras" viewBox="0 0 60 44" preserveAspectRatio="none" aria-label="Ауры моделей">
       {auraShapes.map(({ model, distance, radius, outline, points, engagement, label: showLabel }) => {
+        if (!hudStyle.fullAuras && !engagement && hudUnit(model.id) !== optionalGuideUnit) return null;
         const pose = liveMoves.get(model.id) ??
           (ghost?.id === model.id ? { position: ghost.position, angle: ghostAngle } : undefined) ??
           chargeDraft?.[model.id] ?? draftMoves?.[model.id] ?? model;
@@ -837,7 +845,8 @@ export function Board({ models = [], templates = noTemplates, onPasteTemplates, 
         </g>;
       })}
     </svg>}
-    {!!threatIds?.length && snapshot && <ThreatRange snapshot={snapshot} templates={templates} ids={threatIds}
+    {!!threatIds?.length && snapshot && <ThreatRange snapshot={snapshot} templates={templates}
+      ids={hudStyle.fullRanges ? threatIds : threatIds.filter(id => hudUnit(id) === optionalGuideUnit)}
       level={level ?? 0} />}
     {observer && sightSource && <LineOfSight key={observer.id} observer={observer} originalId={sightSource} models={sightModels} layout={layout}
       level={level ?? 0} hovered={namedModel} />}
@@ -991,7 +1000,7 @@ export function Board({ models = [], templates = noTemplates, onPasteTemplates, 
       width: Math.abs(rectangle.start.x - rectangle.end.x) / 60 * 100 + '%',
       height: Math.abs(rectangle.start.y - rectangle.end.y) / 44 * 100 + '%',
     }} />}
-    {layout?.zones && Object.entries(layout.zones).map(([role, points]) =>
+    {(hud !== 'field' || !snapshot?.firstPlayer) && layout?.zones && Object.entries(layout.zones).map(([role, points]) =>
       <div key={role} className={'map-area zone ' + role} style={{ clipPath: polygon(points) }} />)}
     {layout?.terrainAreas?.map((area, index) => <div key={index} className="map-area terrain-area"
       style={{ clipPath: polygon(area) }} aria-hidden="true" />)}
@@ -1022,11 +1031,18 @@ export function Board({ models = [], templates = noTemplates, onPasteTemplates, 
       if (!objective.marker) return null;
       const status = snapshot?.objectiveState?.[index];
       const securedLabel = status?.secured ? 'Закреплена за игроком ' + status.secured : undefined;
-      const label = [objective.name, securedLabel, status?.snaredBy && 'Mortis Snares'].filter(Boolean).join(' · ');
+      const entry = control[index];
+      const badge = snapshot?.firstPlayer && entry ? objectiveBadge(entry.oc, entry.controller, status?.secured, viewer) : undefined;
+      const label = [objective.name, badge?.description ?? securedLabel,
+        status?.override && ('Ручная поправка: ' + (status.override.controller ?? 'без контроля')),
+        status?.snaredBy && 'Mortis Snares'].filter(Boolean).join(' · ');
       return <span key={index} className="waypoint objective-marker" role="img" aria-label={label} title={label}
         style={{ left: objective.marker.x / 60 * 100 + '%', top: objective.marker.y / 44 * 100 + '%' }}>
         {index + 1}{status?.snaredBy && ' ⚠'}
         {securedLabel && <span className="objective-secured-icon" aria-hidden="true">🔒</span>}
+        {badge && <span aria-hidden="true" className="objective-hud" data-control={entry.controller ?? 'none'}
+          data-edge={objective.marker.x < 5 ? 'left' : objective.marker.x > 55 ? 'right' : undefined}
+          data-above={objective.marker.y > 41.5 || undefined}><b>{badge.oc}</b><small>{badge.control}{status?.override ? ' · ✎' : ''}</small></span>}
       </span>;
     })}
     {snapshot && shownModels.map(model => {
@@ -1081,6 +1097,8 @@ export function Board({ models = [], templates = noTemplates, onPasteTemplates, 
       snapshot?.officersAwaitingDemise?.includes(model.id)) &&
       (level === undefined || (model.position.z ?? 0) === level) && <button key={model.id} type="button"
       data-board-model={model.id}
+      data-attack-participant={attackRoles?.attackers.includes(hudUnit(model.id)) ? 'attacker' :
+        attackRoles?.targets.includes(hudUnit(model.id)) ? 'target' : undefined}
       data-wound-target={woundAllocation?.eligible.has(model.id) || undefined}
       data-template={model.id.startsWith('template-') || undefined}
       aria-label={model.name + ' ' + model.id} aria-pressed={(inspected ?? selected) === model.id}
@@ -1102,6 +1120,8 @@ export function Board({ models = [], templates = noTemplates, onPasteTemplates, 
         borderColor: unitBorders.get(model.id.split('-').slice(0, 2).join('-')),
         width: model.width / 25.4 / 60 * 100 + '%', height: model.length / 25.4 / 44 * 100 + '%',
         transform: `translate(-50%, -50%) rotate(${model.angle ?? 0}deg)` }}
+      onFocus={() => setNamedModel(model.id)}
+      onBlur={() => setNamedModel(previous => previous === model.id ? undefined : previous)}
       onPointerEnter={event => { hovered.current = model.id; if (event.pointerType === 'mouse') setNamedModel(model.id); }}
       onPointerLeave={() => {
         if (hovered.current === model.id) hovered.current = undefined;
@@ -1221,7 +1241,7 @@ export function Board({ models = [], templates = noTemplates, onPasteTemplates, 
         'Чардж ' + Math.max(2, Math.ceil(chargeDistance - 1e-6)) + '+'}
       {chargeKill !== undefined && <><br /><span title="Оценка по профилям, если все модели смогут атаковать после чарджа.">Уничтожить весь отряд ≈ {chargeKill}%</span></>}
     </small>}</span></span>}
-    {showFightIssues && !!chargeIssues?.size && shownModels.map(model => {
+    {(showFightIssues || showChargeRoute) && !!chargeIssues?.size && shownModels.map(model => {
       const issues = chargeIssues.get(model.id);
       const position = model.position;
       if (!issues?.length || !position || (level !== undefined && (position.z ?? 0) !== level) || ghost?.id === model.id) return null;
@@ -1509,6 +1529,8 @@ export function Battlefield({ room, me, templates = noTemplates, actOnTemplates,
   const [haloMode, setHaloMode] = useState<(typeof haloOverrideModes)[number]>('Electromotive Energisation');
   const [selectedLevel, setLevel] = useState(0);
   const [zoom, setZoom] = useState(100);
+  const [hud, setHud] = useState<HudPreset>('tactics');
+  const [painted, setPainted] = useState(false);
   const [adrenalSurgeUnit, setAdrenalSurgeUnit] = useState<string>();
   const [activeStratagemPicker, setActiveStratagemPicker] =
     useState<'Adrenal Surge' | RosterStratagem>();
@@ -5303,7 +5325,20 @@ export function Battlefield({ room, me, templates = noTemplates, actOnTemplates,
           {activeLayout.name} · {activeLayout.source.version}</a> :
           activeLayout && <span className="board-layout-name">{activeLayout.name}</span>}
       </div>
+      <div className="hud-zoom" role="group" aria-label="Масштаб карты">
+        <button type="button" aria-label="Уменьшить масштаб" disabled={zoom <= boardZoomMin}
+          onClick={() => setZoom(value => Math.max(boardZoomMin, value - boardZoomStep))}>−</button>
+        <button type="button" aria-label="Сбросить масштаб" onClick={() => setZoom(boardZoomMin)}>{zoom}%</button>
+        <button type="button" aria-label="Увеличить масштаб" disabled={zoom >= boardZoomMax}
+          onClick={() => setZoom(value => Math.min(boardZoomMax, value + boardZoomStep))}>+</button>
+      </div>
       <TableDrawer label="Слои карты" closeLabel="Закрыть слои">
+        <div className="actions" role="group" aria-label="Вид поля">
+          {(Object.keys(hudPresets) as HudPreset[]).map(id => <button type="button" key={id} aria-pressed={hud === id}
+            onClick={() => setHud(id)}>{hudPresets[id].label}</button>)}
+        </div>
+        <label><input type="checkbox" checked={painted} onChange={event => setPainted(event.target.checked)} /> Фактура стола</label>
+        <p className="map-terrain-legend">Контуры террейна и отметки высоты показывают игровые границы. Фактура на правила не влияет.</p>
         <TerritoryControls snapshot={room.snapshot} seat={me} selected={territory} onSelect={setTerritory} />
         <MissionObjectiveTokenToolbar snapshot={room.snapshot} seat={me} connected={connected} act={act} />
       </TableDrawer>
@@ -7771,7 +7806,7 @@ export function Battlefield({ room, me, templates = noTemplates, actOnTemplates,
       }} threatIds={threatIds} sight={sightId ? { id: sightId, roomCode: room.code } : undefined}
         auras={Object.keys(auras).length ? auras : undefined}
         radial={!stratagemMapTargets && radialTarget && radialActions.length ? { id: radialTarget.id, actions: radialActions } : undefined}
-        snapshot={room.snapshot} zoom={zoom} onZoom={setZoom}
+        snapshot={room.snapshot} viewer={me} hud={hud} painted={painted} zoom={zoom} onZoom={setZoom}
         showLastSight={room.snapshot.phase === 2 && !room.snapshot.pending &&
           !!room.events.at(-1)?.label.includes(' · потеряно ран: ')}
         missionOverlay={<>

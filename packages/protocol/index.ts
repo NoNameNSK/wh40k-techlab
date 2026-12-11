@@ -14433,7 +14433,7 @@ export function objectiveControlForState(state: Pick<Snapshot, 'archonsWill' | '
   Partial<Pick<Snapshot, 'setup' | 'round' | 'phase' | 'armies' | 'spawnedProfiles' | 'harbingersOfDread' | 'commanderModes' | 'active' | 'firstPlayer' |
     'martialHonours' | 'arrivals' | 'vulkanObjectives' | 'objectiveKillBonuses' | 'retainedFighters' | 'fightOnDeath' |
     'rosterDetachments' | 'horrorSplitAdded' | 'rosterSources' | 'rosterStratagemEffects' | 'objectiveState' | 'spiritConclaveGrants' | 'tauSupport' | 'agentsPriority' |
-    'favouredChampions' | 'yieldUses' | 'knightFoundations' | 'bondsmanGrants'>>) {
+    'favouredChampions' | 'yieldUses' | 'knightFoundations' | 'bondsmanGrants'>>, includeSecuredControl = true) {
   const layout = state.layout;
   if (!layout) return [];
   const active = new Set(Object.keys(state.archonsWill ?? {}).filter(unit => archonsWillActive(state, unit)));
@@ -14503,12 +14503,15 @@ export function objectiveControlForState(state: Pick<Snapshot, 'archonsWill' | '
       Number(manipulated)];
   }));
   const horrors = models.filter(model => model.position && model.wounds > 0 && hasKeyword(model.keywords, 'RIPPER SWARMS') &&
-    hasModelRule(boardModelProfile(state, model) ?? { keywords: [] }, 'Chitinous Horrors'));
+    hasModelRule(sourceProfiles.get(model.id) ?? { keywords: [] }, 'Chitinous Horrors'));
   const frightened = new Set(models.filter(model => model.wounds > 0 && horrors.some(origin => inMeleeRange(model, [origin])))
     .map(model => model.id.split('-').slice(0, 2).join('-')));
   const rage = new Map<string, boolean>();
   const behemoths = new Map<string, boolean>();
   return objectiveControl(layout, models.map(model => {
+    // No current control from reserve or removed models. Alive-but-retained
+    // fighters still use the same 'present' predicate as the geometry engine.
+    if (!model.position || !present(model)) return model;
     const unit = model.id.split('-').slice(0, 2).join('-');
     if (!rage.has(unit)) rage.set(unit, blackRageStatus(state, unit)?.restricted ?? false);
     if (hasKeyword(state.rosterDetachments?.[model.owner], 'Crusher Stampede') && !behemoths.has(unit)) {
@@ -14516,7 +14519,7 @@ export function objectiveControlForState(state: Pick<Snapshot, 'archonsWill' | '
       behemoths.set(unit, members.some(member => hasKeyword(member.keywords, 'Tyranids') && hasKeyword(member.keywords, 'Monster')) &&
         !members.some(member => member.battleShocked) && !unitBelowStartingStrength(state, unit));
     }
-    const profile = boardModelProfile(state, model);
+    const profile = sourceProfiles.get(model.id);
     const tyrannical = hasKeyword(state.rosterDetachments?.[model.owner], 'Lords of Dread') &&
       hasRosterModelKeyword(state, model, 'CHAOS KNIGHTS') && hasRosterModelKeyword(state, model, 'CHARACTER') ? 2 : 0;
     const profileBonus = hasKeyword(state.rosterDetachments?.[model.owner], 'Bridgehead Strike', 'Hammer of the Emperor', 'Hearthfyre Arsenal',
@@ -14580,7 +14583,7 @@ export function objectiveControlForState(state: Pick<Snapshot, 'archonsWill' | '
       (blessed ? 0 : Number(!!staggered) + plague + 4 * Number(damagedVault) + Number(infamyPenalty) + Number(alienMajesty) + Number(mantle))) };
   }), present).map((result, index) => {
     const status = state.objectiveState?.[index];
-    if (!status?.secured || !status.securedControl || result.oc[status.secured] >= status.securedControl) return result;
+    if (!includeSecuredControl || !status?.secured || !status.securedControl || result.oc[status.secured] >= status.securedControl) return result;
     const oc = { ...result.oc, [status.secured]: status.securedControl };
     return { ...result, oc, controller: oc[1] === oc[2] ? null : oc[1] > oc[2] ? 1 as const : 2 as const };
   });

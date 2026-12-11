@@ -243,6 +243,17 @@ test('синхронизирует ростеры, развёртывание, �
       await a.getByLabel('Игровое поле').click();
     }
     await expect(b.getByRole('button', { name: 'Разведчик 1-0-0-0' })).toBeVisible();
+    await a.getByRole('button', { name: 'Увеличить масштаб' }).click();
+    await expect(a.getByRole('button', { name: 'Сбросить масштаб' })).toHaveText('125%');
+    await expect(b.getByRole('button', { name: 'Сбросить масштаб' })).toHaveText('100%');
+    await a.getByRole('button', { name: 'Сбросить масштаб' }).click();
+    await a.getByRole('button', { name: 'Слои карты' }).click();
+    await a.getByRole('button', { name: 'Измерения', exact: true }).click();
+    await expect(a.getByRole('button', { name: 'Измерения', exact: true })).toHaveAttribute('aria-pressed', 'true');
+    await a.getByLabel('Фактура стола').check();
+    await expect(a.getByLabel('Игровое поле')).toHaveClass(/hud-measure.*board-painted/);
+    await expect(b.getByLabel('Игровое поле')).not.toHaveClass(/board-painted/);
+    await a.getByRole('button', { name: 'Закрыть слои' }).click();
     if (configured) {
       for (const page of [a, b]) {
         const level = page.getByLabel('Уровень поля');
@@ -255,6 +266,7 @@ test('синхронизирует ростеры, развёртывание, �
     await b.getByRole('button', { name: 'Подтвердить расстановку' }).click();
     await expect(a.getByText(/Первый ход · игрок/)).toBeVisible();
     if (configured) {
+      await expect(a.getByRole('img', { name: /OC: игрок 1.*игрок 2/ }).first()).toBeVisible();
       await expect(a.getByText(/^Задача (alpha|beta|gamma|delta)$/)).toHaveCount(0);
       const lead = (await a.getByText(/Первый ход · игрок/).innerText()).endsWith('1') ? a : b;
       const follower = lead === a ? b : a;
