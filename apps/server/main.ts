@@ -1,5 +1,6 @@
 import { randomUUID } from 'node:crypto';
-import { access, readFile } from 'node:fs/promises';
+import { spawn } from 'node:child_process';
+import { readFile } from 'node:fs/promises';
 import Fastify from 'fastify';
 import websocket from '@fastify/websocket';
 import staticFiles from '@fastify/static';
@@ -14,15 +15,15 @@ import { secondaryScoringOptions } from './ai-policy.ts';
 import { importRoster, loadMovementTraits, rosterPreview } from './roster.ts';
 import { loadConfiguration, withCurrentTerrain } from './configuration.ts';
 import { armyReference, detachmentSelection } from './army-reference.ts';
+import { gdcMissionCards } from './gdc-files.ts';
 import { practiceOpponent } from './ai-room.ts';
-import { codexAvailable } from './codex-opponent.ts';
-import { deepSeekAvailable, setDeepSeekRoomKey } from './deepseek-opponent.ts';
-import { deepSeekSettings } from '@techlab/protocol';
+import { armyFactionKeyword, detachmentNames, roster, rosterDispositions } from '@techlab/protocol';
 import { codexTraceForRoom, redactCodexTrace } from './codex-trace.ts';
 import { loadReleasedAiPolicy } from './ai-release-policy.ts';
 import { activeTacticalPolicy, tacticalPolicySchema } from './ai-tactical-policy.ts';
 
 const app = Fastify({ logger: true });
+app.get('/api/mission-cards', () => gdcMissionCards());
 const withMovementTraits = await loadMovementTraits().catch(error => {
   app.log.warn({ err: error }, 'Не удалось загрузить способности перемещения из GDC');
   return (snapshot: Snapshot) => snapshot;
@@ -46,13 +47,16 @@ if (previewPolicy) app.log.info({ policy: previewPolicy.version, fromRound: prev
 const requestedBudget = Number(process.env.TECHLAB_AI_EXPERIMENTAL_TIME_LIMIT_MS ?? 20_000);
 const previewBudget = Number.isSafeInteger(requestedBudget) && requestedBudget >= 1 && requestedBudget <= 300_000
   ? requestedBudget : 20_000;
-const queueOpponent = practiceOpponent(db, layouts, configuredMissions, publish, error => app.log.error(error),
+const queuePracticeOpponent = practiceOpponent(db, layouts, configuredMissions, publish, error => app.log.error(error),
   releasedPolicy ?? previewPolicy, previewFile ? { firstRound: 2, maxSearches: 1, timeoutMs: previewBudget } : undefined,
   (code, status, detail) => {
     if (status === 'error') app.log.warn({ code, detail: detail && redactCodexTrace(detail) }, 'Codex decision failed');
     const message = JSON.stringify({ type: 'codex-status', status, detail });
     for (const socket of listeners.get(code) ?? []) if (socket.readyState === 1) socket.send(message);
   }, snapshot => publicSnapshot(snapshot, 2));
+function queueOpponent(room: Room) {
+  if (!room.codexOpponent) queuePracticeOpponent(room);
+}
 const listeners = new Map<string, Set<WebSocket>>();
 const listenerSeats = new WeakMap<WebSocket, Seat>();
 const templateRooms = new Map<string, { phase: string; version: number; tokens: TemplateToken[] }>();
@@ -188,19 +192,13 @@ app.get('/api/health', async () => {
 });
 
 app.post('/api/create', async (request, reply) => {
-  const { practice, codex, modelProvider, deepSeek, codexTactics, recentRosterIds = [], lastRosterFaction } = z.object({
+  const { practice, codex, modelProvider, recentRosterIds = [], lastRosterFaction } = z.object({
     practice: practiceRosterKey.optional(), codex: z.literal(true).optional(),
     modelProvider: z.literal('deepseek').optional(),
-    deepSeek: deepSeekSettings.optional(),
-    codexTactics: z.string().trim().max(4000).optional(),
     recentRosterIds: z.array(z.string().min(1).max(80)).max(12).optional(),
     lastRosterFaction: z.string().max(80).optional(),
   }).parse(request.body ?? {});
-  if ((codex || modelProvider) && practice !== 'listhammer') throw new MatchError('Для партии с моделью нужен ростер Listhammer');
-  if (modelProvider && codex) throw new MatchError('Выберите одного ИИ-соперника');
-  if (deepSeek && modelProvider !== 'deepseek') throw new MatchError('Настройки DeepSeek требуют выбора этого соперника');
-  if (modelProvider && !deepSeek?.apiKey && !deepSeekAvailable()) throw new MatchError('Введите ключ API в настройках DeepSeek', 503);
-  if (codex && !await codexAvailable()) throw new MatchError('Codex CLI недоступен сервису. Установите его в окружение, где запущена игра.', 503);
+  if (codex || modelProvider) throw new MatchError('Режимы Codex и DeepSeek отключены', 403);
   let imported;
   if (practice === 'listhammer') {
     try {
@@ -212,25 +210,10 @@ app.post('/api/create', async (request, reply) => {
     }
     if (!imported) throw new MatchError('Среди свежих ростеров Listhammer не нашлось списка, который удалось сверить с GDC.', 503);
   }
-  const { code, seat, recovery, token } = await db.create(practice, imported, !!(codex || modelProvider), codexTactics, modelProvider,
-    deepSeek && { model: deepSeek.model, ownKey: !!deepSeek.apiKey });
-  if (deepSeek?.apiKey) setDeepSeekRoomKey(code, deepSeek.apiKey);
+  const { code, seat, recovery, token } = await db.create(practice, imported);
   if (practice) queueOpponent(await db.state(code));
   return reply.header('Set-Cookie', sessionHeaders({ code, token })).send({ code, seat, recovery,
     rosterSource: imported && { id: imported.source.id, faction: imported.source.faction } });
-});
-
-app.post<{ Params: { code: string } }>('/api/rooms/:code/deepseek-settings', async request => {
-  const code = codeSchema.parse(request.params.code);
-  if (await db.authenticate(code, tokenFrom(request.headers.cookie, code)) !== 1) {
-    throw new MatchError('Менять настройки DeepSeek может владелец партии', 403);
-  }
-  const { model, apiKey } = deepSeekSettings.parse(request.body);
-  const room = await db.configureDeepSeek(code, model, !!apiKey);
-  if (apiKey) setDeepSeekRoomKey(code, apiKey);
-  publish(room);
-  queueOpponent(room);
-  return { settings: room.deepSeek };
 });
 
 app.post('/api/join', async (request, reply) => {
@@ -316,22 +299,94 @@ app.get<{Params:{code:string}}>('/api/rooms/:code/replay', async (request, reply
     .send({ format: 1, initial, events: events.map(event => ({ ...event, after: publicSnapshot(event.after) })) });
 });
 
-if (process.env.TECHLAB_SELF_PLAY_SPECTATOR === '1') {
-  app.get<{ Params: { code: string } }>('/api/self-play/:code', async (request, reply) => {
-    if (request.ip !== '127.0.0.1' && request.ip !== '::1') throw new MatchError('Просмотр доступен локально', 403);
-    const code = codeSchema.parse(request.params.code);
+const localBotMatches = new Map<string, 'running' | 'finished' | 'error'>();
+const localBotWorkers = new Set<ReturnType<typeof spawn>>();
+app.addHook('onClose', async () => {
+  for (const worker of localBotWorkers) worker.kill();
+});
+const rosterAction = z.object({ type: z.literal('setRoster'), roster, dispositions: rosterDispositions.optional(),
+  detachments: detachmentNames.optional(), armyFaction: armyFactionKeyword.optional() });
+
+app.post('/api/self-play/import', { bodyLimit: 8_000_000 }, async request => {
+  const source = z.discriminatedUnion('source', [
+    z.object({ source: z.literal('code'), code: z.string().trim().regex(/^[\da-fA-F]{8}$/) }),
+    z.object({ source: z.literal('file'), data: z.unknown() }),
+  ]).parse(request.body);
+  return source.source === 'code' ? importRoster(source.code) : rosterPreview(source.data);
+});
+
+app.post('/api/self-play', { bodyLimit: 16_000_000 }, async request => {
+  const input = z.discriminatedUnion('source', [
+    z.object({ source: z.literal('own'), rosters: z.tuple([rosterAction, rosterAction]) }),
+    z.object({ source: z.literal('listhammer') }),
+  ]).parse(request.body);
+  let rosters = input.source === 'own' ? input.rosters : undefined;
+  if (!rosters) {
     try {
-      await access(new URL('../../test-results-ai-opponent/deepseek-self-play/' + code + '.jsonl', import.meta.url));
+      const { randomRecentListhammerRoster } = await import('./listhammer.ts');
+      const now = new Date();
+      const first = await randomRecentListhammerRoster(now, [], undefined, [], 14);
+      const second = first && await randomRecentListhammerRoster(now, [first.source.id], undefined, [], 14);
+      if (first && second) rosters = [first.action, second.action];
     } catch (error) {
-      if ((error as NodeJS.ErrnoException).code !== 'ENOENT') throw error;
-      throw new MatchError('Тренировочный матч не найден', 404);
+      request.log.warn(error);
+      throw new MatchError('Не удалось загрузить ростеры с Listhammer', 503);
     }
-    const room = await db.state(code);
-    return reply.header('Cache-Control', 'no-store').send({
-      code, version: room.version, seats: room.seats, snapshot: publicSnapshot(room.snapshot), events: room.events.slice(-12),
-    });
+    if (!rosters) throw new MatchError('На Listhammer не нашлось двух подходящих ростеров за последние 14 дней', 503);
+  }
+  const { code } = await db.create();
+  await db.join(code);
+  let room = await db.state(code);
+  for (const seat of [1, 2] as const) {
+    room = (await db.dispatch(code, seat, { id: randomUUID(), version: room.version, action: rosters[seat - 1] },
+      layouts, configuredMissions)).room;
+  }
+  const worker = spawn(process.execPath, [fileURLToPath(new URL('../../scripts/deepseek-self-play.ts', import.meta.url)),
+    code, '--local-bots'], { windowsHide: true, stdio: ['ignore', 'ignore', 'inherit'] });
+  localBotWorkers.add(worker);
+  localBotMatches.set(code, 'running');
+  worker.once('error', error => {
+    localBotMatches.set(code, 'error');
+    request.log.error(error);
   });
+  worker.once('close', status => {
+    localBotWorkers.delete(worker);
+    localBotMatches.set(code, status === 0 ? 'finished' : 'error');
+  });
+  return { code };
+});
+
+async function selfPlayStatus(code: string, ip: string) {
+  const status = localBotMatches.get(code);
+  if (status) return status;
+  const journal = new URL('../../test-results-ai-opponent/deepseek-self-play/' + code + '.jsonl', import.meta.url);
+  try {
+    const contents = await readFile(journal, 'utf8');
+    const firstLine = contents.split('\n', 1)[0];
+    if (firstLine && JSON.parse(firstLine).localBots === true) return 'offline';
+    if (process.env.TECHLAB_SELF_PLAY_SPECTATOR === '1' && ['127.0.0.1', '::1'].includes(ip)) return undefined;
+  } catch (error) {
+    if ((error as NodeJS.ErrnoException).code !== 'ENOENT') throw error;
+  }
+  throw new MatchError('Тренировочный матч не найден', 404);
 }
+
+app.get<{ Params: { code: string } }>('/api/self-play/:code', async (request, reply) => {
+  const code = codeSchema.parse(request.params.code);
+  const status = await selfPlayStatus(code, request.ip);
+  const room = await db.state(code);
+  return reply.header('Cache-Control', 'no-store').send({
+    code, status, version: room.version, seats: room.seats, snapshot: publicSnapshot(room.snapshot), events: room.events.slice(-12),
+  });
+});
+
+app.get<{ Params: { code: string } }>('/api/self-play/:code/replay', async (request, reply) => {
+  const code = codeSchema.parse(request.params.code);
+  await selfPlayStatus(code, request.ip);
+  const events = await db.replayEvents(code);
+  return reply.header('Content-Disposition', 'attachment; filename="techlab-' + code + '.json"')
+    .send({ format: 1, initial, events: events.map(event => ({ ...event, after: publicSnapshot(event.after) })) });
+});
 
 app.get<{Params:{code:string}}>('/api/rooms/:code/live', {
   websocket: true,

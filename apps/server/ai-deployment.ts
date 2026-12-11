@@ -49,6 +49,12 @@ function firstTurnFiringPositions(state: Snapshot, actor: Seat, enemyZone: Point
       y: (point.y + (next.y - point.y) * fraction) * (1 - inset) + enemyCentre.y * inset,
     })));
   })];
+  const heavyStarts = [...starts];
+  for (let x = Math.min(...enemyZone.map(point => point.x)) + 1; x <= Math.max(...enemyZone.map(point => point.x)); x += 3) {
+    for (let y = Math.min(...enemyZone.map(point => point.y)) + 1; y <= Math.max(...enemyZone.map(point => point.y)); y += 3) {
+      heavyStarts.push({ x, y });
+    }
+  }
   const positions = [];
   const represented = new Set<string>();
   const multiplicities = new Map<string, number>();
@@ -75,30 +81,35 @@ function firstTurnFiringPositions(state: Snapshot, actor: Seat, enemyZone: Point
     const range = Math.max(0, ...weapons.map(weapon => weapon.range!));
     const assault = Math.max(0, ...weapons.map(weapon => automaticWeaponAbilities(weapon)?.assault ? weapon.range! : 0));
     const angle = boardModel.angle ?? 0;
-    const legal = (point: Point) => fitsBattlefield(boardModel, point, angle) && !overlapsAt(boardModel, point, angle, occupied) &&
+    const heavy = !boardModel.position && Math.max(boardModel.width, boardModel.length) >= 100;
+    const legal = (point: Point, angle: number) => fitsBattlefield(boardModel, point, angle) && !overlapsAt(boardModel, point, angle, occupied) &&
       !validateTerrain(state.layout!, { ...boardModel, position: null }, point, angle, []).length;
     const squad = (state.models ?? []).filter(model => model.wounds > 0 && unitOf(model) === unit);
-    const normalStarts = starts.filter(point =>
-      fitsZone(boardModel, point, angle, enemyZone) && legal(point));
-    const infiltration = !boardModel.position && hasInfiltrators(state, squad) ? forwardPositions(state.layout!).filter(point => legal(point) &&
+    const normalStarts = (heavy ? heavyStarts : starts).flatMap(point => {
+      const orientation = (heavy && boardModel.shape !== 'round' ? [angle, 90, 45, 135] : [angle])
+        .find(orientation => fitsZone(boardModel, point, orientation, enemyZone) && legal(point, orientation));
+      return orientation === undefined ? [] : [{ point, angle: orientation }];
+    });
+    const infiltration = !boardModel.position && hasInfiltrators(state, squad) ? forwardPositions(state.layout!).filter(point => legal(point, angle) &&
       !touchesZone(boardModel, point, angle, ownZone, 8) && !enemyWithin(boardModel, point, angle, occupied, 8)).slice(0, 12) : [];
-    const deployment = boardModel.position ? [boardModel.position] : [...normalStarts, ...infiltration];
+    const deployment = boardModel.position ? [{ point: boardModel.position, angle }] : [...normalStarts, ...infiltration.map(point => ({ point, angle }))];
     const baseScout = scoutRange({ ...state, preBattle: { next: enemy, passes: 0 } }, enemy,
       squad.map(model => ({ ...model, position: model.position ?? enemyCentre }))) ?? 0;
     const movement = Math.max(boardModel.movement, movementCharacteristic(state, boardModel));
     const advanceCharge = melee.length > 0 && canChargeAfterAdvance(state, enemy, squad, true);
-    for (const origin of deployment) {
+    for (const { point: origin, angle } of deployment) {
       const bearing = Math.atan2(front.y - origin.y, front.x - origin.x);
       const scout = fitsZone(boardModel, origin, angle, enemyZone) ? baseScout : 0;
       const modes = [{ budget: movement + scout, range, advanced: false },
         ...(assault || advanceCharge ? [{ budget: movement + scout + 6, range: assault, advanced: true }] : [])];
-      const destinations = [{ position: origin, range, advanced: false }, ...modes.flatMap(mode => [0, -.65, .65].flatMap(turn => [1, .55].map(scale => ({
+      const turns = heavy ? [0, -.65, .65, -1.3, 1.3, Math.PI] : [0, -.65, .65];
+      const destinations = [{ position: origin, range, advanced: false }, ...modes.flatMap(mode => turns.flatMap(turn => [1, .55].map(scale => ({
         range: mode.range, advanced: mode.advanced, position: { x: origin.x + Math.cos(bearing + turn) * mode.budget * scale,
           y: origin.y + Math.sin(bearing + turn) * mode.budget * scale },
       }))))];
       for (const entry of destinations) {
-        if (entry.position !== origin && !legal(entry.position)) continue;
-        const model = { ...boardModel, position: entry.position };
+        if (entry.position !== origin && !legal(entry.position, angle)) continue;
+        const model = { ...boardModel, position: entry.position, angle };
         const sight = sightGeometry(state.layout, [], model, model.id);
         if (sight) positions.push({ unit, model, range: entry.range, sight, unplaced: !boardModel.position,
           count: boardModel.position ? 1 : multiplicities.get(key) ?? 1,
@@ -132,32 +143,38 @@ function projectedDamage(state: Snapshot, positions: ReturnType<typeof firstTurn
     samples.push({ entry, distances, nearest });
     nearby.set(entry.model.id, samples);
   }
-  for (const samples of nearby.values()) for (const { entry, distances, nearest } of samples
-    .sort((a, b) => a.nearest.gap - b.nearest.gap).slice(0, 12)) {
-    const target = distances.filter(({ gap, target }) => gap <= Math.min(entry.range, lone) &&
-      visibleToShooter(state, entry.model, target, entry.sight)).sort((a, b) => a.gap - b.gap)[0];
-    const modes = new Map<string | number, number>();
-    if (target) entry.shooting.forEach((weapon, index) => {
-      if (weapon.range! < target.gap) return;
-      const mode = weapon.modeGroup ?? index;
-      modes.set(mode, Math.max(modes.get(mode) ?? 0, estimate(state, entry.model, target.target, targets, weapon)));
-    });
-    const shooting = [...modes.values()].reduce((sum, value) => sum + value, 0);
-    let charge = 0;
-    const chance = entry.melee.length ? deploymentChargeChance(nearest.gap) : 0;
-    if (chance > 0) {
-      let main = 0;
-      let extra = 0;
-      for (const weapon of entry.melee) {
-        const damage = estimate(state, entry.model, nearest.target, targets, weapon);
-        if (hasExtraAttacks(weapon)) extra += damage;
-        else main = Math.max(main, damage);
+  for (const samples of nearby.values()) {
+    const nearestSamples = samples.sort((a, b) => a.nearest.gap - b.nearest.gap);
+    const firingTarget = ({ entry, distances }: (typeof samples)[number]) => distances
+      .filter(({ gap, target }) => gap <= Math.min(entry.range, lone) && visibleToShooter(state, entry.model, target, entry.sight))
+      .sort((a, b) => a.gap - b.gap)[0];
+    // A close position behind a ruin cannot rule out a shot from a more distant lane.
+    const firingSample = nearestSamples.find(sample => sample.entry.range > 0 && firingTarget(sample));
+    for (const { entry, distances, nearest } of new Set([...nearestSamples.slice(0, 12), ...(firingSample ? [firingSample] : [])])) {
+      const target = firingTarget({ entry, distances, nearest });
+      const modes = new Map<string | number, number>();
+      if (target) entry.shooting.forEach((weapon, index) => {
+        if (weapon.range! < target.gap) return;
+        const mode = weapon.modeGroup ?? index;
+        modes.set(mode, Math.max(modes.get(mode) ?? 0, estimate(state, entry.model, target.target, targets, weapon)));
+      });
+      const shooting = [...modes.values()].reduce((sum, value) => sum + value, 0);
+      let charge = 0;
+      const chance = entry.melee.length ? deploymentChargeChance(nearest.gap) : 0;
+      if (chance > 0) {
+        let main = 0;
+        let extra = 0;
+        for (const weapon of entry.melee) {
+          const damage = estimate(state, entry.model, nearest.target, targets, weapon);
+          if (hasExtraAttacks(weapon)) extra += damage;
+          else main = Math.max(main, damage);
+        }
+        charge = (main + extra) * chance;
       }
-      charge = (main + extra) * chance;
-    }
-    const current = byModel.get(entry.model.id);
-    if (!current || (shooting + charge) * entry.count > current.shooting + current.charge) {
-      byModel.set(entry.model.id, { model: entry.model, shooting: shooting * entry.count, charge: charge * entry.count });
+      const current = byModel.get(entry.model.id);
+      if (!current || (shooting + charge) * entry.count > current.shooting + current.charge) {
+        byModel.set(entry.model.id, { model: entry.model, shooting: shooting * entry.count, charge: charge * entry.count });
+      }
     }
   }
   const threats = [...byModel.values()].filter(model => model.shooting + model.charge > 0)
@@ -641,6 +658,29 @@ export function deploymentOptions(state: Snapshot, actor: Seat, defendHome = fal
             if (option && (infiltrates || !option.forward)) candidates.push(option);
           }
         }
+        if (!exposed.length && unit.length > 1) {
+          const minX = Math.min(...area.map(point => point.x)), maxX = Math.max(...area.map(point => point.x));
+          const minY = Math.min(...area.map(point => point.y)), maxY = Math.max(...area.map(point => point.y));
+          const anchors = [];
+          for (let x = minX + .5; x <= maxX; x += .75) for (let y = minY + .5; y <= maxY; y += .75) {
+            const anchor = { x, y };
+            if (fitsZone(unit[0], anchor, 0, zone) && isHidden(state, { ...unit[0], position: anchor })) anchors.push(anchor);
+          }
+          const goal = task?.objective === undefined ? enemySide : objectiveCentre(objectives[task.objective]) ?? enemySide;
+          let hiddenOptions = 0;
+          for (const anchor of anchors.sort((a, b) => distance(a, goal) - distance(b, goal))) {
+            for (const angle of [0, 45, 90, 135, 180, 225, 270, 315]) for (const width of widths) {
+              if (!gridPositions(unit, anchor, width, angle).every((position, index) =>
+                isHidden(state, { ...unit[index], position, angle }))) continue;
+              const option = deploymentCandidate(state, actor, unit, anchor, angle, zone, onBoard, width, undefined, true);
+              if (option && !option.forward) {
+                candidates.push(option);
+                hiddenOptions++;
+              }
+            }
+            if (hiddenOptions >= 4) break;
+          }
+        }
         if (exposed.length === 1) {
           const rear = Math.atan2(position.y - enemySide.y, position.x - enemySide.x);
           const leader = exposed[0];
@@ -717,7 +757,8 @@ export function deploymentOptions(state: Snapshot, actor: Seat, defendHome = fal
       model.oc > 0 && distanceToObjective(model, objective) <= (objectiveAreas(objective).length ? 1e-6 : 3));
     const matching = candidates.filter(candidate => !task || (task.home
       ? !assigned || candidate.members.some(model => distanceToObjective(model, assigned) <= 6)
-      : !home || !controls(candidate, home) || !!assigned && controls(candidate, assigned)));
+      : !home || !controls(candidate, home) || !!assigned && controls(candidate, assigned) ||
+        !candidate.forward && candidate.members.every(model => isHidden(state, model))));
     const ranked = matching.map(candidate => {
       const rank = deploymentRank(state, candidate, home, guard, !!role?.melee && !role.action && !guard, coverage, task?.objective);
       const actionBonus = !task && actionPrimary && role?.action && !guard ?

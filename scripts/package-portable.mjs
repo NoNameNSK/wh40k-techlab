@@ -11,9 +11,10 @@ const scripts = (await readdir(new URL('../scripts/', import.meta.url), { withFi
 const files = [
   'Dockerfile', '.dockerignore', 'compose.portable.yaml', 'Start-Techlab.cmd', 'start-techlab.sh', 'PORTABLE.md',
   'package.json', 'package-lock.json', 'apps', 'packages', ...scripts,
-  'data/armageddon.env', 'data/armageddon-layout-provisional-v1.3.json', 'data/armageddon-mission-pack-2026-27.json',
+  'data/armageddon.env', 'data/armageddon-layout-v1.4.json', 'data/armageddon-mission-pack-2026-27.json',
   'data/ai-aggressive-preview.json', 'data/ai-policy.json', 'data/hull-inventory.json', 'data/gdc-11th/manifest.json',
   ...['core', ...manifest.files.map(({ id }) => id)].map(id => `data/gdc-11th/${manifest.commit}/${id}.json`),
+  `data/gdc-11th/${manifest.commit}/reference`,
   ...['d2537efeae366d59b7', '7a64cb97dbe0b1e660', 'incursion-tyranids', 'incursion-emperors-children']
     .map(id => `playtest/league/${id}.json`),
 ];

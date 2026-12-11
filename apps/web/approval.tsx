@@ -35,7 +35,6 @@ function requestDetails(room: Room, pending: Pending, me: Seat) {
   switch (pending.type) {
     case 'transition':
       return { title: pending.endTurn ? 'Конец хода' : 'Завершение фазы', detail: phases[snapshot.phase] + ' · раунд ' + snapshot.round + ' · ' + playerLabel(snapshot.active, me) +
-        (pending.endTurn ? ' · VP за выполненные миссии начислятся после подтверждения' : '') +
         (isEndOfBattleRound(snapshot) ? ' · конец боевого раунда' : '') };
     case 'rollback':
       return { title: 'Откат действия', detail: 'Откат к состоянию перед событием №' + pending.target };
@@ -570,7 +569,7 @@ export function Approval({ room, pending, me, connected, error, act, missionScor
           phaseDamageOrder: canOrderPhaseDamage ? phaseDamageOrder.map(entry => entry.key) : undefined,
           commandReroll: pending.type === 'shot' && pending.player !== me && offerCommandReroll ? true : undefined,
           miracleSave: miracleSave && { die: miracleSave.die, unit: miracleSave.unit } })}>
-        {endTurn && missionScoring ? 'Подтвердить счёт и завершить ход' : 'Подтвердить'}
+        {endTurn && missionScoring ? 'Завершить ход' : 'Подтвердить'}
       </button>}
       {canReact && <button type="button" disabled={!connected} onClick={() => act({ type: 'react' })}>У меня реакция</button>}
       {cancel}

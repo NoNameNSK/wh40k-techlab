@@ -3,7 +3,7 @@ import { unitTitle } from './unit-title';
 import { ArmyRuleCard } from './army-rule-card';
 import { DecisionPrompt } from './decision-prompt';
 import { ArmySubtitle, playerLabel } from './player-label';
-import { useEffect, useState, type FocusEvent, type MouseEvent } from 'react';
+import { useEffect, useState, type MouseEvent } from 'react';
 import { canChooseDaemonicAllegiance, canEquipRatlingBattlemutt, daemonicAllegiances, drakolitheCapacity, drakolitheRemaining, isRiledUp, nartheciumBearerFor, nartheciumCandidates, nartheciumVariant, normalizeKeyword, pactboundMark, pactboundMarkOptions, plasmacyteCapacity, shrineTokenCapacity, shrineTokenName, type ArmyReference, type Command, type ReferenceCard, type Seat, type Snapshot } from '@techlab/protocol';
 import { armyEnhancementCount, fateDiscount, hasKeyword, manualStratagemAllowsOffBoard, manualStratagemCards, manualStratagemContext, manualStratagemTargets, manualStratagemUsageIssue, stratagemDiscounts } from '@techlab/protocol';
 
@@ -178,8 +178,7 @@ export function ArmyPanel({ code, snapshot, player, me, connected, act, focusedU
     unit.models.map(model => [model.name, model.keywords])])) : '';
   const [reference, setReference] = useState<ArmyReference>();
   const [referenceError, setReferenceError] = useState(false);
-  const [hover, setHover] = useState<{ index: number; left: number; width: number; top?: number; bottom?: number; height: number }>();
-  const [pinned, setPinned] = useState<number>();
+  const [profilePreview, setProfilePreview] = useState<{ index: number; left: number; width: number; top?: number; bottom?: number; height: number }>();
   const detachments = snapshot.rosterDetachments?.[player]?.join(', ') ?? '';
   useEffect(() => {
     if (!factionKey) return;
@@ -212,17 +211,17 @@ export function ArmyPanel({ code, snapshot, player, me, connected, act, focusedU
     members.push(model);
     modelsByUnit.set(index, members);
   }
-  function inspect(event: MouseEvent<HTMLButtonElement> | FocusEvent<HTMLButtonElement>, index: number) {
+  function inspect(event: MouseEvent<HTMLButtonElement>, index: number) {
     const bounds = event.currentTarget.getBoundingClientRect();
     const below = window.innerHeight - bounds.bottom;
     const above = bounds.top;
     const openBelow = below >= above;
-    setHover({ index, left: bounds.left, width: bounds.width,
+    setProfilePreview({ index, left: bounds.left, width: bounds.width,
       top: openBelow ? bounds.bottom : undefined, bottom: openBelow ? undefined : window.innerHeight - bounds.top,
       height: Math.max(0, (openBelow ? below : above) - 8) });
   }
   return <aside className={'army-panel side-' + player} aria-label={'Ростер · ' + playerLabel(player, me)}
-    onScroll={() => { setHover(undefined); setPinned(undefined); }}>
+    onScroll={() => setProfilePreview(undefined)}>
     <div className="army-panel-heading">
       <h2>{playerLabel(player, me)}</h2>
       <ArmySubtitle snapshot={snapshot} player={player} faction={reference?.factions[0]?.name} />
@@ -252,20 +251,23 @@ export function ArmyPanel({ code, snapshot, player, me, connected, act, focusedU
         const deployed = members.find(model => model.position && model.wounds > 0);
         const anchor = player === me ? (snapshot.firstPlayer ? deployed : undefined) :
           deployed ?? members.find(model => model.wounds > 0) ?? members[0];
-        const preview = hover?.index === index ? hover : undefined;
+        const preview = profilePreview?.index === index ? profilePreview : undefined;
         const profiles = [...new Map(members.map(model => [model.id.split('-')[2], model])).values()];
-        const closePreview = () => { setHover(undefined); setPinned(undefined); };
-        return <div key={index} onMouseLeave={() => { if (pinned !== index) setHover(undefined); }}
+        const closePreview = () => setProfilePreview(undefined);
+        return <div key={index}
           onBlur={event => { if (!event.currentTarget.contains(event.relatedTarget)) closePreview(); }}
           onKeyDown={event => { if (event.key === 'Escape') closePreview(); }}>
           <button type="button" className="army-unit-card" aria-controls={preview && profiles.length ? tooltip : undefined}
           aria-pressed={anchor ? focusedUnit === player + '-' + index : undefined}
-          onMouseEnter={event => inspect(event, index)}
-          onFocus={event => inspect(event, index)}
+          title={profiles.length ? 'Alt+клик — профиль отряда' : undefined}
           onClick={event => {
-            if (anchor && onSelectUnit) { onSelectUnit(anchor.id); return; }
-            if (pinned === index) { setPinned(undefined); setHover(undefined); }
-            else { inspect(event, index); setPinned(index); }
+            if (event.altKey) {
+              if (preview) closePreview();
+              else if (profiles.length) inspect(event, index);
+              return;
+            }
+            closePreview();
+            if (anchor) onSelectUnit?.(anchor.id);
           }}>
           <strong>{unitTitle(unit, enhancements)}</strong><span>{alive}/{initial}</span>
           <small>{where}{unit.points === undefined ? '' : ' · ' + unit.points + ' pt'}</small>

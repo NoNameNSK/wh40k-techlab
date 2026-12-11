@@ -3,13 +3,14 @@ import { appendFile, mkdir, readFile, writeFile } from 'node:fs/promises';
 import { setTimeout as delay } from 'node:timers/promises';
 import { boardMovementMode, closingRosterStratagemOptions, initial, officialPhaseNames,
   type Command, type Room, type Seat, type Snapshot } from '@techlab/protocol';
-import { candidates, decisionHistory, directMovementOptions, playerView, type Decision, type DecisionFrame } from '../apps/server/ai-policy.ts';
+import { candidates, decisionHistory, directMovementOptions, enemyReplyChoices, objectiveDenialChoices, playerView, priorityAttackChoices, type Decision, type DecisionFrame } from '../apps/server/ai-policy.ts';
 import { searchPracticePlan } from '../apps/server/ai-background-search.ts';
 import { missionMovementChoices } from '../apps/server/ai-opening-policy.ts';
 import { prioritize, type CoordinatedPlan } from '../apps/server/ai-plan-simulation.ts';
 import { activeTacticalPolicy } from '../apps/server/ai-tactical-policy.ts';
 import { buildRosterTurnPlan, prioritizeRosterPlan, rosterDeploymentTasks, rosterPlanStage, type RosterTurnPlan } from '../apps/server/ai-roster-plan.ts';
 import { understandRoster, type UnderstoodRoster } from '../apps/server/ai-roster-understanding.ts';
+import { assessOpponent } from '../apps/server/ai-opponent-understanding.ts';
 import { codexGame, codexShouldDecide } from '../apps/server/codex-game.ts';
 import { CodexOpponentError } from '../apps/server/codex-opponent.ts';
 import { loadConfiguration } from '../apps/server/configuration.ts';
@@ -28,7 +29,8 @@ const args = process.argv.slice(2);
 const deploymentSource = args.find(arg => /^--deployment-from=[A-F0-9]{10}$/.test(arg))?.split('=')[1];
 const excludeSources = args.filter(arg => /^--exclude-from=[A-F0-9]{10}$/.test(arg)).map(arg => arg.split('=')[1]);
 const existingCode = args.find(arg => !arg.startsWith('--deployment-from=') && !arg.startsWith('--exclude-from=') &&
-  !['--bot', '--tactical', '--mission', '--roster-plan', '--deployment-drill'].includes(arg));
+  !['--bot', '--tactical', '--mission', '--roster-plan', '--deployment-drill', '--local-bots'].includes(arg));
+const localBots = args.includes('--local-bots');
 let deploymentDrill = args.includes('--deployment-drill') || !!deploymentSource;
 let botSeat: Seat | undefined = args.includes('--bot') ? 2 : undefined;
 let tactical = args.includes('--tactical');
@@ -101,9 +103,9 @@ async function summarizeUsage(journal: URL) {
 }
 
 try {
-  await db.migrate();
+  if (!localBots || !existingCode) await db.migrate();
   await mkdir(output, { recursive: true });
-  if (existingCode) {
+  if (existingCode && !localBots) {
     const history = await readFile(new URL(existingCode + '.jsonl', output), 'utf8');
     for (const line of history.split('\n').filter(Boolean)) {
       const entry = JSON.parse(line) as { type: string; actor?: Seat; plan?: string; botSeat?: Seat; tactical?: boolean;
@@ -122,15 +124,15 @@ try {
       }
     }
   }
-  if (!deploymentDrill && !deepSeekAvailable()) throw Error('Добавьте DEEPSEEK_API_KEY в .env.');
-  if (deploymentDrill) rosterPlanBot = true;
+  if (!deploymentDrill && !localBots && !deepSeekAvailable()) throw Error('Добавьте DEEPSEEK_API_KEY в .env.');
+  if (deploymentDrill || localBots) rosterPlanBot = true;
   room = existingCode ? await db.state(existingCode) : await newMatch();
   const code = room.code;
   const journal = new URL(code + '.jsonl', output);
   const record = (event: object) => appendFile(journal, JSON.stringify(event) + '\n');
   console.log('Матч ' + code + ', версия ' + room.version);
   await record({ type: existingCode ? 'resume' : 'start', version: room.version, factions: room.snapshot.armyFactions,
-    botSeat, tactical, missionBot, rosterPlanBot, deploymentDrill });
+    botSeat, tactical, missionBot, rosterPlanBot, deploymentDrill, localBots });
 
   while (!room.snapshot.finished) {
     const snapshot: Snapshot = room.snapshot;
@@ -171,7 +173,7 @@ try {
     const tacticalWindow = snapshot.firstPlayer && !snapshot.preBattle && !snapshot.pending;
     const planningTurn = tacticalWindow && snapshot.phase === 1 && snapshot.active === actor;
     const policyChoices = (): Decision[] => {
-      const deploymentTasks = (deploymentDrill || actor === botSeat) && !snapshot.firstPlayer ? rosterDeploymentTasks(botPlans[actor]) : undefined;
+      const deploymentTasks = (localBots || deploymentDrill || actor === botSeat) && !snapshot.firstPlayer ? rosterDeploymentTasks(botPlans[actor]) : undefined;
       const options = candidates({ ...frame, deploymentTasks });
       const plan = coordinated?.round === snapshot.round && coordinated.actor === actor ? coordinated.plan : undefined;
       if (!plan || plan.continuation === 'baseline') return options;
@@ -189,7 +191,7 @@ try {
       console.log('v' + room.version + ' · ' + action.type + ' · ' + closingCard.rule);
       continue;
     }
-    if (!deploymentDrill && tactical && actor !== botSeat && planningTurn && (coordinated?.round !== snapshot.round || coordinated.actor !== actor)) {
+    if (!localBots && !deploymentDrill && tactical && actor !== botSeat && planningTurn && (coordinated?.round !== snapshot.round || coordinated.actor !== actor)) {
       const history = (await db.replayEvents(code)).filter(event => event.version <= version);
       const plan = await searchPracticePlan(snapshot, history, version, activeTacticalPolicy, activeTacticalPolicy, undefined, 8_000)
         .catch(async (error: unknown) => {
@@ -200,23 +202,30 @@ try {
       coordinated = { round: snapshot.round, actor, version, plan };
       await record({ type: 'tactical-search', version, actor, plan: plan?.continuation, units: plan?.units });
     }
-    if (deploymentDrill || actor === botSeat) {
+    if (localBots || deploymentDrill || actor === botSeat) {
       if (rosterPlanBot) {
         const stage = rosterPlanStage(snapshot, actor, !!missions);
-        if (stage && stage !== botPlanStages[actor]) {
+        if (stage && (stage !== botPlanStages[actor] || !botRosters[actor] || !botRosters[actor === 1 ? 2 : 1])) {
           const signatures = JSON.stringify(snapshot.rosterDetachments?.[actor] ?? []);
           const previousRoster = botRosters[actor];
           const roster = previousRoster && signatures === JSON.stringify(previousRoster.detachments)
-            ? previousRoster : await understandRoster(snapshot, actor);
+            && stage !== 'deployment' ? previousRoster : await understandRoster(view, actor);
           botRosters[actor] = roster;
-          const botPlan = buildRosterTurnPlan(view, roster, botPlans[actor]);
+          const enemy = actor === 1 ? 2 : 1;
+          const enemyRoster = botRosters[enemy] && stage !== 'deployment' &&
+            JSON.stringify(botRosters[enemy]?.detachments) === JSON.stringify(view.rosterDetachments?.[enemy] ?? []) ? botRosters[enemy] :
+            await understandRoster(view, enemy);
+          botRosters[enemy] = enemyRoster;
+          const botPlan = buildRosterTurnPlan(view, roster, botPlans[actor], assessOpponent(view, actor, enemyRoster));
           botPlans[actor] = botPlan;
           botPlanStages[actor] = stage;
           await record({ type: 'roster-turn-plan', version, actor, stage, rosterPlan: botPlan });
         }
       }
       const casualty = snapshot.attackRollWindow?.casualtyTargets?.[0];
-      const planned = rosterPlanBot && !casualty ? botPlans[actor] : undefined;
+      const cached = rosterPlanBot && !casualty ? botPlans[actor] : undefined;
+      const opponent = assessOpponent(view, actor, botRosters[actor === 1 ? 2 : 1]);
+      const planned = cached ? { ...cached, opponent } : undefined;
       const missionTurn = !planned && missionBot && planningTurn && !view.moveImpacts?.length && boardMovementMode(view, actor) === 'normal';
       const ordinary: Decision[] = casualty ? [{ action: { type: 'resolveAttackRoll', choice: { casualtyTarget: casualty } } }] :
         missionTurn ? missionMovementChoices(frame) : policyChoices();
@@ -231,9 +240,19 @@ try {
           throw error;
         }
       }) : ordinary;
-      const options: Decision[] = !ranked.length && snapshot.pending?.type === 'transition' && !snapshot.pending.reaction
+      const previewReply = (action: Command['action'], from = snapshot, seat: Seat = actor) => {
+        try {
+          return withEvaluationSeed(0, () => applyAction(from, [], seat, action, layouts, missions).state);
+        } catch (error) {
+          if (!(error instanceof MatchError)) throw error;
+        }
+      };
+      const attacks = planned ? priorityAttackChoices(view, actor, ranked, previewReply, opponent) : ranked;
+      const denied = planned ? objectiveDenialChoices(view, actor, attacks, previewReply, ordinary) : attacks;
+      const prioritized = planned ? enemyReplyChoices(view, actor, denied, previewReply, opponent) : denied;
+      const options: Decision[] = !prioritized.length && snapshot.pending?.type === 'transition' && !snapshot.pending.reaction
         ? [{ action: { type: 'approve' } }]
-        : ranked;
+        : prioritized;
       let lastError: MatchError | undefined;
       for (const option of options) {
         const { action } = option;
@@ -354,7 +373,7 @@ try {
     console.log(JSON.stringify(result));
   }
 } catch (error) {
-  if (room) console.error('Для продолжения матча: npm run self-play:deepseek -- ' + room.code);
+  if (room) console.error('Для продолжения матча: npm run self-play:deepseek -- ' + room.code + (localBots ? ' --local-bots' : ''));
   throw error;
 } finally {
   await db.pool.end();

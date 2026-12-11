@@ -1,5 +1,8 @@
 import { bileAugmentationOptions, canOutflankIntoEnemyZone, commandSupportTargets, delayedMutationOptions, divineInterventionOption, kindredSorceryOptions, leaderAdvanceReroll, outOfPhaseChargeOptions, plagueMiasmaOptions, risenRubricaeOptions, screamingDescentTargets, sekhetarSupportOptions, shieldOfFaithOptions, spiderSpecimensTargets, unravelledFatesTargets } from '@techlab/protocol';
 import { arcaneFocusPayments, cabalRituals, cabalRitualTargets, extendedMeleeTarget, warpmeldSacrificeOptions, warpSyphonTargets } from '@techlab/protocol';
+import { battleFocusMovementOptions, battleTurnIndex, discardableSecondaries, invalidMovementPositions, missionTerritory, objectiveMissionActions, objectiveMissionRules, registeredReserveExitStratagems, subterraneanArrivalEffect } from '@techlab/protocol';
+import { reserveReplyThreat } from './ai-enemy-reply.ts';
+import type { OpponentCapabilities } from './ai-opponent-understanding.ts';
 import { deceptorFormationOptions, huronMotivationOptions } from '@techlab/protocol';
 import { adamantineAvalancheWindow, khorneBlessingRerollOptions, khorneBlessingWindow, worldEatersEnhancementOptions,
   wrathOfKhorneOptions } from '@techlab/protocol';
@@ -16,7 +19,7 @@ import {
   bloodTitheOptions, bloodTitheStratagemOptions, bondsmanOptions, chapletOfSacrificeChoice, daemontideOptions, drawnToTheSlaughterOptions, factionWarlordOptions, integratedTacticsTarget, khorneBlessingOptions, khorneIdolOptions, ourTimeIsNighOption, psionicParasitismOptions, roundCpWarlordRule, selectedShootingUnit,
   canGainExtraCp, enragedBehemothsAttack, mindhungerApplies, surpriseAssaultApplies, temptingTargetChoices, tunnelIngressOptions, tunnelIngressPlacementIssue, tunnelMarkerPlacementIssue,
   aquilaKillTeamToughness, closeQuartersFireRule, closeQuartersNoBlastIssue, counteroffensiveOptions, counteroffensiveOwner, crushingImpactOptions, legacyDemolisherFire, normalizeKeyword, resourceTransmutationAvailable, reverberatingSummonsOptions, smokescreenOptions, watcherDamageOption,
-  advanceFor, advanceIssue, airRaidOptions, arrivalBlocksMovement, automaticWeaponAbilities, baseDistance, boardModelProfile, burdenGuardedObjectives, canDeclareOverwatch, canFightAircraft, canRerollCharge, canSelectChivalricOath, detonatorOptions, hasExtraAttacks, overwatchTargetProtection, unitShotThisPhase, weaponProfileGroup, weaponTargetIssue,
+  advanceFor, advanceIssue, airRaidOptions, arrivalBlocksMovement, automaticWeaponAbilities, baseDistance, boardModelProfile, boardMovementMode, burdenGuardedObjectives, canDeclareOverwatch, canFightAircraft, canRerollCharge, canSelectChivalricOath, detonatorOptions, hasExtraAttacks, overwatchTargetProtection, unitShotThisPhase, weaponProfileGroup, weaponTargetIssue,
   assaultIngressCarrier, assaultIngressPassengers,
   bondsmanStratagemPartners, chargeDeclarationStratagemOptions, closingRosterStratagemOptions, isBondsmanStratagem, recentDisembarkStratagemOptions, recentFallBackStratagemOptions,
   rosterStratagemAttackTargetIssue, rosterStratagemPayments, shootingCompletionStratagemOptions,
@@ -31,7 +34,7 @@ import {
   canChooseNurglePlague, canUnleashShadowInTheWarp,
   chargeContacts, chargeDraftIssues, chargeFor, chargeLimit, chargeRunesOfFortune, chargeTargetUnits, closeDeepStrikeRules, coherenceCasualtyUnits, coherenceViolations, combatDisembarkOption, commandBattleShockTests, consolidationObjectives, counterchargeIssue, counterchargeTargets, ctanPowerOption, deffFromShadowsOptions,
   commanderModeOptions, currentFightMovement, daemonicPatronsUnit, declareChargeIssue, displayOfMightPoints, distanceToObjective, fightGeometryModels, fightMoveDistance, fightOrder, fightStanceOption, inevitableDeathOption,
-  emergencyCircularLanding, enemyWithin, fallBackFor, fitsBattlefield, fitsZone, floatingDeathTargets, gridPositions, groundMineOptions, guardOrderOptions, hasDeepStrike, hasKeyword, hasModelRule, hasSecondaryTarget, helbruteFrenzyOptions, inMeleeRange, loneOperativeDistance, matchesMissionPair, mortalWoundTargets, transportDisembarkFormations,
+  emergencyCircularLanding, enemyWithin, fallBackFor, fitsBattlefield, fitsZone, fixedAdvance, floatingDeathTargets, gridPositions, groundMineOptions, guardOrderOptions, hasDeepStrike, hasKeyword, hasModelRule, hasSecondaryTarget, helbruteFrenzyOptions, inMeleeRange, loneOperativeDistance, matchesMissionPair, mortalWoundTargets, transportDisembarkFormations,
   inside, krootPackmatesOptions, lordOfTheStormOption, manualDefenceOptions, matriarchRelicOption, movementCharacteristic, movementPhaseKey, movementSpent, nearestFootprintPoint, neuralDisruptionTargets, neuroloidTargets, normalMoveCrossesEnemy, objectiveAreas, objectiveControlForState, phaseDefenceOption,
   outline, overlapsAt, parasiticInfectionOption, parasiticInfectionPlacementIssue, pileInAssessment, pileInTargets, primaryPair, rangedAttackBonuses, rangedEngagementIssue, reserveReturnRules, ripperSwarmTokens, scoutDraftIssues, scoutRange, seedSporeMinesIssue, seedSporeMinesModels,
   shootingPowerOptions, sightGeometry, simultaneousGroundMineOpening, sporeMinePlacementIssue, sporeMineTokens, stasisMovementOption, summonTheCultPlacementIssue, summonTheCultSources, supportsAutomaticMelee, supportsAutomaticShooting,
@@ -39,6 +42,7 @@ import {
   type Command, type Layout, type MissionPack, type RoomEvent, type Seat, type Snapshot,
 } from '@techlab/protocol';
 import { attackStratagems, detachmentAttackOptions, unitSustainedHits } from './detachment-attacks.ts';
+import { proximityChoiceDuringTransition } from '@techlab/protocol';
 import { adrenalSurgeActive, adrenalSurgeTargets, canSelectHyperAdaptation, canShootAfterRetreat, coteriePactPoints,
   coteriePledgeOptions, eligibleChargeTargets, hyperAdaptationEffects, maximumCharge, rosterStratagemActive,
   rosterStratagemTargets, thrillSeekersTargetIssue, type RosterStratagem } from '@techlab/protocol';
@@ -148,7 +152,9 @@ function unitPoints(state: Snapshot, model?: Model) {
 function expectedWeaponDamage(state: Snapshot, model: Positioned, target: Positioned, targets: Unit,
   weapon: NonNullable<NonNullable<ReturnType<typeof boardModelProfile>>['weapons']>[number], overwatch: boolean,
   synapseStrength: number, stratagem?: typeof attackStratagems[keyof typeof attackStratagems], planAdrenal = false, planPatrons = false) {
-  const rules = automaticWeaponAbilities(weapon) ?? {};
+  const baseRules = automaticWeaponAbilities(weapon) ?? {};
+  const rules = weapon.range !== null && subterraneanArrivalEffect(state, 'Enfilading Emergence', unitOf(model)) ?
+    { ...baseRules, sustainedHits: Math.max(1, baseRules.sustainedHits ?? 0), ignoresCover: true } : baseRules;
   const adaptation = hyperAdaptationEffects(state, model, targets);
   const pactPoints = coteriePactPoints(state, model);
   const behemoth = enragedBehemothsAttack(state, model);
@@ -239,6 +245,205 @@ function attackOpportunity(state: Snapshot, attackers: Unit, enemies: Unit[]) {
     if (value > best.value) best = { value, target: unitOf(group[0]) };
   }
   return best;
+}
+
+export function priorityAttackChoices(state: Snapshot, actor: Seat, options: Decision[],
+    preview: (action: Action, from?: Snapshot, seat?: Seat) => Snapshot | undefined, opponent?: OpponentCapabilities): Decision[] {
+  if (!opponent || !state.firstPlayer || !state.layout || state.active !== actor || (state.phase !== 1 && state.phase !== 2) ||
+      state.pending || state.preBattle || state.moveImpacts?.length || state.proximityMove || invalidMovementPositions(state).length ||
+      state.phase === 1 && options.length && !options.some(({ action }) =>
+        ['moveUnit', 'reformUnit', 'rollAdvance', 'arriveUnit', 'request'].includes(action.type))) return options;
+  const board = state.layout;
+  const models = (state.models ?? []).filter(onField);
+  const friendly = unitsOf(models, actor);
+  const enemy = unitsOf(models, enemySeat(actor));
+  const roles = rosterRoles(state);
+  const pressure = (target: Unit) => {
+    const unit = opponent.units.find(unit => unit.id === unitOf(target[0]));
+    return removalValue(state, target) + (unit?.shootingPower ?? 0) * .8 + (unit?.meleePower ?? 0) * .4 +
+      Number(opponent.combinations.some(route => route.unit === unit?.id)) * 35;
+  };
+  const targets = [...enemy.values()].filter(group => pressure(group) >= 165)
+    .sort((a, b) => pressure(b) - pressure(a)).slice(0, 2);
+  if (!targets.length) return options;
+  const planned: { action: Action; value: number; reason: string }[] = [];
+  const phase = movementPhaseKey(state);
+  const damageAt = (from: Snapshot, group: Unit, targets: Unit, assaultOnly = false, open = false) => group.reduce((sum, member) => {
+    const geometry = open ? undefined : sightGeometry(board, from.models ?? [], member, member.id);
+    const modes = new Map<string | number, number>();
+    (boardModelProfile(from, member)?.weapons ?? []).forEach((weapon, index) => {
+      if (!supportsAutomaticShooting(weapon) || weapon.range === null ||
+          (assaultOnly || advanceFor(from, member.id)) && !automaticWeaponAbilities(weapon)?.assault && !unitRangedAssault(from, member)) return;
+      const target = open ? targets[0] : targets.find(target => baseDistance(member, target) <= weapon.range! &&
+        baseDistance(member, target) <= (loneOperativeDistance(from, targets) ?? Infinity) &&
+        visibleToShooter(from, member, target, geometry));
+      if (!target) return;
+      const family = weaponProfileGroup(weapon) ?? index;
+      modes.set(family, Math.max(modes.get(family) ?? 0, expectedWeaponDamage(from, member, target, targets, weapon, false, 0)));
+    });
+    return sum + [...modes.values()].reduce((total, damage) => total + damage, 0);
+  }, 0);
+  if (state.phase === 2) {
+    const first = options[0];
+    if (first && first.action.type !== 'proposeShot' && first.action.type !== 'request') return options;
+    const keyOf = (id: string) => id.split('-').slice(0, 2).join('-');
+    const estimate = (option: Decision) => {
+      if (option.action.type !== 'proposeShot') return 0;
+      const group = friendly.get(keyOf(option.action.attacker));
+      const target = enemy.get(keyOf(option.action.target));
+      if (!group || !target) return 0;
+      const wounds = target.reduce((sum, model) => sum + model.wounds, 0);
+      const expected = damageAt(state, group, target);
+      return Math.min(1, expected / wounds) * pressure(target);
+    };
+    const major = new Set(targets.map(group => unitOf(group[0])));
+    const best = options.filter(({ action }) => action.type === 'proposeShot' && major.has(keyOf(action.target)))
+      .map(option => ({ option, value: estimate(option) })).sort((a, b) => b.value - a.value)[0];
+    return best && best.value >= Math.max(45, first ? estimate(first) * 1.2 : 0) ?
+      [best.option, ...options.filter(option => option !== best.option)] : options;
+  }
+  for (const target of targets) {
+    const wounds = target.reduce((sum, model) => sum + model.wounds, 0);
+    const verifiedShot = (projected: Snapshot, unit: string) => {
+      const shooting: Snapshot = { ...projected, phase: 2, phaseOpening: undefined };
+      const onTable = (shooting.models ?? []).filter(onField);
+      const attackers = onTable.filter(model => unitOf(model) === unit);
+      const enemies = onTable.filter(model => unitOf(model) === unitOf(target[0]));
+      if (!attackers.length || !enemies.length || shooting.pending) return false;
+      return shots(shooting, [attackers], [enemies], false).slice(0, 3).some(({ action }) => preview(action, shooting));
+    };
+    const landingShot = (removed: Snapshot, group: Unit, threshold: number, bias: Point) => {
+      const anchors = [12, 16, 20, 24].flatMap(radius => sampleDestinations(target[0].position, radius, bias, 24));
+      const live = (removed.models ?? []).filter(onField);
+      const landings = anchors.flatMap(position => {
+        const positions = gridPositions(group, position);
+        const placed = group.map((model, index) => ({ ...model, position: positions[index] }));
+        if (placed.some(model => !fitsBattlefield(model, model.position, model.angle ?? 0) ||
+            enemyWithin(model, model.position, model.angle ?? 0, live, 8) ||
+            overlapsAt(model, model.position, model.angle ?? 0, live) ||
+            validateTerrain(board, { ...model, position: null }, model.position, model.angle ?? 0, []).length)) return [];
+        const damage = damageAt({ ...removed, phase: 2, models: [...live, ...placed] }, placed, target);
+        return damage >= threshold ? [{ damage, action: { type: 'arriveUnit', id: group[0].id,
+          placements: placed.map(({ id, position, angle }) => ({ id, position, angle })) } as Action }] : [];
+      }).sort((a, b) => b.damage - a.damage);
+      return landings.slice(0, 12).find(({ action }) => {
+        const placed = preview(action, removed);
+        return placed && verifiedShot(placed, unitOf(group[0]));
+      });
+    };
+    for (const unit of Object.keys(state.requiredReserveIngress ?? {})) {
+      if (!unit.startsWith(actor + '-') || state.requiredReserveIngress?.[unit] !== battleTurnIndex(state)) continue;
+      const members = (state.models ?? []).filter(model => unitOf(model) === unit && model.wounds > 0);
+      if (!members.length || members.some(model => model.position)) continue;
+      // The candidate formation supplies its own positions when checking Deep Strike.
+      const projected = members.map(model => ({ ...model, position: target[0].position }));
+      const route = landingShot(state, projected, Math.max(4, wounds * .25), { x: 30, y: 22 });
+      if (route) planned.push({ ...route, value: Math.min(1, route.damage / wounds) * pressure(target),
+        reason: 'Приоритетная цель · ' + target[0].unit + ' · ' + members[0].unit + ' · Deep Strike на линию огня' });
+    }
+    const contenders = [...friendly.values()].filter(group => !roles.get(unitOf(group[0]))?.support &&
+      !unitStartedAction(state, unitOf(group[0]))).map(group => {
+      const gap = Math.min(...group.map(model => baseDistance(model, target[0])));
+      const potential = damageAt(state, group, target, false, true);
+      return { group, gap, potential };
+    }).filter(({ potential }) => potential >= Math.max(4, wounds * .22))
+      .sort((a, b) => b.potential / (15 + b.gap) - a.potential / (15 + a.gap)).slice(0, 2);
+    for (const { group } of contenders) {
+      const anchor = group[0];
+      const key = unitOf(anchor);
+      const initialDamage = damageAt(state, group, target);
+      const minGain = Math.max(3, wounds * .18);
+      const label = 'Приоритетная цель · ' + target[0].unit + ' · ' + anchor.unit;
+      const save = (action: Action, damage: number, reason: string, scale = 1) => {
+        if (damage < initialDamage + minGain) return;
+        const value = (Math.min(wounds, damage) - Math.min(wounds, initialDamage)) / wounds * pressure(target) * scale;
+        if (value >= 30) planned.push({ action, value, reason: label + ' · ' + reason + ' · ожидаемый урон ' + damage.toFixed(1) });
+      };
+      const moving = (from: Snapshot, extra = 0) => {
+        const budget = Math.min(...group.map(model => movementCharacteristic(from, model, true) +
+          (advanceFor(from, model.id) ?? 0) - movementSpent(model, phase))) + extra - .03;
+        if (budget < .45) return [];
+        const aimed = sampleDestinations(anchor.position, budget, target[0].position, 24);
+        return aimed.flatMap(position => {
+          const moves = translation(group, position);
+          const moved = group.map((model, i) => ({ ...model, position: moves[i].position }));
+          if (moved.some(model => !fitsBattlefield(model, model.position, model.angle ?? 0) ||
+              validateTerrain(board, { ...model, position: null }, model.position, model.angle ?? 0, []).length)) return [];
+          const damage = damageAt({ ...from, phase: 2 }, moved, target, extra > 0);
+          return damage >= initialDamage + minGain ? [{ damage, action: { type: 'reformUnit', id: anchor.id, moves } as Action }] : [];
+        }).sort((a, b) => b.damage - a.damage);
+      };
+      const legalMove = (from: Snapshot, extra = 0) => {
+        const trial = extra ? { ...from, advances: { ...from.advances, [key]: { roll: extra, turn: cpTurn(state) } } } : from;
+        return moving(from, extra).slice(0, 10).find(({ action }) => {
+          const moved = preview(action, trial);
+          return moved && verifiedShot(moved, key);
+        });
+      };
+      const normal = legalMove(state);
+      if (normal) save(normal.action, normal.damage, 'выход на линию огня');
+      if (battleFocusMovementOptions(state, actor, anchor.id).includes('Swift as the Wind')) {
+        const action = { type: 'useBattleFocusMovement', id: anchor.id, rule: 'Swift as the Wind' } as const;
+        const faster = preview(action, state);
+        const route = faster && legalMove(faster);
+        if (route && route.damage >= (normal?.damage ?? initialDamage) + 1.5) save(action, route.damage, 'Swift as the Wind', .9);
+      }
+      if (!advanceIssue(state, actor, anchor.id)) {
+        const routes = [2, 4, 6].map(roll => legalMove(state, roll)?.damage ?? initialDamage);
+        const average = routes.reduce((sum, damage) => sum + damage, 0) / routes.length;
+        if (average >= (normal?.damage ?? initialDamage) + 1.5) save({ type: 'rollAdvance', id: anchor.id }, average, 'Advance и Assault', .85);
+      }
+      if (target === targets[0] && !normal && initialDamage < minGain) {
+        const reach = Math.max(0, ...group.flatMap(model => (boardModelProfile(state, model)?.weapons ?? [])
+          .filter(supportsAutomaticShooting).map(weapon => weapon.range ?? 0)));
+        const gap = (members: Unit) => Math.min(...members.map(model => baseDistance(model, target[0])));
+        const initialGap = gap(group);
+        const shooters = enemy.values();
+        const threats = [...shooters].filter(unit => pressure(unit) >= 120);
+        for (const { action, movement } of options) {
+          if (!movement || action.type !== 'reformUnit' && action.type !== 'moveUnit' ||
+              action.id.split('-').slice(0, 2).join('-') !== key) continue;
+          const moved = preview(action, state);
+          if (!moved) continue;
+          const members = (moved.models ?? []).filter(onField).filter(model => unitOf(model) === key);
+          if (members.length !== group.length || gap(members) > reach + movementCharacteristic(state, anchor) ||
+              initialGap - gap(members) < 3) continue;
+          const exposure = (from: Snapshot, victims: Unit) =>
+            Math.max(0, ...threats.map(unit => damageAt(from, unit, victims)));
+          if (exposure(moved, members) > exposure(state, group) + 1) continue;
+          planned.push({ action, value: Math.min(28, 12 + (initialGap - gap(members)) * 2),
+            reason: label + ' · подготовить позицию для атаки на следующем ходу' });
+        }
+      }
+      const teleport = { type: 'useRosterStratagem', rule: 'Unshrouded Truth', units: [key] } as const;
+      const payments = rosterStratagemPayments(state, actor, [key], teleport.rule);
+      const eligible = (from: Snapshot) => rosterStratagemTargets(from, actor, teleport.rule, true).some(candidate => candidate.unit === key);
+      const canTeleport = payments.length && hasKeyword(state.rosterDetachments?.[actor], 'Seer Council') &&
+        !group.some(model => movementSpent(model, phase) > 1e-7);
+      if (!canTeleport) continue;
+      const support = eligible(state) ? [{ state, action: undefined }] : models.filter(model => model.owner === actor &&
+        hasKeyword(boardModelProfile(state, model)?.keywords, 'PSYKER') && !movementSpent(model, phase))
+        .sort((a, b) => baseDistance(a, anchor) - baseDistance(b, anchor)).slice(0, 1).flatMap(model => {
+          if (baseDistance(model, anchor) > movementCharacteristic(state, model) + 9) return [];
+          const attempts = sampleDestinations(model.position, movementCharacteristic(state, model) - .05, anchor.position, 8);
+          for (const position of attempts.reverse()) {
+            const action: Action = { type: 'reformUnit', id: model.id, moves: [{ id: model.id, position }] };
+            const projected = preview(action, state);
+            if (projected && eligible(projected)) return [{ state: projected, action }];
+          }
+          return [];
+        });
+      for (const step of support) {
+        const action: Action = { ...teleport, units: [key], discount: payments[0].discount };
+        const removed = preview(action, step.state);
+        if (!removed) continue;
+        const route = landingShot(removed, group, initialDamage + minGain, anchor.position);
+        if (route) save(step.action ?? action, route.damage, 'Unshrouded Truth и Deep Strike', step.action ? .8 : .9);
+      }
+    }
+  }
+  const best = planned.sort((a, b) => b.value - a.value)[0];
+  return best ? [{ action: best.action, reason: best.reason }, ...options] : options;
 }
 
 function canPlanAdrenal(state: Snapshot, group: Unit) {
@@ -357,7 +562,7 @@ function unitsOf(models: Positioned[], actor: Seat) {
   return units;
 }
 
-function objectivePoint(objective: Layout['objectives'][number]): Point | undefined {
+export function objectivePoint(objective: Layout['objectives'][number]): Point | undefined {
   if (objective.marker) return objective.marker;
   const points = objectiveAreas(objective)[0];
   if (points?.length) return {
@@ -407,21 +612,8 @@ function unitQuarter(unit: Unit, requireMissionEligibility = true) {
 const edgeGaps = [(p: Point) => p.x, (p: Point) => 60 - p.x, (p: Point) => p.y, (p: Point) => 44 - p.y];
 
 function outflankTerritory(state: Snapshot, actor: Seat) {
-  const roles = state.layout?.zones;
-  const own = roles?.[state.setup?.defender === actor ? 'defender' : 'attacker'];
-  const other = roles?.[state.setup?.defender === actor ? 'attacker' : 'defender'];
-  if (own && other) {
-    for (const [axis, centre] of [['x', 30], ['y', 22]] as const) {
-      for (const sign of [1, -1]) {
-        const signed = (point: Point) => (point[axis] - centre) * sign;
-        // Digitized deployment contours can overshoot the centreline by a small fraction of an inch.
-        if (other.every(point => signed(point) >= -.05) && own.every(point => signed(point) <= .05) &&
-            other.some(point => signed(point) > .05) && own.some(point => signed(point) < -.05)) {
-          return (point: Point) => signed(point) > 0;
-        }
-      }
-    }
-  }
+  const other = missionTerritory(state, enemySeat(actor));
+  if (other) return (point: Point) => other.signedDistance(point) > 1e-7;
   const home = state.layout?.objectives[homeObjective(state, actor)];
   const enemy = state.layout?.objectives[homeObjective(state, enemySeat(actor))];
   const a = home && objectivePoint(home), b = enemy && objectivePoint(enemy);
@@ -651,6 +843,268 @@ export function controlEffect(state: Snapshot, actor: Seat, projected: Snapshot)
       (Number(goal.controller === actor) - Number(before[index].controller === actor)) +
       (Number(before[index].controller === opponent) - Number(goal.controller === opponent)), 0),
   };
+}
+
+export function objectiveDenialChoices(state: Snapshot, actor: Seat, options: Decision[],
+    preview: (action: Action, from?: Snapshot) => Snapshot | undefined, original = options): Decision[] {
+  if (!state.firstPlayer || state.active !== actor || state.pending || state.preBattle || state.phase < 1 ||
+      !state.layout || invalidMovementPositions(state).length || !original.some(({ action }) => ['request', 'arriveUnit', 'moveUnit', 'reformUnit', 'rollAdvance',
+        'proposeShot', 'rollCharge'].includes(action.type))) return options;
+  const enemy = enemySeat(actor);
+  const control = effectiveControl(state);
+  const objectives = state.layout.objectives.flatMap((point, index) => control[index].controller === enemy ?
+    [{ index, point, destination: objectivePoint(point) }] : []);
+  if (!objectives.length) return options;
+  const models = (state.models ?? []).filter(onField);
+  const own = unitsOf(models, actor), rival = unitsOf(models, enemy);
+  const roles = rosterRoles(state);
+  const enemyShooters = models.filter(model => model.owner === enemy);
+  const valueOf = (projected: Snapshot) => {
+    const after = effectiveControl(projected);
+    const abandoned = control.reduce((total, point, index) => total + Number(point.controller === actor && after[index].controller !== actor), 0);
+    const denied = objectives.filter(({ index }) => after[index].controller !== enemy);
+    const partial = objectives.reduce((total, { index }) => total + (after[index].controller !== enemy ? 0 :
+      Math.max(0, after[index].oc[actor] - control[index].oc[actor]) / Math.max(1, control[index].oc[enemy])), 0);
+    const missionDelta = denied.length ? controlEffect(state, actor, projected).vp : 0;
+    return { denied, value: missionDelta + denied.length * 2 + Math.min(1, partial) - abandoned * 2 };
+  };
+  const risk = (projected: Snapshot, unit: string) => {
+    const group = (projected.models ?? []).filter(onField).filter(model => unitOf(model) === unit);
+    if (!group.length) return 0;
+    const wounds = group.reduce((total, model) => total + model.wounds, 0);
+    const threatened = enemyShooters.filter(model => group.some(member => baseDistance(model, member) <= 30))
+      .sort((a, b) => baseDistance(a, group[0]) - baseDistance(b, group[0])).slice(0, 5);
+    const pressure = threatened.reduce((sum, attacker) => sum + firingOpportunity(projected, attacker, [group]), 0);
+    return Math.min(1, pressure / wounds) * (roles.get(unit)?.points ?? 100) / 45;
+  };
+  const ranked: { option: Decision; value: number }[] = [];
+  const include = (option: Decision, gain: number, cost: number, reason: string) => {
+    if (gain <= cost || gain <= 0) return;
+    ranked.push({ value: gain - cost, option: { ...option, reason: [option.reason,
+      `Срыв контроля · ${reason} · польза ${gain.toFixed(1)} · цена ${cost.toFixed(1)}`].filter(Boolean).join(' · ') } });
+  };
+  const direct = (group: Unit, from: Snapshot, destination: Point, budget: number) => {
+    const anchor = group[0];
+    const gap = distance(anchor.position, destination);
+    const reach = Math.min(gap, budget);
+    const bearing = Math.atan2(destination.y - anchor.position.y, destination.x - anchor.position.x);
+    const steps = [...new Set([reach, Math.min(reach, Math.max(0, gap - 2.5)), reach * .75])];
+    return [0, -.42, .42, -.8, .8].flatMap(offset => steps.flatMap(step => {
+      if (step < .4) return [];
+      const position = { ...anchor.position, x: anchor.position.x + step * Math.cos(bearing + offset),
+        y: anchor.position.y + step * Math.sin(bearing + offset) };
+      const action: Action = group.length === 1 ? { type: 'moveUnit', id: anchor.id, position } :
+        { type: 'reformUnit', id: anchor.id, moves: translation(group, position) };
+      const projected = preview(action, from);
+      return projected ? [{ action, projected }] : [];
+    }));
+  };
+  const seen = new Set<string>();
+  const placement = (option: Decision, projected = preview(option.action)) => {
+      const action = option.action;
+      if (!projected || !('id' in action) || typeof action.id !== 'string') return;
+      const key = JSON.stringify(action);
+      if (seen.has(key)) return;
+      seen.add(key);
+      const effect = valueOf(projected);
+      const cp = Math.max(0, (state.scores?.[actor]?.cp ?? 0) - (projected.scores?.[actor]?.cp ?? 0));
+      if (effect.value > 0) include(option, effect.value, risk(projected, action.id.split('-').slice(0, 2).join('-')) + cp * 1.5,
+        effect.denied.map(({ point }) => point.name).join(', ') || 'добавить OC');
+  };
+  for (const option of original) if (option.action.type === 'moveUnit' || option.action.type === 'reformUnit' || option.action.type === 'arriveUnit') placement(option);
+  if (state.phase === 1 && !state.moveImpacts?.length && boardMovementMode(state, actor) === 'normal') {
+    for (const option of original.filter(({ action }) => action.type === 'arriveUnit').slice(0, 12)) {
+      const projected = preview(option.action);
+      if (!projected || option.action.type !== 'arriveUnit') continue;
+      const unit = option.action.id.split('-').slice(0, 2).join('-');
+      const members = unitsOf((projected.models ?? []).filter(onField), actor).get(unit);
+      if (!members?.length || arrivalBlocksMovement(projected, unit)) continue;
+      const budget = Math.min(...members.map(model => movementCharacteristic(projected, model, true)));
+      for (const { point, destination } of objectives) {
+        if (!destination || members.every(model => distanceToObjective(model, point) > budget)) continue;
+        const best = direct(members, projected, destination, budget).map(move => ({ ...move, value: valueOf(move.projected).value }))
+          .sort((a, b) => b.value - a.value)[0];
+        if (best) include(option, best.value, risk(best.projected, unit), 'высадка и выход к «' + point.name + '»');
+      }
+    }
+    for (const [unit, group] of own) {
+      if (group.every(model => model.oc <= 0 || model.battleShocked) || movementSpent(group[0], movementPhaseKey(state))) continue;
+      const budget = Math.min(...group.map(model => movementCharacteristic(state, model, true) + (advanceFor(state, model.id) ?? 0)));
+      for (const { index, point, destination } of objectives) {
+        if (!destination || group.every(model => distanceToObjective(model, point) > budget + 6)) continue;
+        const moves = direct(group, state, destination, budget);
+        for (const move of moves) placement({ action: move.action }, move.projected);
+        const holders = [...rival.values()].filter(targets => targets.some(model => control[index].contributing.includes(model.id)));
+        const staged = moves.map(move => ({ ...move, members: (move.projected.models ?? []).filter(onField).filter(model => unitOf(model) === unit) }))
+          .filter(move => move.members.length).sort((a, b) =>
+            Math.min(...a.members.map(model => distanceToObjective(model, point))) - Math.min(...b.members.map(model => distanceToObjective(model, point))))[0];
+        if (staged && valueOf(staged.projected).denied.length === 0) for (const targets of holders) {
+          const chargeState: Snapshot = { ...staged.projected, phase: 3 };
+          if (declareChargeIssue(chargeState, actor, staged.members)) continue;
+          if (!eligibleChargeTargets(chargeState, actor, staged.members).has(unitOf(targets[0]))) continue;
+          const gap = (members: Unit) => Math.min(...members.flatMap(model => targets.map(target => baseDistance(model, target))));
+          const improvement = chargeChance(gap(staged.members) - 1) - chargeChance(gap(group) - 1);
+          const damage = meleePotential(chargeState, staged.members, targets);
+          const chanceToRemove = Math.min(1, damage / targets.reduce((sum, model) => sum + model.wounds, 0));
+          const removal = valueOf({ ...staged.projected, models: staged.projected.models?.map(model =>
+            unitOf(model) === unitOf(targets[0]) ? { ...model, wounds: 0 } : model) }).value;
+          include({ action: staged.action }, improvement * chanceToRemove * removal, risk(staged.projected, unit),
+            'подготовить чардж по отряду на «' + point.name + '»');
+        }
+        if (advanceIssue(state, actor, group[0].id)) continue;
+        const action: Action = { type: 'rollAdvance', id: group[0].id };
+        const rolled = preview(action);
+        if (!rolled?.advances?.[unit]) continue;
+        const fixed = fixedAdvance(state, unit);
+        const outcomes = fixed ? [fixed.distance] : [1, 2, 3, 4, 5, 6];
+        let gain = 0, exposure = 0;
+        for (const roll of outcomes) {
+          const projected = { ...rolled, advances: { ...rolled.advances, [unit]: { ...rolled.advances[unit], roll } } };
+          const reach = Math.min(...group.map(model => movementCharacteristic(projected, model, true) + (advanceFor(projected, model.id) ?? 0)));
+          if (group.every(model => distanceToObjective(model, point) > reach)) continue;
+          const best = direct(group, projected, destination, reach).map(move => ({ ...move, value: valueOf(move.projected).value }))
+            .sort((a, b) => b.value - a.value)[0];
+          if (!best || best.value <= 0) continue;
+          gain += best.value;
+          exposure += risk(best.projected, unit);
+        }
+        const assault = group.some(model => boardModelProfile(state, model)?.weapons?.some(weapon => automaticWeaponAbilities(weapon)?.assault));
+        const lostShots = assault ? 0 : group.reduce((sum, model) => sum + firingOpportunity(state, model, [...rival.values()]), 0) / 4;
+        include({ action }, gain / outcomes.length, exposure / outcomes.length + lostShots, 'Advance к «' + point.name + '»');
+      }
+    }
+  } else if (state.phase >= 2) {
+    const holders = new Set(objectives.flatMap(({ index }) => control[index].contributing.filter(id => id.startsWith(enemy + '-')))
+      .map(id => id.split('-').slice(0, 2).join('-')));
+    const removing = (unit: string) => valueOf({ ...state, models: state.models?.map(model => unitOf(model) === unit ? { ...model, wounds: 0 } : model) }).value;
+    for (const option of options) if (option.action.type === 'proposeShot') {
+      const { attacker, target } = option.action;
+      const source = own.get(attacker.split('-').slice(0, 2).join('-'));
+      const key = target.split('-').slice(0, 2).join('-');
+      const targets = rival.get(key);
+      if (!source || !targets || !holders.has(key)) continue;
+      const damage = state.phase === 4 ? meleePotential(state, source, targets) :
+        source.reduce((sum, model) => sum + firingOpportunity(state, model, [targets]), 0);
+      const wounds = targets.reduce((sum, model) => sum + model.wounds, 0);
+      const opportunity = state.phase === 2 ? Math.max(0, ...[...rival.values()].filter(group => group !== targets)
+        .map(group => source.reduce((sum, model) => sum + firingOpportunity(state, model, [group]), 0))) : 0;
+      include(option, Math.min(1, damage / wounds) * removing(key), Math.max(0, opportunity - damage) / 3, 'убрать ' + targets[0].unit + ' с точки');
+    }
+    if (state.phase === 3 && !options.some(option => option.action.type === 'reformUnit' || option.action.type === 'moveUnit')) {
+      for (const [unit, group] of own) {
+        if (declareChargeIssue(state, actor, group)) continue;
+        for (const key of eligibleChargeTargets(state, actor, group).keys()) {
+          const targets = rival.get(key);
+          if (!targets || !objectives.some(({ point }) => targets.some(model => distanceToObjective(model, point) <= 4))) continue;
+          const gap = Math.min(...group.flatMap(model => targets.map(other => baseDistance(model, other))));
+          const forecast = chargeForecast(state, group, [key], gap, rival);
+          if (!forecast.firstLegal) continue;
+          const damage = meleePotential(state, group, targets);
+          const removal = holders.has(key) ? Math.min(1, damage / targets.reduce((n, m) => n + m.wounds, 0)) * removing(key) : 0;
+          const reply = meleePotential(state, targets, group) / group.reduce((n, m) => n + m.wounds, 0);
+          const chance = chargeChance(forecast.firstLegal);
+          const gain = Math.max(forecast.controlRoll ? forecast.control * chargeChance(forecast.controlRoll) : 0, removal * chance);
+          const action: Action = { type: 'rollCharge', id: group[0].id, targets: [targets[0].id] };
+          include({ action }, gain, Math.min(1, reply) * chance * (roles.get(unit)?.points ?? 100) / 45,
+            'чардж в ' + targets[0].unit + ' · ' + Math.round(chance * 100) + '%');
+        }
+      }
+    }
+  }
+  const selected = new Map<string, Decision>();
+  for (const { option } of ranked.sort((a, b) => b.value - a.value)) {
+    const key = JSON.stringify(option.action);
+    if (!selected.has(key)) selected.set(key, option);
+  }
+  return [...selected.values(), ...options.filter(option => !selected.has(JSON.stringify(option.action)))];
+}
+
+export function enemyReplyChoices(state: Snapshot, actor: Seat, options: Decision[],
+    preview: (action: Action, from: Snapshot, actor: Seat) => Snapshot | undefined, opponent?: OpponentCapabilities): Decision[] {
+  if (!state.firstPlayer || state.active !== actor || state.pending || state.preBattle ||
+      state.phase !== 1 && state.phase !== 2 || !state.layout || !options.length) return options;
+  const enemy = enemySeat(actor);
+  const formation = state.setup?.formations?.[enemy];
+  if (!formation || !opponent?.combinations.length && !formation.reserves.length && !['Subterranean Assault', 'Vanguard Onslaught', 'Ambush Predators', 'Elegant Brutes']
+    .some(detachment => hasKeyword(state.rosterDetachments?.[enemy], detachment)) &&
+    !Object.values(registeredReserveExitStratagems).some(card => hasKeyword(state.rosterDetachments?.[enemy], card.detachment,
+      ...('otherDetachment' in card ? [card.otherDetachment] : []))) && !state.armies?.[enemy]?.some(unit => unit.models.some(model =>
+      reserveReturnRules.some(rule => hasModelRule(model, rule.name))))) return options;
+  const estimate = (board: Snapshot, attackers: Unit, targets: Unit) => attackers.reduce((total, attacker) => {
+    const geometry = sightGeometry(board.layout, board.models ?? [], attacker, attacker.id);
+    const modes = new Map<string | number, number>();
+    const limit = loneOperativeDistance(board, targets) ?? Infinity;
+    for (const [index, weapon] of (boardModelProfile(board, attacker)?.weapons ?? []).entries()) {
+      if (weapon.range === null) continue;
+      const range = Math.min(weapon.range, limit);
+      const target = targets.find(model => baseDistance(attacker, model) <= range && visibleToShooter(board, attacker, model, geometry));
+      if (!target) continue;
+      const mode = weapon.modeGroup ?? index;
+      modes.set(mode, Math.max(modes.get(mode) ?? 0, expectedWeaponDamage(board, attacker, target, targets, weapon, false, 0)));
+    }
+    return total + [...modes.values()].reduce((sum, value) => sum + value, 0);
+  }, 0);
+  const cost = (board: Snapshot, unit: Unit, threat?: ReturnType<typeof reserveReplyThreat>) => Math.min(1,
+    (threat?.damage ?? 0) / unit.reduce((sum, model) => sum + model.wounds, 0)) * (unitPoints(board, unit[0]) ?? 100);
+  const reason = (threat: NonNullable<ReturnType<typeof reserveReplyThreat>>) =>
+    'Ответ противника · ' + threat.source + ' · ' + threat.route + ' · ожидаемый урон ' + threat.damage.toFixed(1);
+  const groups = (board: Snapshot, seat: Seat) => unitsOf((board.models ?? []).filter(onField), seat);
+  const own = groups(state, actor);
+  const rival = groups(state, enemy);
+  if (state.phase === 2) {
+    const considered = new Map<string, { loss: number; threat?: ReturnType<typeof reserveReplyThreat> }>();
+    const scored = options.flatMap(option => {
+      if (option.action.type !== 'proposeShot') return [];
+      const { attacker, target } = option.action;
+      const id = attacker.split('-').slice(0, 2).join('-');
+      const firingUnit = own.get(id);
+      const victim = rival.get(target.split('-').slice(0, 2).join('-'));
+      if (!firingUnit || !victim || !firingUnit.some(model => isHidden(state, model))) return [];
+      if (!considered.has(id)) {
+        if (considered.size >= 3) return [];
+        const threat = reserveReplyThreat(state, actor, id, true, preview, estimate, meleePotential, opponent);
+        const concealed = threat && reserveReplyThreat(state, actor, id, false, preview, estimate, meleePotential, opponent);
+        considered.set(id, { loss: Math.max(0, cost(state, firingUnit, threat) - cost(state, firingUnit, concealed)), threat });
+      }
+      const forecast = considered.get(id)!;
+      const gain = Math.min(1, estimate(state, firingUnit, victim) / victim.reduce((sum, model) => sum + model.wounds, 0)) *
+        (rosterRoles(state).get(unitOf(victim[0]))?.points ?? (state.spawnedProfiles?.[unitOf(victim[0])] ? 0 : 100));
+      return forecast.threat && forecast.loss >= 20 && forecast.loss > gain + 15 ? [{ option, threat: forecast.threat }] : [];
+    });
+    if (scored.length) {
+      const withheld = new Set(scored.map(entry => entry.option));
+      const keep = options.filter(option => !withheld.has(option));
+      if (keep.some(({ action }) => action.type === 'request')) return keep.map(option => option.action.type === 'request' ?
+        { ...option, reason: reason(scored[0].threat) + ' · сохранить Hidden' } : option);
+    }
+    return options;
+  }
+  const first = options[0].action;
+  if (first.type !== 'moveUnit' && first.type !== 'reformUnit') return options;
+  const firstUnit = own.get(first.id.split('-').slice(0, 2).join('-'));
+  if (!firstUnit || (unitPoints(state, firstUnit[0]) ?? 100) < 90) return options;
+  const initialRisk = new Map<string, ReturnType<typeof reserveReplyThreat>>();
+  const rechecked = options.slice(0, 3).flatMap((option, index) => {
+    const action = option.action;
+    if (action.type !== 'moveUnit' && action.type !== 'reformUnit') return [];
+    const projected = preview(action, state, actor);
+    const id = action.id.split('-').slice(0, 2).join('-');
+    const moved = projected && groups(projected, actor).get(id);
+    const original = own.get(id);
+    if (!projected || !moved || !original) return [];
+    const mayFire = [...rival.values()].some(targets => estimate(projected, moved, targets) > 0);
+    const threat = reserveReplyThreat(projected, actor, id, mayFire, preview, estimate, meleePotential, opponent);
+    if (threat && !initialRisk.has(id)) initialRisk.set(id, reserveReplyThreat(state, actor, id, false, preview, estimate, meleePotential, opponent));
+    const before = initialRisk.get(id);
+    const excess = Math.max(0, cost(projected, moved, threat) - cost(state, original, before));
+    const benefit = Math.max(0, controlEffect(state, actor, projected).vp) * 10;
+    return [{ option, index, threat, rank: index * 7 + Math.max(0, excess - benefit) }];
+  }).sort((a, b) => a.rank - b.rank);
+  const chosen = rechecked[0];
+  if (!chosen || chosen.index === 0) return options;
+  const rejected = rechecked.find(entry => entry.index === 0)?.threat;
+  return [{ ...chosen.option, reason: [chosen.option.reason, rejected && 'Избегает угрозы: ' + reason(rejected)].filter(Boolean).join(' · ') },
+    ...options.filter(option => option !== chosen.option)];
 }
 
 const battleShockFailures = Array.from({ length: 36 }, (_, index) => 2 + index % 6 + Math.floor(index / 6));
@@ -1467,6 +1921,32 @@ function repairCoherence(state: Snapshot, own: Map<string, Unit>) {
   return choices.sort((a, b) => a.remaining - b.remaining || a.travel - b.travel).slice(0, 12).map(option => option.decision);
 }
 
+function repairMovementPositions(state: Snapshot) {
+  const layout = state.layout;
+  if (!layout) return [];
+  const models = state.models ?? [];
+  const phase = movementPhaseKey(state);
+  return invalidMovementPositions(state).flatMap(({ model }) => {
+    const remaining = movementCharacteristic(state, model, true) + (advanceFor(state, model.id) ?? 0) - movementSpent(model, phase);
+    if (!model.position || remaining <= .01) return [];
+    const angle = model.angle ?? 0;
+    const traversal = unrestrictedModelMovement(state, model, 'move');
+    const bypass = fliesForMove(state, model) ? 'flight' : canScuttle(state, model) ||
+      (translocationShroud(state, model.id) ? 'horizontal' : terrainBypassMode(traversal));
+    const origin = model.position;
+    const legalPositions = [...sampleDestinations(origin, remaining - .01, undefined, 24),
+      ...sampleDestinations(origin, (remaining - .01) * .75, undefined, 24)]
+      .sort((a, b) => distance(origin, a) - distance(origin, b)).filter(position =>
+      fitsBattlefield(model, position, angle) && !overlapsAt(model, position, angle, models) &&
+      !validateTerrain(layout, { ...model, position: null }, position, angle, []).length &&
+      !traceTemporaryMovement(layout, model, position, angle, [], bypass).issues.length &&
+      !normalMoveCrossesEnemy(state, model, position, angle, [], traversal));
+    return legalPositions.slice(0, 12).map(position => describe({
+      type: 'reformUnit', id: model.id, moves: [{ id: model.id, position }],
+    }, 'Освободить конечную позицию · ' + model.unit));
+  });
+}
+
 function chooseDaemonicPatrons(state: Snapshot, action: Extract<Action, { type: 'proposeShot' }>, members: Unit, targets: Unit[]) {
   if (action.mode !== 'melee' || !members.length) return false;
   const owner = members[0].owner;
@@ -1826,11 +2306,13 @@ function primaryVP(frame: DecisionFrame, controls = effectiveControl(frame.state
   if (frame.primaryScored || !state.layout || !mission || state.phase !== 0 && state.phase !== 4 || state.phase === 0 && state.round < 2) return;
   const own = controls.filter(goal => goal.controller === actor).length;
   const opposing = controls.filter(goal => goal.controller === enemySeat(actor)).length;
-  const home = state.layout.objectives.findIndex(goal => goal.name.startsWith('Домашняя цель ' +
-    (state.setup?.defender === actor ? 'защитника' : 'атакующего')));
+  const home = homeObjective(state, actor);
   const homeHeld = controls[home]?.controller === actor;
   const regular = state.round >= 2 && (state.round === 5 ? state.phase === 4 : state.phase === 0);
   const endTurn = state.phase === 4;
+  const tokens = (state.missionObjectiveTokens ?? []).filter(token => token.owner === actor);
+  const completed = (state.primaryObjectiveActions ?? []).filter(action => action.owner === actor &&
+    action.turn === cpTurn(state) && action.completed && action.mission === mission);
   const nonHome = own > Number(homeHeld);
   const centreHeld = state.layout.objectives.some((goal, index) =>
     goal.name.startsWith('Центральная') && controls[index]?.controller === actor);
@@ -1848,13 +2330,13 @@ function primaryVP(frame: DecisionFrame, controls = effectiveControl(frame.state
   if (mission === 'Determined Acquisition') {
     const enemyTerritory = outflankTerritory(state, actor);
     const opening = effectiveControl(turnStart);
-    const newObjectives = controls.filter((goal, index) => index !== home && goal.controller === actor &&
-      opening[index]?.controller !== actor).length;
+    const capturedObjective = controls.some((goal, index) => index !== home && goal.controller === actor &&
+      opening[index]?.controller !== actor);
     const forward = controls.filter((goal, index) => {
       const point = objectivePoint(state.layout!.objectives[index]);
-      return goal.controller === actor && point && enemyTerritory?.(point);
+      return index !== home && goal.controller === actor && point && enemyTerritory?.(point);
     }).length;
-    amount = (regular ? 3 * (own + forward) : 0) + (endTurn ? 2 * newObjectives : 0);
+    amount = (regular ? 3 * (own - Number(homeHeld) + forward) : 0) + (endTurn && capturedObjective ? 2 : 0);
   }
   if (['Punishment', 'Consecrate', 'Surveil the Foe', 'Vital Link', 'Death Trap', 'Smoke and Mirrors',
     'Locate and Deny', 'Triangulation', 'Gather Intel', 'Extract Relic'].includes(mission)) {
@@ -1865,6 +2347,38 @@ function primaryVP(frame: DecisionFrame, controls = effectiveControl(frame.state
     }
     if (regular && centreHeld && mission === 'Vital Link') amount += 4;
     if (endTurn && centreHeld && mission === 'Vital Link') amount += 2;
+    if (endTurn && mission === 'Vital Link') amount += tokens.filter(token => token.kind === 'link' &&
+      controls[token.objective]?.controller === actor && state.layout?.objectives[token.objective]?.name.startsWith('Центральная')).length;
+    if (endTurn && mission === 'Triangulation' && state.round >= 2) {
+      const count = tokens.filter(token => token.kind === 'triangulated').length;
+      amount += [0, 3, 6, 10][Math.min(3, count)];
+    }
+    if (endTurn && mission === 'Smoke and Mirrors') {
+      const enemyTerritory = outflankTerritory(state, actor);
+      amount += tokens.filter(token => token.kind === 'decoy').reduce((sum, token) => {
+        const objective = state.layout?.objectives[token.objective];
+        const point = objective && objectivePoint(objective);
+        return sum + 2 + 2 * Number(!!point && !!enemyTerritory?.(point));
+      }, 0);
+    }
+    if (endTurn && mission === 'Consecrate') {
+      const count = tokens.filter(token => token.kind === 'consecrated').length;
+      amount += count >= 3 ? 6 : count > 0 ? 3 : 0;
+    }
+    if (endTurn && mission === 'Gather Intel' && state.round >= 2) amount += 7 * completed.length;
+    if (endTurn && mission === 'Death Trap') {
+      const traps = tokens.filter(token => token.kind === 'trap');
+      amount += 5 * traps.filter(token => token.turn === cpTurn(state)).length;
+      const destroyed = destroyedUnitKeys(turnStart, state, enemySeat(actor));
+      const trappedAreas = traps.flatMap(token => {
+        const objective = state.layout!.objectives[token.objective];
+        return objective ? objectiveAreas(objective) : [];
+      });
+      if ((turnStart.models ?? []).some(model => onField(model) && destroyed.has(unitOf(model)) &&
+          trappedAreas.some(area => touchesZone(model, model.position, model.angle ?? 0, area)))) amount += 3;
+    }
+    if (endTurn && state.round >= 2 && mission === 'Surveil the Foe' &&
+        !state.missionObjectiveTokens?.some(token => token.owner === enemySeat(actor))) amount += 5;
     if (endTurn && centreHeld && state.round === 1 && mission === 'Gather Intel') amount += 6;
     if (endTurn && (mission === 'Locate and Deny' || mission === 'Extract Relic')) {
       const destroyed = destroyedUnitKeys(turnStart, state, enemySeat(actor));
@@ -1930,7 +2444,7 @@ function primaryVP(frame: DecisionFrame, controls = effectiveControl(frame.state
       const eligibleUnits = new Set(controls.flatMap((status, index) => index !== home &&
           index === frame.secureAssetObjective && status.controller === actor
         ? status.contributing.map(id => id.split('-').slice(0, 2).join('-')) : []));
-      if ([...eligibleUnits].some(unit => state.unitActions?.[unit] === state.round * 2 + actor &&
+      if (completed.length || [...eligibleUnits].some(unit => state.unitActions?.[unit] === state.round * 2 + actor &&
           state.interruptedUnitActions?.[unit] !== state.round * 2 + actor)) amount += 4;
       const centralMarkers = state.layout.objectives.filter(goal => goal.name.startsWith('Центральная'));
       const central = new Set((turnStart.models ?? []).filter(model => model.position && model.wounds > 0 &&
@@ -1944,6 +2458,11 @@ function primaryVP(frame: DecisionFrame, controls = effectiveControl(frame.state
     amount = regular && own > Number(homeHeld) ? 4 : 0;
     if (state.phase === 4) {
       const enemyTerritory = outflankTerritory(state, actor);
+      for (const action of completed) {
+        const objective = state.layout.objectives[action.objective];
+        const point = objective && objectivePoint(objective);
+        amount += 3 + 2 * Number(!!point && !!enemyTerritory?.(point));
+      }
       const forward = state.layout.objectives.filter(objective => {
         const point = objectivePoint(objective);
         return point && enemyTerritory?.(point);
@@ -2031,11 +2550,18 @@ export function endOfBattlePrimaryOption(state: Snapshot, actor: Seat, controls 
   const clearTerritory = territory && ![...enemy.values()].some(unit =>
     unit.every(model => outline(model, model.position).every(territory)));
   const objectives = controls.filter(goal => goal.controller === actor).length;
+  const tokens = (state.missionObjectiveTokens ?? []).filter(token => token.owner === actor);
+  const enemyHome = homeObjective(state, enemySeat(actor));
+  const intel = tokens.filter(token => token.kind === 'intel');
+  const intelBonus = 5 * (Number(intel.length >= 3) + Number(intel.some(token => token.objective === enemyHome)));
   const rule = mission === 'Inescapable Dominion' && ownsEnemyHome ? [5, 'Контроль домашней цели соперника'] as const :
     mission === 'Punishment' && ownsEnemyHome ? [8, 'Контроль домашней цели соперника'] as const :
     (mission === 'Vital Link' || mission === 'Vanguard Operation') && ownsEnemyHome ? [10, 'Контроль домашней цели соперника'] as const :
     mission === 'Unstoppable Force' && ownsCentre ? [5, 'Контроль центральной цели'] as const :
     mission === 'Triangulation' && objectives >= 4 ? [10, 'Контроль четырёх или более целей'] as const :
+    mission === 'Smoke and Mirrors' && tokens.filter(token => token.kind === 'decoy').length >= 4 ? [10, 'Четыре точки с Decoy'] as const :
+    mission === 'Consecrate' && tokens.some(token => token.kind === 'consecrated' && token.objective === enemyHome) ? [5, 'Освящена домашняя цель соперника'] as const :
+    mission === 'Gather Intel' && intelBonus ? [intelBonus, 'Токены Intelligence'] as const :
     mission === 'Search and Scour' && clearTerritory ? [5, 'На вашей территории нет полностью вошедших в неё отрядов противника'] as const : undefined;
   if (!rule) return;
   const points = Math.min(rule[0], (state.missions?.pack.scoring?.primaryMax ?? 45) - (state.scores?.[actor]?.primary ?? 0));
@@ -3812,6 +4338,11 @@ function rankedCandidates(frame: DecisionFrame): Decision[] {
     pending?.type === 'transition' && option.rule === 'Servo-sentry');
   if (arrivalReaction) return state.proximityMove?.owner === actor ?
     admin({ type: 'skipProximityMove', unit: arrivalReaction.unit }) : [];
+  const transitionMove = pending?.type === 'transition' ? state.proximityMove : undefined;
+  const move = transitionMove?.options[0];
+  if (transitionMove && move && proximityChoiceDuringTransition(state, transitionMove.owner, move.rule)) {
+    return transitionMove.owner === actor ? admin({ type: 'skipProximityMove', unit: move.unit }) : [];
+  }
   if (state.deffFromShadowsIngress) return state.deffFromShadowsIngress === actor ?
     [...arrivals(frame, deffFromShadowsOptions(state, actor)), ...admin({ type: 'skipDeffFromShadows' })] : [];
   if (state.miraculousSaviourOwner) return state.miraculousSaviourOwner === actor ? admin({ type: 'skipMiraculousSaviour' }) : [];
@@ -3987,6 +4518,15 @@ function rankedCandidates(frame: DecisionFrame): Decision[] {
         use: storm.targets.size > 1 || state.round === 5 || storm.source.wounds < 3 }) : [];
       const timely = !frame.automaticMissionScoring && (beaconDecision(state, actor) ?? cleanseDecision(state, actor) ?? plunderDecision(state, actor));
       if (timely) return [timely];
+      const availableDiscard = discardableSecondaries(state, actor);
+      if (availableDiscard.length && state.round < 5) {
+        const mission = state.missions!.players![actor];
+        const hasFutureDraw = tacticalPool(state.missions!.pack, mission.active, mission.spent, state.round + 1).length > 0;
+        if (hasFutureDraw || canGainExtraCp(state, actor)) {
+          const cards = tacticalCardsWithoutFutureTarget(state, actor).filter(card => availableDiscard.includes(card));
+          if (cards.length) return [describe({ type: 'discardSecondaries', cards }, 'Сбросить Tactical без оставшихся подходящих целей')];
+        }
+      }
       if (!pending.endTurn && state.phase === 4 && !state.finalScoring && (state.round < 5 || state.firstPlayer === actor && state.active !== actor)) {
         const controlled = effectiveControl(state);
         for (const [key, group] of own) {
@@ -4529,6 +5069,8 @@ function rankedCandidates(frame: DecisionFrame): Decision[] {
     }
   }
   if (state.phase === 1) {
+    const repairs = repairMovementPositions(state);
+    if (repairs.length) return repairs;
     if (hasKeyword(state.rosterDetachments?.[actor], 'Null Maiden Vigil')) {
       const candidates = models.flatMap(model => moraleAbilityOptions(state, actor, model.id)
         .filter(option => option.rule === 'Huntress’ Eye')
@@ -4611,6 +5153,10 @@ function rankedCandidates(frame: DecisionFrame): Decision[] {
     });
     const action = (() => {
       const primary = state.missions?.players?.[actor]?.primary;
+      const markerAction = objectiveMissionActions(state, actor).filter(option => objectiveMissionRules[option.mission].token && !keepForCharge.has(option.unit))
+        .filter(option => !objectiveMissionRules[option.mission].controlled || effectiveControl(state)[option.objective]?.controller === actor)
+        .sort((a, b) => (rosterRoles(state).get(a.unit)?.points ?? 100) - (rosterRoles(state).get(b.unit)?.points ?? 100))[0];
+      if (markerAction) return describe({ type: 'beginObjectiveMissionAction', unit: markerAction.unit, objective: markerAction.objective }, markerAction.name);
       if (!state.layout || (primary !== 'Secure Asset' && primary !== 'Sabotage' && primary !== 'Vanguard Operation')) return;
       const turn = state.round * 2 + actor;
       if (primary === 'Secure Asset' && Object.entries(state.unitActions ?? {}).some(([id, performed]) =>
@@ -4867,12 +5413,5 @@ function rankedCandidates(frame: DecisionFrame): Decision[] {
   }
   // The caller proposes a score only once per scoring window, using the committed journal.
   const score = !frame.automaticMissionScoring && primaryVP({ ...frame, turnStart });
-  const mission = state.missions?.players?.[actor];
-  const hasFutureDraw = pack && mission && tacticalPool(pack, mission.active, mission.spent, state.round + 1).length > 0;
-  const discard = state.phase === 4 && state.round < 5 && mission?.mode === 'tactical' &&
-    mission.lastDiscard !== 2 * state.round + actor && (hasFutureDraw || canGainExtraCp(state, actor))
-    ? tacticalCardsWithoutFutureTarget(state, actor) : [];
-  return [...(score ? [score] : []), ...secondary,
-    ...(discard.length ? [describe({ type: 'discardSecondaries', cards: discard }, 'Сбросить Tactical без оставшихся подходящих целей')] : []),
-    request];
+  return [...(score ? [score] : []), ...secondary, request];
 }

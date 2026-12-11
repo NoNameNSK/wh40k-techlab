@@ -3,13 +3,55 @@ import { readFileSync } from 'node:fs';
 import { test } from 'node:test';
 import { advanceFor, boardModelProfile, canWarCry, feelNoPainThreshold, initial, invalidMovementPositions, missionPack, movementPhaseKey,
   objectiveControlForState, overlapsAt, resolveOrderedAttackPool, snapshot, sporeMineProfile, sporeMineTokens } from '@techlab/protocol';
-import { candidates, playerView } from '../apps/server/ai-policy.ts';
+import { candidates, playerView, priorityAttackChoices } from '../apps/server/ai-policy.ts';
+import { assessOpponent } from '../apps/server/ai-opponent-understanding.ts';
+import { understandRoster } from '../apps/server/ai-roster-understanding.ts';
 import { generateCoordinatedPlans } from '../apps/server/ai-plan-simulation.ts';
 import { practiceRoster } from '../apps/server/ai-presets.ts';
 import { finishChivalricTurn, recordChivalricKills } from '../apps/server/chivalry.ts';
 import { applyAction, MatchError } from '../apps/server/match.ts';
 import { matchRandomInt, withEvaluationSeed } from '../apps/server/match-random.ts';
 import { activeTacticalPolicy } from '../apps/server/ai-tactical-policy.ts';
+
+test('AI resolves Overflight before approving a pending shooting transition', () => {
+  const state = snapshot.parse({ ...initial, firstPlayer: 1, active: 2, phase: 2,
+    pending: { type: 'transition', reaction: null, approvals: [] },
+    proximityMove: { owner: 2, trigger: '2-6', options: [{ rule: 'Overflight', unit: '2-6', limit: 7 }] },
+  });
+  const [decision] = candidates({ state, turnStart: state, actor: 2, layouts: [] });
+  assert.deepEqual(decision?.action, { type: 'skipProximityMove', unit: '2-6' });
+  const next = applyAction(state, [], 2, decision.action).state;
+  assert.equal(next.proximityMove, undefined);
+  assert.equal(next.pending?.type, 'transition');
+});
+
+test('a short-range anti-tank squad advances its firing position against a dangerous enemy', async () => {
+  const fireTeam = { name: 'Fire team', points: 120, models: [{ name: 'Gunner', count: 3, movement: 7, wounds: 2, oc: 1,
+    keywords: ['INFANTRY'], footprint: { shape: 'round' as const, diameter: 28 },
+    weapons: [{ name: 'Fusion gun', range: 18, attacks: 2, hit: 3, strength: 12, ap: -4, damage: 4, count: 1, keywords: ['Assault'] }] }] };
+  const heavy = { name: 'Heavy threat', points: 450, models: [{ name: 'Heavy threat', count: 1, movement: 8, wounds: 18, oc: 3,
+    toughness: 10, save: 3, keywords: ['MONSTER'], footprint: { shape: 'round' as const, diameter: 90 } }] };
+  const first = applyAction(initial, [], 1, { type: 'setRoster', roster: [fireTeam] }).state;
+  const both = applyAction(first, [], 2, { type: 'setRoster', roster: [heavy] }).state;
+  const state = snapshot.parse({ ...both, firstPlayer: 1, active: 1, round: 2, phase: 1,
+    layout: { id: 'test-range', name: 'Test range', terrain: [], objectives: [] },
+    models: both.models!.map((model, i) => ({ ...model, position: { x: model.owner === 1 ? 18 : 41, y: 20 + i * 1.25 } })) });
+  const preview = (action: Parameters<typeof applyAction>[3], from = state, actor: 1 | 2 = 1) => {
+    try { return applyAction(from, [], actor, action).state; } catch (error) {
+      if (!(error instanceof MatchError)) throw error;
+    }
+  };
+  const opponent = assessOpponent(state, 1, await understandRoster(state, 2));
+  const choices = priorityAttackChoices(state, 1, [{ action: { type: 'request' } }], preview, opponent);
+  assert.equal(choices[0].action.type, 'reformUnit');
+  assert.match(choices[0].reason ?? '', /Heavy threat/);
+  const moved = preview(choices[0].action);
+  assert.ok(moved);
+  const shooting = { ...moved, phase: 2 };
+  const shot = candidates({ state: shooting, turnStart: state, actor: 1, layouts: [] })
+    .find(({ action }) => action.type === 'proposeShot' && action.target.startsWith('2-0'));
+  assert.ok(shot && preview(shot.action, shooting));
+});
 
 test('aggression ranks a legal firing position by the prospective trade', () => {
   const model = { name: 'Tank', count: 1, movement: 10, wounds: 10, oc: 1, keywords: ['VEHICLE'],
@@ -63,7 +105,18 @@ test('AI keeps unscored Tactical cards at the round cap and counts targets in re
   const decisions = () => candidates({ state, actor: 2, turnStart: state, layouts: [] }).map(({ action }) => action);
   assert.deepEqual(decisions(), [{ type: 'request' }]);
   state.models![0].wounds = 0;
-  assert.deepEqual(decisions(), [{ type: 'discardSecondaries', cards: ['bring-it-down'] }, { type: 'request' }]);
+  const command = { type: 'discardSecondaries' as const, cards: ['bring-it-down'] };
+  assert.deepEqual(decisions(), [{ type: 'request' }]);
+  assert.throws(() => applyAction(state, [], 2, command), MatchError);
+  state.pending = { type: 'transition', approvals: [], reaction: null, endTurn: true };
+  assert.throws(() => applyAction(state, [], 2, command), MatchError);
+  state.pending.missionsSettled = true;
+  assert.deepEqual(decisions(), [command]);
+  assert.throws(() => applyAction({ ...state, pending: { ...state.pending!, approvals: [2] } }, [], 2, command), MatchError);
+  const result = applyAction(state, [], 2, command).state;
+  assert.equal(result.scores?.[2].cp, 1);
+  assert.deepEqual(result.missions?.players?.[2].active, ['centre-ground']);
+  assert.throws(() => applyAction(result, [], 2, { type: 'discardSecondaries', cards: ['centre-ground'] }), MatchError);
 });
 
 test('AI resolves model revival before approving the phase transition', () => {

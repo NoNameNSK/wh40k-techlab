@@ -1,5 +1,6 @@
 import { z } from 'zod';
 import { footprintPart, footprintPieces, foundationCorridor, gridPositions, inside, maximumCharge, nearestFootprintPoint, outline, point } from './geometry.ts';
+import { armageddonTerritoryLine } from './armageddon-territories.ts';
 import { armyFactionKeyword, automaticWeaponAbilities, chaosMarks, daemonicAllegiances, detachmentNames, equippedWeapon, guardOrder, guardOrders, hasMelta, modelProfile, normalizeDetachmentName, roster, supportsAutomaticShooting, transportProfile,
   type GuardOrder, type Roster } from './roster.ts';
 import { baseDistance, chargeDistance, coherence, coherenceViolations, crossesModels, crossesTallTerrain, disembarkIssues, distanceToObjective, distanceToUnit, enemyWithin, fitsBattlefield, fitsZone, inMeleeRange, layout, objectiveAreas, objectiveControl, overlapsAt, position, routeLength, scuttlingMoveIssue, touchesZone, validateTerrain, whollyNear, whollyNearAny, withinChargeDistance, withinTableEdge } from './geometry.ts';
@@ -1068,15 +1069,34 @@ const rollAdvanceAction = z.object({ type: z.literal('rollAdvance'), id: z.strin
   empower: z.literal(true).optional(), focus: z.literal('Star Engines').optional(), veilOfTime: z.literal(true).optional(),
   special: z.enum(specialAdvanceRules).optional() });
 const rollChargeAction = z.object({ type: z.literal('rollCharge'), id: z.string().max(80), target: z.string().max(80).optional(),
-  targets: z.array(z.string().max(80)).min(1).max(150).optional(), miracle: miracleDieId.optional(),
+  targets: z.array(z.string().max(80)).max(150).optional(), miracle: miracleDieId.optional(),
   cultChargeReroll: z.literal(true).optional(),
   bloodyFury: z.literal(true).optional(), harpoonedTarget: z.string().max(80).optional(), raidersDue: z.literal(true).optional(), ourTimeIsNigh: z.literal(true).optional() });
+
+export const objectiveMissionRules = {
+  Triangulation: { action: 'Triangulate', token: 'triangulated', minRound: 2, controlled: true, once: true },
+  'Smoke and Mirrors': { action: 'Decoy', token: 'decoy', minRound: 1, controlled: false, once: false },
+  'Gather Intel': { action: 'Extract Intelligence', token: 'intel', minRound: 2, controlled: true, once: false },
+  'Vital Link': { action: 'Maintain Control', token: 'link', minRound: 1, controlled: false, once: true },
+  'Death Trap': { action: 'Booby Trap', token: 'trap', minRound: 1, controlled: false, once: false },
+  'Secure Asset': { action: 'Secure Asset', token: undefined, minRound: 1, controlled: true, once: true },
+  Sabotage: { action: 'Sabotage', token: undefined, minRound: 1, controlled: true, once: false },
+} as const;
+const missionTokenKinds = z.enum(['triangulated', 'decoy', 'intel', 'link', 'trap', 'consecrated', 'manual']);
+export type MissionTokenKind = z.infer<typeof missionTokenKinds>;
+export const missionTokenLabels: Record<MissionTokenKind, string> = {
+  triangulated: 'Triangulated', decoy: 'Decoy', intel: 'Intelligence', link: 'Vital Link', trap: 'Booby Trap',
+  consecrated: 'Consecrated', manual: 'Токен миссии',
+};
 
 export const command = z.object({
   id: z.uuid(),
   version: z.number().int().nonnegative(),
   action: z.discriminatedUnion('type', [
     approvalDetails.extend({ type: z.enum(['request', 'approve', 'react', 'finishReaction', 'cancel']) }),
+    z.object({ type: z.literal('settleTurnMissions') }),
+    z.object({ type: z.literal('beginObjectiveMissionAction'), unit: z.string().max(80), objective: z.number().int().nonnegative() }),
+    z.object({ type: z.literal('setMissionObjectiveToken'), objective: z.number().int().nonnegative(), present: z.boolean() }),
     z.object({ type: z.literal('resolveAttackRoll'), choice: attackRollChoice }),
     z.object({ type: z.literal('useManualAttackReroll'), id: z.string().max(80), stage: manualAttackRerollStage,
       original: dieValue, sides: z.literal(3).optional(), discount: z.string().max(80).optional() }),
@@ -1678,7 +1698,7 @@ const proximityMoveWindow = z.object({ owner: seat, trigger: z.string(), next: z
 })).min(1) });
 
 const phaseTransition = z.object({ type: z.literal('transition'), approvals: z.array(seat), reaction: seat.nullable(),
-  guardians: z.array(z.string()).optional(), endTurn: z.literal(true).optional() });
+  guardians: z.array(z.string()).optional(), endTurn: z.literal(true).optional(), missionsSettled: z.literal(true).optional() });
 
 export const snapshot = z.object({
   phase: z.number().int().min(0).max(phases.length - 1),
@@ -1778,7 +1798,8 @@ export const snapshot = z.object({
     options: z.array(z.object({ id: z.string(),
       rule: z.enum(['Grasping Tendrils', 'Harpoon Barbs', 'Soulless Reaper', 'Inescapable Judgement (Psychic)', ...fallBackInterruptionStratagemNames]) })) }).optional(),
   fallBackInterruptionResolved: z.record(z.string(), z.string()).optional(),
-  superHeavyMoves: z.record(z.string(), z.object({ phase: z.string(), roll: z.number().int().min(1).max(6).optional() })).optional(),
+  superHeavyMoves: z.record(z.string(), z.object({ phase: z.string(), roll: z.number().int().min(1).max(6).optional(),
+    mortalWounds: z.number().int().min(1).max(3).optional() })).optional(),
   requiredReserveIngress: z.record(z.string(), z.number().int()).optional(),
   highKingOfFenris: z.record(z.string(), z.object({ round: z.number().int(), target: z.string() })).optional(),
   starshatterCommand: z.record(z.string(), z.object({
@@ -2042,6 +2063,11 @@ export const snapshot = z.object({
   rileMovementUsed: z.record(z.string(), z.number().int()).optional(),
   makariBannerUsed: z.array(seat).optional(),
   unitActions: z.record(z.string(), z.number().int()).optional(),
+  missionObjectiveTokens: z.array(z.object({ owner: seat, objective: z.number().int().nonnegative(), kind: missionTokenKinds,
+    turn: z.number().int().positive() })).optional(),
+  primaryObjectiveActions: z.array(z.object({ owner: seat, unit: z.string(), objective: z.number().int().nonnegative(),
+    turn: z.number().int().positive(), mission: z.enum(['Triangulation', 'Smoke and Mirrors', 'Gather Intel', 'Vital Link', 'Death Trap', 'Secure Asset', 'Sabotage']),
+    completed: z.boolean().optional() })).optional(),
   casualtyCoherence: z.array(z.string()).optional(),
   interruptedUnitActions: z.record(z.string(), z.number().int()).optional(),
   layout: layout.optional(),
@@ -2318,7 +2344,7 @@ export const snapshot = z.object({
   psychicFamiliarUsed: z.array(z.string()).optional(),
   floatingDeathDamage: z.object({ target: z.string(), wounds: z.number().int().min(1).max(1800),
     precisionTarget: z.string().optional(),
-    rule: z.union([z.enum(['Drakolithe', 'Desperate Escape', 'Explosives', 'Doom Siren', 'Terror From The Deep', 'Hazardous', 'Experimental Enhancements', 'Rokkit Charge', 'Extremis Trigger Word', 'Shokk-boosta', 'Dark Pacts', 'Desperate Pact',
+    rule: z.union([z.enum(['Drakolithe', 'Desperate Escape', 'Explosives', 'Doom Siren', 'Terror From The Deep', 'Hazardous', 'Experimental Enhancements', 'Rokkit Charge', 'Extremis Trigger Word', 'Shokk-boosta', 'Super-heavy Walker', 'Dark Pacts', 'Desperate Pact',
       'Thunderous Head-butt', 'Hammer Aflame', 'Digital Weapons', 'Pledge of Mortal Pain', 'Death Visions of Sanguinius', 'Gift of Chaos', 'Daemonic Poisons',
       'Cabal of Sorcerers', 'Doombolt', 'Nethershriek Mind-Eater', 'Metalophagic Infection', 'Host of Plagues', 'Spore-laced Shock Waves', 'Delirium', 'Daemonic Terror', 'Rebind Rubricae',
       'Treason of Tzeentch', 'Try Dat Button!', 'Hop Splat', 'Maggot Maws', 'Malice Made Manifest', 'Fury’s Cage',
@@ -2671,12 +2697,24 @@ export function cpTurn(state: Pick<Snapshot, 'round' | 'active'>) {
 }
 
 export function canGainExtraCp(state: Snapshot, seat: Seat) {
-  return state.extraCpTurn?.[seat] !== cpTurn(state);
+  const last = state.extraCpTurn?.[seat];
+  return last === undefined || Math.floor((last - 1) / 2) !== state.round;
+}
+
+export function discardableSecondaries(state: Snapshot, actor: Seat) {
+  const { pending } = state;
+  const mission = state.missions?.players?.[actor];
+  if (!state.firstPlayer || state.finished || state.finalScoring || state.active !== actor || state.phase !== phases.length - 1 ||
+      pending?.type !== 'transition' || !pending.endTurn || !pending.missionsSettled ||
+      pending.reaction || pending.approvals.includes(actor) || mission?.mode !== 'tactical' ||
+      mission.lastDiscard === cpTurn(state)) return [];
+  return mission.active.filter(id => !(mission.earned[id] > 0));
 }
 
 export function roundCpWarlordRule(state: Snapshot, model: BoardModel) {
   const profile = boardModelProfile(state, model);
   if (!profile) return;
+  if (hasModelRule(profile, 'Strategic Commander')) return 'Strategic Commander';
   if (hasKeyword(model.keywords, 'ORKS') && armyFactionMatches(state, model.owner, 'ORKS') &&
       hasModelRule(profile, 'Da Boss')) return 'Da Boss';
   if (hasKeyword(model.keywords, 'ADEPTUS ASTARTES') &&
@@ -2831,6 +2869,13 @@ export function burningLanceActive(snapshot: Pick<Snapshot, 'armies'> & Partial<
     const leader = unit.models[Number(entry.id.split('-')[2])];
     return leader?.sourceUnit && hasModelRule(leader, 'Burning Lance');
   }) === true;
+}
+
+// Nazdreg’s datasheet allows each ranged profile of Kustom Blasta X to be selected.
+export function independentlySelectableRangedProfile(model: Pick<BoardModel, 'name'>,
+  weapon: { name: string; range: number | null }) {
+  return weapon.range !== null && normalizeKeyword(model.name) === 'nazdreg' &&
+    /^kustom blasta x\s*[-–—]\s*(?:skorcha|shoota|gatler)$/.test(normalizeKeyword(weapon.name));
 }
 
 export function nazdregKnowWotzApplies(state: Snapshot, id: string) {
@@ -8152,7 +8197,10 @@ export function movementDraftIssues(state: Snapshot, members: BoardModel[], limi
       flight ? 'flight' : translocationShroud(state, model.id) ? 'horizontal' : bypass)) add(model.id, issue);
     else if (model.position.z) add(model.id, 'Нет площадки на указанной высоте');
     if (traversal?.titanicBlocks && crossesModels(original, model.position, angle, waypoints,
-        occupied.filter(other => hasKeyword(other.keywords, 'TITANIC')))) add(model.id, traversal.rule + ' · путь пересекает TITANIC');
+        occupied.filter(other => hasKeyword(other.keywords, 'TITANIC') &&
+          (traversal.rule !== 'Super-heavy Walker' || other.owner !== model.owner)))) {
+      add(model.id, traversal.rule + ' · путь пересекает TITANIC');
+    }
     if (traversal?.blockedModels && state.phase === 1 && phase === movementPhaseKey(state) &&
         normalMoveCrossesEnemy(state, original, model.position, angle, waypoints, traversal)) {
       add(model.id, 'Путь движения проходит через недоступную модель противника');
@@ -13187,21 +13235,84 @@ export function beaconDesignationOptions(state: Snapshot, actor: Seat) {
 }
 
 export function missionTerritory(state: Snapshot, actor: Seat) {
-  const zones = state.layout?.zones;
+  const layout = state.layout;
+  const zones = layout?.zones;
   const role = state.setup?.defender === actor ? 'defender' : 'attacker';
   const own = zones?.[role];
   const opponent = zones?.[role === 'defender' ? 'attacker' : 'defender'];
-  if (!own?.length || !opponent?.length) return;
-  // The published deployment outlines are digitized. Compare to the actual centre line when testing bases.
-  const tolerance = .1;
-  const halves = [
-    { axis: 'x', sign: 1, middle: 30, territory: [{ x: 30, y: 0 }, { x: 60, y: 0 }, { x: 60, y: 44 }, { x: 30, y: 44 }] },
-    { axis: 'x', sign: -1, middle: 30, territory: [{ x: 0, y: 0 }, { x: 30, y: 0 }, { x: 30, y: 44 }, { x: 0, y: 44 }] },
-    { axis: 'y', sign: 1, middle: 22, territory: [{ x: 0, y: 22 }, { x: 60, y: 22 }, { x: 60, y: 44 }, { x: 0, y: 44 }] },
-    { axis: 'y', sign: -1, middle: 22, territory: [{ x: 0, y: 0 }, { x: 60, y: 0 }, { x: 60, y: 22 }, { x: 0, y: 22 }] },
+  if (!layout || !own?.length || !opponent?.length) return;
+  const straight = [
+    [{ x: 30, y: 0 }, { x: 30, y: 44 }],
+    [{ x: 0, y: 22 }, { x: 60, y: 22 }],
   ] as const;
-  return halves.find(({ axis, sign, middle }) => own.every(point => (point[axis] - middle) * sign >= -tolerance) &&
-    opponent.every(point => (point[axis] - middle) * sign <= tolerance));
+  const authored = layout.territoryLine ?? armageddonTerritoryLine(layout.id);
+  for (const [a, b] of authored ? [authored] : straight) {
+    const dx = b.x - a.x, dy = b.y - a.y;
+    const length = Math.hypot(dx, dy);
+    const measure = (p: { x: number; y: number }) => (dx * (p.y - a.y) - dy * (p.x - a.x)) / length;
+    const sign = [1, -1].find(side => own.every(p => measure(p) * side >= -.1) &&
+      opponent.every(p => measure(p) * side <= .1));
+    if (sign === undefined) continue;
+    const signedDistance = (p: { x: number; y: number }) => measure(p) * sign;
+    const clip = (polygon: readonly { x: number; y: number }[]) => polygon.flatMap((p, index) => {
+      const q = polygon[(index + 1) % polygon.length];
+      const from = signedDistance(p), to = signedDistance(q);
+      const result = from >= 0 ? [p] : [];
+      if (from * to < 0) {
+        const fraction = from / (from - to);
+        result.push({ x: p.x + (q.x - p.x) * fraction, y: p.y + (q.y - p.y) * fraction });
+      }
+      return result;
+    });
+    return { signedDistance, clip, territory: clip([{ x: 0, y: 0 }, { x: 60, y: 0 }, { x: 60, y: 44 }, { x: 0, y: 44 }]) };
+  }
+}
+
+export function objectiveMissionRule(state: Snapshot, actor: Seat) {
+  const primary = state.missions?.players?.[actor]?.primary;
+  return primary && Object.hasOwn(objectiveMissionRules, primary) ? primary as keyof typeof objectiveMissionRules : undefined;
+}
+
+export function objectiveMissionTokenKind(state: Snapshot, actor: Seat): MissionTokenKind {
+  const mission = objectiveMissionRule(state, actor);
+  return (mission && objectiveMissionRules[mission].token) ??
+    (state.missions?.players?.[actor]?.primary === 'Consecrate' ? 'consecrated' : 'manual');
+}
+
+export function objectiveMissionActions(state: Snapshot, actor: Seat, id?: string) {
+  const mission = objectiveMissionRule(state, actor);
+  const layout = state.layout;
+  if (!mission || !layout || !state.firstPlayer || state.active !== actor || state.phase !== 2 || state.preBattle || state.pending ||
+      state.finished || state.finalScoring || state.round < objectiveMissionRules[mission].minRound) return [];
+  const rule = objectiveMissionRules[mission];
+  const turn = cpTurn(state);
+  const started = (state.primaryObjectiveActions ?? []).filter(action => action.owner === actor && action.turn === turn);
+  if (rule.once && started.length) return [];
+  const home = 'Домашняя цель ' + (state.setup?.defender === actor ? 'защитника' : 'атакующего');
+  const requested = id?.split('-').slice(0, 2).join('-');
+  const units = new Map<string, BoardModel[]>();
+  for (const model of state.models ?? []) {
+    if (model.owner !== actor || !model.position || model.wounds <= 0) continue;
+    const unit = model.id.split('-').slice(0, 2).join('-');
+    if (requested && requested !== unit) continue;
+    const members = units.get(unit) ?? [];
+    members.push(model);
+    units.set(unit, members);
+  }
+  return [...units].flatMap(([unit, members]) => {
+    const permissions = unitActionPermissions(state, unit);
+    if (unitStartedAction(state, unit) || started.some(entry => entry.unit === unit) || pulseJetMove(state, unit) ||
+        (!permissions.retreated && fallBackFor(state, unit)) || (!permissions.advanced && advanceFor(state, unit)) ||
+        (!permissions.afterShooting && unitShotThisPhase(state, unit)) || members.some(model => hasKeyword(model.keywords, 'AIRCRAFT') ||
+          (!permissions.shocked && model.battleShocked) || (!permissions.engaged && inMeleeRange(model, state.models ?? [])))) return [];
+    return layout.objectives.flatMap((objective, index) => {
+      if (objective.name.startsWith(home) || (mission === 'Vital Link' && !objective.name.startsWith('Центральная')) ||
+          started.some(entry => entry.objective === index) || (rule.token && rule.token !== 'link' &&
+          state.missionObjectiveTokens?.some(token => token.owner === actor && token.kind === rule.token && token.objective === index)) ||
+          !members.some(model => modelInObjectiveRange(model, objective))) return [];
+      return [{ unit, objective: index, mission, name: rule.action, unitName: members[0].unit }];
+    });
+  });
 }
 
 export function beaconStanding(state: Snapshot, actor: Seat, unit: string) {
@@ -13216,7 +13327,7 @@ export function plunderTerrainAreas(state: Snapshot, actor: Seat) {
   const half = missionTerritory(state, actor);
   if (!half) return [];
   return (state.layout?.terrainAreas ?? []).flatMap((area, index) =>
-    area.every(point => (point[half.axis] - half.middle) * half.sign <= 0) ? [{ area, index }] : []);
+    area.every(point => half.signedDistance(point) <= 1e-7) ? [{ area, index }] : []);
 }
 
 export function plunderOptions(state: Snapshot, actor: Seat, id: string) {
@@ -14727,6 +14838,34 @@ export function eligibleChargeTargets(state: Snapshot, actor: Seat, members: Non
     const maximum = limit === Infinity ? maximumCharge - (members[0] ? skyMoveFor(state, members[0].id)?.penalty ?? 0 : 0) :
       Math.max(1, limit - (considerRunesOfFortune && chargeRunesOfFortune(state, [unit]) ? 2 : 0));
     return withinChargeDistance(distance) && distance <= maximum + 1e-7 && !members.some(member => thrillSeekersTargetIssue(state, member, unit));
+  }));
+}
+
+export function chargeForSelectedTargets(state: Snapshot, source: BoardModel, charge: NonNullable<Snapshot['charges']>[string],
+  units: readonly string[]) {
+  const annihilationBonus = annihilationLegionUnit(state, source.id, true) &&
+    units.some(unit => unitBelowHalfStrength(state, unit)) ? true as const : undefined;
+  const engagedTargetBonus = attackBoostEngagedChargeBonus(state, source, units);
+  const runesOfFortune = internalRivalriesCharacter(state, source.id) || avatarOfPerfectionActive(state, source.id)
+    ? undefined : chargeRunesOfFortune(state, units);
+  const bonus = (charge.bonus ?? 0) - Number(!!charge.annihilationBonus) + Number(!!annihilationBonus) -
+    (charge.engagedTargetBonus ?? 0) + (engagedTargetBonus ?? 0);
+  return { ...charge, bonus: bonus || undefined, annihilationBonus, engagedTargetBonus, runesOfFortune };
+}
+
+export function chargeTargetsAfterRoll(state: Snapshot, actor: Seat, members: NonNullable<Snapshot['models']>,
+  charge: NonNullable<Snapshot['charges']>[string]) {
+  const [source] = members;
+  if (!source) return new Map<string, NonNullable<Snapshot['models']>>();
+  const targetsByLimit = new Map<number, ReturnType<typeof eligibleChargeTargets>>();
+  return new Map([...eligibleChargeTargets(state, actor, members)].filter(([unit]) => {
+    const limit = chargeLimit(chargeForSelectedTargets(state, source, charge, [unit]));
+    let targets = targetsByLimit.get(limit);
+    if (!targets) {
+      targets = eligibleChargeTargets(state, actor, members, limit);
+      targetsByLimit.set(limit, targets);
+    }
+    return targets.has(unit);
   }));
 }
 
@@ -18206,6 +18345,15 @@ export function stratagemDiscounts(state: Snapshot, actor: Seat, target: string,
   const casualty = context === 'destroyedStratagem' ? manualStratagemCasualty(state, target) : undefined;
   const members = casualty ? [casualty] : friendly.filter(model => model.id.startsWith(unit + '-'));
   if (!members.length) return options;
+  const tacticalLeader = 'Tactical Leader (Once per battle round, per army)';
+  const tacticalUsage = actor + ':Tactical Leader';
+  if (context && ['fireOverwatch', 'heroicIntervention', 'commandReroll', 'rapidIngress', 'insaneBravery', 'counteroffensive'].includes(context) &&
+      state.stratagemDiscountUses?.[tacticalUsage] !== state.round && members.some(model => {
+        const profile = boardModelProfile(state, model);
+        return profile && hasModelRule(profile, tacticalLeader);
+      })) {
+    options.set('tacticalLeader:' + unit, { name: 'Tactical Leader', usage: tacticalUsage, period: state.round });
+  }
   if (context === 'rapidIngress') {
     const bearer = members.find(model => !hasKeyword(model.keywords, 'DAMNED') && csmDetachmentBearer(state, model, 'Warpstrike Champions', 'Infernal Fulgurite'));
     const usage = unit + ':Infernal Fulgurite';
@@ -20435,7 +20583,7 @@ export function drawnToTheSlaughterOptions(state: Snapshot, actor: Seat,
   const phase = movementPhaseKey(state);
   if (!state.firstPlayer || !state.setup || state.preBattle || state.finished || state.finalScoring || state.pending ||
       !hasKeyword(state.rosterDetachments?.[actor], detachment) ||
-      state.detachmentStratagemUses?.[actor + ':' + rule] === (reinforcements ? 'battle' : phase) ||
+      state.detachmentStratagemUses?.[actor + ':' + rule] ||
       state.manualStratagemCasualties?.phase !== phase || regimental && state.phase !== 4 && (state.phase !== 2 || state.active === actor)) return [];
   const units = new Set(state.manualStratagemCasualties.models.map(({ id }) => id.split('-').slice(0, 2).join('-')));
   return [...units].flatMap(unit => {
@@ -21666,7 +21814,8 @@ export function crushingImpactOptions(state: Snapshot, actor: Seat, id: string) 
   const phase = movementPhaseKey(state);
   const targets = new Map(models.flatMap(model => model.owner !== actor && inMeleeRange(source, [model]) ?
     [[model.id.split('-').slice(0, 2).join('-'), model.unit] as const] : []));
-  const rule = ['Shock Charge', 'Brutalis Charge'].find(name => hasModelRule(profile, name) || profile.rules?.some(rule => rule.startsWith(name + ' (')));
+  const rule = ['Shock Charge', 'Brutalis Charge', 'Grinding Line-breaker (Once per phase, per unit)']
+    .find(name => hasModelRule(profile, name) || profile.rules?.some(rule => rule.startsWith(name + ' (')));
   const vengeful = imperialKnightBearer(state, source, 'Gate Warden Lance', 'Vengeful Tread') &&
     state.crushingImpactUsed?.[actor] !== phase && state.crushingImpactUsed?.[actor + ':Vengeful Tread'] !== String(cpTurn(state));
   const free = vengeful ? 'Vengeful Tread' : rule && state.crushingImpactUsed?.[unit] !== phase ? rule : undefined;

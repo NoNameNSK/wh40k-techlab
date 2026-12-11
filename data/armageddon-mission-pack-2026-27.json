@@ -2,8 +2,8 @@
   "name": "Warhammer 40,000 - 11th Edition - Missions",
   "stagedSelection": true,
   "source": {
-    "url": "https://github.com/IRONBUILT-LLC/ironbuilt-data/blob/main/datasets/wh40k-11e-missions.json",
-    "version": "2026.10.02-triangulation-action"
+    "url": "https://assets.warhammer-community.com/eng_09-12_warhammer40k_event_companion-nhuujbdwr1-bkjc4crzf4.pdf#page=4",
+    "version": "2026.12.09-gdc-1008"
   },
   "scoring": {
     "primaryMax": 45,

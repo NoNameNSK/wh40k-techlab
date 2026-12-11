@@ -44,12 +44,12 @@ function recentListPage(faction?: string) {
 }
 
 export async function randomRecentListhammerRoster(now = new Date(), recentIds: readonly string[] = [], lastFaction?: string,
-    excludedFactions: readonly string[] = []) {
+    excludedFactions: readonly string[] = [], maxAgeDays?: number) {
   const today = now.toISOString().slice(0, 10);
   const cutoff = new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth() - 1, 1));
   const lastDay = new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), 0)).getUTCDate();
   cutoff.setUTCDate(Math.min(lastDay, now.getUTCDate()));
-  const earliest = cutoff.toISOString().slice(0, 10);
+  const earliest = (maxAgeDays === undefined ? cutoff : new Date(now.getTime() - maxAgeDays * 86_400_000)).toISOString().slice(0, 10);
   const seen = new Set<string>();
   const excluded = new Set(recentIds);
   const repeats: Lists = [];
@@ -93,7 +93,7 @@ export async function randomRecentListhammerRoster(now = new Date(), recentIds: 
       }
     }
   }
-  for (const id of [...recentIds].reverse()) {
+  for (const id of maxAgeDays === undefined ? [...recentIds].reverse() : []) {
     const entry = repeats.find(candidate => candidate.data[candidate.row.listUid] === id);
     if (!entry) continue;
     const imported = await tryRoster(entry);

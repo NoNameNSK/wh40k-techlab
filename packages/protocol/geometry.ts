@@ -29,6 +29,7 @@ export const layout = z.object({
     areas: z.array(contour).min(1).max(20).optional(), marker: point.optional() })
     .refine(entry => entry.areas ? !entry.area : Boolean(entry.area) !== Boolean(entry.marker))).max(20),
   zones: z.object({ defender: contour, attacker: contour }).optional(),
+  territoryLine: z.tuple([point, point]).refine(([a, b]) => a.x !== b.x || a.y !== b.y).optional(),
 });
 
 export type Layout = z.infer<typeof layout>;

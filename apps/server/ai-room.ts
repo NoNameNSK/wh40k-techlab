@@ -1,11 +1,12 @@
 import { randomUUID } from 'node:crypto';
 import { movementPhaseKey, phases, type Layout, type MissionPack, type Room, type Snapshot } from '@techlab/protocol';
-import { candidates, decisionHistory, destroyedUnitKeys, playerView } from './ai-policy.ts';
+import { candidates, decisionHistory, destroyedUnitKeys, enemyReplyChoices, objectiveDenialChoices, playerView, priorityAttackChoices } from './ai-policy.ts';
 import { searchPracticePlan } from './ai-background-search.ts';
-import { prioritize, reviseCoordinatedPlan, transportDeliveryLanding, type CoordinatedPlan } from './ai-plan-simulation.ts';
+import { prioritize, reviseCoordinatedPlan, threatenedHome, transportDeliveryLanding, type CoordinatedPlan } from './ai-plan-simulation.ts';
 import { activeTacticalPolicy, type TacticalPolicy } from './ai-tactical-policy.ts';
 import { buildRosterTurnPlan, prioritizeRosterPlan, rosterDeploymentTasks, rosterPlanStage, type RosterTurnPlan } from './ai-roster-plan.ts';
 import { understandRoster, type UnderstoodRoster } from './ai-roster-understanding.ts';
+import { assessOpponent } from './ai-opponent-understanding.ts';
 import { practiceRoster } from './ai-presets.ts';
 import type { Database } from './database.ts';
 import { applyAction, MatchError } from './match.ts';
@@ -25,7 +26,7 @@ export function practiceOpponent(db: Pick<Database, 'dispatch' | 'replayEvents' 
   const running = new Set<string>();
   const pending = new Map<string, Room>();
   const plans = new Map<string, { round: number; searches: number; plan?: CoordinatedPlan }>();
-  const rosterPlans = new Map<string, { stage: string; roster: UnderstoodRoster; plan: RosterTurnPlan }>();
+  const rosterPlans = new Map<string, { stage: string; roster: UnderstoodRoster; enemyRoster?: UnderstoodRoster; plan: RosterTurnPlan }>();
   const deploymentFailures = new Map<string, { version: number; entries: { reason: string; action: unknown }[] }>();
   let searching = false;
 
@@ -176,7 +177,7 @@ export function practiceOpponent(db: Pick<Database, 'dispatch' | 'replayEvents' 
       if (!room?.practice || room.attackReview !== undefined) return;
       if (await skipEmptyPhase(room)) return;
       if (room.codexOpponent) return await directTurn(room);
-      const state = playerView(room.snapshot);
+      const state = playerView(room.snapshot, 2);
       const roster = state.armies?.[2] || room.practice === 'listhammer' ? undefined : await practiceRoster(room.practice);
       const meatgrinder = state.phase >= 2 && state.active === 2 &&
         ['Meatgrinder', "Destroyer's Wrath"].includes(state.missions?.players?.[2]?.primary ?? '');
@@ -195,11 +196,17 @@ export function practiceOpponent(db: Pick<Database, 'dispatch' | 'replayEvents' 
       const stage = rosterPlanStage(state, 2, !!missions);
       let scheduled = rosterPlans.get(code);
       if (stage && stage !== scheduled?.stage) {
-        const understood = scheduled && JSON.stringify(scheduled.roster.detachments) === JSON.stringify(state.rosterDetachments?.[2] ?? [])
-          ? scheduled.roster : await understandRoster(room.snapshot, 2);
-        scheduled = { stage, roster: understood, plan: buildRosterTurnPlan(state, understood, scheduled?.plan) };
+        const reuse = (entry: UnderstoodRoster | undefined, actor: 1 | 2) => entry &&
+          JSON.stringify(entry.detachments) === JSON.stringify(state.rosterDetachments?.[actor] ?? []) && stage !== 'deployment' ? entry : undefined;
+        const [understood, enemyRoster] = await Promise.all([
+          reuse(scheduled?.roster, 2) ?? understandRoster(state, 2),
+          reuse(scheduled?.enemyRoster, 1) ?? (state.armies?.[1]?.length ? understandRoster(state, 1) : undefined),
+        ]);
+        scheduled = { stage, roster: understood, enemyRoster,
+          plan: buildRosterTurnPlan(state, understood, scheduled?.plan, assessOpponent(state, 2, enemyRoster)) };
         rosterPlans.set(code, scheduled);
       }
+      const opponent = assessOpponent(state, 2, scheduled?.enemyRoster);
       const deploymentTasks = !state.firstPlayer ? rosterDeploymentTasks(scheduled?.plan) : undefined;
       const frame = { state, turnStart: playerView(openingState ?? state), actor: 2 as const,
         layouts, missions, roster, deploymentTasks, profile: 'territory' as const, ...context, automaticMissionScoring: true };
@@ -208,7 +215,9 @@ export function practiceOpponent(db: Pick<Database, 'dispatch' | 'replayEvents' 
         attackUnits: guarded ? plan?.units : undefined });
       let options = guarded && !existing?.plan ? regularChoices() : planChoices(existing?.plan);
       let opening: CoordinatedPlan['opening'] | undefined;
-      if (releasedPolicy && state.active === 2) {
+      const defenseSearch = !releasedPolicy && state.active === 2 && state.phase === 1 && !state.pending && !state.preBattle &&
+        existing?.round !== state.round && !!threatenedHome(state, 2);
+      if ((releasedPolicy || existing?.plan || defenseSearch) && state.active === 2) {
         const searches = existing?.searches ?? 0;
         const carryLanding = !state.pending && state.phase === 1 && existing?.round === state.round - 1 &&
           existing.plan && transportDeliveryLanding(existing.plan, options);
@@ -217,14 +226,16 @@ export function practiceOpponent(db: Pick<Database, 'dispatch' | 'replayEvents' 
           opening = carryLanding;
           options = prioritize(options, existing.plan, 2, 2, 'baseline');
         } else if (!searching && !state.preBattle && !state.pending && state.phase === 1 &&
-            state.round >= searchLimit.firstRound && searches < searchLimit.maxSearches &&
-            existing?.round !== state.round && (options[0]?.movement || options[0]?.transportIntent)) {
+            (releasedPolicy || defenseSearch) && state.round >= searchLimit.firstRound && searches < searchLimit.maxSearches &&
+            existing?.round !== state.round && (defenseSearch || options[0]?.movement || options[0]?.transportIntent)) {
           searching = true;
           plans.set(code, { round: state.round, searches: searches + 1 });
           try {
             const history = (await db.replayEvents(code)).filter(event => event.version <= room.version);
             const plan = await searchPracticePlan(room.snapshot, history, room.version * 31 + state.round * 67,
-              releasedPolicy, activeTacticalPolicy, existing?.round === state.round - 1 ? existing.plan : undefined, searchLimit.timeoutMs);
+              releasedPolicy ?? activeTacticalPolicy, activeTacticalPolicy,
+              existing?.round === state.round - 1 ? existing.plan : undefined,
+              searchLimit.timeoutMs ?? (defenseSearch ? 6000 : undefined), defenseSearch);
             const queued = pending.get(code);
             if (queued && queued.version > room.version) return;
             const coordinated = plan?.continuation === 'baseline' ? undefined : plan;
@@ -248,13 +259,26 @@ export function practiceOpponent(db: Pick<Database, 'dispatch' | 'replayEvents' 
           else if (guarded) options = regularChoices();
         }
       }
-      if (scheduled) options = prioritizeRosterPlan(state, scheduled.plan, options, action => {
+      const preview = (action: Parameters<typeof applyAction>[3], from = room.snapshot, actor: 1 | 2 = 2) => {
         try {
-          return withEvaluationSeed(0, () => applyAction(room.snapshot, [], 2, action, layouts, missions).state);
+          return withEvaluationSeed(0, () => applyAction(from, [], actor, action, layouts, missions).state);
         } catch (error) {
           if (!(error instanceof MatchError)) throw error;
         }
-      });
+      };
+      const originalOptions = options;
+      if (scheduled) options = prioritizeRosterPlan(state, { ...scheduled.plan, opponent }, options, preview);
+      options = priorityAttackChoices(state, 2, options, preview, opponent);
+      options = objectiveDenialChoices(state, 2, options, preview, originalOptions);
+      options = enemyReplyChoices(state, 2, options, preview, opponent);
+      const defense = plans.get(code);
+      if (defense?.plan?.screen && (defense.round === state.round || state.active !== 2 && defense.round === state.round - 1)) {
+        const current = reviseCoordinatedPlan(defense.plan, state, 2, options);
+        if (current) {
+          options = prioritize(options, current, 2, 2, 'baseline');
+          if (opening) options = [opening, ...options.filter(option => JSON.stringify(option.action) !== JSON.stringify(opening!.action))];
+        }
+      }
       for (const { action, reason } of options) {
         try {
           const applied = await db.dispatch(code, 2, { id: randomUUID(), version: room.version, action }, layouts, missions,

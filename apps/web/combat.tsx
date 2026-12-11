@@ -17,7 +17,7 @@ import { activeDarkPact, activeFightOnDeath, activeProximityShot, advanceFor, as
 import { activeBondsmanGrant, alternativeWeaponProfileGroup, attackBoostWeaponGrant, canDeclareOverwatch, darkPactParticipants, manualFightTargetUnits, manualOverwatchTargets, manualShootingShooters, proximityShotUsesSourceOnly, rosterStratagemAttackTargetIssue,
   overwatchBlocked, overwatchTargetProtection, pendingAttackStratagemOptions, postShotImpactNeedsWeapon, smokescreenCoverSources, stratagemTargetAvailable, visibleToShooter, weaponTargetIssue } from '@techlab/protocol';
 import { activeMovementRepairRules, availableOverwatchAbilities, brutalExampleCasualties, lionAuraApplies, matriarchAuraApplies, movementPhaseKey, overwatchAbilityRules, stratagemDiscounts, tauAttackGuidance, timedEnemyMarkModifiers, unitBelowHalfStrength } from '@techlab/protocol';
-import { activeFightStance, activeMomentShackle, activePlague, attackDemiseRules, branchingFatesSource, commandRerollOffers, deadlyDemiseValue, manualAttackRerollStages, manualDefenceOptions, manualWatcherOption, nazdregKnowWotzApplies, piousFervourBonus, piousFervourDecision, psychicBarrierActive, psychicMarkActive, repulsorGridApplies, selectedShootingUnit, sporeWaveMortar } from '@techlab/protocol';
+import { activeFightStance, activeMomentShackle, activePlague, attackDemiseRules, branchingFatesSource, commandRerollOffers, deadlyDemiseValue, manualAttackRerollStages, manualDefenceOptions, manualWatcherOption, independentlySelectableRangedProfile, nazdregKnowWotzApplies, piousFervourBonus, piousFervourDecision, psychicBarrierActive, psychicMarkActive, repulsorGridApplies, selectedShootingUnit, sporeWaveMortar } from '@techlab/protocol';
 import { manualAdeptOmnissiahOptions } from '@techlab/protocol';
 
 const miracleAttackKinds = ['hit', 'wound', 'damage'] as const;
@@ -77,7 +77,7 @@ export function ShotResult({ shot }: { shot: NonNullable<Snapshot['lastShot']> }
   </details>;
 }
 
-type MapAttack = { attacker: string; target: string };
+type MapAttack = { attacker: string; target: string; firingDeck?: boolean };
 type AttackOrder = NonNullable<Extract<Command['action'], { type: 'proposeShot' }>['attackOrder']>;
 type ProfileOrder = { id: string; name: string; copies: number; members: AttackOrder };
 type TargetOrder = { id: string; name: string; profiles: ProfileOrder[] };
@@ -136,9 +136,8 @@ function RighteousRageDice({ dice, selected, select }: {
   </fieldset>;
 }
 
-export function Shooting({ snapshot, me, connected, act, firingDeckRequest, mapAttackRequest, patronSelection, onPatronSelection, onAttackDraft }: {
+export function Shooting({ snapshot, me, connected, act, mapAttackRequest, patronSelection, onPatronSelection, onAttackDraft }: {
   snapshot: Snapshot; me: Seat; connected: boolean; act: (action: Command['action']) => void;
-  firingDeckRequest?: { selection: string };
   mapAttackRequest?: MapAttack;
   onAttackDraft: (pairs: AttackPair[]) => void;
   patronSelection?: string; onPatronSelection: (unit?: string) => void;
@@ -183,7 +182,6 @@ export function Shooting({ snapshot, me, connected, act, firingDeckRequest, mapA
   const [confirmedNearest, setConfirmedNearest] = useState<Record<string, boolean>>({});
   const [smokeCover, setSmokeCover] = useState<Record<string, string>>({});
   const [overwatchSelection, setOverwatchSelection] = useState('');
-  const weaponSelector = useRef<HTMLSelectElement>(null);
   useEffect(() => {
     if (!mapAttackRequest) return;
     setAttackOrder(undefined);
@@ -191,21 +189,6 @@ export function Shooting({ snapshot, me, connected, act, firingDeckRequest, mapA
     setPickedProfiles([]);
     setPicker(mapAttackRequest);
   }, [mapAttackRequest]);
-  useEffect(() => {
-    if (!firingDeckRequest || snapshot.phase !== 2) return;
-    setSelected(firingDeckRequest.selection);
-    setAdditional([]);
-    setWeaponTargets({});
-    setSplitAllocations({});
-    setIndirect(false);
-    setSpotters({});
-    setPrecisionTargets({});
-    setAllocatePrecision(false);
-    setWeaponCounts({});
-    setCloseQuarters({});
-    setSmokeCover({});
-    weaponSelector.current?.focus();
-  }, [firingDeckRequest, snapshot.phase]);
   const reaction = activeProximityShot(snapshot, me);
   const sentryDuringIngress = reaction?.rule === 'Servo-sentry' &&
     snapshot.pending?.type === 'transition' && snapshot.pending.reaction === me;
@@ -266,7 +249,13 @@ export function Shooting({ snapshot, me, connected, act, firingDeckRequest, mapA
     const deck = firingDeckSelections(snapshot, me, model.id);
     const weapons = [...(boardModelProfile(snapshot, model)?.weapons ?? []).map((weapon, index) => ({ weapon, index, passenger: undefined as string | undefined, cost: 0 })),
       ...(!overwatch ? deck.weapons.map(entry => ({ weapon: entry.weapon, index: entry.index, passenger: entry.model.id, cost: entry.cost })) : [])];
+    const seenIndependentProfiles = new Set<string>();
     return weapons.flatMap(({ weapon, index, passenger, cost }) => {
+      if (!passenger && independentlySelectableRangedProfile(model, weapon)) {
+        const name = normalizeKeyword(weapon.name);
+        if (seenIndependentProfiles.has(name)) return [];
+        seenIndependentProfiles.add(name);
+      }
       if (sentry && (passenger || !servoSentryWeapon(weapon.name))) return [];
       const id = model.id + ':' + (passenger ? 'deck:' + passenger + ':' : '') + index;
       const abilities = automaticWeaponAbilities(weapon);
@@ -305,6 +294,8 @@ export function Shooting({ snapshot, me, connected, act, firingDeckRequest, mapA
   const overwatchChoice = overwatchOptions.find(option => option.key === overwatchSelection) ?? overwatchOptions[0];
   const matchingModes = (left: typeof choices[number], right: typeof choices[number]) => {
     const group = alternativeWeaponProfileGroup(left.weapon);
+    if (!left.passenger && independentlySelectableRangedProfile(left.model, left.weapon) &&
+        independentlySelectableRangedProfile(right.model, right.weapon)) return false;
     return !!group && left.attacker === right.attacker && left.passenger === right.passenger && group === alternativeWeaponProfileGroup(right.weapon);
   };
   const warhead = choice && !choice.passenger && !melee && !reaction ? plasmaWarheadOption(snapshot, me, choice.attacker) : undefined;
@@ -591,7 +582,7 @@ export function Shooting({ snapshot, me, connected, act, firingDeckRequest, mapA
       .some(id => id && precisionAvailable(entry, id) && visibleCharacters(entry, id).length > 0);
   });
   const pickedTarget = picker && targets.find(model => unitOf(model.id) === unitOf(picker.target));
-  const pickerWeapons = picker ? choices.filter(entry => entry.attacker === picker.attacker && !entry.passenger) : [];
+  const pickerWeapons = picker ? choices.filter(entry => entry.attacker === picker.attacker && !!entry.passenger === !!picker.firingDeck) : [];
   const pickerCrush = picker && pickedTarget && melee && !deathFight && pickerWeapons.some(entry =>
     inMeleeRange(entry.model, targetUnits.get(unitOf(pickedTarget.id)) ?? []) === false &&
     crushAllMeleeTarget(snapshot, entry.model, targetUnits.get(unitOf(pickedTarget.id)) ?? []))
@@ -601,32 +592,69 @@ export function Shooting({ snapshot, me, connected, act, firingDeckRequest, mapA
     targetIssue(entry, pickedTarget.id, usingPickerCrush) : rangeIssue;
   const eligiblePickerWeapons = pickerWeapons.filter(entry => !pickerIssue(entry));
   const anotherUnit = !!(picker && mapDraft && choice && unitOf(choice.attacker) !== unitOf(picker.attacker));
-  const picking = eligiblePickerWeapons.length === 1 ? eligiblePickerWeapons :
+  const unitVolley: typeof choices = [];
+  if (picker && pickedTarget && !anotherUnit && !picker.firingDeck && !melee && !reaction && !overwatch) {
+    const sourceUnit = unitOf(picker.attacker);
+    const defenders = targetUnits.get(unitOf(pickedTarget.id)) ?? [];
+    const byModel = new Map<string, typeof choices>();
+    for (const entry of choices) {
+      if (entry.passenger || unitOf(entry.attacker) !== sourceUnit || pickerIssue(entry)) continue;
+      if (!(indirectShooting && entry.indirect) && !defenders.some(model =>
+        visibleToShooter(snapshot, linkedFrom(entry) ?? entry.model, model, undefined, entry.model.id))) continue;
+      const profiles = byModel.get(entry.attacker) ?? [];
+      profiles.push(entry);
+      byModel.set(entry.attacker, profiles);
+    }
+    for (const profiles of byModel.values()) {
+      const preferred = profiles.filter(entry => pickedProfiles.includes(entry.id));
+      const ordered = [...preferred, ...profiles.filter(entry => !preferred.includes(entry))];
+      const preferClose = preferred[0]?.closeQuarters;
+      const distinct = (entries: typeof choices) => entries.filter((entry, index) =>
+        !entries.slice(0, index).some(other => matchingModes(entry, other)));
+      if (hasKeyword(profiles[0].model.keywords, 'MONSTER', 'VEHICLE')) {
+        unitVolley.push(...distinct(ordered));
+      } else {
+        const standard = distinct(ordered.filter(entry => !entry.closeQuarters));
+        const close = distinct(ordered.filter(entry => entry.closeQuarters));
+        unitVolley.push(...((preferClose ?? (close.length > standard.length)) ? close : standard));
+      }
+    }
+  }
+  const picking = !picker?.firingDeck && eligiblePickerWeapons.length === 1 ? eligiblePickerWeapons :
     pickerWeapons.filter(entry => pickedProfiles.includes(entry.id));
   const previousDeclarations = mapDraft ? selectedWeapons.filter(entry => !picking.some(next => entry.id === next.id ||
-    entry.attacker === next.attacker && (matchingModes(entry, next) || melee && !entry.extraAttacks && !next.extraAttacks))) : [];
+    entry.attacker === next.attacker && (matchingModes(entry, next) ||
+      !!entry.passenger && entry.passenger === next.passenger || melee && !entry.extraAttacks && !next.extraAttacks))) : [];
   const nextDeclarations = [...previousDeclarations, ...picking];
   const firstDeclaration = nextDeclarations[0];
   const pickerCompatible = firstDeclaration && nextDeclarations.slice(1).every(entry => compatibleWeapon(firstDeclaration, entry));
-  const canAdd = !anotherUnit && pickedTarget && picking.length > 0 && pickerCompatible &&
+  const pickerDeck = nextDeclarations.filter(entry => entry.passenger);
+  const pickerDeckCost = pickerDeck.reduce((total, entry) => total + entry.cost, 0);
+  const pickerDeckAllowed = pickerDeck.every(entry => pickerDeckCost <= entry.deckLimit);
+  const canAdd = pickerDeckAllowed && !anotherUnit && pickedTarget && picking.length > 0 && pickerCompatible &&
     picking.every(entry => !pickerIssue(entry));
-  function addFromMap() {
-    if (!canAdd || !pickedTarget || !firstDeclaration) return;
-    const assigned = Object.fromEntries(previousDeclarations.map(entry => [entry.id, entry.id === selected ? target : weaponTargets[entry.id] || target]));
-    for (const entry of picking) assigned[entry.id] = pickedTarget.id;
-    if (picker) setMapTokenTargets(previous => ({
-      ...previous, ...Object.fromEntries(picking.map(entry => [entry.id, picker.target])),
+  function assignFromMap(weapons: typeof choices, retained: typeof choices) {
+    const first = retained[0] ?? weapons[0];
+    if (!picker || !pickedTarget || !first) return;
+    const assigned = Object.fromEntries(retained.map(entry => [entry.id, entry.id === selected ? target : weaponTargets[entry.id] || target]));
+    for (const entry of weapons) assigned[entry.id] = pickedTarget.id;
+    setMapTokenTargets(previous => ({
+      ...previous, ...Object.fromEntries(weapons.map(entry => [entry.id, picker.target])),
     }));
-    setSelected(firstDeclaration.id);
-    setTarget(assigned[firstDeclaration.id]);
-    setAdditional(nextDeclarations.slice(1).map(entry => entry.id));
+    setSelected(first.id);
+    setTarget(assigned[first.id]);
+    setAdditional([...retained, ...weapons].slice(1).map(entry => entry.id));
     setWeaponTargets(assigned);
     setSplitAllocations({});
     setMapDraft(true);
     setPicker(undefined);
   }
+  function addFromMap() {
+    if (canAdd) assignFromMap(picking, previousDeclarations);
+  }
+  const showUnitVolley = unitVolley.length > 1 || unitVolley.some(entry => entry.attacker !== picker?.attacker);
   const mapReady = !!(connected && !snapshot.pending && !snapshot.darkPactTest && !snapshot.floatingDeathDamage);
-  const autoPick = !!(picker && mapReady && eligiblePickerWeapons.length === 1 && canAdd);
+  const autoPick = !!(picker && !picker.firingDeck && !showUnitVolley && mapReady && eligiblePickerWeapons.length === 1 && canAdd);
   const orderTargets = new Map<string, TargetOrder>();
   for (const entry of selectedWeapons) {
     const main = entry.id === selected ? target : weaponTargets[entry.id] || target;
@@ -686,7 +714,7 @@ export function Shooting({ snapshot, me, connected, act, firingDeckRequest, mapA
         <button type="button" onClick={() => setAttackOrder(undefined)}>Назад</button>
       </div>
     </DecisionPrompt>}
-    {picker && mapReady && !autoPick && <DecisionPrompt portal title={melee ? 'Выберите профиль ближнего боя' : 'Выберите оружие'}
+    {picker && mapReady && !autoPick && <DecisionPrompt portal title={picker.firingDeck ? 'Firing Deck · выберите оружие' : melee ? 'Выберите профиль ближнего боя' : 'Выберите оружие'}
       detail={`${snapshot.models?.find(model => model.id === picker.attacker)?.name ?? picker.attacker} → ${pickedTarget?.unit ?? picker.target}`}>
       {anotherUnit ? <p>В черновике уже есть атака другого отряда. Рассчитайте или очистите её перед выбором следующего.</p> :
         <div className="map-attack-profiles">
@@ -702,13 +730,19 @@ export function Shooting({ snapshot, me, connected, act, firingDeckRequest, mapA
               const checked = event.target.checked;
               setPickedProfiles(previous => checked ? [...previous.filter(id => {
                 const other = pickerWeapons.find(candidate => candidate.id === id);
-                return other && !matchingModes(entry, other) && (!melee || entry.extraAttacks || other.extraAttacks);
+                return other && !matchingModes(entry, other) && (!entry.passenger || entry.passenger !== other.passenger) &&
+                  (!melee || entry.extraAttacks || other.extraAttacks);
               }), entry.id] : previous.filter(id => id !== entry.id));
-            }} /> {entry.weapon.name}{entry.range === null ? '' : ` · ${entry.range}″`}{issue && ` · ${issue}`}</label>;
+            }} /> {entry.weapon.name}{entry.passenger && ` · ${entry.passenger}`}{entry.range === null ? '' : ` · ${entry.range}″`}{issue && ` · ${issue}`}</label>;
         })}{!pickerWeapons.length && <p>У модели нет доступного профиля для автоматической атаки.</p>}
+          {picker.firingDeck && !!pickerWeapons.length && <p>Места Firing Deck: {pickerDeckCost} / {pickerWeapons[0].deckLimit}</p>}
           {picking.length > 0 && !pickerCompatible && <p>Эти профили нельзя разыграть вместе в одной атаке.</p>}
         </div>}
       <div className="actions">
+        {showUnitVolley && <button type="button" onClick={() => {
+          setWeaponCounts({});
+          assignFromMap(unitVolley, []);
+        }}>Вся стрельба отряда</button>}
         <button type="button" disabled={!canAdd} onClick={addFromMap}>Добавить в атаку</button>
         <button type="button" onClick={() => setPicker(undefined)}>Отмена</button>
       </div>
@@ -840,7 +874,7 @@ export function Shooting({ snapshot, me, connected, act, firingDeckRequest, mapA
       <p>{reaction ? 'Соперник подтверждает видимость цели реакции и допустимость выстрела.' : melee ? 'Соперник подтверждает объявленные атаки перед броском.' : indirectShooting ?
         'Укажите наблюдателя, только если стреляющий отряд оставался неподвижным, а наблюдатель видит цель. Соперник подтверждает видимость.' :
         'Оба игрока подтверждают допустимость выстрела. Выберите цель без укрытия и дополнительных эффектов.'}</p>
-      <label>Оружие модели <select ref={weaponSelector} value={choice?.id ?? ''} onChange={event => {
+      <label>Оружие модели <select value={choice?.id ?? ''} onChange={event => {
         setSelected(event.target.value);
         setAdditional([]);
         setWeaponTargets({});

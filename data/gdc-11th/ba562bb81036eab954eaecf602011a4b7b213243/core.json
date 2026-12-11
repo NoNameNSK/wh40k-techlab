@@ -1,0 +1,66 @@
+{
+  "source": "40k-11e",
+  "updated": "2026-12-10T10:06:30.647Z",
+  "stratagems": [
+    {
+      "name": {
+        "en": "Command Re-roll"
+      },
+      "cost": 1
+    },
+    {
+      "name": {
+        "en": "Fire Overwatch"
+      },
+      "cost": 1
+    },
+    {
+      "name": {
+        "en": "Crushing Impact"
+      },
+      "cost": 1
+    },
+    {
+      "name": {
+        "en": "Epic Challenge"
+      },
+      "cost": 1
+    },
+    {
+      "name": {
+        "en": "Rapid Ingress"
+      },
+      "cost": 1
+    },
+    {
+      "name": {
+        "en": "Heroic Intervention"
+      },
+      "cost": 1
+    },
+    {
+      "name": {
+        "en": "Insane Bravery"
+      },
+      "cost": 1
+    },
+    {
+      "name": {
+        "en": "Smokescreen"
+      },
+      "cost": 1
+    },
+    {
+      "name": {
+        "en": "Explosives"
+      },
+      "cost": 1
+    },
+    {
+      "name": {
+        "en": "Counteroffensive"
+      },
+      "cost": 2
+    }
+  ]
+}

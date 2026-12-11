@@ -4855,8 +4855,7 @@ for (const rule of ['Vanguard Prime', 'Questing Tendrils'] as const) {
             const unit = '1-' + index;
             await a.locator('[data-board-model="' + model.id + '"]').click();
             await a.getByRole('region', { name: 'Область стола' }).getByRole('button', { name: 'Чардж', exact: true }).click();
-            await a.locator('[data-board-model="' + foe.id + '"]').click();
-            await a.getByRole('button', { name: 'Бросить 2D6 (1)', exact: true }).click();
+            await a.getByRole('button', { name: 'Бросить 2D6', exact: true }).click();
             await expect.poll(() => observer.current().snapshot.charges?.[unit]?.dice.length).toBe(2);
             const { version, snapshot } = observer.current();
             expect((await record(version))?.after.charges?.[unit]?.dice).toEqual(snapshot.charges?.[unit]?.dice);

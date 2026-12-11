@@ -78,7 +78,8 @@ export function readGdcTransport(text: string, known: ReadonlySet<string>, equip
   for (const sentence of rest.split('.')) {
     const excluded = /^(?:This model|It) cannot transport (.+)$/i.exec(sentence.trim());
     if (excluded) {
-      const conditional = /^([^()]+)\(excluding ([^()]+)\)$/i.exec(excluded[1]);
+      const targets = excluded[1].replace(/\b(?:and|or) (?:it|this model) cannot transport /gi, 'and ');
+      const conditional = /^([^()]+)\(excluding ([^()]+)\)$/i.exec(targets);
       if (conditional) {
         const keywords = split(conditional[1]);
         const keyword = keywords.pop();
@@ -89,7 +90,7 @@ export function readGdcTransport(text: string, known: ReadonlySet<string>, equip
       } else {
         const flying = /^models? that can FLY$/i.test(excluded[1]);
         if (!flying && /\bexcluding\b|\bexcept\b|\bthat\b|\(/i.test(excluded[1])) return undefined;
-        excludes.push(...(flying ? ['FLY'] : split(excluded[1])));
+        excludes.push(...(flying ? ['FLY'] : split(targets)));
       }
     }
     const weight = /^Each (.+?) models? takes? (?:up )?the space of (\d+) models?$/i.exec(sentence.trim());

@@ -1,0 +1,32 @@
+{
+  "versions": [
+    {
+      "version": 995,
+      "url": "https://raw.githubusercontent.com/game-datacards/datasources/835a338e86721006e5c7d984e277377944707087/11th/gdc"
+    },
+    {
+      "version": 981,
+      "url": "https://raw.githubusercontent.com/game-datacards/datasources/9ed8868bc0cd53ee40a6101ab1ce57b522a056f9/11th/gdc"
+    },
+    {
+      "version": 972,
+      "url": "https://raw.githubusercontent.com/game-datacards/datasources/1e1e3e2bdc60f36dbf215a9434e1981d4a026ca5/11th/gdc"
+    },
+    {
+      "version": 963,
+      "url": "https://raw.githubusercontent.com/game-datacards/datasources/9c0762c8311db122c0faa9a3a09ef891c3c2d782/11th/gdc"
+    },
+    {
+      "version": 946,
+      "url": "https://raw.githubusercontent.com/game-datacards/datasources/98185fa612844d89b0d6ffef91a62e23258d7b63/11th/gdc"
+    },
+    {
+      "version": 931,
+      "url": "https://raw.githubusercontent.com/game-datacards/datasources/1690e6e7ff708ffe63e8fa88cbf3d048b3213c1e/11th/gdc"
+    },
+    {
+      "version": 925,
+      "url": "https://raw.githubusercontent.com/game-datacards/datasources/c254d89133a17f79cf939f4e2964a285ef119d7f/11th/gdc"
+    }
+  ]
+}

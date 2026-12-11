@@ -10,7 +10,7 @@ const profile: ModelProfile = {
   weapons: [{ name: 'Rifle', range: 30, attacks: 1, hit: 3, strength: 4, ap: 0, damage: 1, count: 1, keywords: [] }],
 };
 
-async function mountMatch(page: Page, state: Snapshot) {
+async function mountMatch(page: Page, state: Snapshot, seed?: number) {
   const dist = process.env.TECHLAB_STRATAGEM_WEB_DIST;
   if (dist) await page.route('http://localhost:4249/**', route => {
     const { pathname } = new URL(route.request().url());
@@ -29,7 +29,7 @@ async function mountMatch(page: Page, state: Snapshot) {
     } }));
     socket.onMessage(message => {
       const parsed = command.safeParse(JSON.parse(String(message)));
-      if (!parsed.success || !['useRangedLethalStratagem', 'useRosterStratagem', 'selectShootingUnit', 'resolveAttackRoll',
+      if (!parsed.success || !['useRangedLethalStratagem', 'useRosterStratagem', 'selectShootingUnit', 'resolveAttackRoll', 'rollCharge', 'rollCountercharge', 'chooseChargeTargets',
         'declineAttackStratagem', 'declineOpeningRosterStratagem', 'resolvePostShotImpact', 'recordManualStratagem',
         'resolveDeadlyDemise', 'resolveMoveImpact', 'useAnimalisticRage', 'placeModel', 'moveUnit', 'reformUnit', 'positionSelection', 'useRegisteredReserveExit', 'proposeShot',
         'useObjectiveStratagem', 'useChargeMortalStratagem', 'acceptProximityMove', 'finishProximityMove', 'useCommandHealingStratagem',
@@ -43,7 +43,8 @@ async function mountMatch(page: Page, state: Snapshot) {
         'resolveChargeImpact', 'resolveCounteroffensive', 'resolveSmokescreen', 'resolveCallousSacrificeLoss',
         'rollCountercharge', 'setUnitAction', 'resolveSummonTheCult', 'resolveCultAmbush', 'resolvePlagueMiasma',
         'resolveFlickeringReality', 'useHyperphasicRecall', 'useSynergisticEmpowerment', 'rollAdvance', 'rerollAdvance', 'assignBondsman'].includes(parsed.data.action.type)) return;
-      result = applyAction(state, [], 1, parsed.data.action);
+      const apply = () => applyAction(state, [], 1, parsed.data.action);
+      result = seed === undefined ? apply() : withEvaluationSeed(seed, apply);
       state = result.state;
       publish(parsed.data.version + 1);
     });
@@ -52,6 +53,46 @@ async function mountMatch(page: Page, state: Snapshot) {
   await page.goto(dist ? 'http://localhost:4249/' : '/');
   return () => result;
 }
+
+test('a map volley assigns all in-range models from the selected unit', async ({ page }) => {
+  const rifle = { ...profile.weapons![0], range: 12 };
+  const own = applyAction(initial, [], 1, { type: 'setRoster',
+    roster: [{ name: 'Rangers', models: [{ ...profile, count: 3, weapons: [rifle] }] }] }).state;
+  const ready = applyAction(own, [], 2, { type: 'setRoster',
+    roster: [{ name: 'Target', models: [profile] }] }).state;
+  const [first, second, distant, target] = ready.models!;
+  const result = await mountMatch(page, { ...ready, firstPlayer: 1, active: 1, phase: 2,
+    models: [
+      { ...first, position: { x: 20, y: 20 } }, { ...second, position: { x: 22, y: 22 } },
+      { ...distant, position: { x: 5, y: 20 } }, { ...target, position: { x: 30, y: 20 } },
+    ],
+  });
+  const board = page.getByLabel('Игровое поле');
+  const source = board.getByRole('button', { name: 'Ranger ' + first.id, exact: true });
+  await source.scrollIntoViewIfNeeded();
+  const from = (await source.boundingBox())!;
+  const to = (await board.getByRole('button', { name: 'Ranger ' + target.id, exact: true }).boundingBox())!;
+  const drawer = page.locator('button[data-drawer-edge="left"]').first();
+  await expect(drawer).toBeVisible();
+  await page.mouse.move(from.x + from.width / 2, from.y + from.height / 2);
+  await page.mouse.down();
+  await page.mouse.move(to.x + to.width / 2, to.y + to.height / 2, { steps: 8 });
+  await expect(board).toHaveClass(/is-dragging/);
+  await expect(drawer).toBeHidden();
+  await expect(source).toBeVisible();
+  await expect(board.locator('.attack-drag-line')).toBeVisible();
+  await page.mouse.up();
+  await expect(board).not.toHaveClass(/is-dragging/);
+  await expect(drawer).toBeVisible();
+  await page.getByRole('button', { name: 'Вся стрельба отряда', exact: true }).click();
+  const draft = page.getByRole('complementary', { name: 'Черновик атаки' });
+  await expect(draft).toContainText('Rifle ×2');
+  await draft.getByRole('button', { name: 'Рассчитать', exact: true }).click();
+  await expect.poll(() => result()?.state.pending).toMatchObject({
+    type: 'shot', attacker: first.id, target: target.id,
+    additionalWeapons: [{ attacker: second.id, target: target.id, weapon: 0 }],
+  });
+});
 
 for (const [rule, card] of Object.entries(chargeMortalStratagems)) test(rule + ' targets an engaged unit after the charge is complete', async ({ page }) => {
   const own = applyAction(initial, [], 1, { type: 'setRoster', detachments: [card.detachment],
@@ -331,7 +372,6 @@ for (const [detachment, faction, targetX, destinationX] of [
   const box = await board.boundingBox();
   expect(box).toBeTruthy();
   await board.click({ position: { x: box!.width * destinationX / 60, y: box!.height * 20 / 44 } });
-  await page.getByRole('button', { name: 'Подтвердить высадку', exact: true }).click();
   expect(result()?.state.scores?.[1]?.cp).toBe(0);
   expect(result()?.state.models?.find(model => model.id === '1-0-0-0')?.position?.x).toBeGreaterThan(destinationX - 0.3);
 });
@@ -365,7 +405,6 @@ for (const { rule, faction, detachment, cost } of [
   const box = await board.boundingBox();
   expect(box).toBeTruthy();
   await board.click({ position: { x: box!.width * 22 / 60, y: box!.height * 20 / 44 } });
-  await page.getByRole('button', { name: 'Подтвердить высадку', exact: true }).click();
   expect(activeProximityShot(result()!.state, 1)?.target).toBe('2-0');
 });
 
@@ -391,7 +430,6 @@ test('Reactive Disembarkation puts passengers on the board before offering attac
   const box = await board.boundingBox();
   expect(box).toBeTruthy();
   await board.click({ position: { x: box!.width * 20 / 60, y: box!.height * 25 / 44 } });
-  await page.getByRole('button', { name: 'Подтвердить высадку', exact: true }).click();
   expect(result()?.state.proximityMove).toBeUndefined();
   expect(result()?.state.pending?.type).toBe('shot');
 });
@@ -1324,7 +1362,6 @@ test('Fury Unleashed offers Berzerkers only and follows their landing with a Sur
   const box = await board.boundingBox();
   expect(box).toBeTruthy();
   await board.click({ position: { x: box!.width * 22 / 60, y: box!.height * 20 / 44 } });
-  await page.getByRole('button', { name: 'Подтвердить высадку', exact: true }).click();
   expect(result()?.state.proximityMove?.options[0].rule).toBe('Fury Unleashed Surge');
 });
 
@@ -1889,6 +1926,28 @@ for (const source of ['Inspired Command', 'Snap To It'] as const) test(source + 
   await expect(prompt).toHaveCount(0);
   await expect.poll(() => result()?.state.scores?.[1]?.cp).toBe(0);
   expect(result()?.state.guardOrders?.['1-1']).toEqual(['Take Aim!']);
+});
+
+test('ordinary map charge rolls before allowing target selection', async ({ page }) => {
+  const own = applyAction(initial, [], 1, { type: 'setRoster', roster: [{ name: 'Charger', models: [profile] }] }).state;
+  const ready = applyAction(own, [], 2, { type: 'setRoster', roster: [
+    { name: 'Near', models: [profile] }, { name: 'Far', models: [profile] },
+  ] }).state;
+  const positions = [20, 24, 33];
+  const result = await mountMatch(page, { ...ready, firstPlayer: 1, active: 1, phase: 3,
+    models: ready.models!.map((model, index) => ({ ...model, position: { x: positions[index], y: 20 } })),
+  }, 1200);
+  const board = page.getByLabel('Игровое поле');
+  await board.getByRole('button', { name: 'Ranger 1-0-0-0', exact: true }).click();
+  await page.getByRole('button', { name: 'Чардж', exact: true }).click();
+  await expect(board.locator('.is-charge-target')).toHaveCount(0);
+  await page.getByRole('button', { name: 'Бросить 2D6', exact: true }).click();
+  await expect.poll(() => result()?.state.charges?.['1-0']?.dice).toHaveLength(2);
+  expect(result()?.state.charges?.['1-0']?.targets).toBeUndefined();
+  await expect(board.locator('.is-charge-target')).toHaveCount(1);
+  await board.getByRole('button', { name: 'Ranger 2-0-0-0', exact: true }).click();
+  await page.getByRole('button', { name: 'Подтвердить цели (1)', exact: true }).click();
+  await expect.poll(() => result()?.state.charges?.['1-0']?.targets).toEqual(['2-0']);
 });
 
 test('Ensnaring Trap declares a charge from the Callidus token in the opponent’s reaction window', async ({ page }) => {

@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { activeBondsmanGrant, armyFactionKeyword, bondsmanOptions, canChargeAfterAdvance, commandCpEnhancementOptions, factionWarlordOptions, freeChargeRerollRule, initial,
+import { activeBondsmanGrant, armyFactionKeyword, bondsmanOptions, canChargeAfterAdvance, canGainExtraCp, commandCpEnhancementOptions, factionWarlordOptions, freeChargeRerollRule, initial,
   leaderAdvanceReroll, moraleAbilityOptions, normalizeKeyword, objectiveControlForState, repairOptions, replay, rosterFactionOptions, transportSeats, unitRangedAssault, votannUnitDoctrine, type Snapshot } from '@techlab/protocol';
 import { applyAction } from '../apps/server/match.ts';
 import { armyReference } from '../apps/server/army-reference.ts';
@@ -59,6 +59,19 @@ test('Transhuman Strategist shares the Warlord timing and additional CP limit', 
   assert.equal(opening.state.extraCpTurn?.[1], 3);
   const capped = applyAction({ ...start, extraCpTurn: { 1: 3 } }, [], 2, { type: 'passPreBattle' });
   assert.equal(capped.state.scores?.[1]?.cp, 1);
+});
+
+test('Strategic Commander is loaded from GDC and shares the battle-round CP limit', async () => {
+  const roster = await prepareRoster({ units: { lord: {
+    name: 'Lord of Contagion', warlord: true,
+    models: { models: { lord: { name: 'Lord of Contagion', number: 1 } } },
+  } } });
+  const setup = applyAction(initial, [], 1, { type: 'setRoster', roster }).state;
+  const start: Snapshot = { ...setup, firstPlayer: 1, active: 1, preBattle: { next: 2, passes: 1 } };
+  const opening = applyAction(start, [], 2, { type: 'passPreBattle' });
+  assert.match(opening.label, /Strategic Commander.*Lord of Contagion/);
+  assert.equal(canGainExtraCp({ ...opening.state, active: 2 }, 1), false);
+  assert.equal(canGainExtraCp({ ...opening.state, round: 2, active: 2 }, 1), true);
 });
 
 test('Curse of the Wulfen boosts OC near friendly Space Wolves characters and doubles transport seats', () => {
@@ -309,8 +322,9 @@ test('Guardian Drone protects the unit while its bearer lives and Shield Drone a
     ...model, position: { x: model.owner === 1 ? 12 : 20, y: model.id === '2-0-1-0' ? 26 : 25 },
   })) };
   const bearer = state.models!.find(model => model.id === '2-0-0-0')!;
-  assert.equal(bearer.wounds, 3);
-  assert.equal(bearer.maxWounds, 3);
+  assert.equal(roster[0].models[0].wounds, 1);
+  assert.equal(bearer.wounds, 2);
+  assert.equal(bearer.maxWounds, 2);
   const shoot = (input: Snapshot) => withEvaluationSeed(63, () => {
     const proposal = applyAction(input, [], 1, {
       type: 'proposeShot', attacker: '1-0-0-0', target: '2-0-1-0', weapon: 0,

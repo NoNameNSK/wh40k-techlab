@@ -578,6 +578,7 @@ function supportedModelRules(cards: NonNullable<ReturnType<Catalogue['get']>>) {
     'rites of teleportation', 'lord of the eightbound', 'thunderhawk insertion',
     'bestial raiders', 'quantum invader', 'aerial assault', 'aerial seeding',
     'infiltrators', 'hive commander', 'seed spore mines', 'bounding leap', 'floating death', 'super-heavy walker', 'code chivalric',
+    'strategic commander', 'tactical leader (once per battle round, per army)', 'grinding line-breaker (once per phase, per unit)',
     'bio-minefield', 'deep strike', 'stealth', 'burning spray', 'defensive stance', 'spore mine cysts', 'shadow in the warp',
     'psychic terror', 'neuroloids', 'node lash', 'fear of the unseen', 'feeder tendrils', 'neural disruption',
     'singular purpose',
@@ -597,6 +598,7 @@ function supportedModelRules(cards: NonNullable<ReturnType<Catalogue['get']>>) {
     'battlefield butchery', 'decapitating strikes', 'brides of death', 'splinter racks', 'winged strike',
     'archon of the poisoned tongue', 'rapid deployment', 'lithe agility', 'fleshcraft', 'pain parasite',
     'torture device', "assassins' poisons", 'experimental enhancements', 'mindless killing machines', 'waaagh!', 'da boss', 'transhuman strategist', 'curse of the wulfen',
+    "thievin' scavengers",
     'blessings of khorne', 'idol of blessed blood', 'reborn in blood'].includes(normalizeKeyword(rule)) ||
     ['dark pacts', 'dark destiny', 'despoilers', 'daemonforge', 'dark ascension', 'unholy bloodshed'].includes(normalizeKeyword(rule)) ||
     ['doctrina imperatives', 'combat doctrines', 'strategic acumen', 'master tactician', 'masterful tactician', 'author of the codex',
@@ -762,9 +764,38 @@ export async function inferRosterFaction(units: Roster, allowed: ReadonlySet<str
   return rosterFaction(units, await getCatalogue(), allowed);
 }
 
-export async function enrichGdcRoster(units: Roster): Promise<Roster> {
+function permanentBearerWargear(cards: Card[], equipped: readonly string[]) {
+  const modifiers = [];
+  for (const name of new Set(equipped.map(key))) {
+    if (name === 'shield drone') continue; // Drone wounds are already tracked separately.
+    const description = consensus(cards.map(card => card.abilities?.wargear?.find(rule =>
+      key(rule.name.en) === name)?.description?.en));
+    if (!description) continue;
+    const text = description.replace(/<[^>]+>|\*\*/g, '').trim();
+    const passive = /^(?:The bearer|This model) (?:can FLY and )?has (.+?)(?:\.|$)/i.exec(text)?.[1];
+    if (!passive) continue;
+    const move = stat('m', /\bMove characteristic of (\d+)"?/i.exec(passive)?.[1]);
+    const wounds = stat('w', /\bWounds characteristic of (\d+)/i.exec(passive)?.[1]);
+    const extraWounds = Number(/^\+(\d+) W$/i.exec(passive)?.[1] ?? 0);
+    const save = defenceStat(2, 7, /\bSave characteristic of (\d+\+)/i.exec(passive)?.[1]);
+    const invulnerable = defenceStat(2, 6, /\b(\d+\+) (?:invulnerable save|InSv)\b/i.exec(passive)?.[1]);
+    const fly = /^(?:The bearer|This model) can FLY and has /i.test(text);
+    if (move !== null || wounds !== null || extraWounds || save !== undefined || invulnerable !== undefined || fly) {
+      modifiers.push({ name, move, wounds, extraWounds, save, invulnerable, fly });
+    }
+  }
+  return modifiers;
+}
+
+export async function enrichGdcRoster(units: Roster, preferGdc = false): Promise<Roster> {
   const catalogue = await getCatalogue();
   const inferred = rosterFaction(units, catalogue);
+  const factionPresence = new Map<string, number>();
+  if (preferGdc) for (const unit of units) {
+    for (const word of new Set(unit.models.flatMap(model => model.keywords.map(transportKeyword)))) {
+      factionPresence.set(word, (factionPresence.get(word) ?? 0) + 1);
+    }
+  }
   const vocabulary = new Set([...catalogue.values()].flatMap(cards => cards.flatMap(entry =>
     [...(entry.factions ?? []), ...(entry.keywords ?? []).flatMap(keyword => keyword.en ? [keyword.en] : [])]
       .map(transportKeyword))));
@@ -777,7 +808,10 @@ export async function enrichGdcRoster(units: Roster): Promise<Roster> {
       const exported = new Set(model.keywords.map(transportKeyword));
       const explicit = explicitFactionCards(cards, model.keywords);
       const inferredCards = inferred ? cards.filter(entry => entry.factionId === inferred) : [];
-      const candidates = explicit.length ? explicit : inferredCards.length ? inferredCards : cards;
+      const factionEvidence = (card: Card) => Math.max(0, ...(card.factions ?? []).map(word => factionPresence.get(transportKeyword(word)) ?? 0));
+      const highestEvidence = Math.max(0, ...cards.map(factionEvidence));
+      const alliedCards = highestEvidence ? cards.filter(card => factionEvidence(card) === highestEvidence) : cards;
+      const candidates = explicit.length ? explicit : inferredCards.length ? inferredCards : alliedCards;
       const factions = consensus(candidates.map(entry => (entry.factions ?? []).map(transportKeyword).sort())) ?? [];
       const modelTypes = ['INFANTRY', 'BEAST', 'BEASTS', 'SWARM', 'VEHICLE', 'MONSTER', 'MOUNTED'];
       const catalogueTypes = hasKeyword(model.keywords, ...modelTypes) ? [] : consensus(candidates.map(card => {
@@ -794,7 +828,7 @@ export async function enrichGdcRoster(units: Roster): Promise<Roster> {
       const fullyMatchedTransportCards = matchingTransportCards.filter(entry => entry.factions?.length === bestFactionMatch);
       const transportCards = inferredTransportCards.length ? inferredTransportCards : fullyMatchedTransportCards.length ?
         fullyMatchedTransportCards : matchingTransportCards;
-      const equipped = [...(model.weapons ?? []).map(weapon => weapon.name), ...(model.unresolvedWeapons ?? [])];
+      const equipped = [...(model.weapons ?? []).map(weapon => weapon.name), ...(model.unresolvedWeapons ?? []), ...(model.wargear ?? [])];
       const defencePlatform = candidates.some(entry => key(entry.name.en) === 'tidewall shieldline') &&
         equipped.some(item => transportKeyword(item) === 'TIDEWALL DEFENCE PLATFORM');
       const tigerShark = candidates.some(entry => key(entry.name.en) === 'tiger shark' &&
@@ -810,16 +844,37 @@ export async function enrichGdcRoster(units: Roster): Promise<Roster> {
         return description ? readGdcTransport(description, vocabulary, equipped) : undefined;
       })) ?? undefined : undefined;
       const transport = tigerShark ? transportBay ? { capacity: 12, accepts: ['TACTICAL DRONES'] } : undefined :
-        model.transport && catalogueTransport?.splitUnits ? { splitUnits: catalogueTransport.splitUnits,
-          splitCherub: catalogueTransport.splitCherub, ...model.transport } : model.transport ?? catalogueTransport;
-      const words = [...new Map([...model.keywords.filter(word => !tigerShark || transportKeyword(word) !== 'TRANSPORT'), ...factions, ...catalogueTypes,
+        !preferGdc && model.transport && catalogueTransport?.splitUnits ? { splitUnits: catalogueTransport.splitUnits,
+          splitCherub: catalogueTransport.splitCherub, ...model.transport } : (preferGdc ? catalogueTransport ?? model.transport : model.transport ?? catalogueTransport);
+      const keywordLists = preferGdc ? candidates.map(card => {
+        if (!card.keywords) return null;
+        const specific = card.modelKeywords?.find(entry => compositionModelKey(entry.name.en) === compositionModelKey(model.name));
+        const specificWords = specific?.keywords.map(word => transportKeyword(word.en)) ?? [];
+        const common = card.keywords.flatMap(word => word.en ? [transportKeyword(word.en)] : []);
+        const words = specificWords.some(word => modelTypes.includes(word)) ? common.filter(word => !modelTypes.includes(word)) : common;
+        return [...new Set([...words, ...specificWords])].sort();
+      }) : [];
+      const allKeywordsKnown = keywordLists.length > 0 && keywordLists.every(words => words !== null);
+      const catalogueKeywords = allKeywordsKnown ? keywordLists[0]!.filter(word => keywordLists.every(words => words!.includes(word))) : [];
+      const controlledKeywords = [...modelTypes, 'AIRCRAFT', 'FORTIFICATION', 'TRANSPORT', 'DEDICATED TRANSPORT', 'FLY', 'WALKER', 'TITANIC'];
+      const importedKeywords = model.keywords.filter(word => {
+        const normalized = transportKeyword(word);
+        return (!tigerShark || normalized !== 'TRANSPORT') && (!allKeywordsKnown || !controlledKeywords.includes(normalized) || keywordLists.some(words => words!.includes(normalized)));
+      });
+      const words = [...new Map([...importedKeywords, ...factions, ...catalogueTypes, ...catalogueKeywords.filter(word =>
+        !tigerShark || word !== 'TRANSPORT'),
         ...(transportBay ? ['TRANSPORT'] : [])].map(keyword => [transportKeyword(keyword), keyword])).values()];
       const equippedRadial = equippedRadialWargear(candidates, equipped, model.name);
       if (equippedRadial.some(rule => key(rule) === 'flare launcher') && !words.some(word => transportKeyword(word) === 'SMOKE')) words.push('SMOKE');
-      const additionalRules = [...supportedModelRules(candidates), ...equippedRadial]
+      const catalogueRules = [...supportedModelRules(candidates), ...equippedRadial];
+      const ruleFamily = (name: string) => proximityMoveRuleKey(name)
+        .replace(/^(firing deck|scouts|deep strike|deadly demise|feel no pain) [\dD+]+(?:["″])?$/i, '$1');
+      const importedRules = preferGdc ? model.rules?.filter(rule =>
+        !catalogueRules.some(canonical => ruleFamily(canonical) === ruleFamily(rule))) : model.rules;
+      const additionalRules = catalogueRules
         .filter(rule => !(model.cherubRemoved && ['cherub', 'cherubs'].includes(key(rule))) &&
-          !model.rules?.some(existing => key(existing) === key(rule)));
-      let rules = additionalRules.length ? [...(model.rules ?? []), ...additionalRules] : model.rules;
+          !importedRules?.some(existing => key(existing) === key(rule)));
+      let rules = additionalRules.length ? [...(importedRules ?? []), ...additionalRules] : importedRules;
       if (key(model.sourceUnit ?? unit.name) === 'cato sicarius' && rules?.some(rule => key(rule) === 'captain of the honour guard')) {
         rules = [...rules.filter(rule => !['leader', 'support'].includes(key(rule))), hasCalgar ? 'Support' : 'Leader'];
       }
@@ -847,13 +902,49 @@ export async function enrichGdcRoster(units: Roster): Promise<Roster> {
       const guardianDrone = model.guardianDrone ?? (droneCount('guardian drone') ? true as const : undefined);
       const markerDrone = model.markerDrone ?? (droneCount('marker drone') ? true as const : undefined);
       const shieldDrones = model.shieldDrones ?? (droneCount('shield drone') || undefined);
+      const profileStats = preferGdc ? candidates.map(card => card.stats?.find(row =>
+        compositionModelKey(typeof row.name === 'string' ? row.name : row.name?.en ?? '') === compositionModelKey(model.name)) ??
+        (card.stats?.length === 1 ? card.stats[0] : undefined)) : [];
+      const modifiers = preferGdc ? permanentBearerWargear(candidates, equipped) : [];
+      const wargear = [...new Set([...(model.wargear ?? []).map(key), ...modifiers.map(effect => effect.name)])];
+      const appliedWargear = new Set(modifiers.map(effect => effect.name));
+      const movement = modifiers.find(effect => effect.move !== null)?.move ??
+        consensus(profileStats.map(row => stat('m', row?.m))) ?? model.movement;
+      const baseWounds = consensus(profileStats.map(row => stat('w', row?.w)));
+      const woundsBeforeBonus = modifiers.find(effect => effect.wounds !== null)?.wounds ?? baseWounds;
+      const wounds = woundsBeforeBonus === null ? model.wounds :
+        woundsBeforeBonus + modifiers.reduce((total, effect) => total + effect.extraWounds, 0);
+      const oc = consensus(profileStats.map(row => stat('oc', row?.oc))) ?? model.oc;
+      const toughness = consensus(profileStats.map(row => defenceStat(1, 100, row?.t))) ?? model.toughness;
+      const save = modifiers.find(effect => effect.save !== undefined)?.save ??
+        consensus(profileStats.map(row => defenceStat(2, 7, row?.sv))) ?? model.save;
+      const leadership = consensus(profileStats.map(row => defenceStat(2, 12, row?.ld))) ?? model.leadership;
+      const invulnerable = defenceStat(2, 6, Math.min(
+        consensus(profileStats.map((row, index) =>
+          defenceStat(2, 6, row?.insv, row?.invsv, row?.inv, candidates[index].abilities?.invul?.value))) ?? model.invulnerable ?? 7,
+        ...modifiers.flatMap(effect => effect.invulnerable ?? []),
+      ));
+      const footprint = preferGdc ? consensus(candidates.map(card =>
+        namedBase(card.baseSize?.en ?? '', model.name) ??
+        (card.stats?.length === 1 ? base(card.baseSize?.en ?? '') : null))) : null;
       const weapons = model.weapons?.map(weapon => {
         const deathwing = candidates.find(card => card.id === deathwingTerminatorSquadId)?.id;
         const name = deathwingChainfistName(deathwing, weapon.name, weapon.attacks, weapon.strength);
         const groups = candidates.map(card => catalogueWeaponModes(card, name)?.modeGroup);
-        const modeGroup = weapon.modeGroup ?? consensus(groups) ?? undefined;
-        return modeGroup || name !== weapon.name ? { ...weapon, name, modeGroup } : weapon;
+        const modeGroup = preferGdc ? consensus(groups) ?? weapon.modeGroup : weapon.modeGroup ?? consensus(groups) ?? undefined;
+        const canonical = preferGdc ? consensus(candidates.map(card => {
+          const entries = (weapon.range === null ? card.meleeWeapons : card.rangedWeapons) ?? [];
+          return consensus(entries.flatMap(group => group.profiles.flatMap(raw => {
+            const parsed = weaponStats.safeParse(raw);
+            const title = parsed.success && parsed.data.name;
+            if (!title || key(typeof title === 'string' ? title : title.en) !== key(name)) return [];
+            const profile = weaponFromStats(raw, name, weapon.count);
+            return profile ? [profile] : [];
+          })));
+        })) : null;
+        return canonical || modeGroup || name !== weapon.name ? { ...(canonical ?? weapon), name, modeGroup } : weapon;
       });
+      if (modifiers.some(effect => effect.fly) && !hasKeyword(words, 'FLY')) words.push('FLY');
       const activeDrones = [guardianDrone && 'guardian drone', markerDrone && 'marker drone', shieldDrones && 'shield drone'];
       const droneWeapons = Object.entries(tauDroneWeapons).flatMap(([name, weapon]) => {
         const count = droneCount(name);
@@ -861,9 +952,13 @@ export async function enrichGdcRoster(units: Roster): Promise<Roster> {
         activeDrones.push(name);
         return (weapons ?? []).some(known => known.name === weapon.name) ? [] : [{ ...weapon, count }];
       });
-      const modelWeapons = [...(weapons ?? []).filter(weapon => !activeDrones.includes(key(weapon.name))), ...droneWeapons];
-      return { ...model, wounds: defencePlatform ? 15 : model.wounds, weapons: modelWeapons.length ? modelWeapons : undefined,
-        unresolvedWeapons: model.unresolvedWeapons?.filter(name => !activeDrones.includes(key(name))), transport,
+      const modelWeapons = [...(weapons ?? []).filter(weapon => !activeDrones.includes(key(weapon.name)) && !appliedWargear.has(key(weapon.name))), ...droneWeapons];
+      return { ...model, movement: words.includes('AIRCRAFT') ? 0 : movement, oc: words.includes('AIRCRAFT') ? 0 : oc,
+        wounds: defencePlatform ? 15 : wounds, toughness, save, leadership, invulnerable,
+        footprint: footprint ?? model.footprint, footprintSource: footprint ? undefined : model.footprintSource,
+        weapons: modelWeapons.length ? modelWeapons : undefined,
+        wargear: wargear.length ? wargear : undefined,
+        unresolvedWeapons: model.unresolvedWeapons?.filter(name => !activeDrones.includes(key(name)) && !appliedWargear.has(key(name))), transport,
         keywords: replacesSmoke ? words.filter(word => transportKeyword(word) !== 'SMOKE') : words,
         rules, officerOrders: orders, simulacrumImperialis, iconOfKhorne, chaosIcon, helixGauntlet, nuncioAcquila,
         guardianDrone, markerDrone, shieldDrones };
@@ -975,7 +1070,7 @@ export async function referenceProfiles(units: Roster, factions: string[], prefe
 export async function prepareRoster(payload: unknown) {
   try {
     const parsed = Array.isArray(payload) ? roster.parse(payload) : normalizeRoster(payload, await getCatalogue());
-    return enrichGdcRoster(parsed);
+    return enrichGdcRoster(parsed, true);
   }
   catch (error) {
     if (error instanceof MatchError) throw error;

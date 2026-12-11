@@ -4,12 +4,12 @@ import { deploymentEdges, deploymentOrder } from './deployment-edges';
 import { useEffect, useState } from 'react';
 import { DecisionPrompt } from './decision-prompt';
 import { secondaryAreas, type SecondaryAreaSelection } from './secondary-areas';
-import { canGainExtraCp, hasSecondaryTarget, phases, primaryPair, tacticalPool, type Command, type MissionPack, type Room, type Seat } from '@techlab/protocol';
+import { canGainExtraCp, discardableSecondaries, hasSecondaryTarget, primaryPair, tacticalPool, type Command, type MissionPack, type Room, type Seat } from '@techlab/protocol';
 
-type Props = { room: Room; me: Seat; connected: boolean; compact?: boolean; act: (action: Command['action']) => void;
+type Props = { room: Room; me: Seat; connected: boolean; compact?: boolean; endTurnScoring?: boolean; act: (action: Command['action']) => void;
   highlighted?: SecondaryAreaSelection; onToggleArea?: (selection: SecondaryAreaSelection) => void };
 
-export function Missions({ room, me, connected, act, compact, highlighted, onToggleArea }: Props) {
+export function Missions({ room, me, connected, act, compact, endTurnScoring, highlighted, onToggleArea }: Props) {
   const [pack, setPack] = useState<MissionPack>();
   const [disposition, setDisposition] = useState('');
   const [mode, setMode] = useState<'tactical' | 'fixed'>('tactical');
@@ -23,6 +23,7 @@ export function Missions({ room, me, connected, act, compact, highlighted, onTog
   const myTurn = active === me;
   const clock = finalScoring ? 0 : round * 2 + active;
   const discard = discardSelection?.turn === clock ? discardSelection.cards : [];
+  const availableDiscard = connected && endTurnScoring ? discardableSecondaries(room.snapshot, me) : [];
   useEffect(() => {
     if (compact) return;
     const controller = new AbortController();
@@ -83,10 +84,9 @@ export function Missions({ room, me, connected, act, compact, highlighted, onTog
       const tactical = mission.mode === 'tactical';
       const pool = tactical ? tacticalPool(deck, mission.active, mission.spent, round) : [];
       const canDraw = pool.length > 0;
-      const end = phase === phases.length - 1;
       const own = player === me;
       const able = idle && !!firstPlayer && !room.snapshot.preBattle && own;
-      const discardable = mission.active.filter(id => discard.includes(id) && !mission.earned[id]);
+      const discardable = own ? availableDiscard.filter(id => discard.includes(id)) : [];
       const activeCards = new Set(mission.active);
       const scoredCards = Object.keys(mission.earned).filter(id => !activeCards.has(id) &&
         (mission.earned[id] > 0 || mission.scoredAt?.[id] !== undefined));
@@ -143,12 +143,12 @@ export function Missions({ room, me, connected, act, compact, highlighted, onTog
             {able && tactical && myTurn && phase === 0 && mission.lastDraw === clock && !mission.replaced &&
               (room.snapshot.scores?.[me]?.cp ?? 0) > 0 && canDraw &&
               <button onClick={() => act({ type: 'replaceSecondary', card: id })}>Заменить за 1 CP</button>}
-            {able && tactical && myTurn && end && !finalScoring && mission.lastDiscard !== clock &&
+            {own && availableDiscard.includes(id) &&
               <label><input type="checkbox" checked={discard.includes(id)}
                 onChange={() => setDiscardSelection({ turn: clock, cards: toggle(discard, id) })} />К сбросу</label>}
           </div>;
         })}
-        {able && tactical && myTurn && end && !finalScoring && mission.lastDiscard !== clock && !!discardable.length &&
+        {!!discardable.length &&
           <button onClick={() => { act({ type: 'discardSecondaries', cards: discardable }); setDiscardSelection(undefined); }}>
             {canGainExtraCp(room.snapshot, me) ? 'Сбросить выбранные за +1 CP' : 'Сбросить выбранные без CP'}
           </button>}

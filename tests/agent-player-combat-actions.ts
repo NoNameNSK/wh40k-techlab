@@ -126,10 +126,18 @@ export async function declareChargeOnBoard(page: Page, attacker: string, target:
   const source = board.locator('[data-board-model="' + attacker + '"]');
   if (await source.getAttribute('aria-pressed') !== 'true') await source.click();
   await board.getByRole('button', { name: 'Чардж', exact: true }).click();
+  await board.getByRole('button', { name: 'Бросить 2D6', exact: true }).click();
   const enemy = board.locator('[data-board-model="' + target + '"]');
-  await expect(enemy).toHaveClass(/is-charge-target/);
+  const confirm = board.getByRole('button', { name: 'Подтвердить цели (0)', exact: true });
+  const failed = board.getByText(/провален: недостаточная дальность/);
+  await expect(confirm.or(failed).first()).toBeVisible();
+  if (await failed.isVisible()) return;
+  if (!(await enemy.getAttribute('class'))?.includes('is-charge-target')) {
+    await board.getByRole('button', { name: 'Завершить без перемещения', exact: true }).click();
+    return;
+  }
   await enemy.click();
-  await board.getByRole('button', { name: 'Бросить 2D6 (1)', exact: true }).click();
+  await board.getByRole('button', { name: 'Подтвердить цели (1)', exact: true }).click();
 }
 
 export async function fightDuel(pages: [Page,Page], read: Reader, evidence?: string) {
