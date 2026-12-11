@@ -2,7 +2,7 @@ import { baseDistance, boardModelProfile, distanceToObjective, isHidden, modelIn
   type Command, type Seat, type Snapshot } from '@techlab/protocol';
 import { coverPositions, type DeploymentTasks } from './ai-deployment.ts';
 import { decisionUnit } from './ai-plan-simulation.ts';
-import { homeObjective, objectiveMissionValues, type Decision } from './ai-policy.ts';
+import { actionableTacticalCards, homeObjective, objectiveMissionValues, type Decision } from './ai-policy.ts';
 import type { UnderstoodRoster } from './ai-roster-understanding.ts';
 import { incomingPressure, type OpponentCapabilities } from './ai-opponent-understanding.ts';
 
@@ -34,6 +34,14 @@ export function rosterPlanStage(state: Snapshot, actor: Seat, missionsRequired: 
   if (!state.preBattle && state.active === actor) return 'round-' + state.round;
 }
 
+export function rosterPlanMissionKey(state: Snapshot, actor: Seat) {
+  const mission = state.missions?.players?.[actor];
+  const cards = actionableTacticalCards(state, actor);
+  return JSON.stringify([mission?.primary ?? null, [...cards].sort(),
+    cards.includes('beacon') ? mission?.beaconUnit ?? null : null,
+    cards.includes('a-tempting-target') ? mission?.temptingTarget ?? null : null]);
+}
+
 export function rosterDeploymentTasks(plan?: RosterTurnPlan): DeploymentTasks | undefined {
   return plan && new Map(plan.units.map(unit => [unit.unit, { objective: unit.now.objective, home: unit.role === 'home' }]));
 }
@@ -60,6 +68,7 @@ export function buildRosterTurnPlan(state: Snapshot, roster: UnderstoodRoster, p
     opponent?: OpponentCapabilities): RosterTurnPlan {
   const actor = roster.actor;
   const mission = state.missions?.players?.[actor];
+  const secondaryCards = actionableTacticalCards(state, actor);
   const formation = state.setup?.formations?.[actor];
   const layout = state.layout;
   const homeIndex = homeObjective(state, actor);
@@ -76,9 +85,9 @@ export function buildRosterTurnPlan(state: Snapshot, roster: UnderstoodRoster, p
   const targets = objectives.filter(goal => goal.index !== homeIndex && (goal.index !== enemyHomeIndex || value(goal.index) > 0));
   const centre = targets.find(goal => goal.name.startsWith('Центральная')) ?? targets[0];
   const forward = targets.filter(goal => goal.index !== enemyHomeIndex);
-  const beacon = mission?.active.includes('beacon') && mission.beaconUnit ? unitId(mission.beaconUnit) : undefined;
-  const tempting = mission?.active.includes('a-tempting-target') ?
-    objectives.find(goal => goal.index === mission.temptingTarget) : undefined;
+  const beacon = secondaryCards.includes('beacon') && mission?.beaconUnit ? unitId(mission.beaconUnit) : undefined;
+  const tempting = secondaryCards.includes('a-tempting-target') ?
+    objectives.find(goal => goal.index === mission?.temptingTarget) : undefined;
   const occupied = objectiveControlForState(state);
   const models = state.models ?? [];
   const previousByUnit = new Map(previous?.units.map(plan => [plan.unit, plan]));
@@ -101,8 +110,8 @@ export function buildRosterTurnPlan(state: Snapshot, roster: UnderstoodRoster, p
     return Number(a.unit.id === beacon) - Number(b.unit.id === beacon) || value(a) - value(b);
   })[0];
   const completionTask = tempting ? 'занять назначенную цель для A Tempting Target' :
-    mission?.active.includes('centre-ground') ? 'занять центр для Centre Ground' :
-    mission?.active.includes('beacon') ? 'подготовить позицию для Beacon, если отряд назначен носителем' :
+    secondaryCards.includes('centre-ground') ? 'занять центр для Centre Ground' :
+    secondaryCards.includes('beacon') ? 'подготовить позицию для Beacon, если отряд назначен носителем' :
       'занять цель и подготовить действие по активной миссии';
   const runner = eligible.filter(entry => entry !== guard && !entry.unit.aircraft && entry.unit.oc > 0)
     .sort((a, b) => Number(b.unit.id === beacon) - Number(a.unit.id === beacon) ||
@@ -118,7 +127,7 @@ export function buildRosterTurnPlan(state: Snapshot, roster: UnderstoodRoster, p
   if (guard) destination.set(guard.unit.id, { role: 'home', target: home });
   const missionGoal = runner && forward.slice().sort((a, b) => {
     const priority = (goal: typeof a) => value(goal.index) * 2 - riskAt(goal.index) * .45 - dist(runner.position ?? middle, goal.position) / Math.max(1, runner.unit.movement) +
-      Number(goal.name.startsWith('Центральная') && mission?.active.includes('centre-ground')) * 20;
+      Number(goal.name.startsWith('Центральная') && secondaryCards.includes('centre-ground')) * 20;
     return priority(b) - priority(a);
   })[0];
   if (runner) destination.set(runner.unit.id, { role: 'mission', target: tempting ?? missionGoal ?? centre });
@@ -224,7 +233,7 @@ export function buildRosterTurnPlan(state: Snapshot, roster: UnderstoodRoster, p
     .sort((a, b) => Number(b.role === 'escort') - Number(a.role === 'escort') ||
       Number(b.role === 'mission') - Number(a.role === 'mission'))[0];
   return { actor, round: state.round, revision: (previous?.revision ?? 0) + 1, primary: mission?.primary,
-    secondary: mission?.active ?? [], cp, units: assignments, objectiveValues, opponent,
+    secondary: secondaryCards, cp, units: assignments, objectiveValues, opponent,
     cpReservation: reserve?.stratagem?.cost ? { unit: reserve.unit, stratagem: reserve.stratagem.id, cost: reserve.stratagem.cost } : undefined };
 }
 

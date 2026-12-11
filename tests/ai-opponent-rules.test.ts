@@ -283,13 +283,24 @@ test('Singular Purpose increases control and resistance while in range of the se
   const norn = imported.models!.find(model => model.name === 'Norn Emissary')!;
   const layout = { id: 'singular-purpose', name: 'Singular Purpose', terrain: [],
     objectives: [{ name: 'Central objective', marker: { x: 15, y: 15 } }] };
+  // The preset includes Crusher Stampede; separate the datasheet value
+  // from Enraged Behemoths' full-strength detachment bonus.
   const state = snapshot.parse({ ...imported, firstPlayer: 1, active: 1, layout,
+    rosterDetachments: { 1: [] },
     models: imported.models!.map(model => model.id === norn.id ? { ...model, position: { x: 15, y: 15 } } : model) });
   const select = { type: 'selectSingularPurpose' as const, id: norn.id, purpose: { objective: 0 } };
   assert.throws(() => applyAction(state, [], 2, select), MatchError);
   const result = applyAction(state, [], 1, select);
   const alive = result.state.models!.find(model => model.id === norn.id)!;
   assert.equal(objectiveControlForState(result.state)[0].oc[1], 15);
+  const stampede = { ...result.state, rosterDetachments: { 1: ['Crusher Stampede'] } };
+  assert.equal(objectiveControlForState(stampede)[0].oc[1], 17);
+  const damaged = { ...stampede, models: stampede.models?.map(model =>
+    model.id === norn.id ? { ...model, wounds: model.wounds - 1 } : model) };
+  assert.equal(objectiveControlForState(damaged)[0].oc[1], 15);
+  const shocked = { ...stampede, models: stampede.models?.map(model =>
+    model.id === norn.id ? { ...model, battleShocked: true } : model) };
+  assert.equal(objectiveControlForState(shocked)[0].oc[1], 0);
   assert.equal(feelNoPainThreshold(result.state, alive), 5);
   assert.throws(() => applyAction(result.state, [], 1, select), MatchError);
   assert.equal(feelNoPainThreshold(result.state, { ...alive, position: { x: 30, y: 30 } }), undefined);

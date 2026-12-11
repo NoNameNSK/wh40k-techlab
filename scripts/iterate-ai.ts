@@ -4,13 +4,14 @@ import { fileURLToPath } from 'node:url';
 import { gunzipSync } from 'node:zlib';
 import { replay, type Seat } from '@techlab/protocol';
 import { z } from 'zod';
-import { candidates, decisionHistory } from '../apps/server/ai-policy.ts';
+import { candidates, decisionHistory, playerView } from '../apps/server/ai-policy.ts';
 import { activeTacticalPolicyFile, tacticalPolicySchema, type TacticalPolicy } from '../apps/server/ai-tactical-policy.ts';
 import { applyAction, MatchError } from '../apps/server/match.ts';
 
 const results = new URL('../test-results-ai-opponent/', import.meta.url);
 const [, , proposalPath, rosterPath, ...options] = process.argv;
 if (!proposalPath || !rosterPath) throw Error('Использование: iterate-ai <предложение.json> <ростеры.json> [--promote] [--checks-only]');
+if (options.includes('--promote')) throw Error('Короткая проверка не меняет активную политику. Используйте отдельный релизный аудит.');
 const proposalSchema = z.strictObject({
   policy: tacticalPolicySchema,
   checks: z.array(z.strictObject({
@@ -54,7 +55,7 @@ async function check(checkpoint: typeof proposal.checks[number]) {
   const turnStart = events.find(event => !event.voided && event.after.active === state.active &&
     event.after.round === state.round && event.after.phase === 0 && !event.after.preBattle)?.after ?? state;
   function inspect(tacticalPolicy: TacticalPolicy) {
-    const decisions = candidates({ state, turnStart, actor: checkpoint.actor, layouts: state.layout ? [state.layout] : [],
+    const decisions = candidates({ state: playerView(state, checkpoint.actor), turnStart: playerView(turnStart, checkpoint.actor), actor: checkpoint.actor, layouts: state.layout ? [state.layout] : [],
       missions: state.missions?.pack, profile: 'territory', autoFinish: true, tacticalPolicy,
       ...decisionHistory(events, state, checkpoint.actor) });
     const matching = decisions.filter(({ action }) => {

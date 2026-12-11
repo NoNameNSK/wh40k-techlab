@@ -14,7 +14,21 @@ type Weapon = NonNullable<NonNullable<ReturnType<typeof boardModelProfile>>['wea
 type DamageEstimate = (state: Snapshot, attacker: Positioned, target: Positioned, targets: Positioned[], weapon: Weapon) => number;
 type RatedDeployment = { action: Deploy; reason: string; score: number; risk: ReturnType<typeof rangedThreat>;
   protection: number; firstTurnThreats: number; shootingDamage?: number; chargeDamage?: number;
-  response?: { value: number; progress: number; attackValue: number; passengers: number }; leavesRoom?: boolean; nextHidden?: number };
+  response?: { value: number; progress: number; attackValue: number; passengers: number }; leavesRoom?: boolean; nextHidden?: number; pressure?: AggressiveDeployment };
+export type AggressiveDeployment = { lossShare: number; front: number; exit: number };
+
+function deploymentTier(option: AggressiveDeployment) {
+  // Reject assessed heavy exposure before using distance. A blocked exit
+  // doesn't count as a close combat staging position.
+  return option.lossShare >= .48 ? 3 : option.exit < .2 ? 2 : option.lossShare >= .30 ? 1 : 0;
+}
+
+export function compareAggressiveDeployment(a: AggressiveDeployment, b: AggressiveDeployment) {
+  const tier = deploymentTier(a) - deploymentTier(b);
+  return tier || (deploymentTier(a) === 0 ? a.front - b.front || a.lossShare - b.lossShare || b.exit - a.exit
+    : a.lossShare - b.lossShare || b.exit - a.exit || a.front - b.front);
+}
+
 export type DeploymentTasks = ReadonlyMap<string, { objective?: number; home: boolean }>;
 
 const deploymentWeights = {
@@ -465,7 +479,7 @@ function responseOpportunity(state: Snapshot, candidate: Candidate, objective: L
 }
 
 export function deploymentOptions(state: Snapshot, actor: Seat, defendHome = false, attackPressure = 0,
-    tasks?: DeploymentTasks, estimate?: DamageEstimate): RatedDeployment[] {
+    tasks?: DeploymentTasks, estimate?: DamageEstimate, aggressive = false): RatedDeployment[] {
   const weights = !trainingSeat || trainingSeat === String(actor) ? configuredWeights : deploymentWeights.current;
   const setup = state.setup;
   const zone = state.layout?.zones?.[actor === setup?.defender ? 'defender' : 'attacker'];
@@ -583,7 +597,10 @@ export function deploymentOptions(state: Snapshot, actor: Seat, defendHome = fal
   // Give infantry first choice of Hidden terrain before large bases occupy its approaches.
   units.sort((a, b) => (tasks ? Number(b.some(hides)) - Number(a.some(hides)) : 0) || space(b) - space(a));
   const options: RatedDeployment[] = [];
-  const order = (a: RatedDeployment, b: RatedDeployment) => b.protection - a.protection || b.score - a.score;
+  const order = (a: RatedDeployment, b: RatedDeployment) =>
+    Number(!!a.pressure) - Number(!!b.pressure) ||
+    (a.pressure && b.pressure ? compareAggressiveDeployment(a.pressure, b.pressure) : 0) ||
+    b.protection - a.protection || b.score - a.score;
   for (const unit of units) {
     const task = tasks?.get(unitOf(unit[0]));
     const role = roles.get(unitOf(unit[0]));
@@ -785,6 +802,7 @@ export function deploymentOptions(state: Snapshot, actor: Seat, defendHome = fal
         shelter.includes(option.candidate.action.position)).slice(0, 3)),
     ])];
     const tradeShortlist = estimate && evaluated.length > 18 ? [...new Set([
+      ...(aggressive && !guard ? [...evaluated].sort((a, b) => distance(a.candidate.action.position, enemySide) - distance(b.candidate.action.position, enemySide)).slice(0, 6) : []),
       ...evaluated.slice(0, 10),
       ...evaluated.filter(option => option.hidden).slice(0, 4),
       ...evaluated.filter(option => option.candidate.members.every(model => hides(model) || !onRuin(state, model))).slice(0, 4),
@@ -792,7 +810,7 @@ export function deploymentOptions(state: Snapshot, actor: Seat, defendHome = fal
     for (const { candidate, target, hidden, hiddenCount, hidingCount, positional } of tradeShortlist) {
       const risk = rangedThreat(state, candidate, opponents, onBoard);
       const damage = estimate && projectedDamage(state, firingPositions, candidate.members, estimate);
-      const response = damage && target && estimate && responseOpportunity(state, candidate, target.objective,
+      const response = !aggressive && damage && target && estimate && responseOpportunity(state, candidate, target.objective,
         onBoard, damage.threats, estimate, roles);
       const point = target && objectiveCentre(target.objective);
       const needsExit = !guard && !infiltrates && (largeTarget || !!role?.melee || !!role && !role.action && unit.length >= 4);
@@ -803,6 +821,11 @@ export function deploymentOptions(state: Snapshot, actor: Seat, defendHome = fal
       const attackLane = pressure ? (targetPositions.length ? targetPositions : [enemySide]).reduce((nearest, position) =>
         distance(candidate.members[0].position, nearest) < distance(candidate.members[0].position, position) ? nearest : position) : undefined;
       const attackExit = attackLane ? exitProgress(state, candidate.members, attackLane, onBoard) : 0;
+      const aggressivePosition = aggressive && attackLane && damage ? {
+        lossShare: Math.max(risk.direct ? .36 : risk.afterMove ? .22 : 0,
+          (damage.shooting + damage.charge) / Math.max(1, candidate.members.reduce((sum, member) => sum + member.wounds, 0))),
+        front: Math.min(...candidate.members.map(model => distance(model.position, attackLane))), exit: attackExit,
+      } : undefined;
       const preparation = attackLane && attackExit > 0 ? attackPressure *
         Math.min(6, attackExit * 1.25 + Math.max(0, 24 - distance(candidate.members[0].position, attackLane)) * .3) : 0;
       const onHome = !!home && candidate.members.some(model => model.oc > 0 && distanceToObjective(model, home) <= homeRange);
@@ -847,7 +870,7 @@ export function deploymentOptions(state: Snapshot, actor: Seat, defendHome = fal
         (candidate.action.placements ? 1 : 0) +
         Number(behind) * 4 - Number(onFootprint) * 3 -
         risk.direct * (largeTarget ? 22 : 12) - risk.afterMove * (largeTarget ? 12 : 7) - chargeThreats * .35;
-      options.push({ action: candidate.action, score, risk, protection, firstTurnThreats: firstTurnShooters.size,
+      options.push({ action: candidate.action, score, risk, protection, pressure: aggressivePosition, firstTurnThreats: firstTurnShooters.size,
         shootingDamage: damage?.shooting, chargeDamage: damage?.charge, response,
         reason: [unit[0].unit, candidate.forward ? 'Infiltrators' : 'свой деплой',
           target && (target.approach <= 1e-6 ? 'в пределах цели ' : 'подход к цели ') + target.objective.name,
@@ -859,6 +882,7 @@ export function deploymentOptions(state: Snapshot, actor: Seat, defendHome = fal
           hidingCount > 0 && needsShelter.length > 0 && `укрытие моделей без Hidden: ${Math.round(leaderCover * 100)}% проверенных линий`,
           `угрозы первого хода: ${firstTurnShooters.size} · ещё не выставлены: ${unplacedThreats.length}`,
           `угрозы чарджа: ${chargeThreats}`,
+          aggressivePosition && `натиск · до цели ${aggressivePosition.front.toFixed(1)}″, оценка потерь ${Math.round(100 * aggressivePosition.lossShare)}%`,
           damage && `ожидаемый урон: стрельба ${damage.shooting.toFixed(1)}, бой после чарджа ${damage.charge.toFixed(1)}`,
           response && `ответный ход: продвижение ${response.progress.toFixed(1)}″, ценность атаки ${response.attackValue.toFixed(1)}, высадка ${response.passengers} моделей`,
           duplicateForward && 'задача уже занята другим отрядом',
@@ -910,6 +934,7 @@ export function deploymentOptions(state: Snapshot, actor: Seat, defendHome = fal
         }
         if (shortlist.some(option => option.leavesRoom)) return options.sort((a, b) =>
           Number(!!b.leavesRoom) - Number(!!a.leavesRoom) ||
+          (a.pressure && b.pressure ? compareAggressiveDeployment(a.pressure, b.pressure) : 0) ||
           (b.protection + ((b.nextHidden ?? 0) + (hiddenNow.get(b) ?? 0) * 1.5) * weights.reserveHidden) -
           (a.protection + ((a.nextHidden ?? 0) + (hiddenNow.get(a) ?? 0) * 1.5) * weights.reserveHidden) || order(a, b));
       }

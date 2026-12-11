@@ -27,6 +27,7 @@ const { values } = parseArgs({ options: {
   promote: { type: 'boolean' },
 } });
 const positions = Number(values.positions), seeds = Number(values.seeds);
+if (values.promote) throw Error('Тренер больше не меняет активную политику. Используйте отдельный релизный аудит.');
 if (!values.train?.length || !values.holdout?.length || !Number.isInteger(positions) || positions < 1 || positions > 50 ||
     !Number.isInteger(seeds) || seeds < 1 || seeds > 12 || !['phase', 'turns'].includes(values.horizon) ||
     values.promote && !values['evaluate-rosters']) {
@@ -76,7 +77,7 @@ function choices(state: Snapshot, events: MatchEvent[], actor: Seat, tacticalPol
     movementSearch: 'legacy' | 'expanded' | 'probe' = 'expanded') {
   const initial = events.find(event => !event.voided && event.after.round === state.round &&
     event.after.active === state.active && event.after.phase === 0 && !event.after.preBattle)?.after ?? state;
-  return candidates({ state: playerView(state), turnStart: playerView(initial), actor, tacticalPolicy, movementSearch,
+  return candidates({ state: playerView(state, actor), turnStart: playerView(initial, actor), actor, tacticalPolicy, movementSearch,
     layouts: state.layout ? [state.layout] : [], missions: state.missions?.pack, profile: 'territory', autoFinish: true,
     ...decisionHistory(events, state, actor) });
 }

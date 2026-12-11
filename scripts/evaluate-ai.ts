@@ -17,7 +17,7 @@ import { analyzeReplay, renderAnalysis } from './replay-analysis.ts';
 import { activeTacticalPolicy, tacticalPolicySchema } from '../apps/server/ai-tactical-policy.ts';
 import { transferScenario } from './ai-transfer.ts';
 import { analyzePlanEvidence, type PlanEvidenceRow } from './ai-plan-evidence.ts';
-import { evaluationAssignment } from './ai-match-assignment.ts';
+import { evaluationAssignment, evaluationSearchLimits } from './ai-match-assignment.ts';
 import { aiEvaluationVersion, policyFingerprint } from '../apps/server/ai-evaluation-version.ts';
 import { chooseCoordinatedPlan, prioritize, reviseCoordinatedPlan, transportDeliveryLanding,
   type CoordinatedPlan } from '../apps/server/ai-plan-simulation.ts';
@@ -137,11 +137,10 @@ async function play(game: number) {
   const alternativePolicy = candidatePath ? tacticalPolicySchema.parse(JSON.parse(await readFile(candidatePath, 'utf8'))) : baselinePolicy;
   const mirror = process.env.TECHLAB_AI_MIRROR_POLICY === '1';
   const useCoordinated = process.env.TECHLAB_AI_COORDINATED === '1';
-  const selfPlay = useCoordinated && process.env.TECHLAB_AI_SELF_PLAY === '1';
-  const coordinatedLimit = Number(process.env.TECHLAB_AI_COORDINATED_LIMIT ?? 5);
+    const limit = Number(process.env.TECHLAB_AI_COORDINATED_LIMIT ?? 5);
   const coordinatedFromRound = Number(process.env.TECHLAB_AI_COORDINATED_FROM_ROUND ?? 1);
-  const opponentLimit = Number(process.env.TECHLAB_AI_OPPONENT_COORDINATED_LIMIT ?? (selfPlay ? coordinatedLimit : 0));
-  if (!Number.isInteger(coordinatedLimit) || coordinatedLimit < 1 || coordinatedLimit > 5) {
+  const [coordinatedLimit, opponentLimit] = evaluationSearchLimits(useCoordinated, limit, process.env.TECHLAB_AI_OPPONENT_COORDINATED_LIMIT);
+  if (!Number.isInteger(limit) || limit < 1 || limit > 5) {
     throw Error('TECHLAB_AI_COORDINATED_LIMIT must be between 1 and 5');
   }
   if (!Number.isInteger(coordinatedFromRound) || coordinatedFromRound < 1 || coordinatedFromRound > 5) {
@@ -231,7 +230,7 @@ async function play(game: number) {
         const searchLimit = actor === testedSeat ? (useCoordinated ? coordinatedLimit : 0) : opponentLimit;
         const tacticalPolicy = actor === testedSeat ? alternativePolicy : baselinePolicy;
         const guarded = searchLimit > 0 && tacticalPolicy.prepareAttacks && !!state.firstPlayer && !state.preBattle;
-        const frame = { state: playerView(state), turnStart: playerView(turnStart), actor,
+        const frame = { state: playerView(state, actor), turnStart: playerView(turnStart, actor), actor,
           ...decisionHistory(events, state, actor), autoFinish: true, layouts: rotatedLayouts, missions, roster: actor === 1 ? first : second,
           formation,
           profile: custom ? 'territory' as const : actor === balanced ? 'balanced' as const : 'territory' as const };

@@ -78,16 +78,16 @@ async function run(script: string, args: string[], env: NodeJS.ProcessEnv = proc
   }).finally(() => { child = undefined; });
 }
 async function evaluate(scenario: typeof train[number], policy: string, directory: string) {
-  const coordinated = !!values.coordinated && policy !== baseline;
+  const coordinated = !!values.coordinated;
   await run('./evaluate-ai.ts', ['2', String(2 * scenario.index - 1)], {
     ...process.env, TECHLAB_AI_MATCH_FILE: resolve(root, scenario.file), TECHLAB_AI_LAYOUT: scenario.layout,
     TECHLAB_AI_BASE_POLICY: baseline, TECHLAB_AI_CANDIDATE_POLICY: policy,
     TECHLAB_AI_REPORT_ROOT: dirname(directory), TECHLAB_AI_RUN_LABEL: basename(directory),
     TECHLAB_AI_RULES_FINGERPRINT: rulesFingerprint,
     TECHLAB_AI_WORKERS_PER_SCENARIO: '1', TECHLAB_AI_RESUME: '1', TECHLAB_AI_SETUP_ONLY: '0',
-    TECHLAB_AI_MIRROR_POLICY: '0', TECHLAB_AI_COORDINATED: coordinated ? '1' : '0', TECHLAB_AI_SELF_PLAY: '0',
+    TECHLAB_AI_MIRROR_POLICY: '1', TECHLAB_AI_COORDINATED: coordinated ? '1' : '0', TECHLAB_AI_SELF_PLAY: '0',
     TECHLAB_AI_COORDINATED_LIMIT: '1', TECHLAB_AI_COORDINATED_FROM_ROUND: String(fromRound),
-    TECHLAB_AI_OPPONENT_COORDINATED_LIMIT: '0', TECHLAB_AI_DEPLOYMENT_VARIANT: '',
+    TECHLAB_AI_OPPONENT_COORDINATED_LIMIT: coordinated ? '1' : '0', TECHLAB_AI_DEPLOYMENT_VARIANT: '',
   });
 }
 type Comparison = {
