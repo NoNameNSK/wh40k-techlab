@@ -4,6 +4,7 @@ import { mkdir, readFile, rename, writeFile } from 'node:fs/promises';
 import { availableParallelism } from 'node:os';
 import { resolve } from 'node:path';
 import { pathToFileURL } from 'node:url';
+import { parseEnv } from 'node:util';
 import { gzipSync } from 'node:zlib';
 import { isMainThread, parentPort, Worker, workerData } from 'node:worker_threads';
 import { command, initial, matchesMissionPair, phases, totalPoints, type Command, type MatchEvent, type Seat } from '@techlab/protocol';
@@ -43,11 +44,20 @@ const inputFiles = await Promise.all(['TECHLAB_AI_MATCH_FILE', 'TECHLAB_AI_BASE_
   const path = process.env[key];
   return path ? createHash('sha256').update(await readFile(path)).digest('hex') : null;
 }));
+const preset = process.env.TECHLAB_AI_LAYOUT_PACK ?? 'auto';
+if (!['auto', 'playable', 'legacy'].includes(preset)) throw Error('Expected TECHLAB_AI_LAYOUT_PACK=auto, playable, or legacy');
+const pack = preset === 'auto' ? (process.env.TECHLAB_AI_LAYOUT?.startsWith('armageddon-v1.3-') ? 'legacy' : 'playable') : preset;
+const playable = parseEnv(await readFile(new URL('../data/armageddon.env', import.meta.url), 'utf8'));
+const layoutFile = pack === 'legacy' ? 'data/armageddon-layout-provisional-v1.3.json' : playable.TECHLAB_LAYOUTS_FILE;
+const missionFile = playable.TECHLAB_MISSIONS_FILE;
+if (!layoutFile || !missionFile) throw Error('Missing layouts or missions in the shipped playable configuration');
+const fileHash = async (file: string) => createHash('sha256').update(await readFile(file)).digest('hex');
+const packEvidence = { pack, layoutFile, missionFile, layoutFileSha256: await fileHash(layoutFile), missionFileSha256: await fileHash(missionFile) };
 const matchSettings = ['TECHLAB_AI_LAYOUT', 'TECHLAB_AI_HOLDOUT', 'TECHLAB_AI_MIRROR_POLICY', 'TECHLAB_AI_COORDINATED',
   'TECHLAB_AI_COORDINATED_LIMIT', 'TECHLAB_AI_COORDINATED_FROM_ROUND', 'TECHLAB_AI_OPPONENT_COORDINATED_LIMIT', 'TECHLAB_AI_SELF_PLAY',
   'TECHLAB_AI_SETUP_ONLY', 'TECHLAB_AI_DEPLOYMENT_VARIANT', 'TECHLAB_AI_DEPLOYMENT_VARIANT_SEAT'].map(key => process.env[key] ?? null);
 const setupOnly = process.env.TECHLAB_AI_SETUP_ONLY === '1';
-const runFingerprint = createHash('sha256').update(JSON.stringify([rulesFingerprint, activeTacticalPolicy, inputFiles, matchSettings])).digest('hex');
+const runFingerprint = createHash('sha256').update(JSON.stringify([rulesFingerprint, activeTacticalPolicy, inputFiles, matchSettings, packEvidence])).digest('hex');
 type MatchRow = Awaited<ReturnType<typeof play>>;
 const idleLimitMs = 5 * 60_000;
 const heartbeat = () => parentPort?.postMessage('progress');
@@ -176,7 +186,7 @@ async function play(game: number) {
       (selection.invalid.length ? selection.invalid : selection.options).join(', '));
     army.detachments = selection.selected;
   }
-  const { layouts, missions } = await loadConfiguration('data/armageddon-layout-provisional-v1.3.json', 'data/armageddon-mission-pack-2026-27.json');
+  const { layouts, missions } = await loadConfiguration(layoutFile, missionFile);
   const { seed } = assignment;
   const [first, second] = game % 2 === 0 ? [tyranids, opponent] : [opponent, tyranids];
   const result = withEvaluationSeed(seed, () => {
@@ -383,6 +393,8 @@ async function play(game: number) {
     score: [totalPoints(result.state.scores?.[1]), totalPoints(result.state.scores?.[2])],
     balanced: result.balanced, tyranids: game % 2 === 0 ? 1 : 2, holdout, testedSeat,
     scenario: transferScenario(result.state), rulesFingerprint, runFingerprint,
+    configuration: { ...packEvidence,
+      layoutSha256: result.state.layout && createHash('sha256').update(JSON.stringify(result.state.layout)).digest('hex') },
     missionModes: [result.state.missions?.players?.[1]?.mode, result.state.missions?.players?.[2]?.mode],
     candidateSeat: testedSeat,
     candidateVersion: alternativePolicy.version + (useCoordinated ? '+coordination-v1-l' + coordinatedLimit : '') +

@@ -1,11 +1,12 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { battleTurnIndex, chargeFor, eligibleChargeTargets, initial, layout, type ModelProfile, type Snapshot } from '@techlab/protocol';
+import { battleTurnIndex, chargeFor, eligibleChargeTargets, initial, layout, missionPack, type ModelProfile, type Snapshot } from '@techlab/protocol';
 import { candidates, objectiveDenialChoices, verifiedChargeRoute } from '../apps/server/ai-policy.ts';
 import { activeTacticalPolicy } from '../apps/server/ai-tactical-policy.ts';
 import { declaredChargeModifiers } from '../apps/server/charge-modifiers.ts';
 import { applyAction, MatchError } from '../apps/server/match.ts';
 import { withRecordedMatchRandom } from '../apps/server/match-random.ts';
+import { awardMissionsAtTransition } from '../apps/server/mission-scoring.ts';
 
 const rect = (x: number, y: number, r: number, b: number) => [
   { x, y }, { x: r, y }, { x: r, y: b }, { x, y: b },
@@ -132,4 +133,38 @@ test('an allowed alternate endpoint beside a short wall is not treated as a bloc
   assert.equal(executed.action.type, 'reformUnit');
   assert.equal(chargeFor(applyAction(rolled, [], 1, executed.action, [state.layout!]).state,
     state.models![0].id)?.successful, true);
+});
+
+test('the actual charge endpoint keeps Centre Ground in range only if the card can still pay', () => {
+  const pack = missionPack.parse({ name: 'test', dispositions: ['A', 'B'],
+    primary: { A: { A: 'None', B: 'None' }, B: { A: 'None', B: 'None' } },
+    scoring: { primaryMax: 45, secondaryMax: 45, secondaryPerRound: 15 },
+    secondary: [{ id: 'centre-ground', name: 'Centre Ground' }, { id: 'cleanse', name: 'Cleanse' }] });
+  const fixed = (cards: string[]) => ({ mode: 'tactical' as const, active: cards,
+    spent: [], earned: {}, replaced: false, primary: 'None' });
+  const before = { ...fixture(), round: 3,
+    layout: layout.parse({ id: 'charge-centre', name: 'Charge centre', terrain: [],
+      objectives: [{ name: 'Centre marker', marker: { x: 34, y: 22 } }] }),
+    missions: { pack, queued: [], players: { 1: fixed(['centre-ground']), 2: fixed([]) } } };
+  const [source, target] = before.models!;
+  source.position = { x: 30, y: 15 };
+  target.position = { x: 34, y: 22 };
+  const rolled = withRecordedMatchRandom([5, 5], () => applyAction(before, [], 1,
+    { type: 'rollCharge', id: source.id, targets: [target.id] }, [before.layout], pack).state);
+  const choose = (state: Snapshot, missionExecution: boolean) => candidates({
+    state, turnStart: before, actor: 1, layouts: [before.layout],
+    tacticalPolicy: { ...activeTacticalPolicy, missionExecution },
+  })[0].action;
+  const awards = (missionExecution: boolean) => {
+    const move = choose(rolled, missionExecution);
+    assert.equal(move.type, 'reformUnit');
+    const after = applyAction(rolled, [], 1, move, [before.layout], pack).state;
+    assert.equal(chargeFor(after, source.id)?.successful, true);
+    return awardMissionsAtTransition({ ...after, phase: 4 }, 'turn', [], before)
+      .filter(entry => entry.player === 1 && entry.category === 'secondary').reduce((sum, entry) => sum + entry.delta, 0);
+  };
+  assert.equal(awards(false), 0);
+  assert.equal(awards(true), 3);
+  const capped = { ...rolled, scores: { ...rolled.scores, 1: { ...rolled.scores![1]!, secondary: 45 } } };
+  assert.deepEqual(choose(capped, true), choose(capped, false));
 });

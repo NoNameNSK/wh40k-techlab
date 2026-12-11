@@ -2,7 +2,7 @@ import { spawn } from 'node:child_process';
 import { cp, mkdir, readFile, writeFile } from 'node:fs/promises';
 import { dirname, resolve } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
-import { parseArgs } from 'node:util';
+import { parseArgs, parseEnv } from 'node:util';
 import { z } from 'zod';
 import { command, initial, matchesMissionPair } from '@techlab/protocol';
 import { loadConfiguration } from '../apps/server/configuration.ts';
@@ -26,7 +26,12 @@ const manifest = z.strictObject({
   baseline: file, candidate: file, training: z.array(file).min(1),
   scenarios: z.array(z.strictObject({ roster: file, layout: file })).min(6).max(32),
 }).parse(JSON.parse((await readFile(values.manifest, 'utf8')).replace(/^\uFEFF/, '')));
-const configuration = await loadConfiguration('data/armageddon-layout-provisional-v1.3.json', 'data/armageddon-mission-pack-2026-27.json');
+const defaults = parseEnv(await readFile('data/armageddon.env', 'utf8'));
+const layoutPack = process.env.TECHLAB_AI_LAYOUT_PACK ?? 'auto';
+if (!['auto', 'playable', 'legacy'].includes(layoutPack)) throw Error('Expected TECHLAB_AI_LAYOUT_PACK=auto, playable, or legacy');
+const loadPack = (legacy: boolean) => loadConfiguration(legacy ? 'data/armageddon-layout-provisional-v1.3.json' :
+  defaults.TECHLAB_LAYOUTS_FILE, defaults.TECHLAB_MISSIONS_FILE);
+const packs = new Map<boolean, ReturnType<typeof loadPack>>();
 const keys = new Set<string>();
 const scenarioIdentities = new Map<string, ReturnType<typeof transferScenario>>();
 for (const scenario of manifest.scenarios) {
@@ -35,6 +40,9 @@ for (const scenario of manifest.scenarios) {
   if (pair.some(roster => roster.type !== 'setRoster' || roster.dispositions?.length !== 1 || !roster.detachments?.length ||
       roster.roster.reduce((sum, unit) => sum + (unit.points ?? 0), 0) !== 2000)) throw Error('Expected two 2,000 point armies with locked dispositions');
   const [left, right] = pair.map(roster => roster.type === 'setRoster' ? roster.dispositions![0] : '');
+  const legacy = layoutPack === 'legacy' || layoutPack === 'auto' && scenario.layout.startsWith('armageddon-v1.3-');
+  if (!packs.has(legacy)) packs.set(legacy, loadPack(legacy));
+  const configuration = await packs.get(legacy)!;
   const map = configuration.layouts.find(layout => layout.id === scenario.layout);
   const primary = configuration.missions?.primary;
   if (!map || !primary?.[left]?.[right] || !primary[right]?.[left] ||
@@ -80,7 +88,7 @@ await mkdir(root, { recursive: true });
 const worktree = fileURLToPath(new URL('../', import.meta.url));
 const snapshot = resolve(root, 'sources');
 const snapshotManifest = resolve(snapshot, 'comparison-inputs.json');
-const inputs = JSON.stringify({ manifest, training });
+const inputs = JSON.stringify({ manifest, training, layoutPack });
 if (values.resume) {
   if (await readFile(snapshotManifest, 'utf8') !== inputs) throw Error('Comparison manifest changed since snapshot creation');
 } else {
@@ -88,7 +96,8 @@ if (values.resume) {
   for (const folder of ['apps/server', 'packages/protocol', 'scripts', 'data/gdc-11th']) {
     await cp(resolve(worktree, folder), resolve(snapshot, folder), { recursive: true, errorOnExist: true, force: false });
   }
-  for (const file of ['ai-policy.json', 'hull-inventory.json', 'armageddon-layout-provisional-v1.3.json', 'armageddon-mission-pack-2026-27.json']) {
+  for (const file of ['ai-policy.json', 'hull-inventory.json', 'armageddon.env', 'armageddon-layout-v1.4.json',
+    'armageddon-layout-provisional-v1.3.json', 'armageddon-mission-pack-2026-27.json']) {
     await cp(resolve(worktree, 'data', file), resolve(snapshot, 'data', file));
   }
   await cp(resolve(worktree, 'package.json'), resolve(snapshot, 'package.json'));

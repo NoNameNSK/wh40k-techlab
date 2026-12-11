@@ -16,7 +16,7 @@ async function evaluationFiles(folder: string): Promise<string[]> {
 
 export async function aiEvaluationVersion() {
   const files = [...(await Promise.all(['apps/server', 'packages/protocol', 'data/gdc-11th'].map(evaluationFiles))).flat(),
-    'scripts/evaluate-ai.ts', 'data/hull-inventory.json', 'data/armageddon-layout-provisional-v1.3.json',
+    'scripts/evaluate-ai.ts', 'data/hull-inventory.json', 'data/armageddon.env', 'data/armageddon-layout-v1.4.json', 'data/armageddon-layout-provisional-v1.3.json',
     'data/armageddon-mission-pack-2026-27.json'].sort();
   const version = Object.fromEntries(await Promise.all(files.map(async file => [
     file, createHash('sha256').update(await readFile(new URL(file, root))).digest('hex'),

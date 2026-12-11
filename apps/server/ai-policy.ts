@@ -2148,7 +2148,7 @@ function primaryKillVP({ state, actor, turnStart, previousTurnLosses, destroyedF
 
 function shots(state: Snapshot, own: Unit[], targets: Unit[], melee: boolean, overwatch = false, reprisal = false,
   lastTurnShots = false, primaryKill: number | ((attackers: Unit, target: Positioned) => number) = 0, aggressive = false,
-  missionFrame?: DecisionFrame) {
+  missionFrame?: DecisionFrame, missionExecution = false) {
   const missionEffect = aggressive && missionFrame && !overwatch && !reprisal ? missionTradeForecast(missionFrame) : undefined;
   const targetEffects = new Map<string, MissionTradeEffect>();
   const proposals: { score: number; decision: Decision }[] = [];
@@ -2240,6 +2240,12 @@ function shots(state: Snapshot, own: Unit[], targets: Unit[], melee: boolean, ov
       const effect = targetEffects.get(targetUnit);
       const vp = effect ? kill * effect.vp : 0;
       const disruption = missionEffect ? Math.max(0, vp) : legacyDisruption;
+      // A documented scoring action in progress is a narrower signal than
+      // board position or an assumed later objective. Prefer it when otherwise
+      // similar attacks differ in whether they break that action.
+      const immediateDenial = missionExecution && melee && effect?.denied.length &&
+        target.owner === state.active && unitStartedAction(state, target.id)
+        ? kill * Math.min(5, Math.max(0, effect.deniedVP)) : 0;
       const trade = aggressive && !overwatch && !reprisal ? strategicTrade(exchange - cpPenalty * 4, vp) : undefined;
       const freeLastShot = lastTurnShots && !stratagem && state.round === 5 && state.active !== state.firstPlayer &&
         unit[0].owner === state.active && quality > 0;
@@ -2263,7 +2269,7 @@ function shots(state: Snapshot, own: Unit[], targets: Unit[], melee: boolean, ov
           (effect.denied.length ? ' · сорвать: ' + effect.denied.join(', ') : '') : '');
       proposals.push({
         score: (trade === undefined ? 0 : trade / 5) + Math.min(bodies, quality) + kill * (theirValue / 12 + (missionEffect ? 0 : (missionValue + primaryKillValue) * (aggressive ? 1 : 3))) +
-          (missionEffect ? 0 : Number(objectiveThreat) * 3 + target.oc) - reply / 30 - cpPenalty + roleScore,
+          (missionEffect ? 0 : Number(objectiveThreat) * 3 + target.oc) - reply / 30 - cpPenalty + roleScore + 3 * immediateDenial,
         decision: { ...describe({
           type: 'proposeShot', attacker: main.attacker, weapon: main.weapon, target: target.id,
           mode: melee ? 'melee' : undefined, overwatch: overwatch || undefined,
@@ -3417,6 +3423,17 @@ function chargeControl(state: Snapshot, actor: Seat, members: Unit) {
     const effect = controlEffect(state, actor, { ...state, models: [...others, ...projected] }, before);
     return effect.vp + effect.objectives * .5;
   };
+}
+
+// Use the same scoring windows for the actual legal endpoint that were used
+// when deciding whether the charge was worth attempting. This is not credit
+// for a presumed kill or for points that might be scored after the enemy moves.
+function chargeEndpointScore(frame: DecisionFrame, members: Unit, targets: Unit[]) {
+  const { state, actor } = frame;
+  if (state.active !== actor || !state.layout?.objectives.some(objective =>
+    members.some(model => model.oc > 0 && distanceToObjective(model, objective) <= 15) &&
+    targets.some(group => group.some(model => distanceToObjective(model, objective) <= 5)))) return;
+  return missionTradeForecast(frame);
 }
 
 function chargeForecast(state: Snapshot, members: Unit, targets: string[], gap: number, rival: Map<string, Unit>,
@@ -5313,7 +5330,7 @@ function rankedCandidates(frame: DecisionFrame): Decision[] {
       .filter(target => (state.scores?.[actor]?.cp ?? 0) >= 2 && selectable.some(group => unitOf(group[0]) === target.unit &&
         group.some(model => engaged(model, opponent)) && (unitPoints(state, group[0]) ?? 100) >= 170)));
     if (perfection) return perfection;
-    return [...shots(state, selectable, [...rival.values()], true, false, false, false, primaryKillVP(frame), policy.aggressiveTrade, policy.missionTrade ? frame : undefined), ...selectable.filter(group =>
+    return [...shots(state, selectable, [...rival.values()], true, false, false, false, primaryKillVP(frame), policy.aggressiveTrade, policy.missionTrade ? frame : undefined, policy.missionExecution), ...selectable.filter(group =>
       group.every(model => !engaged(model, opponent.filter(target => canFightAircraft(model, target)))))
       .map(group => describe({ type: 'recordFight', id: group[0].id, note: 'После предыдущих атак в зоне боя нет допустимых целей' }))];
   }
@@ -5753,9 +5770,15 @@ function rankedCandidates(frame: DecisionFrame): Decision[] {
     const charge = [...own.values()].find(group => chargeFor(state, group[0].id)?.moved === false);
     if (charge) {
       const rolled = chargeFor(state, charge[0].id)!;
-      const options = chargeMovement(state, charge, rolled, rival, chargeControl(state, actor, charge));
+      const targets = chargeTargetUnits(rolled);
+      const control = chargeControl(state, actor, charge);
+      const scoring = policy.missionExecution && policy.aggressiveTrade && policy.missionTrade
+        ? chargeEndpointScore(frame, charge, targets.flatMap(key => rival.has(key) ? [rival.get(key)!] : [])) : undefined;
+      const others = scoring ? (state.models ?? []).filter(model => unitOf(model) !== unitOf(charge[0])) : [];
+      const options = chargeMovement(state, charge, rolled, rival, projected =>
+        control(projected) + (scoring ? 3 * scoring({ ...state, models: [...others, ...projected] }).vp : 0));
       if (verify && options[0]?.action.type !== 'reformUnit') {
-        const route = verifiedChargeRoute(state, charge, chargeTargetUnits(rolled), rival, undefined, rolled,
+        const route = verifiedChargeRoute(state, charge, targets, rival, scoring, rolled,
           rolled.dice[0] + rolled.dice[1])?.route;
         if (route) return [route, ...options];
       }

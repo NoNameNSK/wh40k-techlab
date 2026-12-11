@@ -2,11 +2,12 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { gunzipSync } from 'node:zlib';
 import { test } from 'node:test';
-import { initial, layout, missionPack, snapshot, type Snapshot } from '@techlab/protocol';
+import { initial, layout, missionPack, movementPhaseKey, snapshot, type Snapshot } from '@techlab/protocol';
 import { applyAction } from '../apps/server/match.ts';
 import { candidates, missionTradeForecast, prioritizeFavorableTrades, strategicTrade, withoutTradeUnit, type Decision } from '../apps/server/ai-policy.ts';
 import { awardMissionsAtTransition } from '../apps/server/mission-scoring.ts';
-import { tacticalPolicySchema } from '../apps/server/ai-tactical-policy.ts';
+import { withEvaluationSeed } from '../apps/server/match-random.ts';
+import { activeTacticalPolicy, tacticalPolicySchema } from '../apps/server/ai-tactical-policy.ts';
 
 const board=layout.parse({id:'trade',name:'trade',terrain:[],objectives:[{name:'Центральная цель',marker:{x:30,y:22}}]});
 const pack=missionPack.parse({name:'test',dispositions:['A','B'],
@@ -89,4 +90,50 @@ test('a legal-position projection can deny the opponent’s upcoming command VP 
   assert.deepEqual(compare(projected),{vp:3.75,own:0,deniedVP:3.75,denied:[]});
   const cap={...state,scores:{2:{primary:45,secondary:0,cp:0}}};
   assert.equal(missionTradeForecast({state:cap,turnStart:cap,actor:1,layouts:[board]})!({...projected,scores:cap.scores}).vp,0);
+});
+
+test('fight choice versus a live Cleanse and on the identical board without it',()=>{
+ const blade={...model,oc:0,weapons:[{name:'Blade',range:null,attacks:12,hit:2,strength:10,ap:-3,damage:2,count:1,keywords:[]}]};
+ const a=applyAction(initial,[],1,{type:'setRoster',roster:[profile('Attacker',200,blade)]}).state;
+ const b=applyAction(a,[],2,{type:'setRoster',roster:[profile('Cleaner',40,model),profile('Body',105,{...model,oc:0})]}).state;
+ const pos:Record<string,number>={'1-0-0-0':28.5,'2-0-0-0':30,'2-1-0-0':27};
+ const opening:Snapshot={...b,firstPlayer:1,active:2,round:5,phase:4,layout:board,models:b.models!.map(m=>({...m,position:{x:pos[m.id],y:22}})),
+   missions:{pack,queued:[],players:{1:fixed([]),2:fixed(['cleanse'])}}};
+ const phase=movementPhaseKey(opening);
+ const state={...opening,phaseOpening:phase,fightActivation:{unit:'1-0',phase},
+   fightMovement:{phase,pileIn:{passes:[1,2] as (1|2)[],moved:[]},consolidate:{passes:[],moved:[]}}};
+ const live={...state,unitActions:{'2-0':12},missions:{...state.missions!,players:{1:fixed([]),
+   2:{...fixed(['cleanse']),cleanse:{turn:12,actions:[{unit:'2-0',objective:0}]}}}}};
+ const rank=(s:Snapshot, missionExecution=true)=>candidates({state:s,turnStart:s,actor:1,layouts:[board],profile:'territory',tacticalPolicy:{...activeTacticalPolicy,missionExecution}});
+ const awards=(s:Snapshot)=>awardMissionsAtTransition(structuredClone(s),'turn',[],live)
+   .filter(x=>x.player===2&&x.category==='secondary').reduce((sum,x)=>sum+x.delta,0);
+ const forceKill=(s:Snapshot,target:string)=>withEvaluationSeed(1717,()=>{
+   const proposal=rank(s).find(d=>d.action.type==='proposeShot'&&d.action.target.startsWith(target))?.action;
+   assert.ok(proposal);
+   const after=applyAction(s,[],1,proposal,[board],pack).state;
+   const killed=applyAction(after,[],2,{type:'approve'},[board],pack).state;
+   return {targetWounds:killed.models?.find(m=>m.id.startsWith(target))?.wounds,
+     vp:awards(killed),pending:killed.pending?.type};
+ });
+ const observed={before:awards(live),liveCleaner:forceKill(live,'2-0'),liveBody:forceKill(live,'2-1'),
+   absentCleaner:forceKill(state,'2-0'),absentBody:forceKill(state,'2-1')};
+ assert.equal(observed.before,2);
+ assert.equal(observed.liveCleaner.vp,0);
+ assert.equal(observed.liveBody.vp,2);
+ assert.equal(observed.absentCleaner.vp,0);
+ assert.equal(observed.absentBody.vp,0);
+ for(const result of [observed.liveCleaner,observed.liveBody,observed.absentCleaner,observed.absentBody])
+   assert.equal(result.targetWounds,0);
+ const topTarget=(s:Snapshot)=>rank(s).find(d=>d.action.type==='proposeShot')?.action;
+ assert.equal((topTarget(state) as {target:string}).target,'2-1-0-0');
+ const cleanerOption=rank(live).find(d=>d.action.type==='proposeShot'&&d.action.target==='2-0-0-0');
+ assert.equal(cleanerOption?.missionSwing,2);
+ assert.equal(cleanerOption?.trade,120);
+ const chosen=(current:Snapshot, use=true)=>rank(current,use).find(d=>d.action.type==='proposeShot')?.action;
+ assert.equal((chosen(live) as { target:string }).target,'2-0-0-0');
+ assert.equal((chosen(live,false) as { target:string }).target,'2-1-0-0');
+ const capped={...live,scores:{2:{primary:0,secondary:45,cp:0}}};
+ assert.equal((chosen(capped) as { target:string }).target,'2-1-0-0');
+ const stale={...live,interruptedUnitActions:{'2-0':12}};
+ assert.equal((chosen(stale) as { target:string }).target,'2-1-0-0');
 });

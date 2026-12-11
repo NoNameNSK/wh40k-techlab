@@ -25,6 +25,7 @@ export const tacticalPolicySchema = z.strictObject({
   aggressiveTrade: z.boolean().optional(),
   missionTrade: z.boolean().optional(),
   verifiedCharges: z.boolean().optional(),
+  missionExecution: z.boolean().optional(),
 });
 
 export type TacticalPolicy = z.infer<typeof tacticalPolicySchema>;
