@@ -118,3 +118,18 @@ test('the same wall is passable to infantry under the current game rules', () =>
   assert.ok(proof(state));
   assert.ok(options(state).some(({ action }) => action.type === 'rollCharge'));
 });
+
+test('an allowed alternate endpoint beside a short wall is not treated as a blocked charge', () => {
+  const state = fixture([rect(12, 19.45, 13, 20.55)]);
+  const witness = proof(state);
+  assert.ok(witness?.route);
+  const declaration = options(state).find(({ action }) => action.type === 'rollCharge');
+  assert.ok(declaration);
+  const total = witness.firstLegal;
+  const rolled = withRecordedMatchRandom([Math.floor(total / 2), Math.ceil(total / 2)], () =>
+    applyAction(state, [], 1, declaration.action, [state.layout!]).state);
+  const executed = options(rolled)[0];
+  assert.equal(executed.action.type, 'reformUnit');
+  assert.equal(chargeFor(applyAction(rolled, [], 1, executed.action, [state.layout!]).state,
+    state.models![0].id)?.successful, true);
+});

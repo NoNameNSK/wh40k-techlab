@@ -888,9 +888,9 @@ export function homeDefenseValue(state: Snapshot, actor: Seat) {
   return { primary, tactical, denial };
 }
 
-export function controlEffect(state: Snapshot, actor: Seat, projected: Snapshot) {
+export function controlEffect(state: Snapshot, actor: Seat, projected: Snapshot, before = effectiveControl(state)) {
   const opponent = enemySeat(actor);
-  const before = effectiveControl(state), after = effectiveControl(projected);
+  const after = effectiveControl(projected);
   const scores = (side: Seat, control: typeof before) => {
     const owners = control.map(({ controller }): Controller => controller === 1 || controller === 2 ? controller : null);
     const home = homeObjective(state, side);
@@ -1077,24 +1077,24 @@ export function objectiveDenialChoices(state: Snapshot, actor: Seat, options: De
           'чардж в ' + targets[0].unit + ' · проверенный маршрут');
       }
       if (!requireVerifiedCharge) {
-      for (const [unit, group] of own) {
-        if (declareChargeIssue(state, actor, group)) continue;
-        for (const key of eligibleChargeTargets(state, actor, group).keys()) {
-          const targets = rival.get(key);
-          if (!targets || !objectives.some(({ point }) => targets.some(model => distanceToObjective(model, point) <= 4))) continue;
-          const gap = Math.min(...group.flatMap(model => targets.map(other => baseDistance(model, other))));
-          const forecast = chargeForecast(state, group, [key], gap, rival);
-          if (!forecast.firstLegal) continue;
-          const damage = meleePotential(state, group, targets);
-          const removal = holders.has(key) ? Math.min(1, damage / targets.reduce((n, m) => n + m.wounds, 0)) * removing(key) : 0;
-          const reply = meleePotential(state, targets, group) / group.reduce((n, m) => n + m.wounds, 0);
-          const chance = chargeChance(forecast.firstLegal);
-          const gain = Math.max(forecast.controlRoll ? forecast.control * chargeChance(forecast.controlRoll) : 0, removal * chance);
-          const action: Action = { type: 'rollCharge', id: group[0].id, targets: [targets[0].id] };
-          include({ action }, gain, Math.min(1, reply) * chance * (roles.get(unit)?.points ?? 100) / 45,
-            'чардж в ' + targets[0].unit + ' · ' + Math.round(chance * 100) + '%');
+        for (const [unit, group] of own) {
+          if (declareChargeIssue(state, actor, group)) continue;
+          for (const key of eligibleChargeTargets(state, actor, group).keys()) {
+            const targets = rival.get(key);
+            if (!targets || !objectives.some(({ point }) => targets.some(model => distanceToObjective(model, point) <= 4))) continue;
+            const gap = Math.min(...group.flatMap(model => targets.map(other => baseDistance(model, other))));
+            const forecast = chargeForecast(state, group, [key], gap, rival);
+            if (!forecast.firstLegal) continue;
+            const damage = meleePotential(state, group, targets);
+            const removal = holders.has(key) ? Math.min(1, damage / targets.reduce((n, m) => n + m.wounds, 0)) * removing(key) : 0;
+            const reply = meleePotential(state, targets, group) / group.reduce((n, m) => n + m.wounds, 0);
+            const chance = chargeChance(forecast.firstLegal);
+            const gain = Math.max(forecast.controlRoll ? forecast.control * chargeChance(forecast.controlRoll) : 0, removal * chance);
+            const action: Action = { type: 'rollCharge', id: group[0].id, targets: [targets[0].id] };
+            include({ action }, gain, Math.min(1, reply) * chance * (roles.get(unit)?.points ?? 100) / 45,
+              'чардж в ' + targets[0].unit + ' · ' + Math.round(chance * 100) + '%');
+          }
         }
-      }
       }
     }
   }
@@ -3408,9 +3408,13 @@ function chargeMovement(state: Snapshot, members: Unit, roll: NonNullable<Return
 
 function chargeControl(state: Snapshot, actor: Seat, members: Unit) {
   const key = unitOf(members[0]);
+  if (!state.layout?.objectives.length) return () => 0;
   const others = state.models?.filter(model => unitOf(model) !== key) ?? [];
+  // The pre-move snapshot never changes across route probes.
+  let before: ReturnType<typeof effectiveControl> | undefined;
   return (projected: Unit) => {
-    const effect = controlEffect(state, actor, { ...state, models: [...others, ...projected] });
+    before ??= effectiveControl(state);
+    const effect = controlEffect(state, actor, { ...state, models: [...others, ...projected] }, before);
     return effect.vp + effect.objectives * .5;
   };
 }
@@ -3450,7 +3454,7 @@ type ChargeReach = Pick<ChargeRoll, 'penalty' | 'bonus' | 'gravitic' | 'runesOfF
 // A successful declaration only checks reach to the target(s); it does not
 // establish a legal formation/path. Estimate from routes we can actually play.
 export function verifiedChargeRoute(state: Snapshot, members: Unit, targets: string[], rival: Map<string, Unit>,
-    missionEffect?: (projected: Snapshot) => MissionTradeEffect, previousRoll?: ChargeReach) {
+    missionEffect?: (projected: Snapshot) => MissionTradeEffect, previousRoll?: ChargeReach, maximumRaw = 12) {
   const actor = members[0].owner;
   const targetGroups = targets.map(key => rival.get(key) ?? []);
   if (targetGroups.some(group => !group.length) || !targets.length) return;
@@ -3470,7 +3474,7 @@ export function verifiedChargeRoute(state: Snapshot, members: Unit, targets: str
       eligibleChargeTargets(state, actor, members, limit);
     return targets.every(key => eligible.has(key));
   };
-  const totals = Array.from({ length: 11 }, (_, i) => i + 2);
+  const totals = Array.from({ length: maximumRaw - 1 }, (_, i) => i + 2);
   let lower = 0, upper = totals.length;
   while (lower < upper) {
     const mid = (lower + upper) >>> 1;
@@ -3479,21 +3483,40 @@ export function verifiedChargeRoute(state: Snapshot, members: Unit, targets: str
   }
   if (lower === totals.length) return;
   const reachable = totals.slice(lower);
-  const samples = [...new Set([reachable[0], reachable[1] ?? 12, Math.max(reachable[0], 8), Math.max(reachable[0], 10), 12])];
+  const samples = [...new Set([reachable[0], reachable[1] ?? maximumRaw,
+    Math.min(maximumRaw, Math.max(reachable[0], 8)), Math.min(maximumRaw, Math.max(reachable[0], 10)), maximumRaw])];
   const key = unitOf(members[0]);
   const others = state.models?.filter(model => unitOf(model) !== key) ?? [];
   const ready = chargeControl(state, actor, members);
   let firstLegal = 0;
   let control = 0, controlRoll = 0, expectedVP = 0;
-  let directFighters = 0;
+  let directFighters = 0, bestContact = 0;
+  let route: Decision | undefined;
+  const values = new Map<string, { control: number; vp: number }>();
+  const valueAt = (projected: Unit) => {
+    const key = JSON.stringify(projected.map(({ position, angle }) => [position.x, position.y, position.z, angle]));
+    let value = values.get(key);
+    if (!value) {
+      value = { control: ready(projected), vp: missionEffect?.({ ...state, models: [...others, ...projected] }).vp ?? 0 };
+      values.set(key, value);
+    }
+    return value;
+  };
+  const witnesses = new Set<string>();
   for (const sum of samples) {
     // One extra search after finding a cheap route can reveal a better endpoint
     // at an ordinary roll; no reason to repeat the same search on open ground.
     if (firstLegal && !missionEffect && sum > Math.max(8, firstLegal)) break;
-    const solutions = chargeMovement(state, members, roll(sum), rival, projected =>
-      ready(projected) + (missionEffect?.({ ...state, models: [...others, ...projected] }).vp ?? 0) * 3, true);
-    for (const { action } of solutions) {
+    const solutions = chargeMovement(state, members, roll(sum), rival, projected => {
+      const value = valueAt(projected);
+      return value.control + value.vp * 3;
+    }, true);
+    for (const solution of solutions) {
+      const { action } = solution;
       if (action.type !== 'reformUnit') continue;
+      const signature = JSON.stringify(action.moves);
+      if (witnesses.has(signature)) continue;
+      witnesses.add(signature);
       const draft = Object.fromEntries(action.moves.map(move => [move.id, move]));
       // Revalidate this exact witness at lower budgets. A route found with 8
       // can be legal with a 5; don't score it as needing 8 if it doesn't.
@@ -3505,22 +3528,27 @@ export function verifiedChargeRoute(state: Snapshot, members: Unit, targets: str
       }
       const needed = reachable[from];
       const chance = chargeChance(needed);
-      firstLegal = firstLegal ? Math.min(firstLegal, needed) : needed;
+      if (!firstLegal || needed < firstLegal) {
+        firstLegal = needed;
+        route = solution;
+      }
       const projected = members.map(model => draft[model.id] ? { ...model,
         position: draft[model.id].position, angle: draft[model.id].angle ?? model.angle } : model);
-      const score = ready(projected);
+      const { control: score, vp } = valueAt(projected);
       if (score > 0 && (!controlRoll || score * chance > control * chargeChance(controlRoll))) {
         control = score;
         controlRoll = needed;
       }
-      const vp = missionEffect?.({ ...state, models: [...others, ...projected] }).vp ?? 0;
       expectedVP = Math.max(expectedVP, vp * chance);
       const engagedCount = projected.filter(model => targetGroups.some(group => engaged(model, group))).length;
-      if (chance >= .45 || needed === firstLegal) directFighters = Math.max(directFighters, engagedCount);
+      if (engagedCount * chance > bestContact) {
+        bestContact = engagedCount * chance;
+        directFighters = engagedCount;
+      }
     }
   }
   return firstLegal ? { firstLegal, chance: chargeChance(firstLegal), control, controlRoll,
-    controlChance: controlRoll ? chargeChance(controlRoll) : 0, expectedVP, directFighters } : undefined;
+    controlChance: controlRoll ? chargeChance(controlRoll) : 0, expectedVP, directFighters, route } : undefined;
 }
 
 // Value only actual changes in who controls the marker, never raw OC movement.
@@ -5723,7 +5751,16 @@ function rankedCandidates(frame: DecisionFrame): Decision[] {
         (verify && plan ? ' · маршрут подтверждён · ' + cost + ' CP' : ''))];
     }
     const charge = [...own.values()].find(group => chargeFor(state, group[0].id)?.moved === false);
-    if (charge) return chargeMovement(state, charge, chargeFor(state, charge[0].id)!, rival, chargeControl(state, actor, charge));
+    if (charge) {
+      const rolled = chargeFor(state, charge[0].id)!;
+      const options = chargeMovement(state, charge, rolled, rival, chargeControl(state, actor, charge));
+      if (verify && options[0]?.action.type !== 'reformUnit') {
+        const route = verifiedChargeRoute(state, charge, chargeTargetUnits(rolled), rival, undefined, rolled,
+          rolled.dice[0] + rolled.dice[1])?.route;
+        if (route) return [route, ...options];
+      }
+      return options;
+    }
     const chargeMission = policy.aggressiveTrade && policy.missionTrade ? missionTradeForecast(frame) : undefined;
     const proposals = [...own.values()].filter(group => !declareChargeIssue(state, actor, group))
       .flatMap(group => {
