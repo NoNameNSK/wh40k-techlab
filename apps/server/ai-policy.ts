@@ -986,9 +986,17 @@ export function objectiveDenialChoices(state: Snapshot, actor: Seat, options: De
     ranked.push({ value: gain - cost, option: { ...option, reason: [option.reason,
       `Срыв контроля · ${reason} · польза ${gain.toFixed(1)} · цена ${cost.toFixed(1)}`].filter(Boolean).join(' · ') } });
   };
+  // Check only endpoints we might actually rank, once per projected board.
+  const endpointCache = new WeakMap<Snapshot, boolean>();
+  const closesMovement = (board: Snapshot) => {
+    const cached = endpointCache.get(board);
+    if (cached !== undefined) return cached;
+    const legal = invalidMovementPositions(board).length === 0;
+    endpointCache.set(board, legal);
+    return legal;
+  };
   const direct = (group: Unit, from: Snapshot, destination: Point, budget: number) => {
     const anchor = group[0];
-    const moving = new Set(group.map(model => model.id));
     const gap = distance(anchor.position, destination);
     const reach = Math.min(gap, budget);
     const bearing = Math.atan2(destination.y - anchor.position.y, destination.x - anchor.position.x);
@@ -1000,21 +1008,19 @@ export function objectiveDenialChoices(state: Snapshot, actor: Seat, options: De
       const action: Action = group.length === 1 ? { type: 'moveUnit', id: anchor.id, position } :
         { type: 'reformUnit', id: anchor.id, moves: translation(group, position) };
       const projected = preview(action, from);
-      // A temporary placement accepted by the reducer can still be rejected
-      // when ending Movement. Do not use it as evidence for the tactical plan.
-      return projected && !invalidMovementPositions(projected, moving).length ? [{ action, projected }] : [];
+      return projected ? [{ action, projected }] : [];
     }));
   };
   const seen = new Set<string>();
   const placement = (option: Decision, projected = preview(option.action)) => {
       const action = option.action;
-      if (!projected || !('id' in action) || typeof action.id !== 'string' || invalidMovementPositions(projected).length) return;
+      if (!projected || !('id' in action) || typeof action.id !== 'string') return;
       const key = JSON.stringify(action);
       if (seen.has(key)) return;
       seen.add(key);
       const effect = valueOf(projected);
       const cp = Math.max(0, (state.scores?.[actor]?.cp ?? 0) - (projected.scores?.[actor]?.cp ?? 0));
-      if (effect.value > 0) include(option, effect.value, risk(projected, action.id.split('-').slice(0, 2).join('-')) + cp * 1.5,
+      if (effect.value > 0 && closesMovement(projected)) include(option, effect.value, risk(projected, action.id.split('-').slice(0, 2).join('-')) + cp * 1.5,
         effect.denied.map(({ point }) => point.name).join(', ') || 'добавить OC');
   };
   for (const option of original) if (option.action.type === 'moveUnit' || option.action.type === 'reformUnit' || option.action.type === 'arriveUnit') placement(option);
@@ -1029,7 +1035,7 @@ export function objectiveDenialChoices(state: Snapshot, actor: Seat, options: De
       for (const { point, destination } of objectives) {
         if (!destination || members.every(model => distanceToObjective(model, point) > budget)) continue;
         const best = direct(members, projected, destination, budget).map(move => ({ ...move, value: valueOf(move.projected).value }))
-          .sort((a, b) => b.value - a.value)[0];
+          .sort((a, b) => b.value - a.value).find(move => move.value > 0 && closesMovement(move.projected));
         if (best) include(option, best.value, risk(best.projected, unit), 'высадка и выход к «' + point.name + '»');
       }
     }
@@ -1041,9 +1047,9 @@ export function objectiveDenialChoices(state: Snapshot, actor: Seat, options: De
         const moves = direct(group, state, destination, budget);
         for (const move of moves) placement({ action: move.action }, move.projected);
         const holders = [...rival.values()].filter(targets => targets.some(model => control[index].contributing.includes(model.id)));
-        const staged = moves.map(move => ({ ...move, members: (move.projected.models ?? []).filter(onField).filter(model => unitOf(model) === unit) }))
+        const staged = holders.length ? moves.map(move => ({ ...move, members: (move.projected.models ?? []).filter(onField).filter(model => unitOf(model) === unit) }))
           .filter(move => move.members.length).sort((a, b) =>
-            Math.min(...a.members.map(model => distanceToObjective(model, point))) - Math.min(...b.members.map(model => distanceToObjective(model, point))))[0];
+            Math.min(...a.members.map(model => distanceToObjective(model, point))) - Math.min(...b.members.map(model => distanceToObjective(model, point)))).find(move => closesMovement(move.projected)) : undefined;
         if (staged && valueOf(staged.projected).denied.length === 0) for (const targets of holders) {
           const chargeState: Snapshot = { ...staged.projected, phase: 3 };
           if (declareChargeIssue(chargeState, actor, staged.members)) continue;
@@ -1069,8 +1075,8 @@ export function objectiveDenialChoices(state: Snapshot, actor: Seat, options: De
           const reach = Math.min(...group.map(model => movementCharacteristic(projected, model, true) + (advanceFor(projected, model.id) ?? 0)));
           if (group.every(model => distanceToObjective(model, point) > reach)) continue;
           const best = direct(group, projected, destination, reach).map(move => ({ ...move, value: valueOf(move.projected).value }))
-            .sort((a, b) => b.value - a.value)[0];
-          if (!best || best.value <= 0) continue;
+            .sort((a, b) => b.value - a.value).find(move => move.value > 0 && closesMovement(move.projected));
+          if (!best) continue;
           gain += best.value;
           exposure += risk(best.projected, unit);
         }
