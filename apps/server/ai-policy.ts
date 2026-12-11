@@ -899,13 +899,45 @@ export function controlEffect(state: Snapshot, actor: Seat, projected: Snapshot,
     const actionable = control.filter((goal, index) =>
       index !== home && goal.controller === side && goal.contributing.length).length;
     const mission = state.missions?.players?.[side];
-    const tactical = (card: string) => !!mission?.active.includes(card) && !mission.earned[card] &&
-      mission.scoredAt?.[card] !== state.round * 2 + side;
-    const forward = forwardObjectives(state, side);
-    return forecastPrimary(state, side, owners, actionable) +
-      3 * Number(tactical('defend-stronghold') && owners[home] === side) +
-      5 * Number(tactical('forward-position') &&
-        (owners[homeObjective(state, enemySeat(side))] === side || forward.length > 0 && forward.every(index => owners[index] === side)));
+    const primary = forecastPrimary(state, side, owners, actionable);
+    if (mission?.mode !== 'tactical') return primary;
+    const defendActive = mission.active.includes('defend-stronghold') && !mission.earned['defend-stronghold'];
+    const forwardActive = mission.active.includes('forward-position') && !mission.earned['forward-position'];
+    if (!defendActive && !forwardActive) return primary;
+    const limits = state.missions?.pack.scoring;
+    const totalRemaining = Math.max(0, (limits?.secondaryMax ?? 45) - (state.scores?.[side]?.secondary ?? 0));
+    if (!totalRemaining) return primary;
+    const rival = enemySeat(side);
+    const hostileHome = homeObjective(state, rival);
+    const forward = forwardActive ? forwardObjectives(state, side).filter(index => index !== hostileHome) : [];
+    const earnsForward = forwardActive && (owners[hostileHome] === side ||
+      forward.length > 0 && forward.every(index => owners[index] === side));
+    // Price only the next legal scoring window for each visible card. When it
+    // lies in the reply, a second-player move can cross the round boundary.
+    // Keep the conservative 3-VP Stronghold estimate; no assumption about
+    // clearing the deployment zone before that window.
+    const finalTurn = state.round === 5 && state.firstPlayer && state.active !== state.firstPlayer;
+    const awards = [
+      { card: 'defend-stronghold', seat: finalTurn ? state.active : rival, points: defendActive && owners[home] === side ? 3 : 0 },
+      { card: 'forward-position', seat: side, points: earnsForward ? 5 : 0 },
+    ].map(award => ({ ...award, round: state.round +
+      Number(award.seat !== state.active && !!state.firstPlayer && state.active !== state.firstPlayer) }))
+      .sort((a, b) => (a.round - b.round) || Number(a.seat !== state.active) - Number(b.seat !== state.active));
+    let secondary = 0, roundAwarded = 0, scoringRound = 0;
+    for (const { card, seat, points, round } of awards) {
+      if (!points || mission.scoredAt?.[card] === round * 2 + seat ||
+          round > 5 || (card === 'defend-stronghold' && round < 2)) continue;
+      if (round !== scoringRound) { scoringRound = round; roundAwarded = 0; }
+      const roundRemaining = state.finalScoring ? Infinity : (limits?.secondaryPerRound ?? Infinity) -
+        (state.scoringByRound?.[side]?.[String(round)]?.secondary ?? 0) - roundAwarded;
+      const value = Math.min(points, totalRemaining - secondary);
+      // The automatic scoring path defers a tactical card in rounds 1–4 if
+      // its award (after total cap) does not fit the round's remaining budget.
+      const booked = round < 5 && value > roundRemaining ? 0 : Math.max(0, Math.min(value, roundRemaining));
+      secondary += booked;
+      roundAwarded += booked;
+    }
+    return primary + secondary;
   };
   return {
     vp: scores(actor, after) - scores(actor, before) + scores(opponent, before) - scores(opponent, after),

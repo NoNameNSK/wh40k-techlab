@@ -739,3 +739,83 @@ test('an assault unit can declare Advance to reach safe cover beyond its Normal 
   assert.match(advance.reason ?? '', /между укрытиями/);
   assert.doesNotThrow(() => applyAction(state, [], 1, advance.action));
 });
+
+const capPack = missionPack.parse({ ...pack,
+  scoring: { primaryMax: 45, secondaryMax: 45, secondaryPerRound: 15 },
+  secondary: [...pack.secondary, { id: 'forward-position', name: 'Forward Position' }],
+});
+
+function practiceStronghold(total: number, roundTotal = 0) {
+  const state = prepare('Sabotage', false, ['defend-stronghold']);
+  state.missions!.pack = capPack;
+  state.active = 2;
+  state.scores = { 1: { primary: 45, secondary: total, cp: 0 }, 2: { primary: 45, secondary: 0, cp: 0 } };
+  state.scoringByRound = { 1: { 2: { secondary: roundTotal } } };
+  state.models![0].position = { x: 11, y: 40 };
+  state.models![1].position = { x: 12.4, y: 40 };
+  state.models![2].position = { x: 20, y: 40 };
+  state.models![3].position = { x: 14.2, y: 40 };
+  return state;
+}
+
+test('practice denial uses attainable Defend Stronghold VP but still values taking control away', { timeout: 5000 }, async () => {
+  for (const [total, roundTotal, vp] of [[25, 0, 3], [44, 0, 1], [45, 0, 0], [39, 13, 0], [44, 14, 1]]) {
+    const state = practiceStronghold(total, roundTotal);
+    const room: Room = { code: 'stronghold-forecast', version: 9, seats: 2, events: [], snapshot: state, practice: 'tyranids' };
+    const [action, reason] = await new Promise<[Command['action'], string | undefined]>((resolve, reject) => {
+      const db = {
+        dispatch: async (_code: string, actor: 2, command: Command, _layouts: unknown, _missions: unknown, reason?: string) => {
+          const result = applyAction(state, [], actor, command.action, [board], capPack);
+          resolve([command.action, reason]);
+          return { room: { ...room, snapshot: { ...result.state, finished: 'Fixture complete' } } };
+        },
+      } as unknown as Database;
+      practiceOpponent(db, [board], capPack, () => {}, reject, activeTacticalPolicy, { firstRound: 1, maxSearches: 0 })(room);
+    });
+    const moved = applyAction(state, [], 2, action, [board], capPack).state;
+    const award = (from: Snapshot) => awardMissionsAtTransition(
+      { ...structuredClone(from), phase: 4 }, 'turn', [], state)
+      .find(entry => entry.source === 'Defend Stronghold')?.delta ?? 0;
+    assert.equal(award(state), vp);
+    assert.equal(award(moved), 0);
+    assert.deepEqual(controlEffect(state, 2, moved), { vp, objectives: 1 });
+    assert.ok(reason?.includes('Срыв контроля'));
+    assert.ok(reason?.includes('польза ' + (vp + 2).toFixed(1)));
+  }
+});
+
+test('Forward Position forecast carries only awardable VP through a legal objective flip', () => {
+  for (const [total, roundTotal, vp] of [[25, 0, 5], [44, 0, 1], [45, 0, 0], [39, 13, 0]]) {
+    const state = practiceStronghold(0);
+    state.missions!.players![1].active = [];
+    state.missions!.players![2].active = ['forward-position'];
+    state.models![2].oc = 1;
+    state.scores![2]!.secondary = total;
+    state.scoringByRound = { 2: { 2: { secondary: roundTotal } } };
+    const moved = applyAction(state, [], 2, { type: 'moveUnit', id: state.models![3].id,
+      position: { x: 17.45, y: 40 } }, [board], capPack).state;
+    const award = (from: Snapshot) => awardMissionsAtTransition(
+      { ...structuredClone(from), phase: 4 }, 'turn', [], state)
+      .find(entry => entry.source === 'Forward Position')?.delta ?? 0;
+    assert.equal(award(moved) - award(state), vp);
+    assert.deepEqual(controlEffect(state, 2, moved), { vp, objectives: 2 });
+  }
+});
+
+test('a reply that crosses to a fresh round does not reuse the completed round VP cap', () => {
+  const before = practiceStronghold(0);
+  before.missions!.players![1].active = [];
+  before.missions!.players![2].active = ['forward-position'];
+  before.models![2].oc = 1;
+  const captured = applyAction(before, [], 2, { type: 'moveUnit', id: before.models![3].id,
+    position: { x: 17.45, y: 40 } }, [board], capPack).state;
+  const after = { ...before, active: 1 as const, firstPlayer: 2 as const,
+    scoringByRound: { 2: { 2: { secondary: 15 } } } };
+  const held = { ...after, models: captured.models };
+  const score = (from: Snapshot) => awardMissionsAtTransition(
+    { ...structuredClone(from), active: 2, round: 3, phase: 4 }, 'turn', [], before)
+      .find(entry => entry.source === 'Forward Position')?.delta ?? 0;
+  assert.equal(score(held) - score(after), 5);
+  assert.deepEqual(controlEffect(held, 1, after), { vp: 5, objectives: 2 });
+  assert.deepEqual(controlEffect({ ...held, round: 5 }, 1, { ...after, round: 5 }), { vp: 0, objectives: 2 });
+});
