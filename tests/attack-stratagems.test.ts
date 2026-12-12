@@ -13,6 +13,7 @@ import { hasKeyword, legacyOfTheAngel, lightOfTheEmperorApplies, stratagemDiscou
 import { attackDefenceTargetRange, guardOrderOptions, guardOrderStratagems, hasGuardOrder, missionTacticsActive, modelScreenCover, rangedEngagementIssue, visibleToShooter } from '@techlab/protocol';
 import { bloodTitheActive, daemonicFuryMelee, isHidden, khorneIdolAura, khorneIdolOptions, manualFightTargetUnits, rosterStratagemAttackTargetIssue, unitActionPermissions } from '@techlab/protocol';
 import { applyAction } from '../apps/server/match.ts';
+import { candidates } from '../apps/server/ai-policy.ts';
 import { withEvaluationSeed, withRecordedMatchRandom } from '../apps/server/match-random.ts';
 import { fallBackStratagemNames, mobilityStratagemNames, terrainStratagemNames } from '../packages/protocol/weapon-stratagems.ts';
 import { activeProximityShot, attackBoostChargeBonus, attackBoostChargePenalty, canChargeAfterAdvance, canShootAfterRetreat, chargeDraftIssues, cpTurn, declareChargeIssue, fallBackOptions, fixedAdvance, freeChargeRerollRule, rapidIngressOptions, recentAdvanceStratagemOptions, recentFallBackStratagemOptions, shootingReactionStratagemPayments, votannUnitDoctrine,
@@ -7818,6 +7819,48 @@ test('Vaul’s Vengeance can answer a unit destroyed in the Fight phase', () => 
   const reaction = applyAction(accepted, [], 1, { type: 'proposeShot', attacker: walker.id, target: foe.id, weapon: 0 }).state;
   assert.equal(reaction.pending?.type, 'shot');
   assert.equal(reaction.phase, 4);
+});
+
+test('Subdermal Cysts can keep a Tyranid Monster on a point in opponent Shooting', () => {
+  const rule = 'Subdermal Cysts';
+  const state = lethalFixture('Crusher Stampede', ['TYRANIDS', 'MONSTER'], 'Norn Emissary');
+  state.active = 2;
+  state.scores![1]!.cp = 2;
+  const [defender, attacker] = state.models!;
+  const other = { ...attacker, id: '2-1-0-0', position: { x: 33, y: 20 } };
+  state.models!.push(other);
+  const point = { name: 'Assigned point', marker: defender.position! };
+  state.layout = { id: 'cysts', name: 'Cysts', terrain: [], objectives: [point] };
+  state.armies![2]![0].models[0].weapons![0].damage = 2;
+  state.armies![2]!.push(structuredClone(state.armies![2]![0]));
+  const pending = applyAction(state, [], 2, { type: 'proposeShot', attacker: attacker.id, target: defender.id, weapon: 0 }).state;
+  const act = { type: 'useRosterStratagem' as const, rule, units: ['1-0'] };
+  assert.equal(rosterStratagemTargets(state, 1, rule).length, 0);
+  assert.equal(rosterStratagemTargets({ ...pending, active: 1 }, 1, rule).length, 0);
+  assert.equal(rosterStratagemPayments({ ...pending, scores: { 1: { cp: 1, primary: 0, secondary: 0 } } }, 1, ['1-0'], rule).length, 0);
+  const decision = (view: Snapshot) => candidates({ state: view, turnStart: state, actor: 1, layouts: [] })[0]?.action;
+  assert.equal(decision(pending)?.type, 'useRosterStratagem');
+  const offPoint = structuredClone(pending);
+  offPoint.layout!.objectives[0].marker = { x: 40, y: 30 };
+  assert.notEqual(decision(offPoint)?.type, 'useRosterStratagem');
+  const damageOne = structuredClone(pending);
+  damageOne.armies![2]![0].models[0].weapons![0].damage = 1;
+  assert.notEqual(decision(damageOne)?.type, 'useRosterStratagem');
+  const protectedState = applyAction(pending, [], 1, act).state;
+  assert.equal(protectedState.scores?.[1]?.cp, 0);
+  const settle = (start: Snapshot) => withRecordedMatchRandom([6, 6, 1], () =>
+    applyAction(start, [], 1, { type: 'approve' }).state);
+  const saved = settle(protectedState);
+  assert.equal(saved.models?.[0].wounds, 1);
+  assert.equal(objectiveControlForState(saved)[0].controller, 1);
+  const freshWounds = structuredClone(saved);
+  freshWounds.models![0].wounds = 2;
+  const otherShot = applyAction(freshWounds, [], 2, { type: 'proposeShot', attacker: other.id, target: defender.id, weapon: 0 }).state;
+  const subsequent = settle(otherShot);
+  assert.equal(subsequent.models?.[0].wounds, 0);
+  const lost = settle(pending);
+  assert.equal(lost.models?.[0].wounds, 0);
+  assert.notEqual(objectiveControlForState(lost)[0].controller, 1);
 });
 
 for (const rule of attackDefenceStratagemNames) {

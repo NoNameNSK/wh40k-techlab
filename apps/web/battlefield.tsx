@@ -70,7 +70,7 @@ import { assaultRampMode, assaultVehicleMode } from '@techlab/protocol';
 import { assaultIngressCarrier, assaultIngressPassengers, battleTurnIndex, cultAmbushArrivalIssue, cultAmbushIngressMarkers, cultAmbushMarkerToken, cultAmbushPlacementIssue, cultInfiltrationIssue, cultInfiltrationOptions, cultIngressStratagemOptions, cultIngressStratagemPlacementIssue, findCultAmbushMarkerPlacement, miraculousSaviourOptions, miraculousSaviourPlacementIssue, rapidIngressOptions, summonTheCultPlacementIssue, summonTheCultSources } from '@techlab/protocol';
 import { deffFromShadowsOptions, teleportHomerOptions, teleportHomerSetups, voxRelayBeaconPlacementIssue, voxRelayBeaconSetups } from '@techlab/protocol';
 import { assimilationRegenerationOptions, assimilationRegenerationRules, bloodyVengeanceOptions, brazenIdolOptions, broodguardImpulseTargets, daemontideOptions, drawnToTheSlaughterOptions, endlessPursuitOptions, khorneIdolNames, masterManoeuvristOptions, vengeanceForTheMartyrOptions,
-  activeDeadlyDemiseStratagem, ceramiteEntrenched, chargeMortalStratagemOptions, corrosiveVisceraAvailable, deadlyDemiseStratagemOptions, deadlyDemiseValue, detonatorActive, detonatorOptions, flyinHeadbuttOptions, hypersensoryAdaptationsOptions, hypersensoryScilliaTargets, imperativeDominanceTargets, irresistibleWillOptions, massiveImpactOptions,
+  activeDeadlyDemiseStratagem, ceramiteEntrenched, chargeMortalStratagemOptions, corrosiveVisceraAvailable, deadlyDemiseStratagemOptions, deadlyDemiseValue, detonatorActive, detonatorOptions, flyinHeadbuttOptions, hypersensoryAdaptationsOptions, hypersensoryScilliaTargets, imperativeDominanceTargets, irresistibleWillOptions,
   rangedLethalStratagemNames, rangedLethalStratagems, rangedLethalStratagemTargets, reserveExitStratagems,
   detachmentReserveExitRules, detachmentReserveExitOptions, canPairReserveExit, registeredReserveExitStratagemNames, registeredReserveExitTargets,
   reserveExitCard, type RegisteredReserveExitStratagem, type RangedLethalStratagem,
@@ -1350,9 +1350,6 @@ export function Battlefield({ room, me, templates = noTemplates, actOnTemplates,
   const rangedGrant = rangedGrantDraft?.window === retreatWindow ? rangedGrants.find(entry => entry.rule === rangedGrantDraft.rule) : undefined;
   const seededTargets = useMemo(() => seededBroodsTargets(room.snapshot, me), [room.snapshot, me]);
   const waveTargets = useMemo(() => unendingWavesTargets(room.snapshot, me), [room.snapshot, me]);
-  const massiveImpacts = useMemo(() => (room.snapshot.models ?? []).flatMap(model => massiveImpactOptions(room.snapshot, me, model.id) ?? []),
-    [room.snapshot, me]);
-  const [massiveImpactDraft, setMassiveImpactDraft] = useState<string>();
   const chargeMortal = chargeMortalStratagemOptions(room.snapshot, me);
   const [chargeMortalDraft, setChargeMortalDraft] = useState<{ rule: typeof chargeMortal[number]['rule']; window: string }>();
   const [seededDraft, setSeededDraft] = useState<{ window: string; units: string[] }>();
@@ -4116,11 +4113,6 @@ export function Battlefield({ room, me, templates = noTemplates, actOnTemplates,
           });
         }
       }
-      const massive = massiveImpacts.find(option => option.source.id === sourceId);
-      if (massive) for (const [target, name] of massive.targets) radialActions.push({
-        label: 'Massive Impact · ' + name + ' · 1 CP',
-        run: () => act({ type: 'useMassiveImpact', id: sourceId, target }),
-      });
       if (room.snapshot.crushingImpactWindow === sourceId.split('-').slice(0, 2).join('-') &&
           !stratagemTargetAvailable(room.snapshot, sourceId)) radialActions.push({
         label: 'Crushing Impact · уже применена другая стратагема',
@@ -5694,17 +5686,6 @@ export function Battlefield({ room, me, templates = noTemplates, actOnTemplates,
             <button type="button" onClick={() => setChargeMortalDraft(undefined)}>Отмена</button>
           </DecisionPrompt>}
       </Fragment>)}
-      {!damagePending && massiveImpacts.length > 0 && <button type="button" disabled={!connected}
-        onClick={() => setMassiveImpactDraft(retreatWindow)}>Massive Impact · 1 CP</button>}
-      {!damagePending && massiveImpacts.length > 0 && massiveImpactDraft === retreatWindow &&
-        <DecisionPrompt title="Massive Impact" detail="Выберите чарджившего монстра и врага в зоне боя. Каждый 4+ на 6D6 наносит смертельную рану.">
-          {massiveImpacts.flatMap(({ source, targets }) => [...targets].map(([target, name]) =>
-            <button type="button" key={source.id + ':' + target} disabled={!connected} onClick={() => {
-              act({ type: 'useMassiveImpact', id: source.id, target });
-              setMassiveImpactDraft(undefined);
-            }}>{source.name} → {name} · 1 CP</button>))}
-          <button type="button" onClick={() => setMassiveImpactDraft(undefined)}>Отмена</button>
-        </DecisionPrompt>}
       {!damagePending && waveTargets.length > 0 && <DecisionPrompt title="Unending Waves" priority={6}
         detail="Добавьте новый отряд Endless Multitude стартовой численности в Strategic Reserves. Присоединённые персонажи остаются уничтоженными.">
         {waveTargets.map(target => <button type="button" key={target.unit} disabled={!connected}

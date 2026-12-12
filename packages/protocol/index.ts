@@ -2352,7 +2352,7 @@ export const snapshot = z.object({
       'Mutating Vortex', 'Warp Storms', 'Xirat’p’s Sorcerous Barrages', 'Dataspike', 'High Marshal', 'Malign Sacrifice',
       'Self-destruction', 'Paroxysm', 'Relentless Carnage', 'Planted Explosives', 'Harpoon Barbs', 'Flickerjump', 'Psychic Barrier',
       'Exploding Horrors', 'Monofilament Snare', 'Delayed-Fire Rounds', 'A Deadly Snare', 'Grav-inhibitor Field', 'Saintly Paroxysm', 'Loyal to the End', 'Pterrorshades', 'Dark Sacrifice', 'Crushed Like Vermin',
-      'Psychic Veil', 'The Smothering Shadow', 'Massive Impact', 'Acceptable Losses', 'Skulls Beget Blood', 'Bilious Blessing',
+      'Psychic Veil', 'The Smothering Shadow', 'Acceptable Losses', 'Skulls Beget Blood', 'Bilious Blessing',
       'Metalodermal Tesla Weave', 'Distortion Fields', 'Neural Overload', 'Crucible of Malediction', 'Psionic Parasitism', 'Crushing Condemnation', 'Malefic Surge',
       'Pyresoul (Psychic)', 'Inescapable Judgement (Psychic)', 'Fleshy Curse (Psychic)', 'Delayed Mutations']), chargeImpactName, moveImpactName,
       airRaidRule, groundMineRule, shootingPowerRule, collateralDamageName, chargeMortalStratagem]).optional(),
@@ -19253,7 +19253,7 @@ const builtInStratagems = new Set([...rosterStratagemNames, ...rangedLethalStrat
   'Lesser Prey', 'Psychedelic Soulflame', 'Vow of Retribution', 'Retreat Below', 'Adaptive Optimisation', 'Epic Challenge', 'Adrenal Surge',
   'Enfilading Emergence', 'Swarming Assault', 'Replenishing Swarms', 'Tunnel Network', 'Tyrannoformed', 'Irresistible Will',
   'The Smothering Shadow', 'Invisible Hunter', 'Seeded Broods', 'Surprise Assault', 'Hypersensory Scillia', 'Unending Waves',
-  'Corrosive Viscera', 'Detonator', 'Massive Impact', 'Synaptic Goading', 'Tanglestrike Rounds', 'Imperative Dominance',
+  'Corrosive Viscera', 'Detonator', 'Synaptic Goading', 'Tanglestrike Rounds', 'Imperative Dominance',
   'Rapacious Hunger', 'Reclaim Biomass', 'Broodguard Impulse', 'Synaptic Micronodes',
   'Drawn to the Slaughter', 'Daemontide', 'Bloody Vengeance', 'Endless Pursuit of Violence', 'Aggressive Disembarkation',
   'Brazen Idol', 'Merciless Pursuit', 'Eye of the Gods', 'Opportunistic Raiders',
@@ -19746,25 +19746,6 @@ export function chargeMortalStratagemOptions(state: Snapshot, actor: Seat) {
     }
     return targets.size ? [{ rule, unit, source: members[0], targets, payments }] : [];
   });
-}
-
-export function massiveImpactOptions(state: Snapshot, actor: Seat, id: string) {
-  const rule = 'Massive Impact';
-  const phase = movementPhaseKey(state);
-  const unit = id.split('-').slice(0, 2).join('-');
-  if (!state.firstPlayer || state.active !== actor || state.phase !== 3 || state.finished || state.pending ||
-      state.crushingImpactWindow !== unit || !hasKeyword(state.rosterDetachments?.[actor], 'Crusher Stampede') ||
-      (state.scores?.[actor]?.cp ?? 0) < 1 || !stratagemTargetAvailable(state, unit) ||
-      state.detachmentStratagemUses?.[actor + ':' + rule] === phase || state.manualStratagemUses?.[actor + ':' + proximityMoveRuleKey(rule)] === phase ||
-      !chargeFor(state, unit)?.movedModels?.includes(id)) return undefined;
-  const models = (state.models ?? []).filter(model => model.position && model.wounds > 0);
-  const source = models.find(model => model.id === id && model.owner === actor);
-  const members = models.filter(model => model.id.startsWith(unit + '-'));
-  if (!source || !hasKeyword(source.keywords, 'TYRANIDS') || !hasKeyword(source.keywords, 'MONSTER') ||
-      stratagemBlockedByBattleShock(state, members)) return undefined;
-  const targets = new Map(models.flatMap(model => model.owner !== actor && inMeleeRange(source, [model]) ?
-    [[model.id.split('-').slice(0, 2).join('-'), model.unit] as const] : []));
-  return targets.size ? { source, unit, targets } : undefined;
 }
 
 export function flyinHeadbuttOptions(state: Snapshot, actor: Seat, id: string, requireQueued = true) {

@@ -916,9 +916,9 @@ test('Unending Waves recreates the destroyed bodyguard with new IDs in Strategic
   assert.throws(() => applyAction({ ...result, scores: { 1: { cp: 2, primary: 0, secondary: 0 } } }, [], 1, use), /уничтоженный отряд/);
 });
 
-test('Massive Impact works once in the charge completion window for the Monster that moved', () => {
+test('December Crusher Stampede rejects the retired Massive Impact action', () => {
   const state = commandState();
-  const [front, leader, , enemy] = state.models!;
+  const [front] = state.models!;
   front.keywords = [...(front.keywords ?? []), 'Monster'];
   state.phase = 3;
   state.rosterDetachments = { 1: ['Crusher Stampede'] };
@@ -926,11 +926,8 @@ test('Massive Impact works once in the charge completion window for the Monster 
   state.charges = { '1-0': { phase: '1:1:3', dice: [3, 3], moved: true, successful: true,
     movedModels: [front.id], targets: ['2-0'] } };
   const use = { type: 'useMassiveImpact', id: front.id, target: '2-0' } as const;
-  assert.throws(() => applyAction(state, [], 1, { ...use, id: leader.id }), /монстра/);
-  const result = withRecordedMatchRandom([1, 2, 3, 4, 5, 6], () => applyAction(state, [], 1, use));
-  assert.equal(result.state.scores?.[1]?.cp, 1);
-  assert.equal(result.state.models?.find(model => model.id === enemy.id)?.wounds, enemy.wounds - 3);
-  assert.throws(() => applyAction(result.state, [], 1, use), /монстра/);
+  assert.throws(() => withRecordedMatchRandom([1, 2, 3, 4, 5, 6], () => applyAction(state, [], 1, use)), /Subdermal Cysts/);
+  assert.equal(state.scores?.[1]?.cp, 2);
 });
 
 test('Savage Roar reduces Hit and Wound from the attacker whose triggered test failed', () => {

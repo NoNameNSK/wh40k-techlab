@@ -5033,6 +5033,25 @@ function rankedCandidates(frame: DecisionFrame): Decision[] {
           discount: useful.payment.discount }) : admin({ type: 'declineAttackStratagem' });
       }
       if (pending.player !== actor && !state.fightOnDeath?.length) {
+        // Spend the reaction on a threatened holder, rather than on any targeted Monster.
+        for (const target of rosterStratagemTargets(state, actor, 'Subdermal Cysts')) {
+          const group = own.get(target.unit);
+          if (!group?.length || !state.layout?.objectives.length) continue;
+          const declared = [pending, ...(pending.additionalWeapons ?? [])];
+          const relevant = declared.some(shot => {
+            const matches = (id: string) => id.split('-').slice(0, 2).join('-') === target.unit;
+            if (!(shot.target && matches(shot.target) || shot.splitTargets?.some(split => matches(split.target)))) return false;
+            const shooter = models.find(model => model.id === shot.attacker);
+            const weapon = shooter && boardModelProfile(state, shooter)?.weapons?.[shot.weapon];
+            return weapon && meanCharacteristic(weapon.damage) > 1;
+          });
+          if (!relevant) continue;
+          const current = effectiveControl(state);
+          const withoutHolder = effectiveControl({ ...state, models: (state.models ?? []).filter(model => unitOf(model) !== target.unit) });
+          if (!current.some((mark, index) => mark.controller === actor && withoutHolder[index]?.controller !== actor)) continue;
+          const choice = rosterUse('Subdermal Cysts', [target]);
+          if (choice) return choice;
+        }
         const value = Number(pending.attacker.startsWith(enemySeat(actor) + '-')) * (unitPoints(state,
           models.find(model => model.id === pending.attacker)) ?? 95);
         for (const rule of ['Death Frenzy', 'Rapid Regeneration', 'Armour of Abhorrence'] as const) {

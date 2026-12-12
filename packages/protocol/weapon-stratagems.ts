@@ -166,7 +166,7 @@ export const fightOnDeathStratagemNames = Object.keys(fightOnDeathStratagems) as
 export const attackDefenceStratagemNames = [
   'Hidden Hunters', 'Autoreactive Camouflage',
   'Kaleidoscopic Tempest', 'Warp Fields',
-  'Rapturous Agony', 'Incorporeal Entities', 'Flickering Reality', 'In Auramite clad', 'Vigil Unending',
+  'Rapturous Agony', 'Incorporeal Entities', 'Flickering Reality', 'In Auramite clad', 'Vigil Unending', 'Subdermal Cysts',
   'Scriptural Prognosis',
   'Slunk from the Underbelly',
   'Hulking Brutes', 'Speediest Freeks',
@@ -300,6 +300,8 @@ export const attackDefenceStratagems: Record<AttackDefenceStratagem, AttackDefen
     variants: [{ id: 'fa68d712-d452-5be8-aca5-a8a46b510dc2', detachment: 'Guardians of the Throne', keywords: ['ADEPTUS CUSTODES'] }] },
   'Vigil Unending': { id: '2f510216-1810-535c-be0b-8369f2ab6b55', detachment: 'Lions of the Emperor', cost: 2,
     phases: [2, 4], keywords: ['ADEPTUS CUSTODES', 'TERMINATOR'], damageReduction: true, damageReductionDuration: 'attack' },
+  'Subdermal Cysts': { id: '83d2eb5a-94d6-5f30-a8e0-1bb007683c67', detachment: 'Crusher Stampede', cost: 2,
+    phases: [2, 4], keywords: ['TYRANIDS', 'MONSTER'], damageReduction: true, damageReductionDuration: 'attack' },
   'Flickering Reality': { id: '83a34e4a-1c3f-5ee4-ae4b-dc6a4d5cada1', detachment: 'Scintillating Legion', cost: 1,
     phases: [4], keywords: ['LEGIONES DAEMONICA', 'TZEENTCH'] },
   'Rapturous Agony': { id: 'c22e59b9-e4b1-5ca6-99e4-6b8634cfdec6', detachment: 'Legion of Excess', cost: 1,

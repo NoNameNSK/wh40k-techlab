@@ -21,7 +21,7 @@ import { activeAnimusDamper, animusDamperOptions, displacementClearance, distort
 import { canPairReserveExit, registeredReserveExitStratagemNames, registeredReserveExitTargets, reserveExitCard } from '@techlab/protocol';
 import { bloodOfMartyrsAttack, chapletOfSacrificeChoice, chapletOfSacrificeOption, fireAndFuryApplies, hallowedMartyrEnhancement } from '@techlab/protocol';
 import { ambushPredatorsUpgrade, enragedBehemothsAttack, hasAdaptiveBiology, hasSubterraneanAssault, isBurrowerUnit, mindhungerApplies, subterraneanTrygonOptions, surpriseAssaultApplies, tunnelIngressOptions,
-  corrosiveVisceraAvailable, hypersensoryScilliaTargets, irresistibleWillApplies, irresistibleWillOptions, massiveImpactOptions, seededBroodsTargets, smotheringShadowOptions,
+  corrosiveVisceraAvailable, hypersensoryScilliaTargets, irresistibleWillApplies, irresistibleWillOptions, seededBroodsTargets, smotheringShadowOptions,
   assimilationRegenerationCount, assimilationRegenerationOptions, assimilationSwarmBearer, broodguardImpulseTargets, nexusImperativeOptions, synapticImperativeActive, imperativeDominanceTargets,
   hypersensoryAdaptationsOptions, isHidden, isNornAssimilator, rangedLethalStratagemApplies, rangedLethalStratagemTargets,
   attackBoostChargeBonus, attackBoostChargePenalty, attackBoostChargeTargetIssue, attackBoostRollEffects, attackBoostStratagem, attackBoostWeaponGrant, attackBoostWeaponModeLabels, rangedLethalStratagems,
@@ -17599,20 +17599,9 @@ function reduceAction(current: Snapshot, events: (Omit<MatchEvent, 'after'> & { 
       return { state, label: rule + ' · ' + option.source.unit + ' → ' + target.name + ' · ' + dice.length + 'D6: ' +
         dice.join(', ') + ' · смертельных ран: ' + wounds + paid };
     }
-    case 'useMassiveImpact': {
-      const rule = 'Massive Impact';
-      const option = massiveImpactOptions(state, actor, action.id);
-      const target = option?.targets.get(action.target);
-      if (!option || !target) throw new MatchError(rule + ' · выберите только что чарджившего монстра и врага в зоне боя');
-      const paid = spendStratagem(state, actor, option.unit, 1, rule);
-      const dice = Array.from({ length: 6 }, () => rollDie(state, actor));
-      const wounds = dice.filter(die => die >= 4).length;
-      const damage = wounds ? resolveFloatingDeathDamage(state, action.target, wounds, rule) : undefined;
-      delete state.crushingImpactWindow;
-      (state.detachmentStratagemUses ??= {})[actor + ':' + rule] = movementPhaseKey(state);
-      return { state, label: rule + ' · ' + option.source.name + ' → ' + target + ' · 6D6: ' + dice.join(', ') +
-        ' · смертельных ран: ' + wounds + (damage?.unallocated ? ' · требуется распределение' : '') + paid };
-    }
+    case 'useMassiveImpact':
+      // Keep the legacy action parseable in saved event records, but not playable.
+      throw new MatchError('Massive Impact заменена на Subdermal Cysts');
     case 'useUnendingWaves': {
       const rule = 'Unending Waves';
       const target = unendingWavesTargets(state, actor).find(entry => entry.unit === action.unit);
