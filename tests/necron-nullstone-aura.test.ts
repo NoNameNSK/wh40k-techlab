@@ -1,0 +1,26 @@
+import assert from 'node:assert/strict';
+import { test } from 'node:test';
+import { feelNoPainThreshold, initial, type Snapshot, type BoardModel } from '@techlab/protocol';
+
+const model = (id: string, name: string, x: number, keywords: string[]=['NECRONS']): BoardModel => ({
+  id, name, unit:name, owner:id.startsWith('1-') ? 1 : 2, keywords,
+  position:{x,y:16}, width:25.4, length:25.4, shape:'round', wounds:2,
+  oc:1, angle:0,
+});
+
+test('Nullstone applies FNP 5+ to the whole friendly Necron unit within six inches, only against mortals or Psychic Attacks',()=>{
+ const source=model('1-0-0-0','Nekrosor Ammentar',10,['NECRONS','NEKROSOR AMMENTAR']);
+ const lead=model('1-1-0-0','Warrior',16.9);
+ const trailing=model('1-1-0-1','Warrior',24);
+ const outside=model('1-2-0-0','Warrior',17.2);
+ const ally=model('1-3-0-0','Non-Necron Ally',12,['IMPERIUM']);
+ const enemy=model('2-1-0-0','Warrior',12);
+ const state={...initial,models:[source,lead,trailing,outside,ally,enemy]} as Snapshot;
+ assert.equal(feelNoPainThreshold(state,source,true),5);
+ assert.equal(feelNoPainThreshold(state,lead,true),5);
+ assert.equal(feelNoPainThreshold(state,trailing,false,true),5);
+ for(const invalid of [outside,ally,enemy]) assert.equal(feelNoPainThreshold(state,invalid,true),undefined);
+ assert.equal(feelNoPainThreshold(state,lead,false,false),undefined);
+ assert.equal(feelNoPainThreshold({...state,models:[{...source,wounds:0},lead]},lead,true),undefined);
+ assert.equal(feelNoPainThreshold({...state,models:[{...source,position:undefined},lead]},lead,true),undefined);
+});

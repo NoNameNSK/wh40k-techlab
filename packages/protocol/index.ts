@@ -17459,6 +17459,18 @@ export function perfectlyAdaptedMovementBearer(state: Snapshot, actor: Seat, id:
     perfectlyAdaptedAvailable(state, model));
 }
 
+function nullstoneFieldGeneratorApplies(state: Snapshot, model: BoardModel) {
+  const own = state.models ?? [];
+  const sourceName = (source: BoardModel) => normalizeKeyword(boardModelProfile(state, source)?.sourceUnit ?? source.name);
+  const sources = own.filter(source => source.owner === model.owner && source.position && source.wounds > 0 &&
+    (hasKeyword(source.keywords, 'NEKROSOR AMMENTAR') || sourceName(source) === 'nekrosor ammentar'));
+  if (!sources.length) return false;
+  const unit = model.id.split('-').slice(0, 2).join('-') + '-';
+  const members = own.filter(member => member.owner === model.owner && member.id.startsWith(unit) && member.position && member.wounds > 0);
+  if (!members.some(member => hasRosterModelKeyword(state, member, 'NECRONS'))) return false;
+  return sources.some(source => distanceToUnit(source, members) <= 6 + 1e-7);
+}
+
 export function feelNoPainThreshold(state: Snapshot, model: BoardModel, mortal = false, psychic = false) {
   const profile = boardModelProfile(state, model);
   const rules = [...(profile?.rules ?? []), ...(profile?.keywords ?? []), ...(model.keywords ?? [])];
@@ -17491,6 +17503,7 @@ export function feelNoPainThreshold(state: Snapshot, model: BoardModel, mortal =
   if (vulkanObjectiveActive(state, model)) thresholds.push(4);
   if (matriarchAuraApplies(state, model, 'Icon of the Valorous Heart')) thresholds.push(6);
   if ((mortal || psychic) && lionAuraApplies(state, model, 'No Hiding from the Watchers')) thresholds.push(5);
+  if ((mortal || psychic) && nullstoneFieldGeneratorApplies(state, model)) thresholds.push(5);
   if ((mortal || psychic) && runesOfWardingApplies(state, model.id)) thresholds.push(4);
   if ((mortal || psychic) && bloodTitheActive(state, model.owner, 'Enraged Abjuration') &&
       hasKeyword(boardModelProfile(state, model)?.keywords ?? model.keywords, 'WORLD EATERS', 'BLOOD LEGIONS')) thresholds.push(5);
