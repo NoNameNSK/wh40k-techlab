@@ -5293,7 +5293,8 @@ function rankedCandidates(frame: DecisionFrame): Decision[] {
       (rival.get(a)?.reduce((wounds, entry) => wounds + entry.wounds, 0) ?? 0))[0];
     return target ? [{ id: model.id, target }] : [];
   })[0];
-  if (hunted) return admin({ type: 'selectHuntedUnit', ...hunted });
+  // Finish any post-shot movement reaction before the next datasheet target choice.
+  if (hunted && !state.proximityMove) return admin({ type: 'selectHuntedUnit', ...hunted });
   if (canWarCry(state, actor)) {
     const engagements = [...own.values()].filter(group => group.some(model => unitHasWaaagh(state, model.id) &&
       !waaaghRiledUp(state, model.id) && opponent.some(target => {
