@@ -1,3 +1,4 @@
+import { memoizedMovementPreview } from './ai-movement-preview-cache.ts';
 import { acceptsPracticeMovementEndpoint } from './ai-movement-endpoint.ts';
 import { forwardTeamOpening } from './ai-forward-team.ts';
 import { randomUUID } from 'node:crypto';
@@ -265,13 +266,16 @@ export function practiceOpponent(db: Pick<Database, 'dispatch' | 'replayEvents' 
           else if (guarded) options = regularChoices();
         }
       }
-      const preview = (action: Parameters<typeof applyAction>[3], from = room.snapshot, actor: 1 | 2 = 2) => {
+      const uncachedPreview = (action: Parameters<typeof applyAction>[3], from = room.snapshot, actor: 1 | 2 = 2) => {
         try {
           return withEvaluationSeed(0, () => applyAction(from, [], actor, action, layouts, missions).state);
         } catch (error) {
           if (!(error instanceof MatchError)) throw error;
         }
       };
+      const memoized = memoizedMovementPreview(uncachedPreview, room.snapshot);
+      const preview = (action: Parameters<typeof applyAction>[3], from = room.snapshot, actor: 1 | 2 = 2) =>
+        memoized(action, from, actor);
       const originalOptions = options;
       if (scheduled) options = prioritizeRosterPlan(state, { ...scheduled.plan, opponent }, options, preview);
       options = priorityAttackChoices(state, 2, options, preview, opponent);
