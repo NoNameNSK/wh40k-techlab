@@ -128,7 +128,7 @@ export function resolveOrderedAttackPool(
     miracleSaveSucceeds?: boolean; invulnerableRerollOnes?: string })[],
   rollD6: (sides?: 3) => number,
   abilities: AttackAbilities = {},
-  { attackBonus = 0, damageBonus = 0, hitBonus = 0, woundBonus = 0, criticalHit = 6, criticalWound = 6, minimumHit = 2, cover = false,
+  { attackBonus = 0, damageBonus = 0, hitBonus = 0, woundBonus = 0, criticalHit = 6, criticalWound = 6, minimumHit = 2, cover = false, stealthHitPenalty = false,
     successfulCriticalHit = undefined as number | undefined,
     snapHit = 0, precision = false, rerollHits = false, rerollWounds = false, rerollHitOnes = false, rerollWoundOnes = false,
     rerollSources = {} as Partial<Record<'hit' | 'wound' | 'hitOnes' | 'woundOnes' | 'woundTwos' | 'single', string>>,
@@ -223,7 +223,7 @@ export function resolveOrderedAttackPool(
     Math.max(1, value(source.attacks) + source.bonus + value(source.bonusDice ?? 0))));
   const attacks = attackCounts.reduce((sum, count) => sum + count, 0);
   const hitThreshold = snapHit || (abilities.torrent || weapon.hit === null ? null :
-    weapon.hit + Number(cover && !abilities.ignoresCover && !abilities.psychic));
+    weapon.hit + Number(!abilities.psychic && (stealthHitPenalty || cover && !abilities.ignoresCover)));
   const substitutedHits = new Set<number>();
   const substitutedWounds = new Set<number>();
   const rollStage = (kind: 'hit' | 'wound', index: number) => roll(() => {

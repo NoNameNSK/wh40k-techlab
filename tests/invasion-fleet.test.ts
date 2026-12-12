@@ -1144,7 +1144,7 @@ test('Alien Physiology worsens a superior Strength attack into a Tyranid Warrior
   assert.equal(result.lastShot?.dicePools?.[0]?.wound.threshold, 3);
 });
 
-test('Parasitic Payload lets the selected Warriors ignore enemy Cover after paying 1 CP', () => {
+test('Parasitic Payload lets the selected Warriors ignore cover without bypassing Stealth', () => {
   const state = commandState();
   const [front, , , enemy] = state.models!;
   front.unit = 'Tyranid Warriors with Ranged Bio-Weapons';
@@ -1153,16 +1153,25 @@ test('Parasitic Payload lets the selected Warriors ignore enemy Cover after payi
   state.scores![1]!.cp = 1;
   state.rosterDetachments = { 1: ['Warrior Bioform Onslaught'] };
   state.armies![2]![0].models[0].rules = ['Stealth'];
+  state.rosterStratagemEffects = { 'Sump-smog Screen:2-0': '1:1:2' };
   state.armies![1]![0].models[0].weapons = [{ name: 'Test gun', range: 24, attacks: 1, hit: 3,
-    strength: 4, ap: -1, damage: 1, count: 1, keywords: [] }];
+    strength: 40, ap: -1, damage: 1, count: 1, keywords: [] }];
   const use: Command['action'] = { type: 'useRosterStratagem', rule: 'Parasitic Payload', units: ['1-0'] };
   assert.throws(() => applyAction(state, [], 1, use), /Недопустимые цели/);
   const selected = applyAction(state, [], 1, { type: 'selectShootingUnit', id: front.id }).state;
   const prepared = applyAction(selected, [], 1, use).state;
-  const shot = applyAction(prepared, [], 1, { type: 'proposeShot', attacker: front.id, target: enemy.id, weapon: 0 }).state;
-  const result = withRecordedMatchRandom([3, 1], () => applyAction(shot, [], 2, { type: 'approve' })).state;
+  const resolve = (opening: Snapshot) => {
+    const shot = applyAction(opening, [], 1, { type: 'proposeShot', attacker: front.id, target: enemy.id, weapon: 0 }).state;
+    return withRecordedMatchRandom(Array(12).fill(5), () =>
+      applyAction(shot, [], 2, { type: 'approve' })).state.lastShot?.dicePools?.[0];
+  };
+  const normal = resolve(selected);
+  const payload = resolve(prepared);
   assert.equal(prepared.scores?.[1]?.cp, 0);
-  assert.equal(result.lastShot?.dicePools?.[0]?.hit.threshold, 3);
+  assert.equal(normal?.hit.threshold, 4);
+  assert.equal(payload?.hit.threshold, 4);
+  assert.equal(normal?.saves[0]?.threshold, 3);
+  assert.equal(payload?.saves[0]?.threshold, 4);
 });
 
 test('Synaptic Micronodes secures a Warriors-controlled objective during the end-of-Movement approval', () => {

@@ -5056,7 +5056,7 @@ function shootingPool(state: Snapshot, player: Seat, selection: Extract<Command[
       hasGuardOrder(state, model, 'Move to the Shadows') ||
       !!targetProfile && hasModelRule(targetProfile, 'Stealth');
   });
-  if (stealth) abilities.ignoresCover = false;
+
   const nodeLash = attackers.some(model => {
     const leader = profile(model);
     return model.position && leader?.sourceUnit && hasModelRule(leader, 'Node Lash');
@@ -5656,12 +5656,14 @@ function shootingPool(state: Snapshot, player: Seat, selection: Extract<Command[
         Number(!!plague && hasModelRule(attackerProfile ?? { keywords: [] }, 'Diseased Malice')) +
         Number(dreadAbilityApplies(state, attacker, 'Doom') && targets.some(model => model.battleShocked))),
       minimumHit: Math.max(indirect ? selection.spotter ? 4 : 6 : 2, selectedDefence?.minimumHitRoll ?? 2),
+      // Stealth changes the Hit roll without restoring the target’s Benefit of Cover.
+      stealthHitPenalty: !coverSuppressed && !ignoreCloseModifiers && !ignoresAttackModifiers && !salvus && !slayersOath &&
+        (!ignoreSkillPenalties || lightOfTheEmperorApplies(state, attacker)) && !!modifier('Stealth', stealth),
       cover: !coverSuppressed && !ignoreCloseModifiers && !ignoresAttackModifiers && !salvus && !slayersOath &&
-        (!ignoreSkillPenalties || lightOfTheEmperorApplies(state, attacker)) &&
-        (!!modifier('Stealth', stealth) || !triptych.has('Cover or indirect Hit penalty') &&
-          (!!indirect || !melee && (selectedDefence?.cover || !!smokeCover || state.smokescreenUnits?.[unitKey(target.id)] === movementPhaseKey(state) ||
-            infernalAegisApplies(state, unitKey(target.id)) ||
-            activePostShotEffects(state, attacker.id).some(entry => entry.rule === 'Wobbled')))),
+        (!ignoreSkillPenalties || lightOfTheEmperorApplies(state, attacker)) && !triptych.has('Cover or indirect Hit penalty') &&
+        (!!indirect || !melee && (selectedDefence?.cover || !!smokeCover || state.smokescreenUnits?.[unitKey(target.id)] === movementPhaseKey(state) ||
+          infernalAegisApplies(state, unitKey(target.id)) ||
+          activePostShotEffects(state, attacker.id).some(entry => entry.rule === 'Wobbled'))),
       snapHit: reaction?.rule === 'Counterstrategist' ? purgationSnapThreshold(state, attacker) ?? 6 : snapHit,
       criticalWoundAp: Number(support.some(entry => postShotImpactRules.get(entry.rule)?.effect === 'critical-wound-ap')) + Number(!!boostRolls?.criticalWoundAp) +
         Number(piercingTalons) + Number(superiority),
@@ -5897,7 +5899,7 @@ function identicalAttackPools(state: Snapshot, pools: ReturnType<typeof shooting
       !!abilities.ignoresCover, !!abilities.precision, abilities.precisionOnCritical ? pool.attacker.id : undefined,
       abilities.sustainedHits ?? 0, !!abilities.sustainedHitsD3, pool.pointBlankBackfire, bonuses.damageBonus, bonuses.mortalPerWound, bonuses.hitBonus, bonuses.woundBonus,
       bonuses.criticalHit, bonuses.successfulCriticalHit, bonuses.criticalWound, pool.conditionalFeelNoPain,
-      bonuses.minimumHit, bonuses.cover, bonuses.snapHit, bonuses.rerollHits, bonuses.rerollWounds, bonuses.rerollHitOnes, bonuses.rerollWoundOnes, bonuses.criticalWoundAp, bonuses.rerollSources,
+      bonuses.minimumHit, bonuses.cover, bonuses.stealthHitPenalty, bonuses.snapHit, bonuses.rerollHits, bonuses.rerollWounds, bonuses.rerollHitOnes, bonuses.rerollWoundOnes, bonuses.criticalWoundAp, bonuses.rerollSources,
       bonuses.successfulWoundsCritical, state.armies?.[pool.attacker.owner]?.[Number(unitKey(pool.attacker.id).split('-')[1])]?.shrineTokens ||
         state.pending?.type === 'shot' && state.pending.resourceTransmutation === pool.attacker.id ? pool.attacker.id : undefined,
       pool.modelReward, pool.wholeUnitReward, pool.bloodySpectacle, pool.harpoon, pool.reverberating ? pool.attacker.id : undefined,
