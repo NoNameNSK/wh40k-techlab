@@ -152,3 +152,19 @@ Neurogaunts (45 points)
  assert.deepEqual(models.find(m=>m.name.endsWith('Nodebeast'))?.footprint,{shape:'round',diameter:28.5});
  assert.deepEqual(models.find(m=>m.name==='Neurogaunt')?.footprint,{shape:'round',diameter:25});
 });
+
+test('Von Ryan’s Leaper singular export resolves the common profile for three models',async()=>{
+ const input=list(`Tyranids test
+
+OTHER DATASHEETS
+
+Von Ryan’s Leapers (55 points)
+• 3x Von Ryan’s Leaper
+◦ 3x Leaper’s talons
+`);
+ input.data[1]='Tyranids'; input.data[3]='Subterranean Assault';
+ const {action}=await importListhammerList(input,1);
+ assert.equal(action.roster[0].models[0].count,3);
+ assert.equal(action.roster[0].models[0].weapons?.[0].range,null);
+ assert.equal(action.roster[0].models[0].unresolvedWeapons?.length??0,0);
+});
