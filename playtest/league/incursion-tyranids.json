@@ -28,6 +28,7 @@
             "Epic Hero",
             "Psyker",
             "Great Devourer",
+            "Tyranids",
             "Synapse",
             "Hive Tyrant",
             "The Swarmlord",
@@ -95,6 +96,7 @@
             "Monster",
             "Smoke",
             "Great Devourer",
+            "Tyranids",
             "Harvester",
             "Psychophage"
           ],
@@ -157,6 +159,7 @@
           "keywords": [
             "Monster",
             "Great Devourer",
+            "Tyranids",
             "Harvester",
             "Haruspex"
           ],
@@ -228,6 +231,7 @@
           "keywords": [
             "Monster",
             "Great Devourer",
+            "Tyranids",
             "Tyrannofex",
             "Frame"
           ],
@@ -297,6 +301,7 @@
           "keywords": [
             "Monster",
             "Great Devourer",
+            "Tyranids",
             "Carnifexes"
           ],
           "toughness": 9,
@@ -365,6 +370,7 @@
           "keywords": [
             "Monster",
             "Great Devourer",
+            "Tyranids",
             "Exocrine"
           ],
           "toughness": 10,
@@ -423,6 +429,7 @@
           "keywords": [
             "Monster",
             "Great Devourer",
+            "Tyranids",
             "Exocrine"
           ],
           "toughness": 10,
