@@ -3171,6 +3171,75 @@ export function tacticalCardsWithoutFutureTarget(state: Snapshot, actor: Seat, g
   });
 }
 
+// Compare compact legal follow-up arrivals before committing a tunnel position.
+function tunnelFollowupPlacement(state: Snapshot, actor: Seat, choices: Point[]) {
+  if (choices.length < 2 || !state.layout || !state.pendingTunnelMarker) return choices[0];
+  const formation = state.setup?.formations?.[actor];
+  if (!formation?.reserves.length) return choices[0];
+  const board = (state.models ?? []).filter(onField);
+  const controls = effectiveControl(state);
+  const objectives = state.layout.objectives.flatMap((objective, index) => {
+    const point = objectivePoint(objective);
+    return point && controls[index]?.controller !== actor ? [{ objective, index, point }] : [];
+  }).sort((a, b) => distance(a.point, choices[0]) - distance(b.point, choices[0])).slice(0, 3);
+  const reserves = formation.reserves.filter(index => !state.arrivals?.[actor + '-' + index]).flatMap(index => {
+    const unit = actor + '-' + index;
+    const members = (state.models ?? []).filter(model => unitOf(model) === unit && model.owner === actor && model.wounds > 0);
+    return members.length && members.every(model => !model.position) ? [{ index, members }] : [];
+  }).slice(0, 2);
+  if (!reserves.length || !objectives.length) return choices[0];
+
+  const score = choices.map(() => 0);
+  const ready = { ...state, pendingTunnelMarker: undefined };
+  const previous = Object.values(state.tunnelMarkers ?? {}).filter(marker => marker.owner === actor);
+  const enemyZone = state.layout.zones?.[state.setup?.defender === actor ? 'attacker' : 'defender'];
+  const bounds = (n: number, high: number) => Math.max(2, Math.min(high - 2, Math.round(n / 2) * 2));
+  const bestWithoutNew = new Map<number, number>();
+  const seenByGoal = choices.map(() => new Map<number, number>());
+  for (const { index, members } of reserves) for (const goal of objectives) {
+    // Match the ordinary arrival evaluator’s grid. Negative offsets allow for
+    // multiple rows expanding from the first base, not only a model at the marker.
+    const aim = new Map<string, Point>();
+    for (let dx = -6; dx <= 2; dx += 2) for (let dy = -6; dy <= 2; dy += 2) {
+      const point = { x: bounds(goal.point.x + dx, 60), y: bounds(goal.point.y + dy, 44) };
+      aim.set(point.x + ':' + point.y, point);
+    }
+    for (const point of aim.values()) {
+      const positions = gridPositions(members, point);
+      const projected = members.map((model, i) => ({ ...model, position: positions[i] }));
+      if (!projected.some(model => onObjective(model, goal.objective))) continue;
+      if (projected.some(model => {
+        const angle = model.angle ?? 0;
+        return !fitsBattlefield(model, model.position, angle) || overlapsAt(model, model.position, angle, board) ||
+          validateTerrain(state.layout!, model, model.position, angle, []).length > 0 || !!reservePlacementDenial(state, model, model.position, angle);
+      }) || coherenceViolations(projected).size) continue;
+      const outsideTunnelScreen = projected.every(model => !enemyWithin(model, model.position, model.angle ?? 0, board, 6));
+      const through = (marker: NonNullable<Snapshot['tunnelMarkers']>[string]) => outsideTunnelScreen &&
+        projected.every(model => distance(model.position, marker.position) <= 10 &&
+          !tunnelIngressPlacementIssue(ready, model, model.position, model.angle ?? 0, marker));
+      const markerIndexes = choices.flatMap((position, i) => through({ owner: actor, position }) ? [i] : []);
+      const regular = projected.every(model => {
+        const angle = model.angle ?? 0;
+        return !enemyWithin(model, model.position, angle, board, 8) && (formation.deepStrike?.includes(index) ||
+          withinTableEdge(model, model.position, angle, 6) && (state.round >= 3 || !enemyZone ||
+            canOutflankIntoEnemyZone(state, model.id) || !touchesZone(model, model.position, angle, enemyZone)));
+      });
+      const existing = regular || previous.some(through);
+      if (!existing && !markerIndexes.length) continue;
+      const placed = new Map(projected.map(model => [model.id, model]));
+      const after = effectiveControl({ ...ready, models: (state.models ?? []).map(model => placed.get(model.id) ?? model) })[goal.index];
+      if (after?.controller !== actor) continue;
+      const gain = 3 + Math.min(5, after.oc[actor] - (controls[goal.index]?.oc[actor] ?? 0));
+      if (existing) bestWithoutNew.set(goal.index, Math.max(bestWithoutNew.get(goal.index) ?? 0, gain));
+      for (const i of markerIndexes) seenByGoal[i].set(goal.index, Math.max(seenByGoal[i].get(goal.index) ?? 0, gain));
+    }
+  }
+  for (let i = 0; i < choices.length; i++) score[i] = Math.max(0, ...[...seenByGoal[i]].map(([goal, gain]) =>
+    gain - (bestWithoutNew.get(goal) ?? 0)));
+  const winner = score.indexOf(Math.max(...score));
+  return score[winner] > score[0] ? choices[winner] : choices[0];
+}
+
 function arrivals(frame: DecisionFrame, deffFromShadows?: ReturnType<typeof deffFromShadowsOptions>, ingress = false): Decision[] {
   const { state, actor } = frame;
   const formation = state.setup?.formations?.[actor];
@@ -4055,15 +4124,18 @@ export function candidates(frame: DecisionFrame): Decision[] {
   const tunnel = state.pendingTunnelMarker;
   if (tunnel) {
     if (tunnel.owner !== actor) return [];
+    const legal = new Map<string, Point>();
     for (const model of state.models ?? []) {
       if (model.owner !== actor || !onField(model) || unitOf(model) !== tunnel.unit) continue;
       const destinations = sampleDestinations(model.position, Math.min(model.width, model.length) / 50.8 + 1, { x: 30, y: 22 });
       for (const point of [model.position, ...destinations]) {
         const position = { x: Math.max(.8, Math.min(59.2, point.x)), y: Math.max(.8, Math.min(43.2, point.y)) };
-        if (!tunnelMarkerPlacementIssue(state, actor, position)) return [describe({ type: 'placeTunnelMarker', position })];
+        if (!tunnelMarkerPlacementIssue(state, actor, position)) legal.set(position.x + ':' + position.y, position);
       }
     }
-    return [];
+    const choices = [...legal.values()].slice(0, 25);
+    const position = tunnelFollowupPlacement(state, actor, choices);
+    return position ? [describe({ type: 'placeTunnelMarker', position })] : [];
   }
   const warlord = factionWarlordOptions(state, actor).find(model => roundCpWarlordRule(state, model));
   if (warlord) return [describe({ type: 'selectFactionWarlord', id: warlord.id }, 'Назначить Warlord с дополнительным CP')];

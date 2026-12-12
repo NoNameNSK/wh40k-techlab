@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { activePostShotEffects, declareChargeIssue, initial, movementPhaseKey, type ModelProfile, type Snapshot } from '@techlab/protocol';
+import { activePostShotEffects, declareChargeIssue, initial, movementPhaseKey, objectiveControlForState, type ModelProfile, type Snapshot } from '@techlab/protocol';
 import { candidates } from '../apps/server/ai-policy.ts';
 import { applyAction } from '../apps/server/match.ts';
 import { withRecordedMatchRandom } from '../apps/server/match-random.ts';
@@ -94,4 +94,56 @@ test('the same Trygon landing can charge from a detachment marker, not from nati
     .some(({ action }) => action.type === 'rollCharge' && action.id === source.id);
   assert.equal(proposesCharge(native), false);
   assert.equal(proposesCharge(tunnel), true);
+});
+
+test('a Trygon leaves a legal tunnel that gets the whole Raveners unit into position to take a point', () => {
+  const trygon: ModelProfile = { ...body, name: 'Trygon', rules: ['Deep Strike', 'Subterranean Tunnels'],
+    keywords: ['Tyranids', 'Trygon', 'Monster', 'Character'], footprint: { shape: 'oval', width: 92, length: 120 } };
+  const ravener: ModelProfile = { ...body, name: 'Ravener', count: 5, wounds: 3, oc: 1,
+    keywords: ['Tyranids', 'Burrower', 'Infantry'], weapons: [{ ...weapon, range: null }] };
+  const own = applyAction(initial, [], 1, { type: 'setRoster', armyFaction: 'Tyranids', detachments: ['Subterranean Assault'],
+    roster: [{ name: 'Trygon', models: [trygon] }, { name: 'Raveners', models: [ravener] }] }).state;
+  const both = applyAction(own, [], 2, { type: 'setRoster', roster: [{ name: 'Screen',
+    models: [{ ...body, name: 'Screen', oc: 1, keywords: ['Infantry'] }] }] }).state;
+  const [source] = both.models!;
+  const enemy = both.models!.find(model => model.owner === 2)!;
+  enemy.position = { x: 35, y: 22 };
+  const goal = { name: 'Центральная цель 1', marker: { x: 27, y: 22 } };
+  const battle: Snapshot = { ...both, firstPlayer: 1, active: 1, round: 2, phase: 1,
+    layout: { id: 'tunnel-team', name: 'Tunnel team', terrain: [], objectives: [goal] },
+    objectiveState: [{ controller: 2, secured: 2 }],
+    setup: { sideWinner: 1, defender: 1, ready: [], formations: {
+      1: { reserves: [0, 1], deepStrike: [0], passengers: [] }, 2: { reserves: [], passengers: [] },
+    } },
+  };
+  const pose = { x: 14, y: 22 };
+  const landed = applyAction(battle, [], 1, { type: 'arriveUnit', id: source.id,
+    placements: [{ id: source.id, position: pose }] }).state;
+  const decide = (state: Snapshot) => candidates({ state, actor: 1, turnStart: battle, layouts: [] })[0]?.action;
+  const marker = decide(landed);
+  assert.equal(marker?.type, 'placeTunnelMarker');
+  assert.notDeepEqual(marker!.type === 'placeTunnelMarker' && marker!.position, pose);
+  const finish = (action: { type: 'placeTunnelMarker'; position: { x: number; y: number } }) => {
+    const next = applyAction(landed, [], 1, action).state;
+    const arrive = decide(next);
+    assert.equal(arrive?.type, 'arriveUnit');
+    if (arrive?.type !== 'arriveUnit') throw new Error('Raveners did not arrive');
+    assert.equal(arrive.placements.length, 5);
+    assert.throws(() => applyAction(next, [], 1, { ...arrive, tunnelMarker: undefined }), /6″ от края|8″/);
+    const resolved = applyAction(next, [], 1, arrive).state;
+    const markerControl = objectiveControlForState(resolved)[0];
+    assert.deepEqual(resolved.models?.find(model => model.id === source.id)?.position, pose);
+    return markerControl;
+  };
+  const old = finish({ type: 'placeTunnelMarker', position: pose });
+  const improved = finish(marker as { type: 'placeTunnelMarker'; position: typeof pose });
+  assert.equal(old.oc[1], 0);
+  assert.equal(improved.oc[1], 3);
+  assert.equal(improved.controller, 1);
+  const screened: Snapshot = { ...landed, models: landed.models!.map(model => model.id === enemy.id
+    ? { ...model, position: { x: 30, y: 22 } } : model) };
+  assert.deepEqual(decide(screened), { type: 'placeTunnelMarker', position: pose });
+  const empty = structuredClone(landed);
+  empty.setup!.formations![1]!.reserves = [0];
+  assert.deepEqual(decide(empty), { type: 'placeTunnelMarker', position: pose });
 });
