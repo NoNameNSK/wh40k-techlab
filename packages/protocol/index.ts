@@ -15671,6 +15671,12 @@ export function loneOperativeDistance(state: Snapshot, models: BoardModel[]) {
   const distances = models.map(model => {
     const profile = boardModelProfile(state, model);
     if (dreadherderWalkers(state, model).length) return 12;
+    if (model.position && model.wounds > 0 && isNekrosorAmmentar(state, model)) {
+      const unit = model.id.split('-').slice(0, 2).join('-') + '-';
+      if (state.models?.some(ally => ally.owner === model.owner && ally.position && ally.wounds > 0 &&
+          !ally.id.startsWith(unit) && hasRosterModelKeyword(state, ally, 'DESTROYER CULT') &&
+          baseDistance(model, ally) <= 3 + 1e-7)) return 12;
+    }
     if (model.position && thousandSonsDetachmentBearer(state, model, 'Warpforged Cabal', 'Perplexing Cloak', ['INFANTRY']) &&
         warpforgedVehiclesWithin(state, model, 3).length > 0) return 12;
     if (model.position && thousandSonsDetachmentBearer(state, model, 'Sekhetar Cohort', 'Walking Rampart') &&
@@ -17459,11 +17465,15 @@ export function perfectlyAdaptedMovementBearer(state: Snapshot, actor: Seat, id:
     perfectlyAdaptedAvailable(state, model));
 }
 
+function isNekrosorAmmentar(state: Snapshot, model: BoardModel) {
+  return hasKeyword(model.keywords, 'NEKROSOR AMMENTAR') ||
+    normalizeKeyword(unmodifiedModelProfile(state, model)?.sourceUnit ?? model.name) === 'nekrosor ammentar';
+}
+
 function nullstoneFieldGeneratorApplies(state: Snapshot, model: BoardModel) {
   const own = state.models ?? [];
-  const sourceName = (source: BoardModel) => normalizeKeyword(boardModelProfile(state, source)?.sourceUnit ?? source.name);
   const sources = own.filter(source => source.owner === model.owner && source.position && source.wounds > 0 &&
-    (hasKeyword(source.keywords, 'NEKROSOR AMMENTAR') || sourceName(source) === 'nekrosor ammentar'));
+    isNekrosorAmmentar(state, source));
   if (!sources.length) return false;
   const unit = model.id.split('-').slice(0, 2).join('-') + '-';
   const members = own.filter(member => member.owner === model.owner && member.id.startsWith(unit) && member.position && member.wounds > 0);
