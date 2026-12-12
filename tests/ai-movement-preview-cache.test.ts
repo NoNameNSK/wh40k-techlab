@@ -26,3 +26,16 @@ test('unavailable movement is cached but coordinate changes are checked separate
   assert.equal(choose({...move,position:{x:9.5,y:16}}),undefined);
   assert.equal(count,2);
 });
+
+test('the explicitly supplied public view has a separate cache, never sharing hidden state',()=>{
+  const opening:Snapshot={...initial,firstPlayer:2,active:2,phase:1};
+  const publicView={...opening};
+  let count=0;
+  const choose=memoizedMovementPreview((_a,board)=>{count++;return board;},opening,publicView);
+  const move:Command['action']={type:'moveUnit',id:'2-0-0-0',position:{x:9,y:16}};
+  assert.equal(choose(move,publicView),publicView);
+  assert.equal(choose(move,opening),opening);
+  assert.equal(choose(move,publicView),publicView);
+  assert.equal(choose(move,opening),opening);
+  assert.equal(count,2);
+});

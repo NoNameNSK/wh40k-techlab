@@ -273,7 +273,7 @@ export function practiceOpponent(db: Pick<Database, 'dispatch' | 'replayEvents' 
           if (!(error instanceof MatchError)) throw error;
         }
       };
-      const memoized = memoizedMovementPreview(uncachedPreview, room.snapshot);
+      const memoized = memoizedMovementPreview(uncachedPreview, room.snapshot, state);
       const preview = (action: Parameters<typeof applyAction>[3], from = room.snapshot, actor: 1 | 2 = 2) =>
         memoized(action, from, actor);
       const originalOptions = options;
