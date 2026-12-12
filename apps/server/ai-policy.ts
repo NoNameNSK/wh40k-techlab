@@ -3459,9 +3459,11 @@ function emergencyDisembark(state: Snapshot, carrier: Positioned, unit: string) 
   const models = state.models ?? [];
   const members = models.filter(model => unitOf(model) === unit && !model.position && model.wounds > 0);
   if (!members.length) return [];
+  const noPlacement = () => casualtyOrder(state, members).map(model =>
+    describe({ type: 'destroyUnplacedPassenger', id: model.id }, 'Аварийная высадка · нет допустимого размещения'));
   if (members.length === 1) {
     const certain = emergencyCircularLanding(state, members[0], carrier);
-    if (certain === null) return [];
+    if (certain === null) return noPlacement();
     if (certain) return [describe({ type: 'arriveUnit', id: members[0].id, mode: 'combat',
       placements: [{ id: members[0].id, position: certain.position }] },
     'Аварийно высадить ' + members[0].unit + ' из уничтоженного ' + carrier.unit + ' перед Deadly Demise')];
@@ -3475,7 +3477,7 @@ function emergencyDisembark(state: Snapshot, carrier: Positioned, unit: string) 
       (engaged ? ' · места вне боя не хватает' : '')));
     if (out.length >= 16) return out;
   }
-  return [...out, ...engagedOptions];
+  return out.length || engagedOptions.length ? [...out, ...engagedOptions] : noPlacement();
 }
 
 function chargeMovement(state: Snapshot, members: Unit, roll: NonNullable<ReturnType<typeof chargeFor>>, rival: Map<string, Unit>,
