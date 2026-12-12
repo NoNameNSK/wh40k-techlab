@@ -239,6 +239,7 @@ function parseExport(list: string, faction: string, minimumPoints: number, detac
         ? profiles?.get(equipmentLabel[1]) : undefined;
       const explicitName = profiles?.get(listedName) ??
         (datasheet === 'canoptek wraiths' && listedName === 'wraith' ? profiles?.get('canoptek wraiths') : undefined) ??
+        (datasheet === 'carnifexes' && listedName === 'carnifex' ? profiles?.get('carnifexes') : undefined) ??
         (datasheet === 'hyperadapted raveners' && listedName === 'ravener' ? profiles?.get('raveners') : undefined) ??
         describedModel ??
         (compositionModels.get(datasheet)?.has(compositionModelKey(name)) ? name : undefined) ??

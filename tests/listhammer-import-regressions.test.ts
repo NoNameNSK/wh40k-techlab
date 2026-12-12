@@ -126,3 +126,29 @@ Hyperadapted Raveners (165 points)
  input.data[6]=input.data[6].replace('1x Venom bolt','2x Venom bolt');
  await assert.rejects(importListhammerList(input,1),/mixed equipment/);
 });
+
+test('Carnifex count and the distinct Neurogaunt Nodebeast base survive the export',async()=>{
+ const input=list(`Tyranids test
+
+OTHER DATASHEETS
+
+Carnifexes (180 points)
+• 2x Carnifex
+• 2x Carnifex extra scything talons
+2x Carnifex scything talons
+2x Chitinous claws and teeth
+
+Neurogaunts (45 points)
+• 1x Neurogaunt Nodebeast
+• 1x Chitinous claws and teeth
+• 10x Neurogaunt
+• 10x Chitinous claws and teeth
+`);
+ input.data[1]='Tyranids'; input.data[3]='Subterranean Assault';
+ const {action}=await importListhammerList(input,1);
+ assert.equal(action.roster[0].models[0].count,2);
+ const models=action.roster[1].models;
+ assert.equal(models.reduce((n,m)=>n+m.count,0),11);
+ assert.deepEqual(models.find(m=>m.name.endsWith('Nodebeast'))?.footprint,{shape:'round',diameter:28.5});
+ assert.deepEqual(models.find(m=>m.name==='Neurogaunt')?.footprint,{shape:'round',diameter:25});
+});

@@ -148,7 +148,7 @@ export function compositionModelKey(name: string) {
 
 export function declaredCompositionModels(entries: { en: string }[] = []) {
   return entries.flatMap(({ en }) => en.replace(/<\/?(?:ul|li)>/gi, '\n').replace(/\*\*/g, '').split(/\r?\n/).flatMap(line => {
-    const entry = /^\s*[•-]?\s*(\d+)(?:\s*[-–]\s*\d+)?\s+(.+?)(?:\s+models?)?\s*$/i.exec(line);
+    const entry = /^\s*[•-]?\s*(\d+)(?:\s*[-–]\s*\d+)?\s+(.+?)(?:\s+models?)?\s*$/i.exec(line.replace(/\s*\*+\s*$/, ''));
     return entry ? [{ count: Number(entry[1]), name: entry[2] }] : [];
   }));
 }
@@ -312,9 +312,11 @@ export function normalizeRoster(payload: unknown, catalogue: Catalogue = new Map
       const tankbustaSize = key(entry.name) === 'tankbustas' &&
         cards.some(card => /^32mm,\s*40mm$/i.test(card.baseSize?.en ?? '')) &&
         (key(model.name) === 'nob' ? base('40mm') : key(model.name) === 'tankbusta' ? base('32mm') : undefined);
+      const baseModelName = key(entry.name) === 'neurogaunts' && key(model.name) === 'neurogaunt nodebeast'
+        ? 'Nodebeast' : model.name;
       const listedSize = exportedSize ?? (tankbustaSize || undefined) ??
         consensus(matchingCards.map(item => base(item.baseSize?.en ?? ''))) ??
-        consensus(cards.map(item => namedBase(item.baseSize?.en ?? '', model.name) ?? (fallback ? base(item.baseSize?.en ?? '') : null)));
+        consensus(cards.map(item => namedBase(item.baseSize?.en ?? '', baseModelName) ?? (fallback ? base(item.baseSize?.en ?? '') : null)));
       const measured = hulls.get(key(model.name)) ?? unitHull;
       const hullDefault = measured && !listedSize ? measured : undefined;
       const listedHull = consensus(matchingCards.map(item => key(item.baseSize?.en ?? ''))) === 'hull';
