@@ -4080,7 +4080,7 @@ export function candidates(frame: DecisionFrame): Decision[] {
   const options = rankedCandidates(frame);
   if (!options.some(({ action }) => action.type === 'request')) return options;
   const opponent = enemySeat(frame.actor);
-  if (temptingTargetChoices(state, opponent).length ||
+  if (temptingTargetChoices(state, opponent).length || canSelectHyperAdaptation(state, opponent) ||
       state.models?.some(model => model.owner === opponent &&
         (huntedUnitOptions(state, opponent, model.id) || canSelectSingularPurpose(state, opponent, model.id)))) {
     return options.filter(({ action }) => action.type !== 'request');

@@ -1,6 +1,6 @@
 import { randomUUID } from 'node:crypto';
 import { z } from 'zod';
-import { activeFightOnDeath, activeProximityShot, baseDistance, boardModelProfile, bondsmanOptions, canWarCry, command, currentFightMovement, datasheetRedeployOptions, detonatorOptions, fightOrder, forcedMoraleDecision, incoherentUnits, invalidMovementPositions, matchesMissionPair, missionRulesDatasetUrl, mortalWoundTargets, objectiveControlForState, officialPhaseNames, pendingAttackStratagemOptions,
+import { activeFightOnDeath, activeProximityShot, baseDistance, boardModelProfile, bondsmanOptions, canSelectHyperAdaptation, canWarCry, command, currentFightMovement, datasheetRedeployOptions, detonatorOptions, fightOrder, forcedMoraleDecision, incoherentUnits, invalidMovementPositions, matchesMissionPair, missionRulesDatasetUrl, mortalWoundTargets, objectiveControlForState, officialPhaseNames, pendingAttackStratagemOptions,
   counteroffensiveOptions, counteroffensiveOwner, openingObjectiveStratagemOptions, openingRosterStratagemOptions, primaryPair, smokescreenOptions, temptingTargetChoices, visibleToShooter,
   type Command, type Layout, type MissionPack, type Room, type Seat, type Snapshot } from '@techlab/protocol';
 import { decisionHistory, primaryScoringOption, secondaryScoringOptions } from './ai-policy.ts';
@@ -113,6 +113,8 @@ export function codexShouldDecide(state: Snapshot, missions?: MissionPack, actor
   }
   if (state.preBattle) return state.preBattle.next === actor;
   if (canWarCry(state, actor) || canWarCry(state, actor === 1 ? 2 : 1)) return canWarCry(state, actor);
+  if (canSelectHyperAdaptation(state, actor) || canSelectHyperAdaptation(state, actor === 1 ? 2 : 1))
+    return canSelectHyperAdaptation(state, actor);
   const ownTargetChoice = temptingTargetChoices(state, actor).length > 0;
   if (ownTargetChoice || temptingTargetChoices(state, actor === 1 ? 2 : 1).length) return ownTargetChoice;
   if (state.phase === 4) {
