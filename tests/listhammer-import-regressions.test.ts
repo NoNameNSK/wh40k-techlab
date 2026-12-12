@@ -168,3 +168,28 @@ Von Ryan’s Leapers (55 points)
  assert.equal(action.roster[0].models[0].weapons?.[0].range,null);
  assert.equal(action.roster[0].models[0].unresolvedWeapons?.length??0,0);
 });
+
+test('flat Necron model groups retain distinct Lokhust guns and Warrior model counts',async()=>{
+ const {action}=await importListhammerList(list(`Necrons test
+
+OTHER DATASHEETS
+
+Necron Warriors (85 points)
+• 10x Warrior
+• 10x Close combat weapon
+10x Gauss reaper
+
+Lokhust Heavy Destroyers (100 points)
+• 2x Destroyer
+• 2x Close combat weapon
+1x Enmitic exterminator
+1x Gauss destructor
+`),1);
+ const [warriors,lokhusts]=action.roster;
+ assert.equal(warriors.models.reduce((n,m)=>n+m.count,0),10);
+ assert.equal(warriors.models[0].weapons?.find(w=>w.name==='Gauss reaper')?.count,1);
+ assert.equal(lokhusts.models.reduce((n,m)=>n+m.count,0),2);
+ const ranged=lokhusts.models.map(m=>m.weapons?.filter(w=>w.range!==null).map(w=>w.name));
+ assert.deepEqual(ranged.sort(),[['Enmitic exterminator'],['Gauss destructor']]);
+ assert.equal(lokhusts.models.every(m=>m.weapons?.some(w=>w.name==='Close combat weapon')),true);
+});
