@@ -1,3 +1,4 @@
+import { retainFeasibleOutflankAdvances } from './ai-outflank-advance.ts';
 import { memoizedMovementPreview } from './ai-movement-preview-cache.ts';
 import { acceptsPracticeMovementEndpoint } from './ai-movement-endpoint.ts';
 import { forwardTeamOpening } from './ai-forward-team.ts';
@@ -13,7 +14,7 @@ import { assessOpponent } from './ai-opponent-understanding.ts';
 import { practiceRoster } from './ai-presets.ts';
 import type { Database } from './database.ts';
 import { applyAction, MatchError } from './match.ts';
-import { withEvaluationSeed } from './match-random.ts';
+import { withEvaluationSeed, withRecordedMatchRandom } from './match-random.ts';
 import { CodexOpponentError, chooseCodexDecision } from './codex-opponent.ts';
 import { chooseDeepSeekDecision, forgetDeepSeekRoomKey } from './deepseek-opponent.ts';
 import { codexGame, codexShouldDecide, modelRedeploymentDecision } from './codex-game.ts';
@@ -300,6 +301,10 @@ export function practiceOpponent(db: Pick<Database, 'dispatch' | 'replayEvents' 
         ? forwardTeamOpening(state, 2, options, (action, from) => preview(action, from)) : undefined;
       const coordinated = continuation ?? team?.opening;
       if (coordinated) options = [coordinated, ...options.filter(option => option.action !== coordinated.action)];
+      options = retainFeasibleOutflankAdvances(state, 2, options, action => {
+        try { return withRecordedMatchRandom(Array(24).fill(6), () => applyAction(room.snapshot, [], 2, action, layouts, missions).state); }
+        catch (error) { if (!(error instanceof MatchError)) throw error; }
+      });
       for (const { action, reason } of options) {
         if (!acceptsPracticeMovementEndpoint(state, 2, action, preview)) continue;
         try {

@@ -1,3 +1,4 @@
+import { retainFeasibleOutflankAdvances } from '../apps/server/ai-outflank-advance.ts';
 import { createHash } from 'node:crypto';
 import { appendFileSync, writeFileSync, writeSync } from 'node:fs';
 import { mkdir, readFile, rename, writeFile } from 'node:fs/promises';
@@ -17,7 +18,7 @@ import { practiceRoster } from '../apps/server/ai-presets.ts';
 import { detachmentSelection } from '../apps/server/army-reference.ts';
 import { loadConfiguration } from '../apps/server/configuration.ts';
 import { applyAction, MatchError } from '../apps/server/match.ts';
-import { withEvaluationSeed } from '../apps/server/match-random.ts';
+import { withEvaluationSeed, withRecordedMatchRandom } from '../apps/server/match-random.ts';
 import { analyzeReplay, renderAnalysis } from './replay-analysis.ts';
 import { activeTacticalPolicy, tacticalPolicySchema } from '../apps/server/ai-tactical-policy.ts';
 import { transferScenario } from './ai-transfer.ts';
@@ -354,6 +355,10 @@ async function play(game: number) {
             strategyTelemetry.linked += Number(choices[0]?.reason?.includes('движение в связке') ?? false);
           }
         }
+        choices = retainFeasibleOutflankAdvances(view, actor, choices, action => {
+          try { return withRecordedMatchRandom(Array(24).fill(6), () => applyAction(state, [], actor, action, rotatedLayouts, missions).state); }
+          catch (error) { if (!(error instanceof MatchError)) throw error; }
+        });
         for (const [index, { action, reason, movement }] of choices.entries()) {
           try {
             const result = applyAction(state, events, actor, action, rotatedLayouts, missions);

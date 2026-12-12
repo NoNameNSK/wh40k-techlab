@@ -75,7 +75,7 @@ type Point = NonNullable<Model['position']>;
 type Positioned = Model & { position: Point };
 type Unit = Positioned[];
 type MovementIntent = 'position' | 'mission' | 'attack' | 'cover' | 'screen' | 'support';
-export type Decision = { action: Action; reason?: string; trade?: number; missionSwing?: number;
+export type Decision = { action: Action; reason?: string; trade?: number; missionSwing?: number; tacticalAdvance?: 'outflank';
   deployment?: { protection: number; firstTurnThreats: number; shootingDamage?: number; chargeDamage?: number;
     response?: { value: number; progress: number; attackValue: number; passengers: number }; leavesRoom?: boolean };
   movement?: { fixed: number; features: MovementFeatures; score: number; intent?: MovementIntent; targetUnit?: string; attackSetup?: number; replyExposure?: number };
@@ -1673,8 +1673,9 @@ function moves(frame: DecisionFrame, own: Map<string, Unit>, enemy: Positioned[]
     const actionNeedsNormalMove = primaryAction || assignment?.card === 'plunder';
     if (assignment && (!actionNeedsNormalMove || unitActionPermissions(state, key).advanced) && !advanceIssue(state, actor, anchor.id) &&
         originalValue - assignment.range > remaining && originalValue - assignment.range <= remaining + 4) {
-      plans.push({ score: 13, decision: describe({ type: 'rollAdvance', id: anchor.id },
-        'Tactical · ' + assignment.card + ' · ' + anchor.unit + ' · нужен Advance') });
+      plans.push({ score: 13, decision: { ...describe({ type: 'rollAdvance', id: anchor.id },
+        'Tactical · ' + assignment.card + ' · ' + anchor.unit + ' · нужен Advance'),
+        ...(assignment.card === 'outflank' ? { tacticalAdvance: 'outflank' as const } : {}) } });
     }
     const chargeNow = enemy.some(model => baseDistance(anchor, model) <= nextBudget + 8);
     const projectedAdvance = { ...state, phase: 3, advances: { ...state.advances,
