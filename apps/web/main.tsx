@@ -1,3 +1,4 @@
+import { LocalCodexSetup } from './local-codex-setup';
 import { replayPointSwings } from './battle-hud';
 import { MissionName } from './mission-name';
 import { factionWarlordOptions, officialPhaseNames, roundCpWarlordRule } from '@techlab/protocol';
@@ -333,7 +334,8 @@ function App() {
   async function enter(path: string, body: object) {
     setError('');
     try {
-      const listhammer = path === 'create' && 'practice' in body && body.practice === 'listhammer';
+      const listhammer = path === 'create' && ('practice' in body && body.practice === 'listhammer' ||
+        'opponent' in body && !!body.opponent && typeof body.opponent === 'object' && 'source' in body.opponent && body.opponent.source === 'random');
       let recentRosterIds: string[] = [];
       let lastRosterFaction: string | undefined;
       if (listhammer) {
@@ -365,6 +367,7 @@ function App() {
       return true;
     } catch (reason) {
       setError(reason instanceof Error ? reason.message : 'Ошибка подключения');
+      return false;
     }
   }
 
@@ -583,7 +586,7 @@ function App() {
   }
   const active = room?.snapshot.active === me;
   const battleStarted = !!room?.snapshot.firstPlayer;
-  const mySmokescreen = room?.practice && me === 1 && room.snapshot.active === 2 && room.snapshot.phaseOpening && !pending
+  const mySmokescreen = (room?.practice || room?.codexOpponent) && me === 1 && room.snapshot.active === 2 && room.snapshot.phaseOpening && !pending
     ? room.snapshot.models?.find(model => model.owner === me && smokescreenOptions(room.snapshot, me, model.id))
     : undefined;
   const demiseDamage = room?.snapshot.deadlyDemiseDamage?.[0];
@@ -703,6 +706,7 @@ function App() {
         setLoadingBot(true);
         void enter('create', { practice: 'listhammer' }).finally(() => setLoadingBot(false));
       }}>{loadingBot ? 'Подбираем ростер…' : 'Играть против бота'}</button>
+      <LocalCodexSetup create={body => enter('create', body)} />
       <button type="button" onClick={() => { location.hash = 'watch=new'; }}>Смотреть матч двух ботов</button>
       <form onSubmit={join}><label>Код комнаты <input value={code} onChange={event => setCode(event.target.value)} required /></label>
         <button>Присоединиться</button></form>
@@ -716,7 +720,11 @@ function App() {
       <button onClick={() => { localStorage.removeItem('techlab-session'); setSession(null); setRoom(undefined); setConnected(false); }}>К выбору комнаты</button>
       </div>
       {room?.practice && !room.codexOpponent && <OpponentThinking provider="Бот" waiting={opponentThinking} />}
-      {room?.practice === 'listhammer' && room.snapshot.botRosterSource && <p>Ростер соперника · {room.snapshot.botRosterSource.faction}
+      {room?.codexOpponent && <div className="room-codex">
+        <strong>Соперник: локальный Codex</strong>
+        <p>Откройте Codex в корне проекта и отправьте в одной сессии: <code>$techlab-game {session.code}</code></p>
+      </div>}
+      {(room?.practice === 'listhammer' || room?.codexOpponent) && room.snapshot.botRosterSource && <p>Ростер соперника · {room.snapshot.botRosterSource.faction}
         {' · '}{room.snapshot.rosterDetachments?.[2]?.join(', ')}{' · '}
         <a href={room.snapshot.botRosterSource.event} target="_blank" rel="noreferrer">Listhammer · {room.snapshot.botRosterSource.date}</a>
       </p>}
@@ -762,7 +770,7 @@ function App() {
             const army = room.snapshot.armies?.[seat];
             const points = army?.reduce((sum, unit) => sum + (unit.points ?? 0), 0);
             return <div key={seat}>
-              <strong>{seat === 2 && room.practice ? 'Бот' : playerLabel(seat, me)}</strong>
+              <strong>{seat === 2 && (room.practice || room.codexOpponent) ? room.codexOpponent ? 'Codex' : 'Бот' : playerLabel(seat, me)}</strong>
               <span>{army?.length ? army.length + ' отр. · ' + (army.every(unit => unit.points !== undefined)
                 ? points + ' очков' : 'очки указаны не у всех отрядов') : 'Ростер не подтверждён'}</span>
             </div>;

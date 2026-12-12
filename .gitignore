@@ -12,3 +12,6 @@ playwright-report/
 /data/.local-postgres/
 /data/.native-state/
 /release/
+
+# Local interactive Codex credential
+.techlab-local-codex/

@@ -18,11 +18,19 @@ import { armyReference, detachmentSelection } from './army-reference.ts';
 import { gdcMissionCards } from './gdc-files.ts';
 import { practiceOpponent } from './ai-room.ts';
 import { armyFactionKeyword, detachmentNames, roster, rosterDispositions } from '@techlab/protocol';
+import { registerLocalCodex } from './local-codex-routes.ts';
+import { isLocalCodexRequest, localCodexToken } from './local-codex-access.ts';
 import { codexTraceForRoom, redactCodexTrace } from './codex-trace.ts';
 import { loadReleasedAiPolicy } from './ai-release-policy.ts';
 import { activeTacticalPolicy, tacticalPolicySchema } from './ai-tactical-policy.ts';
 
+const requestedHost = process.env.HOST ?? '127.0.0.1';
+const localCodex = process.env.TECHLAB_LOCAL_CODEX === '1';
+if (localCodex && requestedHost !== '127.0.0.1' && requestedHost !== '::1')
+  throw new Error('TECHLAB_LOCAL_CODEX требует HOST=127.0.0.1 или ::1');
 const app = Fastify({ logger: true });
+const codexToken = localCodex ? await localCodexToken() : undefined;
+
 app.get('/api/mission-cards', () => gdcMissionCards());
 const withMovementTraits = await loadMovementTraits().catch(error => {
   app.log.warn({ err: error }, 'Не удалось загрузить способности перемещения из GDC');
@@ -154,7 +162,7 @@ function publicSnapshot(snapshot: Snapshot, viewer?: Seat): Snapshot {
 }
 
 function visible(room: Room, viewer?: Seat): Room {
-  return { ...room, snapshot: publicSnapshot(room.snapshot, viewer) };
+  return { ...room, codexPlan: undefined, snapshot: publicSnapshot(room.snapshot, viewer) };
 }
 
 function publish(room: Room) {
@@ -186,21 +194,41 @@ app.setErrorHandler((error, request, reply) => {
   return reply.code(500).send({ error: 'Внутренняя ошибка' });
 });
 
+app.get('/api/local-codex/enabled', request => ({ enabled: localCodex && isLocalCodexRequest(request) }));
+
 app.get('/api/health', async () => {
   await db.pool.query('SELECT 1');
   return { status: 'ok' };
 });
 
-app.post('/api/create', async (request, reply) => {
-  const { practice, codex, modelProvider, recentRosterIds = [], lastRosterFaction } = z.object({
+app.post('/api/create', { bodyLimit: 16_000_000 }, async (request, reply) => {
+  const { practice, codex, modelProvider, opponent, recentRosterIds = [], lastRosterFaction } = z.object({
     practice: practiceRosterKey.optional(), codex: z.literal(true).optional(),
     modelProvider: z.literal('deepseek').optional(),
+    opponent: z.discriminatedUnion('source', [
+      z.object({ source: z.literal('random') }),
+      z.object({ source: z.literal('selected'), roster: rosterAction }),
+    ]).optional(),
     recentRosterIds: z.array(z.string().min(1).max(80)).max(12).optional(),
     lastRosterFaction: z.string().max(80).optional(),
   }).parse(request.body ?? {});
-  if (codex || modelProvider) throw new MatchError('Режимы Codex и DeepSeek отключены', 403);
-  let imported;
-  if (practice === 'listhammer') {
+  if (modelProvider || (codex && (!localCodex || !isLocalCodexRequest(request))))
+    throw new MatchError('Локальный Codex не включён для этого адреса', 403);
+  if (codex ? !opponent || !!practice : !!opponent)
+    throw new MatchError('Укажите один способ выбора соперника', 400);
+  let imported: Parameters<Database['create']>[1];
+  if (opponent?.source === 'selected') {
+    const { roster: action } = opponent;
+    if (!action.detachments?.length || !action.dispositions?.length)
+      throw new MatchError('Укажите детачмент и Force Disposition соперника', 422);
+    if (action.roster.some(unit => unit.models.some(model => model.unresolvedWeapons?.length)))
+      throw new MatchError('В ростере соперника есть нераспознанное снаряжение', 422);
+    const selection = await detachmentSelection(action.roster, action.detachments, action.armyFaction);
+    if (!selection.ready) throw new MatchError('Не удалось подтвердить детачменты: ' + selection.invalid.join(', '), 422);
+    const points = action.roster.reduce((sum, unit) => sum + (unit.points ?? 0), 0);
+    if (points <= 0 || points > 2000) throw new MatchError('Ростер должен стоить от 1 до 2000 очков', 422);
+    imported = { action: { ...action, detachments: selection.selected } };
+  } else if (practice === 'listhammer' || opponent?.source === 'random') {
     try {
       const { randomRecentListhammerRoster } = await import('./listhammer.ts');
       imported = await randomRecentListhammerRoster(new Date(), recentRosterIds, lastRosterFaction);
@@ -210,11 +238,13 @@ app.post('/api/create', async (request, reply) => {
     }
     if (!imported) throw new MatchError('Среди свежих ростеров Listhammer не нашлось списка, который удалось сверить с GDC.', 503);
   }
-  const { code, seat, recovery, token } = await db.create(practice, imported);
+  const { code, seat, recovery, token } = await db.create(practice, imported, !!codex);
   if (practice) queueOpponent(await db.state(code));
   return reply.header('Set-Cookie', sessionHeaders({ code, token })).send({ code, seat, recovery,
-    rosterSource: imported && { id: imported.source.id, faction: imported.source.faction } });
+    rosterSource: imported?.source && { id: imported.source.id, faction: imported.source.faction } });
 });
+
+registerLocalCodex(app, { db, layouts, missions: configuredMissions, token: codexToken, publish, view: publicSnapshot });
 
 app.post('/api/join', async (request, reply) => {
   const { code } = z.object({ code: codeSchema }).parse(request.body);
@@ -514,4 +544,4 @@ app.get<{Params:{code:string}}>('/api/rooms/:code/live', {
 });
 
 await app.register(staticFiles, { root: fileURLToPath(new URL('../web/dist/', import.meta.url)) });
-await app.listen({ host: process.env.HOST ?? '127.0.0.1', port: Number(process.env.PORT ?? 4233) });
+await app.listen({ host: requestedHost, port: Number(process.env.PORT ?? 4233) });

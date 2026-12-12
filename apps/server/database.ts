@@ -102,19 +102,19 @@ export class Database {
   }
 
   async create(practicePreset?: PracticeRosterKey, imported?: {
-    action: Extract<Command['action'], { type: 'setRoster' }>; source: NonNullable<Snapshot['botRosterSource']>;
+    action: Extract<Command['action'], { type: 'setRoster' }>; source?: NonNullable<Snapshot['botRosterSource']>;
   }, codexOpponent = false, codexTactics?: string, modelProvider?: 'deepseek', deepSeek?: Room['deepSeek']) {
     return this.transaction(async client => {
       const code = randomBytes(5).toString('hex').toUpperCase();
       const roster = imported && applyAction(initial, [], 2, { ...imported.action,
         roster: await enrichGdcRoster(imported.action.roster, true) });
-      const state = roster && imported ? { ...roster.state, botRosterSource: imported.source } : initial;
+      const state = roster ? imported?.source ? { ...roster.state, botRosterSource: imported.source } : roster.state : initial;
       await client.query('INSERT INTO rooms(code,version,snapshot,practice_preset,codex_opponent,codex_tactics,model_provider,deepseek_settings) VALUES ($1,$2,$3,$4,$5,$6,$7,$8)',
         [code, roster ? 1 : 0, state, practicePreset ?? null, codexOpponent, codexOpponent ? codexTactics || null : null, modelProvider ?? null, deepSeek ?? null]);
-      if (roster && imported) await client.query(
+      if (roster) await client.query(
         'INSERT INTO match_events(code,version,actor,label,after,before_state,action_type) VALUES ($1,1,2,$2,$3,$4,$5)',
-        [code, 'ИИ · ростер с Listhammer · ' + imported.source.faction + ' · ' + imported.source.date, state, initial, 'setRoster']);
-      if (practicePreset) await client.query('INSERT INTO seats VALUES ($1,2,$2)', [code, digest(secret())]);
+        [code, imported?.source ? 'ИИ · ростер с Listhammer · ' + imported.source.faction + ' · ' + imported.source.date : 'Codex · выбранный ростер', state, initial, 'setRoster']);
+      if (practicePreset || codexOpponent) await client.query('INSERT INTO seats VALUES ($1,2,$2)', [code, digest(secret())]);
       return this.addSeat(client, code, 1);
     });
   }
@@ -225,18 +225,19 @@ export class Database {
     return row?.after;
   }
 
-  async dispatch(code: string, actor: Seat, command: Command, layouts: Layout[], missionPack?: MissionPack, agentReason?: string, agentPlan?: string) {
+  async dispatch(code: string, actor: Seat, command: Command, layouts: Layout[], missionPack?: MissionPack, agentReason?: string, agentPlan?: string, exactVersion = false) {
     return this.transaction(async client => {
       const row = await this.lock(client, code);
       const { rows: [prior] } = await client.query<{result: { version: number }}>(
         'SELECT result FROM match_commands WHERE code=$1 AND seat=$2 AND id=$3', [code, actor, command.id],
       );
       if (prior) return { ...prior.result, duplicate: true, room: await this.projection(client, row) };
-      if (actor === 2 && row.practice_preset && row.attack_review !== null) {
+      if (actor === 2 && (row.practice_preset || row.codex_opponent) && row.attack_review !== null) {
         throw new MatchError('Ожидается просмотр результата атаки');
       }
       const room = await this.projection(client, row);
       if (command.version !== row.version) {
+        if (exactVersion) throw new MatchError('Версия комнаты изменилась. Обновите состояние.', 409);
         const pending = row.snapshot.pending;
         const lastEvent = room.events.at(-1);
         const precedingOpponentAction = command.version === row.version - 1 &&
@@ -334,7 +335,7 @@ export class Database {
         return recorded.map(({ player, source, delta, reason }) => 'Авто VP · Игрок ' + player + ' · ' + source +
           ' · +' + delta + ' VP' + (reason && !reason.startsWith(source) ? ' · ' + reason : ''));
       }, () => applyAction(this.withMovementTraits(current), room.events, actor, action, layouts, missionPack,
-        false, false, false, undefined, undefined, formationRosters, row.practice_preset ? [1] : [1, 2]));
+        false, false, false, undefined, undefined, formationRosters, row.practice_preset || row.codex_opponent ? [1] : [1, 2]));
       const awards = [...awardsByWindow.values()].flat();
       const { voidFrom } = result;
       const label = redo ? 'Игрок ' + actor + ' · отменил откат №' + redo.version :
