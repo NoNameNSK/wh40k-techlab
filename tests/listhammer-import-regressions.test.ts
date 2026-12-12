@@ -193,3 +193,37 @@ Lokhust Heavy Destroyers (100 points)
  assert.deepEqual(ranged.sort(),[['Enmitic exterminator'],['Gauss destructor']]);
  assert.equal(lokhusts.models.every(m=>m.weapons?.some(w=>w.name==='Close combat weapon')),true);
 });
+
+test('C’tan names copied with a straight apostrophe get playable catalogue profiles',async()=>{
+ const {action}=await importListhammerList(list(`Necrons test
+
+CHARACTERS
+
+Overlord (85 points)
+• Warlord
+• 1x Overlord's blade
+1x Resurrection orb
+
+C'tan Shard of the Deceiver (330 points)
+• 1x Cosmic insanity
+1x Golden fists
+
+C'tan Shard of the Nightbringer (360 points)
+• 1x Gaze of death
+1x Scythe of the Nightbringer
+
+C'tan Shard of the Void Dragon (345 points)
+• 1x Canoptek tail blades
+1x Spear of the Void Dragon
+1x Voltaic storm
+`),1);
+ const state=applyAction(initial,[],2,action).state;
+ const army=state.armies?.[2];
+ assert.equal(army?.length,4);
+ for(const unit of (army??[]).slice(1)){
+  const model=unit.models[0];
+  assert.ok(model.footprint && model.wounds && model.movement && model.oc);
+  assert.ok(model.weapons?.some(w=>w.range!==null));
+  assert.ok(model.weapons?.some(w=>w.range===null));
+ }
+});

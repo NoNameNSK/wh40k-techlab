@@ -195,7 +195,12 @@ function parseExport(list: string, faction: string, minimumPoints: number, detac
     if (!started) continue;
     const header = /^(.+?)\s*\(([\d,]+) points\)(?:\s+(?:"[^"]+"|“[^”]+”))?$/i.exec(line);
     if (header && !/^strike force$/i.test(header[1])) {
-      unit = { name: header[1].trim(), points: Number(header[2].replaceAll(',', '')), group, enhancements: [], lines: [] };
+      const exportedName = header[1].trim();
+      const nameKey = normalizeKeyword(exportedName);
+      // Plain-text New Recruit exports can use an ASCII quote; roster catalogue keys preserve punctuation.
+      const canonicalCtan = faction === 'necrons' && /^c'tan shard of the (deceiver|nightbringer|void dragon)$/.test(nameKey)
+        ? profileNames.get(nameKey)?.get(nameKey) : undefined;
+      unit = { name: canonicalCtan ?? exportedName, points: Number(header[2].replaceAll(',', '')), group, enhancements: [], lines: [] };
       units.push(unit);
       continue;
     }
