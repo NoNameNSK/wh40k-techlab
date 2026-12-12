@@ -296,13 +296,15 @@ function parseExport(list: string, faction: string, minimumPoints: number, detac
           const articleVariant = weaponKey.startsWith('the ') ? weaponKey.slice(4) : 'the ' + weaponKey;
           const bladeOfDestruction = unitKey === 'jain zar' && weaponKey.replace(/^the /, '') === 'blade of destruction';
           const bladeTail = unitKey === 'nekrosor ammentar' && weaponKey === 'blade tail and whip coils';
+          const screamerTalons = unitKey === 'screamer-killer' && weaponKey === 'screamer-killer talons';
           const exact = byName?.get(weaponKey) ?? byName?.get(articleVariant) ??
+            (screamerTalons ? byName?.get('scream-killer talons') : undefined) ??
             (bladeTail ? byName?.get('blade tail') : undefined) ??
             (bladeOfDestruction ? byName?.get('strike') : undefined) ?? [];
           const preferred = exact.filter(mode => mode.faction === faction);
           const inherited = exact.filter(mode => mode.faction === parentFactions.get(faction));
           const resolved = (preferred.length ? preferred : inherited.length ? inherited : exact)
-            .map(mode => weaponFromStats(mode.raw, bladeOfDestruction ? 'Blade of Destruction' : mode.name, copies));
+            .map(mode => weaponFromStats(mode.raw, bladeOfDestruction ? 'Blade of Destruction' : screamerTalons ? name : mode.name, copies));
           if (resolved.length && resolved[0] && resolved.every(profile => JSON.stringify(profile) === JSON.stringify(resolved[0]))) {
             return [resolved[0]];
           }

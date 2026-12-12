@@ -80,3 +80,21 @@ Trygon (155 points)
  input.data[6]=input.data[6].replace('• Enhancement: Trygon Prime','');
  await assert.rejects(importListhammerList(input,1),/lacks a supported enhancement or Warlord/);
 });
+
+test('Screamer-Killer talons use the exported spelling and the catalogue melee profile',async()=>{
+ const input=list(`Tyranids test
+
+OTHER DATASHEETS
+
+Screamer-Killer (125 Points)
+• 1x Bio-plasmic scream
+• 1x Screamer-Killer talons
+`);
+ input.data[1]='Tyranids'; input.data[3]='Subterranean Assault';
+ const {action}=await importListhammerList(input,1);
+ const weapons=action.roster[0].models[0].weapons!;
+ const melee=weapons.find(w=>w.name==='Screamer-Killer talons');
+ assert.ok(melee);
+ assert.deepEqual([melee.range,melee.attacks,melee.strength],[null,10,10]);
+ assert.ok(weapons.some(w=>w.range!==null));
+});
