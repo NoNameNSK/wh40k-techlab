@@ -1,0 +1,62 @@
+import assert from 'node:assert/strict';
+import {test} from 'node:test';
+import {importListhammerList} from '../apps/server/listhammer.ts';
+import {applyAction} from '../apps/server/match.ts';
+import {initial} from '@techlab/protocol';
+
+function list(text:string){
+  return {row:{listUid:0,faction:1,eventUid:2,detachment:3,disposition:4,startDate:5,listText:6},
+    data:['synthetic-import-test','Necrons','sample-event','Awakened Dynasty','Take and Hold','2026-12-05',text]};
+}
+
+test('Nekrosor export and catalogue aliases keep one Blade tail profile and its Extra Attacks keyword',async()=>{
+ const {action}=await importListhammerList(list(`Necrons test
+
+CHARACTERS
+
+Nekrosor Ammentar (195 points)
+• Warlord
+• 1x Blade tail and whip coils
+  1x Enmitic disintegrators
+  1x Nullstone field generator
+  1x Unmaker gauntlet
+`),1);
+ const m=action.roster[0].models[0];
+ assert.deepEqual(m.unresolvedWeapons,['Nullstone Field Generator (Aura)']);
+ assert.equal(m.weapons?.filter(w=>w.name==='Blade tail').length,1);
+ assert.ok(m.weapons?.find(w=>w.name==='Blade tail')?.keywords.includes('Extra Attacks'));
+ assert.equal(m.weapons?.length,3);
+});
+
+test('a Plasmacyte before a homogeneous Skorpekh model group is a unit token, not a fourth profile',async()=>{
+ const {action}=await importListhammerList(list(`Necrons test
+
+OTHER DATASHEETS
+
+Skorpekh Destroyers (85 Points)
+  • 1x Plasmacyte
+  • 3x Skorpekh Destroyer
+    • 3x Skorpekh hyperphase weapons
+`),1);
+ const unit=action.roster[0];
+ assert.equal(unit.plasmacytes,1);
+ assert.equal(unit.models.reduce((n,m)=>n+m.count,0),3);
+ assert.equal(unit.models.some(m=>m.weapons?.some(w=>w.name==='Plasmacyte')),false);
+ assert.equal(applyAction(initial,[],2,action).state.armies?.[2]?.[0].plasmacytes,1);
+});
+
+test('indented Wraith export keeps the six actual models and their weapons',async()=>{
+ const {action}=await importListhammerList(list(`Necrons test
+
+OTHER DATASHEETS
+
+Canoptek Wraiths (220 points)
+  • 6x Wraith
+    • 6x Particle caster
+      6x Vicious claws
+`),1);
+ const unit=action.roster[0];
+ assert.equal(unit.models.reduce((n,m)=>n+m.count,0),6);
+ assert.deepEqual(unit.models[0].weapons?.map(w=>w.name),['Particle caster','Vicious claws']);
+ assert.equal(unit.models[0].unresolvedWeapons?.length??0,0);
+});

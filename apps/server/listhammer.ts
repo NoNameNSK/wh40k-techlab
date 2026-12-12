@@ -209,7 +209,9 @@ function parseExport(list: string, faction: string, minimumPoints: number) {
     const unitGear: Equipment[] = [];
     let model: typeof modelGroups[number] | undefined;
     for (const [i, line] of entry.lines.entries()) {
-      const [, amount, name] = /^[•◦]?\s*(\d+)x\s+(.+)$/.exec(line)!;
+      const [, amount, rawName] = /^[•◦]?\s*(\d+)x\s+(.+)$/.exec(line)!;
+      const name = normalizeKeyword(entry.name) === 'nekrosor ammentar' &&
+        normalizeKeyword(rawName) === 'nullstone field generator' ? 'Nullstone Field Generator (Aura)' : rawName;
       const number = Number(amount);
       const next = entry.lines[i + 1];
       const datasheet = normalizeKeyword(entry.name);
@@ -220,6 +222,7 @@ function parseExport(list: string, faction: string, minimumPoints: number) {
         weaponNames.get(datasheet)?.has(weapon) || weaponModes.get(datasheet)?.has(weapon))
         ? profiles?.get(equipmentLabel[1]) : undefined;
       const explicitName = profiles?.get(listedName) ??
+        (datasheet === 'canoptek wraiths' && listedName === 'wraith' ? profiles?.get('canoptek wraiths') : undefined) ??
         describedModel ??
         (compositionModels.get(datasheet)?.has(compositionModelKey(name)) ? name : undefined) ??
         (profiles?.size === 1 && listedName.endsWith(' sergeant') ? profiles.get(listedName.slice(0, -' sergeant'.length)) : undefined);
@@ -244,20 +247,21 @@ function parseExport(list: string, faction: string, minimumPoints: number) {
       model.weapons.push({ name, number });
     }
     if (!modelGroups.length || modelGroups.some(member => !member.weapons.length)) throw Error(entry.name + ' needs manual profile assignment');
-    if (unitGear.length) {
-      const carrier = modelGroups.find(member => member.number === 1);
-      if (!carrier) throw Error(entry.name + ' has unit equipment with no identifiable carrier');
-      carrier.weapons.push(...unitGear);
-    }
     const unitKey = normalizeKeyword(entry.name);
     const unitTokens: Equipment[] = [];
-    for (const group of modelGroups) {
-      group.weapons = group.weapons.filter(gear => {
-        if (normalizeKeyword(gear.name) !== 'plasmacyte' || !wargear.get(unitKey)?.has('plasmacyte')) return true;
-        unitTokens.push(gear);
-        return false;
-      });
+    const removeUnitToken = (gear: Equipment) => {
+      if (normalizeKeyword(gear.name) !== 'plasmacyte' || !wargear.get(unitKey)?.has('plasmacyte')) return true;
+      unitTokens.push(gear);
+      return false;
+    };
+    // One token belongs to the unit, regardless of whether the export lists it before its models.
+    const modelGear = unitGear.filter(removeUnitToken);
+    if (modelGear.length) {
+      const carrier = modelGroups.find(member => member.number === 1);
+      if (!carrier) throw Error(entry.name + ' has unit equipment with no identifiable carrier');
+      carrier.weapons.push(...modelGear);
     }
+    for (const group of modelGroups) group.weapons = group.weapons.filter(removeUnitToken);
     const unitSize = modelGroups.reduce((count, group) => count + group.number, 0);
     const equipmentTotals = new Map<string, number>();
     for (const { name, number } of modelGroups.flatMap(group => group.weapons)) {
@@ -284,7 +288,9 @@ function parseExport(list: string, faction: string, minimumPoints: number) {
           const byName = weaponProfiles.get(unitKey);
           const articleVariant = weaponKey.startsWith('the ') ? weaponKey.slice(4) : 'the ' + weaponKey;
           const bladeOfDestruction = unitKey === 'jain zar' && weaponKey.replace(/^the /, '') === 'blade of destruction';
+          const bladeTail = unitKey === 'nekrosor ammentar' && weaponKey === 'blade tail and whip coils';
           const exact = byName?.get(weaponKey) ?? byName?.get(articleVariant) ??
+            (bladeTail ? byName?.get('blade tail') : undefined) ??
             (bladeOfDestruction ? byName?.get('strike') : undefined) ?? [];
           const preferred = exact.filter(mode => mode.faction === faction);
           const inherited = exact.filter(mode => mode.faction === parentFactions.get(faction));
