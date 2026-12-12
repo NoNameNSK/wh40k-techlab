@@ -2268,13 +2268,30 @@ function shots(state: Snapshot, own: Unit[], targets: Unit[], melee: boolean, ov
           const quality = expectedWeaponDamage(state, model, target, opponents, effectiveProfile, overwatch, synapseStrength, stratagem);
           const normalQuality = stratagem ? expectedWeaponDamage(state, model, target, opponents, effectiveProfile, overwatch, synapseStrength) : quality;
           const family = weaponProfileGroup(profile);
-          return [{ attacker: model.id, weapon, family, quality, normalQuality, closeQuartersOverride }];
+          const fireMode = melee || hasKeyword(model.keywords, 'MONSTER', 'VEHICLE') ? undefined : !!abilities?.closeQuarters;
+          return [{ attacker: model.id, weapon, family, quality, normalQuality, closeQuartersOverride, fireMode }];
         });
       }).sort((a, b) => b.quality - a.quality);
-      const main = weapons[0];
+      // Infantry must choose Pistol/Close-quarters or ordinary profiles per model,
+      // not per unit. Score only profiles that can be fired together.
+      const fireModes = new Map<string, Map<boolean, { value: number; families: Set<string> }>>();
+      for (const weapon of weapons) if (weapon.fireMode !== undefined) {
+        const modes = fireModes.get(weapon.attacker) ?? new Map<boolean, { value: number; families: Set<string> }>();
+        const entry = modes.get(weapon.fireMode) ?? { value: 0, families: new Set<string>() };
+        if (!entry.families.has(weapon.family)) entry.value += weapon.quality;
+        entry.families.add(weapon.family);
+        modes.set(weapon.fireMode, entry);
+        fireModes.set(weapon.attacker, modes);
+      }
+      const pickedModes = new Map([...fireModes].map(([id, modes]) => {
+        const [best] = [...modes].sort((a, b) => b[1].value - a[1].value);
+        return [id, best[0]] as const;
+      }));
+      const compatible = weapons.filter(w => w.fireMode === undefined || pickedModes.get(w.attacker) === w.fireMode);
+      const main = compatible[0];
       if (!main) return [];
-      const additionalWeapons = weapons.filter((w, i) => i > 0 &&
-        weapons.findIndex(other => other.attacker === w.attacker && (melee || other.family === w.family)) === i);
+      const additionalWeapons = compatible.filter((w, i) => i > 0 &&
+        compatible.findIndex(other => other.attacker === w.attacker && (melee || other.family === w.family)) === i);
       return [{ opponents, target, main, additionalWeapons }];
     });
     for (const first of attacks) {
@@ -2361,14 +2378,19 @@ function shots(state: Snapshot, own: Unit[], targets: Unit[], melee: boolean, ov
         let assigned = main.quality;
         const spreadDamage = new Map<string, number>();
         const seen = new Set([main.attacker + ':' + (melee ? '' : main.family)]);
+        const spreadModes = new Map<string, boolean>();
+        if (main.fireMode !== undefined) spreadModes.set(main.attacker, main.fireMode);
         const spread: NonNullable<Extract<Action, { type: 'proposeShot' }>['additionalWeapons']> = [];
         for (const choice of [first, ...attacks.filter(entry => entry !== first)]) {
           for (const weapon of [choice.main, ...choice.additionalWeapons]) {
             const key = weapon.attacker + ':' + (melee ? '' : weapon.family);
             if (seen.has(key) || choice.target.id === target.id && assigned >= bodies * 1.15) continue;
+            const mode = spreadModes.get(weapon.attacker);
+            if (mode !== undefined && weapon.fireMode !== undefined && mode !== weapon.fireMode) continue;
             if (choice.target.id !== target.id && weapon.quality < 1) continue;
             spread.push({ attacker: weapon.attacker, weapon: weapon.weapon, target: choice.target.id, closeQuartersOverride: weapon.closeQuartersOverride });
             seen.add(key);
+            if (weapon.fireMode !== undefined) spreadModes.set(weapon.attacker, weapon.fireMode);
             if (choice.target.id === target.id) assigned += weapon.quality;
             else spreadDamage.set(choice.target.id, (spreadDamage.get(choice.target.id) ?? 0) + weapon.quality);
           }
