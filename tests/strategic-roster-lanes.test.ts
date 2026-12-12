@@ -1,8 +1,9 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { initial, layout, type ModelProfile, type Snapshot } from '@techlab/protocol';
-import { buildRosterTurnPlan, strategicRosterKey } from '../apps/server/ai-roster-plan.ts';
+import { buildRosterTurnPlan, executionRosterKey, strategicRosterKey } from '../apps/server/ai-roster-plan.ts';
 import { understandRoster } from '../apps/server/ai-roster-understanding.ts';
+import { activeTacticalPolicy } from "../apps/server/ai-tactical-policy.ts";
 import { applyAction } from '../apps/server/match.ts';
 
 const board = layout.parse({id:'strategy-fixture',name:'Strategy fixture',terrain:[],objectives:[
@@ -43,4 +44,19 @@ test('strategic cache does not replan for any positional nudge, but notices a ne
   assert.equal(strategicRosterKey(state,1),strategicRosterKey({...state,models:state.models!.map(m=>
     ({...m,position:{x:25,y:25}}))},1));
   assert.notEqual(strategicRosterKey(state,1),strategicRosterKey({...state,scores:{1:{primary:0,secondary:0,cp:1}}},1));
+});
+
+test('default execution plan prefers a runner able to reach this turn and replaces a Battle-shocked runner', async () => {
+  const base=field();
+  const models=base.models!.map((m,i)=>({...m,position:{x:[4,27,10][i],y:22}}));
+  const state={...base,models};
+  const roster=await understandRoster(state,1);
+  const baseline=buildRosterTurnPlan(state,roster);
+  const revised=buildRosterTurnPlan(state,roster,undefined,undefined,false,activeTacticalPolicy.executionPlanning);
+  assert.equal(activeTacticalPolicy.executionPlanning,true);
+  assert.equal(baseline.units.find(unit=>unit.role==='mission')?.name,'Runner');
+  assert.equal(revised.units.find(unit=>unit.role==='mission' && unit.now.objective===0)?.name,'Haruspex');
+  const shocked={...state,models:models.map((m,i)=>i===1?{...m,battleShocked:true}:m)};
+  assert.notEqual(executionRosterKey(shocked,1),executionRosterKey(state,1));
+  assert.notEqual(buildRosterTurnPlan(shocked,roster,revised,undefined,false,true).units[1].role,'mission');
 });

@@ -49,6 +49,11 @@ export function strategicRosterKey(state: Snapshot, actor: Seat) {
   return JSON.stringify([rosterPlanMissionKey(state, actor), [...alive].sort(), state.scores?.[actor]?.cp ?? 0]);
 }
 
+export function executionRosterKey(state: Snapshot, actor: Seat) {
+  const ready = new Set((state.models ?? []).filter(m => m.owner === actor && m.position && m.wounds > 0 && m.oc > 0 && !m.battleShocked).map(m => unitId(m.id)));
+  return JSON.stringify([strategicRosterKey(state, actor), [...ready].sort(), state.armyFactions?.[actor], state.rosterDetachments?.[actor]]);
+}
+
 export function rosterDeploymentTasks(plan?: RosterTurnPlan): DeploymentTasks | undefined {
   return plan && new Map(plan.units.map(unit => [unit.unit, { objective: unit.now.objective, home: unit.role === 'home' }]));
 }
@@ -72,7 +77,7 @@ const rolePhases: Record<Role, string[]> = {
 };
 
 export function buildRosterTurnPlan(state: Snapshot, roster: UnderstoodRoster, previous?: RosterTurnPlan,
-    opponent?: OpponentCapabilities, strategicLanes = false): RosterTurnPlan {
+    opponent?: OpponentCapabilities, strategicLanes = false, executionPlanning = false): RosterTurnPlan {
   const actor = roster.actor;
   const mission = state.missions?.players?.[actor];
   const secondaryCards = actionableTacticalCards(state, actor);
@@ -120,12 +125,20 @@ export function buildRosterTurnPlan(state: Snapshot, roster: UnderstoodRoster, p
     secondaryCards.includes('centre-ground') ? 'занять центр для Centre Ground' :
     secondaryCards.includes('beacon') ? 'подготовить позицию для Beacon, если отряд назначен носителем' :
       'занять цель и подготовить действие по активной миссии';
-  const runner = eligible.filter(entry => entry !== guard && !entry.unit.aircraft && entry.unit.oc > 0)
+  const runnerReady = (entry: typeof eligible[number]) => !executionPlanning || entry.location === 'deploy' ||
+    entry.live.some(model => model.position && model.oc > 0 && !model.battleShocked);
+  const canReachMission = (entry: typeof eligible[number]) => {
+    if (!executionPlanning) return false;
+    const jobs = tempting ? [tempting] : forward;
+    return jobs.some(goal => entry.live.some(model => model.position &&
+      distanceToObjective(model, layout!.objectives[goal.index]) <= entry.unit.movement));
+  };
+  const runner = eligible.filter(entry => entry !== guard && !entry.unit.aircraft && entry.unit.oc > 0 && runnerReady(entry))
     .sort((a, b) => Number(b.unit.id === beacon) - Number(a.unit.id === beacon) ||
-      Number(b.unit.mission) - Number(a.unit.mission) ||
+      Number(canReachMission(b)) - Number(canReachMission(a)) || Number(b.unit.mission) - Number(a.unit.mission) ||
       ((a.unit.points ?? 125) - (b.unit.points ?? 125)) / 100 ||
       b.unit.movement - a.unit.movement)[0];
-  const secondRunner = eligible.filter(entry => entry !== guard && entry !== runner && entry.unit.oc > 0 &&
+  const secondRunner = eligible.filter(entry => entry !== guard && entry !== runner && entry.unit.oc > 0 && runnerReady(entry) &&
     (entry.unit.mission || entry.unit.keywords.some(keyword => normalizeKeyword(keyword) === 'infantry')))
     .sort((a, b) => Number(b.unit.mission) - Number(a.unit.mission) || (a.unit.points ?? 125) - (b.unit.points ?? 125))[0];
   const attackUnits = eligible.filter(entry => entry !== guard && entry !== runner && entry !== secondRunner && entry.unit.melee);

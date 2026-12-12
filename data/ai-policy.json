@@ -1,5 +1,5 @@
 {
-  "version": "forward-trades-mission-execution-v3",
+  "version": "plan-execution-v1",
   "rules": {
     "freeMinePoints": true,
     "lastTurnShots": true,
@@ -22,5 +22,6 @@
   "missionTrade": true,
   "verifiedCharges": true,
   "missionExecution": true,
-  "tacticalMovement": true
+  "tacticalMovement": true,
+  "executionPlanning": true
 }
