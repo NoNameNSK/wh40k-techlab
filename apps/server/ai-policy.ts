@@ -3795,6 +3795,41 @@ export function verifiedChargeRoute(state: Snapshot, members: Unit, targets: str
     controlChance: controlRoll ? chargeChance(controlRoll) : 0, expectedVP, directFighters, route } : undefined;
 }
 
+// A free reroll is optional and also commits the unit to the marked enemy.
+function lethalObsessionChoice(state: Snapshot, actor: Seat, members: Unit, rival: Map<string, Unit>, hit: string[]) {
+  if (!members.length || state.active !== actor) return;
+  const charge = { ...state, phase: 3, pending: null, postShotChoice: undefined } satisfies Snapshot;
+  if (declareChargeIssue(charge, actor, members)) return;
+  const legal = eligibleChargeTargets(charge, actor, members);
+  const targets = [...rival].flatMap(([key, group]) => {
+    if (!group.length || !legal.has(key) || attackBoostChargeTargetIssue(charge, members[0], [key])) return [];
+    const point = Number(charge.layout?.objectives.some(objective => group.some(model => onObjective(model, objective))) ?? false);
+    const gap = Math.min(...group.flatMap(target => members.map(model => baseDistance(model, target))));
+    return [{ key, group, point, gap }];
+  }).sort((a, b) => b.point - a.point || a.gap - b.gap || a.key.localeCompare(b.key));
+  if (!targets.some(target => hit.includes(target.key))) return;
+  // Small exact search; decline if broader consideration is needed.
+  if (targets.length > 6) return;
+  const ranked = targets.flatMap(({ key, group, point }) => {
+    const route = verifiedChargeRoute(charge, members, [key], rival);
+    if (!route) return [];
+    const wounds = group.reduce((sum, model) => sum + model.wounds, 0);
+    const ownWounds = members.reduce((sum, model) => sum + model.wounds, 0);
+    const damage = Math.min(1, meleePotential(charge, members, group) / wounds);
+    const reply = Math.min(1, meleePotential(charge, group, members) / ownWounds);
+    const actionBlocked = group.some(model => unitStartedAction(charge, model.id));
+    const fight = Math.max(0, damage * (unitPoints(charge, group[0]) ?? 100) -
+      (1 - damage) * reply * (unitPoints(charge, members[0]) ?? 100)) / 30 + Number(actionBlocked) * 2 + point * .5;
+    const reroll = (p: number) => p * (2 - p);
+    const control = Math.max(0, route.control);
+    return [{ key, base: fight * route.chance + control * route.controlChance,
+      marked: fight * reroll(route.chance) + control * reroll(route.controlChance) }];
+  });
+  const free = Math.max(0, ...ranked.map(option => option.base));
+  return ranked.filter(option => hit.includes(option.key) && option.marked > 0 && option.marked + 1e-7 >= free)
+    .sort((a, b) => b.marked - a.marked || a.key.localeCompare(b.key))[0]?.key;
+}
+
 // Value only actual changes in who controls the marker, never raw OC movement.
 export function defensiveControlChange(before: ReportedControl[], after: ReportedControl[], actor: Seat) {
   return before.reduce((change, objective, index) => {
@@ -4659,6 +4694,11 @@ function rankedCandidates(frame: DecisionFrame): Decision[] {
   const shotEffect = state.postShotChoice?.[0];
   if (shotEffect) {
     if (shotEffect.owner !== actor) return [];
+    if (shotEffect.rule === 'Lethal Obsession') {
+      const members = own.get(shotEffect.source.split('-').slice(0, 2).join('-')) ?? [];
+      const target = lethalObsessionChoice(state, actor, members, rival, shotEffect.targets);
+      return admin({ type: 'resolvePostShotImpact', id: shotEffect.source, target });
+    }
     const target = shotEffect.targets.find(unit => (shotEffect.rule === 'Prophet of Destruction' ? own : rival).has(unit));
     if (postShotStratagem(shotEffect.rule)) {
       const offers = postShotStratagemPayments(state, actor, shotEffect.source, shotEffect.rule);
