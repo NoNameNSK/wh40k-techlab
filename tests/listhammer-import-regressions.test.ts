@@ -98,3 +98,31 @@ Screamer-Killer (125 Points)
  assert.deepEqual([melee.range,melee.attacks,melee.strength],[null,10,10]);
  assert.ok(weapons.some(w=>w.range!==null));
 });
+
+test('Hyperadapted Raveners import assigns one Venom bolt to one non-Prime model',async()=>{
+ const input=list(`Tyranids test
+
+OTHER DATASHEETS
+
+Hyperadapted Raveners (165 points)
+• 1x Ravener Prime
+• 1x Prime claws and talons
+• 4x Raveners
+• 4x Ravener heavy claws and talons
+  1x Venom bolt
+`);
+ input.data[1]='Tyranids'; input.data[3]='Subterranean Assault';
+ const {action}=await importListhammerList(input,1);
+ const models=action.roster[0].models;
+ assert.equal(models.reduce((n,m)=>n+m.count,0),5);
+ const bearer=models.filter(m=>m.weapons?.some(w=>w.name==='Venom bolt'));
+ assert.equal(bearer.length,1);
+ assert.equal(bearer[0].count,1);
+ assert.ok(!bearer[0].name.includes('Prime'));
+ assert.equal(bearer[0].weapons?.find(w=>w.name==='Venom bolt')?.count,1);
+ input.data[6]=input.data[6].replace('4x Raveners','4x Ravener');
+ const alternate=await importListhammerList(input,1);
+ assert.deepEqual(alternate.action.roster[0].models,models);
+ input.data[6]=input.data[6].replace('1x Venom bolt','2x Venom bolt');
+ await assert.rejects(importListhammerList(input,1),/mixed equipment/);
+});

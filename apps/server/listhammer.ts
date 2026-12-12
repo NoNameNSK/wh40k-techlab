@@ -108,11 +108,20 @@ type Replacement = { model?: string; from: string; to: string[]; per: number; li
   alsoRemoves?: string; copiesPerGroup?: number };
 const equipmentName = (name: string) => normalizeKeyword(name).replace(/[‐‑–]/g, '-');
 
-function splitEquipment(group: ModelGroup, unitSize: number, equipmentTotals: Map<string, number>,
+function splitEquipment(unit: string, group: ModelGroup, unitSize: number, equipmentTotals: Map<string, number>,
     rules: Replacement[], additions: ReadonlyMap<string, ReadonlySet<string>> | undefined): ModelGroup[] | undefined {
   const mixed = group.weapons.filter(item => item.number % group.number !== 0);
   if (!mixed.length) return [group];
   const shared = group.weapons.filter(item => !mixed.includes(item));
+  // The datasheet assigns the ranged weapon to exactly one of the four non-Prime models.
+  if (unit === 'hyperadapted raveners' && /^(ravener|raveners)$/.test(normalizeKeyword(group.name)) &&
+      group.number === 4 && mixed.length === 1 && mixed[0].number === 1 && equipmentName(mixed[0].name) === 'venom bolt' &&
+      shared.length === 1 && shared[0].number === 4 && equipmentName(shared[0].name) === 'ravener heavy claws and talons') {
+    return [
+      { ...group, number: 1, weapons: [{ ...shared[0], number: 1 }, mixed[0]] },
+      { ...group, number: 3, weapons: [{ ...shared[0], number: 3 }] },
+    ];
+  }
   const mixedByName = new Map(mixed.map(item => [equipmentName(item.name), item]));
   const model = normalizeKeyword(group.name);
   for (const rule of rules) {
@@ -230,6 +239,7 @@ function parseExport(list: string, faction: string, minimumPoints: number, detac
         ? profiles?.get(equipmentLabel[1]) : undefined;
       const explicitName = profiles?.get(listedName) ??
         (datasheet === 'canoptek wraiths' && listedName === 'wraith' ? profiles?.get('canoptek wraiths') : undefined) ??
+        (datasheet === 'hyperadapted raveners' && listedName === 'ravener' ? profiles?.get('raveners') : undefined) ??
         describedModel ??
         (compositionModels.get(datasheet)?.has(compositionModelKey(name)) ? name : undefined) ??
         (profiles?.size === 1 && listedName.endsWith(' sergeant') ? profiles.get(listedName.slice(0, -' sergeant'.length)) : undefined);
@@ -278,7 +288,7 @@ function parseExport(list: string, faction: string, minimumPoints: number, detac
     const mixed = modelGroups.filter(group => group.weapons.some(item => item.number % group.number !== 0));
     if (mixed.length > 1) throw Error(entry.name + ' has mixed equipment across model groups');
     const resolvedModels = modelGroups.flatMap(group => {
-      const resolved = splitEquipment(group, unitSize, equipmentTotals, replacements.get(unitKey) ?? [], extraCopies.get(unitKey));
+      const resolved = splitEquipment(unitKey, group, unitSize, equipmentTotals, replacements.get(unitKey) ?? [], extraCopies.get(unitKey));
       if (!resolved) throw Error(entry.name + ' has mixed equipment that needs individual assignment');
       return resolved.map(member => ({ ...member, weapons: member.weapons.flatMap<ImportedWeapon>(({ name, number }) => {
         const weaponKey = normalizeKeyword(name);
