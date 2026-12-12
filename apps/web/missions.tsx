@@ -3,20 +3,25 @@ import { playerLabel } from './player-label';
 import { deploymentEdges, deploymentOrder } from './deployment-edges';
 import { useEffect, useState } from 'react';
 import { DecisionPrompt } from './decision-prompt';
+import { useReportGameError } from './game-errors';
 import { secondaryAreas, type SecondaryAreaSelection } from './secondary-areas';
 import { canGainExtraCp, discardableSecondaries, hasSecondaryTarget, primaryPair, tacticalPool, type Command, type MissionPack, type Room, type Seat } from '@techlab/protocol';
 
 type Props = { room: Room; me: Seat; connected: boolean; compact?: boolean; endTurnScoring?: boolean; act: (action: Command['action']) => void;
   highlighted?: SecondaryAreaSelection; onToggleArea?: (selection: SecondaryAreaSelection) => void };
+type SecondaryAward = Extract<Command['action'], { type: 'scoreSecondary' }>;
 
 export function Missions({ room, me, connected, act, compact, endTurnScoring, highlighted, onToggleArea }: Props) {
+  const reportError = useReportGameError();
   const [pack, setPack] = useState<MissionPack>();
   const [disposition, setDisposition] = useState('');
   const [mode, setMode] = useState<'tactical' | 'fixed'>('tactical');
   const [fixed, setFixed] = useState<string[]>([]);
   const [discardSelection, setDiscardSelection] = useState<{ turn: number; cards: string[] }>();
   const [scoreReasons, setScoreReasons] = useState<Record<string, string>>({});
+  const [enemyTurnAwards, setEnemyTurnAwards] = useState<{ version: number; options: SecondaryAward[] }>();
   const { missions, phase, active, round, pending, firstPlayer, finished, finalScoring } = room.snapshot;
+  const hasPack = !!missions?.pack;
   const deck = missions?.pack ?? pack;
   const choices = missions?.players;
   const idle = connected && !pending && !finished;
@@ -24,13 +29,35 @@ export function Missions({ room, me, connected, act, compact, endTurnScoring, hi
   const clock = finalScoring ? 0 : round * 2 + active;
   const discard = discardSelection?.turn === clock ? discardSelection.cards : [];
   const availableDiscard = connected && endTurnScoring ? discardableSecondaries(room.snapshot, me) : [];
+  const enemyTurnScoring = connected && !!endTurnScoring && !myTurn && pending?.type === 'transition' &&
+    !!pending.endTurn && !pending.reaction && !finished && !finalScoring;
   useEffect(() => {
-    if (compact) return;
+    if (!enemyTurnScoring) return;
     const controller = new AbortController();
-    fetch('/api/rooms/' + room.code + '/mission-pack', { signal: controller.signal }).then(response => response.json())
-      .then(result => setPack(result.pack ?? undefined)).catch(() => {});
+    fetch('/api/rooms/' + room.code + '/secondary-scoring', { signal: controller.signal })
+      .then(response => {
+        if (!response.ok) throw Error('Не удалось проверить вторичные миссии');
+        return response.json() as Promise<{ version: number; options: SecondaryAward[] }>;
+      })
+      .then(result => { if (!controller.signal.aborted) setEnemyTurnAwards(result); })
+      .catch(() => {
+        if (!controller.signal.aborted) reportError({ message: 'Не удалось проверить вторичные миссии.' });
+      });
     return () => controller.abort();
-  }, [room.code, compact]);
+  }, [enemyTurnScoring, room.code, room.version, reportError]);
+  const availableAwards = enemyTurnScoring && enemyTurnAwards?.version === room.version ? enemyTurnAwards.options : [];
+  useEffect(() => {
+    if (compact || hasPack) return;
+    const controller = new AbortController();
+    fetch('/api/rooms/' + room.code + '/mission-pack', { signal: controller.signal })
+      .then(response => {
+        if (!response.ok) throw new Error();
+        return response.json();
+      })
+      .then(result => { if (!controller.signal.aborted) setPack(result.pack ?? undefined); })
+      .catch(() => { if (!controller.signal.aborted) reportError({ message: 'Не удалось загрузить пак миссий.' }); });
+    return () => controller.abort();
+  }, [room.code, compact, hasPack, reportError]);
 
   if (!deck) return null;
   const pair = primaryPair(missions);
@@ -106,6 +133,7 @@ export function Missions({ room, me, connected, act, compact, endTurnScoring, hi
           <button onClick={() => act({ type: 'drawSecondaries' })}>Добрать карты</button>}
         {mission.active.map(id => {
           const card = deck.secondary.find(entry => entry.id === id);
+          const award = own ? availableAwards.find(option => option.card === id) : undefined;
           const guide = onToggleArea && secondaryAreas(room.snapshot, player, id);
           const areaShown = highlighted?.player === player && highlighted.card === id;
           const adjust = connected && own && !finished
@@ -116,6 +144,8 @@ export function Missions({ room, me, connected, act, compact, endTurnScoring, hi
               <strong><MissionName name={card?.name ?? id} url={card?.url} kind="secondary" version={deck.source?.version} onAdjust={adjust} /></strong>
               <span>{mission.earned[id] ?? 0} VP</span>
             </div>
+            {award && <button type="button" className="approval-primary" title={award.reason}
+              onClick={() => act(award)}>Засчитать +{award.points} VP</button>}
             {guide && (guide.primary.length > 0 || !!guide.additional?.length) && <button type="button"
               className="secondary-area-toggle" aria-pressed={areaShown}
               title={guide.legend} onClick={() => onToggleArea?.({ player, card: id })}>

@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 import { detachmentNames, type Command, type Room, type Seat } from '@techlab/protocol';
 import { DecisionPrompt } from './decision-prompt';
+import { useReportGameError } from './game-errors';
 
 type Selection = { faction?: string; options: string[]; selected: string[]; invalid: string[]; conflicts?: string[]; ready: boolean; unavailable?: boolean };
 type Catalogues = Record<Seat, Selection>;
@@ -10,6 +11,7 @@ export function useDetachmentSetup(room?: Room) {
   const key = code ? JSON.stringify([code, room?.snapshot.armies, room?.snapshot.rosterDetachments]) : '';
   const [result, setResult] = useState<{ key: string; catalogues?: Catalogues }>();
   const [attempt, setAttempt] = useState(0);
+  const reportError = useReportGameError();
   useEffect(() => {
     if (!code) return;
     const request = new AbortController();
@@ -19,10 +21,13 @@ export function useDetachmentSetup(room?: Room) {
         const catalogues: Catalogues = await response.json();
         if (!request.signal.aborted) setResult({ key, catalogues });
       }).catch(() => {
-        if (!request.signal.aborted) setResult({ key });
+        if (!request.signal.aborted) {
+          setResult({ key });
+          reportError({ message: 'Не удалось загрузить каталог детачментов.' });
+        }
       });
     return () => request.abort();
-  }, [code, key, attempt]);
+  }, [code, key, attempt, reportError]);
   const catalogues = result?.key === key ? result.catalogues : undefined;
   return { catalogues, ready: !!(catalogues?.[1].ready && catalogues?.[2].ready),
     failed: result?.key === key && !result.catalogues, retry: () => { setResult(undefined); setAttempt(n => n + 1); } };

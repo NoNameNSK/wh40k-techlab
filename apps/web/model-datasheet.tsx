@@ -3,10 +3,12 @@ import { activeHagiomnifex, activeRighteousUnits, boardModelProfile, crusherStam
 import type { ArmyReference, Seat, Snapshot } from '@techlab/protocol';
 import { automaticWeaponAbilities, combatDoctrineActive, combatDoctrines, cursedLegionMovementBonus, dirgeheartOfKharisApplies, empoweredEnginesBonus, hasKeyword, hasModelRule, immovableConquerors, standardOfTheEmperorAscendant, stormlanceMovementBonus, synapticImperativeActive, vanguardPrimeApplies, wolfTouchedUnit } from '@techlab/protocol';
 import { ArmySubtitle, playerLabel } from './player-label';
+import { useReportGameError } from './game-errors';
 
 export function ModelDatasheet({ code, snapshot, id, me, onClose, armyReference }: {
   code: string; snapshot: Snapshot; id?: string; me: Seat; onClose: () => void; armyReference?: ArmyReference | null;
 }) {
+  const reportError = useReportGameError();
   const model = snapshot.models?.find(entry => entry.id === id);
   const [, unitIndex] = id?.split('-').map(Number) ?? [];
   const unit = model && snapshot.armies?.[model.owner]?.[unitIndex];
@@ -19,13 +21,14 @@ export function ModelDatasheet({ code, snapshot, id, me, onClose, armyReference 
     const request = new AbortController();
     fetch('/api/rooms/' + code + '/army-reference/' + owner, { signal: request.signal })
       .then(async response => {
-        if (response.ok && !request.signal.aborted) {
+        if (!response.ok) throw new Error();
+        if (!request.signal.aborted) {
           const data: ArmyReference = await response.json();
           if (!request.signal.aborted) setReference({ key: referenceKey, data });
         }
-      }).catch(() => {});
+      }).catch(() => { if (!request.signal.aborted) reportError({ message: 'Не удалось загрузить справочник армии.' }); });
     return () => request.abort();
-  }, [armyReference, code, owner, referenceKey, reference?.key]);
+  }, [armyReference, code, owner, referenceKey, reference?.key, reportError]);
   if (!model) return null;
   const details = armyReference ?? (reference?.key === referenceKey ? reference?.data : undefined);
   const supplemental = details?.profiles.find(entry => entry.unit === unit?.name && entry.model === model.name);

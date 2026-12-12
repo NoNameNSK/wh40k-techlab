@@ -1,6 +1,7 @@
 import { useEffect, useId, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { missionRulesDatasetUrl } from '@techlab/protocol';
+import { useReportGameError } from './game-errors';
 
 const deck = 'https://wahapedia.ru/wh40k11ed/the-rules/mission-deck-2026-27/';
 type Tier = { when: string; mode?: string; max?: string | number; items: { vp: string | number; text: string }[] };
@@ -41,6 +42,7 @@ export function MissionName({ name, version, kind, url, onAdjust }: {
   const timer = useRef<number>(undefined);
   const [position, setPosition] = useState<{ left: number; edge: number; above: boolean }>();
   const [content, setContent] = useState<{ rules?: Rules }>();
+  const reportError = useReportGameError();
   const open = !!position;
   useEffect(() => {
     if (!open) return;
@@ -55,9 +57,13 @@ export function MissionName({ name, version, kind, url, onAdjust }: {
           dataset.secondaries.cards.find(entry => entry.name.toLowerCase() === name.toLowerCase());
       });
     rulesForCard.then(rules => { if (!cancelled) setContent({ rules }); })
-      .catch(() => { if (!cancelled) setContent({}); });
+      .catch(() => {
+        if (cancelled) return;
+        setContent({});
+        reportError({ message: 'Не удалось загрузить правила миссии «' + name + '».' });
+      });
     return () => { cancelled = true; };
-  }, [open, kind, name, version]);
+  }, [open, kind, name, version, reportError]);
   useEffect(() => () => window.clearTimeout(timer.current), []);
 
   function show() {

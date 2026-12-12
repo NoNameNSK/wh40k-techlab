@@ -12,6 +12,38 @@ const snapshot = { ...initial, firstPlayer:2, active:2, round:1, phase:0 } as Sn
 const match = (state=snapshot):Room => ({code:roomCode, seats:2, version:4, snapshot:state, codexOpponent:true, events:[]});
 const token='a'.repeat(43);
 
+test('Codex cannot end a monster Normal Move in engagement range of enemy infantry', () => {
+  const profile = { name: 'Termagant', count: 1, movement: 6, wounds: 1, toughness: 3, save: 5, oc: 1,
+    keywords: ['INFANTRY'], footprint: { shape: 'round' as const, diameter: 25.4 } };
+  const human = applyAction(initial, [], 1, { type: 'setRoster', roster: [{ name: 'Termagants', models: [profile] }] }).state;
+  const both = applyAction(human, [], 2, { type: 'setRoster', roster: [{ name: 'Haruspex',
+    models: [{ ...profile, name: 'Haruspex', keywords: ['MONSTER'], wounds: 14 }] }] }).state;
+  const state: Snapshot = { ...both, firstPlayer: 2, active: 2, round: 2, phase: 1, phaseOpening: '2:2:1',
+    models: both.models?.map(model => ({ ...model, position: { x: model.owner === 1 ? 25 : 20, y: 20 } })) };
+  const room = match(state);
+  const game = localCodexGame(room, state, []);
+  const move = { type: 'moveUnit' as const, id: '2-0-0-0', position: { x: 23.3, y: 20 } };
+  assert.throws(() => game.command(move), /Haruspex.*зоне боя/);
+  assert.equal(game.command({ ...move, position: { x: 21, y: 20 } }).action.type, 'moveUnit');
+  const oldState = applyAction(state, [], 2, move).state;
+  assert.throws(() => applyAction(oldState, [], 2, { type: 'request' }), /зоне боя/);
+  assert.equal(localCodexGame(match(oldState), oldState, []).command({ ...move, position: { x: 21, y: 20 } }).action.type, 'moveUnit');
+});
+
+test('Terror of Khorne hands the opening window to Codex before the human fight activation', () => {
+  const profile = { name: 'Fighter', count: 1, movement: 6, wounds: 3, toughness: 4, save: 4, oc: 1,
+    keywords: [], footprint: { shape: 'round' as const, diameter: 25.4 } };
+  const human = applyAction(initial, [], 1, { type: 'setRoster', roster: [{ name: 'Human squad', models: [profile] }] }).state;
+  const both = applyAction(human, [], 2, { type: 'setRoster', roster: [{ name: 'Fiend',
+    models: [{ ...profile, rules: ['Terror of Khorne'] }] }] }).state;
+  const state: Snapshot = { ...both, firstPlayer: 1, active: 1, round: 2, phase: 4, phaseOpening: '2:1:4',
+    models: both.models?.map(model => ({ ...model, position: { x: model.owner === 1 ? 20 : 21.5, y: 20 } })) };
+  const room = match(state);
+  assert.equal(localCodexState(room, state).state, 'codex');
+  const action = localCodexGame(room, state, []).choices()[0]?.action;
+  assert.deepEqual(action, { type: 'useMoraleAbility', id: '2-0-0-0', rule: 'Terror of Khorne', target: '1-0' });
+});
+
 test('local match rejects mutation that bypasses rolls or score, and only proposes the result at the final window', () => {
   const room=match();
   const ai=localCodexGame(room, room.snapshot, []);

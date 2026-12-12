@@ -1,4 +1,4 @@
-import { attackBoostChargeTargetIssue, attackDefenceFightOnDeath, datasheetFightOnDeathOption, overwatchBlockOptions } from '@techlab/protocol';
+import { attackBoostChargeTargetIssue, attackDefenceFightOnDeath, broodProgenitorApplies, datasheetFightOnDeathOption, overwatchBlockOptions } from '@techlab/protocol';
 import { retreatShootingForecast } from './ai-aow-retreat.ts';
 import { evaluateAowLanes } from './ai-aow-lanes.ts';
 import { declaredChargeModifiers } from './charge-modifiers.ts';
@@ -209,6 +209,7 @@ function expectedWeaponDamage(state: Snapshot, model: Positioned, target: Positi
       (surpriseAssaultApplies(state, model) || mindhungerApplies(state, model, targets)) ? 7 / 6 : 1;
   const criticalHit = !overwatch && !rules.torrent && weapon.hit !== null ? hitRerollFactor * criticalFaces / 6 : 0;
   const lethal = rules.lethalHits || stratagem?.lethalHits || adaptation.has('lethal') ||
+    weapon.range !== null && broodProgenitorApplies(state, model) ||
     weapon.range === null && pactPoints >= 5 ? criticalHit : 0;
   const rolledHits = hit * hitRerollFactor +
     criticalHit * Math.max(rules.sustainedHits ?? 0, unitSustainedHits(state, model.id),

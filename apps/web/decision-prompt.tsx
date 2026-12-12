@@ -21,9 +21,10 @@ export function useDecisionTurn(id: string, active: boolean, priority = 1) {
   return active && (!queue || queue.first === id);
 }
 
-export function DecisionPrompt({ title, detail, active = true, priority = 1, collapsedPriority = priority, portal, children }: {
+export function DecisionPrompt({ title, detail, active = true, priority = 1, collapsedPriority = priority, portal, onDismiss, children }: {
   title: string; detail?: string; active?: boolean; priority?: number; collapsedPriority?: number;
   portal?: boolean;
+  onDismiss?: () => void;
   children?: ReactNode | ((viewMap: () => void) => ReactNode);
 }) {
   const dialog = useRef<HTMLDialogElement>(null);
@@ -51,13 +52,13 @@ export function DecisionPrompt({ title, detail, active = true, priority = 1, col
   const prompt = <dialog ref={dialog} className={'approval-dialog decision-dialog' + (collapsed ? ' is-inline' : '')}
     role={collapsed ? 'region' : undefined} aria-labelledby={titleId}
     aria-describedby={detail && !collapsed ? detailId : undefined}
-    onCancel={event => { event.preventDefault(); setCollapsed(true); }}>
+    onCancel={event => { event.preventDefault(); if (onDismiss) onDismiss(); else setCollapsed(true); }}>
     {collapsed ? <div className="decision-inline">
       <strong id={titleId}>{title}</strong>
       <button type="button" onClick={() => setCollapsed(false)}>Открыть окно выбора</button>
     </div> : <header>
       <h2 id={titleId}>{title}</h2>
-      <button type="button" onClick={viewMap}>Свернуть</button>
+      {!onDismiss && <button type="button" onClick={viewMap}>Свернуть</button>}
     </header>}
     {detail && !collapsed && <p id={detailId}>{detail}</p>}
     {error && !collapsed && <p role="alert">{error}</p>}

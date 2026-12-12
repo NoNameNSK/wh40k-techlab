@@ -6,7 +6,7 @@ import { fileURLToPath } from 'node:url';
 import { z } from 'zod';
 import { redactCodexTrace, type CodexTraceSink } from './codex-trace.ts';
 
-function codexExecutable() {
+export function codexExecutable() {
   if (process.env.TECHLAB_CODEX_CLI) return process.env.TECHLAB_CODEX_CLI;
   if (process.platform !== 'win32') return 'codex';
   const releases = join(homedir(), '.codex', 'packages', 'app-server-daemon', 'releases');
@@ -24,7 +24,7 @@ const decisionSchema = fileURLToPath(new URL('./codex-move.schema.json', import.
 
 export class CodexOpponentError extends Error {}
 
-function codexEnvironment() {
+export function codexEnvironment() {
   const env = { ...process.env };
   const read = (name: string) => env[name] || env[name.toLowerCase()];
   const explicit = read('TECHLAB_CODEX_PROXY');

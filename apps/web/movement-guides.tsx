@@ -44,7 +44,8 @@ export function MovementGuides({ guide, boardModels, layout, candidate, level, c
     const angle = transform?.angle ?? (!guide.group && guide.angle !== undefined ? guide.angle : model.angle ?? 0);
     const distance = routeLength(model.position, [...path, position], ignoreVertical);
     const issues: string[] = [];
-    if (distance > remaining + 0.00001) issues.push('За пределами движения');
+    const overLimit = distance > remaining + 0.00001;
+    if (overLimit) issues.push('За пределами движения');
     if (position.x < 0 || position.x > 60 || position.y < 0 || position.y > 44 || (position.z ?? 0) < 0) {
       issues.push('За пределами поля');
     }
@@ -61,7 +62,7 @@ export function MovementGuides({ guide, boardModels, layout, candidate, level, c
     }
     const scuttlingIssue = scuttling && scuttlingMoveIssue(model, position, angle, path, stationary);
     if (scuttlingIssue) issues.push(scuttlingIssue);
-    return [{ model, position, path: [model.position, ...path, position], angle, distance, remaining, issues }];
+    return [{ model, position, path: [model.position, ...path, position], angle, distance, remaining, overLimit, issues }];
   }) : [];
   const issues = [...new Set(projected.flatMap(entry => entry.issues))];
   const targets = new Map(projected.map(entry => [entry.model.id, entry]));
@@ -84,7 +85,7 @@ export function MovementGuides({ guide, boardModels, layout, candidate, level, c
         style={footprint(end, distance * 2)} />)}
       {guide.group && !!groupLimit && Number.isFinite(groupLimit) && <div className="movement-area movement-common" style={footprint(reference, groupLimit * 2)} />}
     </div>
-    {!committed && projected.map(({ model, position, path, angle, issues }) => <div key={model.id} aria-hidden="true"
+    {projected.map(({ model, position, path, angle, distance, remaining, overLimit, issues }) => <div key={model.id}
       className={'movement-preview' + (issues.length ? ' movement-invalid' : '')}>
       {path.slice(1).map((end, index) => {
         const start = path[index];
@@ -95,10 +96,21 @@ export function MovementGuides({ guide, boardModels, layout, candidate, level, c
           width: Math.hypot(dx, dy) / 60 * 100 + '%', rotate: Math.atan2(dy, dx) * 180 / Math.PI + 'deg',
         }} />;
       })}
-      <span className={'movement-preview-token ' + model.shape} data-preview-model={model.id}
+      {!committed && <span className={'movement-preview-token ' + model.shape} data-preview-model={model.id}
         style={{ ...footprint(position, model.width / 25.4, model.length / 25.4),
-          transform: `translate(-50%, -50%) rotate(${angle}deg)` }} />
+          transform: `translate(-50%, -50%) rotate(${angle}deg)` }} />}
+      {(model.id === guide.anchorId || overLimit) && (() => {
+        const start = path.slice(0, -1).reverse().find(point => point.x !== position.x || point.y !== position.y) ?? path[0];
+        return <span className="movement-route-length" data-movement-route-model={model.id} data-over-limit={overLimit || undefined}
+          style={{ left: (start.x + position.x) / 120 * 100 + '%', top: (start.y + position.y) / 88 * 100 + '%' }}>
+          {distance.toFixed(2)}″{overLimit && ' / ' + remaining.toFixed(2) + '″'}
+        </span>;
+      })()}
     </div>)}
+    {projected.filter(entry => entry.overLimit).map(({ model, path }) => <span key={model.id}
+      className={'movement-limit-ring ' + model.shape} data-movement-limit-model={model.id}
+      style={{ ...footprint(path[0], model.width / 25.4, model.length / 25.4),
+        transform: `translate(-50%, -50%) rotate(${model.angle ?? 0}deg)` }} />)}
     {!committed && projected.filter(({ issues }) => issues.length).map(({ model, position, issues }) => {
       const above = position.y >= 40;
       return <span key={model.id} className="fight-issue-label movement-local-issue" data-movement-issue-model={model.id}

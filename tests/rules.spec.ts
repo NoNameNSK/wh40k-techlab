@@ -4455,6 +4455,13 @@ test('Shadow in the Warp applies Psychic Terror and nearby Synapse once per batt
   far.position = { x: 20, y: 5 };
   const shadow = { type: 'unleashShadowInTheWarp' as const };
   expect(() => action(state, 2, shadow)).toThrow(/недоступна/);
+  const transition: Snapshot = { ...state, pending: { type: 'transition', reaction: null, approvals: [] } };
+  expect(() => action(transition, 1, shadow)).toThrow(/недоступна/);
+  const reacting = action(transition, 1, { type: 'react' });
+  const reactionResult = action(reacting, 1, shadow);
+  expect(reactionResult.pending).toMatchObject({ type: 'transition', reaction: 1 });
+  expect(reactionResult.shadowInTheWarpUsed).toEqual([1]);
+  expect(() => action(reactionResult, 1, shadow)).toThrow(/недоступна/);
   const result = applyAction(state, [], 1, shadow);
   expect(result.label).toMatch(/Enemy \(2-0\) \d\+\d−2 .*Enemy \(2-1\) \d\+\d−1/);
   expect(result.label).not.toContain('(2-2)');

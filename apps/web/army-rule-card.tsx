@@ -2,6 +2,7 @@ import { useEffect, useId, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { normalizeDetachmentName, standardBattleSizes, type ReferenceCard } from '@techlab/protocol';
 import { PactPointBonuses } from './pact-point-bonuses';
+import { useReportGameError } from './game-errors';
 
 type Catalog = typeof import('virtual:gdc-rule-text').default;
 let catalogRequest: Promise<Catalog> | undefined;
@@ -17,6 +18,7 @@ export function ArmyRuleCard({ card, detachment }: { card: ReferenceCard; detach
   const timer = useRef<number>(undefined);
   const [position, setPosition] = useState<{ left: number; edge: number; above: boolean }>();
   const [catalog, setCatalog] = useState<Catalog | null>();
+  const reportError = useReportGameError();
   const faction = card.url.match(/\/([a-z_]+)\.json(?:$|[?#])/)?.[1];
   const reference = faction && catalog?.[faction];
   const detachmentKey = detachment && reference && Object.keys(reference.detachments).find(name =>
@@ -35,9 +37,13 @@ export function ArmyRuleCard({ card, detachment }: { card: ReferenceCard; detach
       throw error;
     });
     catalogRequest.then(data => { if (!cancelled) setCatalog(data); })
-      .catch(() => { if (!cancelled) setCatalog(null); });
+      .catch(() => {
+        if (cancelled) return;
+        setCatalog(null);
+        reportError({ message: 'Не удалось загрузить правила армии.' });
+      });
     return () => { cancelled = true; };
-  }, [open, needsCatalog, catalog]);
+  }, [open, needsCatalog, catalog, reportError]);
 
   function show() {
     window.clearTimeout(timer.current);

@@ -4,7 +4,7 @@ import { setTimeout as delay } from 'node:timers/promises';
 
 const [command, rawRoom, arg, payload] = process.argv.slice(2);
 const code = rawRoom?.toUpperCase();
-const usage = 'node scripts/local-codex-game.mjs status ROOM | wait ROOM [seconds] | choices ROOM VERSION | query ROOM VERSION JSON_ARRAY | act ROOM VERSION JSON_ACTION';
+const usage = 'node scripts/local-codex-game.mjs status ROOM | wait ROOM [seconds|until-turn] | choices ROOM VERSION | query ROOM VERSION JSON_ARRAY | act ROOM VERSION JSON_ACTION';
 async function main() {
   if (!/^[A-F0-9]{10}$/.test(code ?? '') || !['status','wait','choices','query','act'].includes(command)) throw Error(usage);
   const port = process.env.TECHLAB_CODEX_PORT ?? process.env.PORT ?? '4233';
@@ -23,8 +23,10 @@ async function main() {
   };
   if (command === 'status') return send({op:'status'});
   if (command === 'wait') {
-    const seconds = Number(arg ?? 15);
-    if (!Number.isInteger(seconds) || seconds < 1 || seconds > 60) throw Error('wait: от 1 до 60 секунд');
+    const seconds = arg === 'until-turn' ? Infinity : Number(arg ?? 15);
+    if (arg !== 'until-turn' && (!Number.isInteger(seconds) || seconds < 1 || seconds > 60)) {
+      throw Error('wait: от 1 до 60 секунд или until-turn');
+    }
     const end = Date.now() + seconds * 1000;
     let state;
     do {

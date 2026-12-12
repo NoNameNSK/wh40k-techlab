@@ -8,7 +8,7 @@ import {type Snapshot} from '@techlab/protocol';
 
 test('game 120063: an impossible emergency placement offers a legal individual casualty, preserving the rest',()=>{
  const state:Snapshot=JSON.parse(gunzipSync(readFileSync(new URL('./fixtures/ai-emergency-disembark-120063.json.gz',import.meta.url))).toString());
- const choose=(snapshot:Snapshot)=>candidates({state:snapshot,turnStart:state,actor:1,autoFinish:true,profile:'territory'});
+ const choose=(snapshot:Snapshot)=>candidates({state:snapshot,turnStart:state,actor:1,layouts:[state.layout!],autoFinish:true,profile:'territory'});
  const apply=(snapshot:Snapshot,action:ReturnType<typeof choose>[number]['action'])=>applyAction(snapshot,[],1,action,[state.layout!],state.missions?.pack).state;
  const passengers=(s:Snapshot)=>s.models?.filter(m=>m.id.startsWith('1-1-')&&m.wounds>0)??[];
  let current=state;

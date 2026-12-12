@@ -19,6 +19,7 @@ import { gdcMissionCards } from './gdc-files.ts';
 import { practiceOpponent } from './ai-room.ts';
 import { armyFactionKeyword, detachmentNames, roster, rosterDispositions } from '@techlab/protocol';
 import { registerLocalCodex } from './local-codex-routes.ts';
+import { localCodexState } from './local-codex-game.ts';
 import { isLocalCodexRequest, localCodexToken } from './local-codex-access.ts';
 import { codexTraceForRoom, redactCodexTrace } from './codex-trace.ts';
 import { loadReleasedAiPolicy } from './ai-release-policy.ts';
@@ -162,7 +163,10 @@ function publicSnapshot(snapshot: Snapshot, viewer?: Seat): Snapshot {
 }
 
 function visible(room: Room, viewer?: Seat): Room {
-  return { ...room, codexPlan: undefined, snapshot: publicSnapshot(room.snapshot, viewer) };
+  const codexWaiting = localCodex && room.codexOpponent && !room.modelProvider
+    ? localCodexState(room, publicSnapshot(room.snapshot, 2), configuredMissions).state === 'codex'
+    : undefined;
+  return { ...room, codexPlan: undefined, codexWaiting, snapshot: publicSnapshot(room.snapshot, viewer) };
 }
 
 function publish(room: Room) {
@@ -525,7 +529,11 @@ app.get<{Params:{code:string}}>('/api/rooms/:code/live', {
       send({ type: 'ack', id: message.id, version: result.version, duplicate: result.duplicate });
     } catch (error) {
       if (!(error instanceof MatchError || error instanceof SyntaxError || error instanceof z.ZodError)) request.log.error(error);
-      send({ type: 'error', id: commandId, error: error instanceof MatchError ? error.message : 'Не удалось обработать действие' });
+      if (error instanceof MatchError && error.modelId) {
+        request.log.info({ room: code, modelId: error.modelId }, 'Movement limit exceeded');
+      }
+      send({ type: 'error', id: commandId, error: error instanceof MatchError ? error.message : 'Не удалось обработать действие',
+        modelId: error instanceof MatchError ? error.modelId : undefined });
       try { send({ type: 'state', room: visible(await db.state(code), await actor) }); }
       catch (refreshError) { request.log.error(refreshError); }
     }

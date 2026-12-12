@@ -8,6 +8,10 @@ export const attackDiceStage = z.object({
   ap: z.number().int().optional(),
   index: z.number().int().nonnegative().optional(),
   critical: threshold.optional(),
+  successes: z.array(z.boolean()).optional(),
+  skill: z.number().int().min(2).optional(),
+  modifier: z.number().int().optional(),
+  skillRule: z.string().optional(),
 });
 const indexedReroll = z.object({ index: z.number().int().nonnegative(), value: z.number(), source: z.string().optional() });
 const saveDetail = z.object({ original: z.number(), final: z.number(), threshold, ap: z.number().int(),
@@ -246,12 +250,13 @@ export function resolveOrderedAttackPool(
       dice = dice.map((die, candidate) => candidate === index ? value : die);
       return value;
     };
-    const chosen = chooseReroll?.(kind, options, { rolls: dice, threshold, critical });
+    const stage = () => ({ rolls: dice, threshold, critical, successes: dice.map(succeeds) });
+    const chosen = chooseReroll?.(kind, options, stage());
     const selected = new Set(chosen ? 'indices' in chosen ? chosen.indices : [chosen.index] : []);
     for (const index of selected) reroll(index, options, chosen?.source);
     let remaining = options.filter(option => !selected.has(option.index));
     while (remaining.length && commandReroll) {
-      const selection = commandReroll(kind, remaining, undefined, { rolls: dice, threshold, critical });
+      const selection = commandReroll(kind, remaining, undefined, stage());
       if (!selection) break;
       const value = reroll(selection.index, remaining, selection.source ?? 'Command Re-roll');
       if (value !== undefined) selection.report(value);
@@ -262,7 +267,7 @@ export function resolveOrderedAttackPool(
   };
   const hitRolls = hitThreshold === null ? [] : Array.from({ length: attacks }, (_, index) => rollStage('hit', index));
   const succeedsOnHit = (die: number) => die !== abilities.blockedHitRoll &&
-    (die >= criticalHit || die >= minimumHit && die + hitBonus >= hitThreshold!);
+    (snapHit ? die >= snapHit : die >= criticalHit || die >= minimumHit && die + hitBonus >= hitThreshold!);
   const hitRerolls: IndexedReroll[] = [];
   const automaticHits = hitRolls.map((die, index) => {
     if (substitutedHits.has(index)) return die;
@@ -277,7 +282,7 @@ export function resolveOrderedAttackPool(
   const effectiveHit = hitThreshold === null ? undefined : snapHit ||
     Math.min(7, Math.max(minimumHit, hitThreshold - hitBonus));
   const displayedHitCritical = snapHit ? undefined : successfulCriticalHit ?? criticalHit;
-  const resolvedHits = optionalReroll('hit', automaticHits, substitutedHits, hitRerolls, snapHit ? die => die >= snapHit : succeedsOnHit,
+  const resolvedHits = optionalReroll('hit', automaticHits, substitutedHits, hitRerolls, succeedsOnHit,
     effectiveHit ?? 7, displayedHitCritical)
     .map((die, index) => substitutedHits.has(index) ? die : changeRoll?.('hit', die) ?? die);
   const criticalHits = snapHit ? 0 : resolvedHits.filter(die => die >= (successfulCriticalHit ?? criticalHit) && succeedsOnHit(die)).length;
@@ -286,8 +291,8 @@ export function resolveOrderedAttackPool(
     Array.from({ length: criticalHits }, () => Math.ceil(roll(() => rollD6(3)) / 2)) : [];
   const extraHits = abilities.sustainedHitsD3 ? sustainedRolls.reduce((sum, value) => sum + value, 0) :
     criticalHits * (abilities.sustainedHits ?? 0);
-  const hits = snapHit ? resolvedHits.filter(die => die >= snapHit && die !== abilities.blockedHitRoll).length : hitThreshold === null ? attacks :
-    resolvedHits.filter(succeedsOnHit).length + extraHits;
+  const hitSuccesses = resolvedHits.map(succeedsOnHit);
+  const hits = hitThreshold === null ? attacks : hitSuccesses.filter(Boolean).length + (snapHit ? 0 : extraHits);
   let redirectedHits = 0;
   let redirectedCriticalHits = 0;
   if (replaceHit) for (let hit = 0; hit < hits; hit++) {
@@ -323,7 +328,8 @@ export function resolveOrderedAttackPool(
   const resolvedWounds = optionalReroll('wound', automaticWoundRolls, substitutedWounds, woundRerolls, succeeds, effectiveWound,
     successfulWoundsCritical ? effectiveWound : criticalWound)
     .map((die, index) => substitutedWounds.has(index) ? die : changeRoll?.('wound', die) ?? die);
-  const wounds = automaticWounds + resolvedWounds.filter(succeeds).length;
+  const woundSuccesses = resolvedWounds.map(succeeds);
+  const wounds = automaticWounds + woundSuccesses.filter(Boolean).length;
   const criticals = resolvedWounds.filter(die => successfulWoundsCritical ? succeeds(die) : die >= criticalWound).length;
   let devastating = abilities.devastatingWounds ? criticals : 0;
   let specialSaves = criticalWoundAp ? criticals - devastating : 0;
@@ -516,5 +522,6 @@ export function resolveOrderedAttackPool(
   return { attackCounts, hitRolls, hits, woundRolls, wounds, saveRolls, allocatedSaves, attackAllocations, damage, remainingWounds, feelNoPainRolls,
     automaticWounds, extraHits, hitRerolls, woundRerolls, mortalDamage, attackDice, damageDice, effectiveHit, effectiveWound,
     hitCritical: displayedHitCritical, woundCritical: successfulWoundsCritical ? effectiveWound : criticalWound,
-    savesByModel, resolvedHits, resolvedWounds, sustainedRolls, devastatingWounds: devastating - cancelledDevastating, limitedDevastatingLoss };
+    savesByModel, resolvedHits, resolvedWounds, hitSuccesses, woundSuccesses, sustainedRolls,
+    devastatingWounds: devastating - cancelledDevastating, limitedDevastatingLoss };
 }

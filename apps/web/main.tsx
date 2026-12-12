@@ -19,7 +19,7 @@ import { Battlefield, Board, ObjectiveStatus } from './battlefield';
 import { MatchFinishControls, Scoreboard } from './scoring';
 import { MatchJournal } from './match-journal';
 import { ArmyAbilitySetup, ArmyPanel } from './army-panel';
-import { PlayerFactions, playerLabel } from './player-label';
+import { PlayerFactions, playerLabel, roundHalfLabel } from './player-label';
 import { DetachmentSetup, useDetachmentSetup } from './detachment-setup';
 import { ModelDatasheet } from './model-datasheet';
 import { Missions } from './missions';
@@ -32,6 +32,7 @@ import { BattleShockStep } from './battle-shock';
 import { mortalWoundTargets, scoutRange, scoutReserveOption } from '@techlab/protocol';
 import { Approval } from './approval';
 import { DecisionError, DecisionPrompt, DecisionQueue } from './decision-prompt';
+import { GameErrors, useGameError, useReportGameError } from './game-errors';
 import { TableDrawer } from './table-drawer';
 import { SelfPlaySetup, SelfPlaySpectator } from './self-play-spectator';
 
@@ -53,7 +54,7 @@ function PhaseAnnouncement({ snapshot, me }: { snapshot: Snapshot; me?: Seat }) 
   }, [phaseKey]);
   if (!phaseKey || announced !== phaseKey) return null;
   return createPortal(<div className="phase-announcement" role="status">
-    <span>Раунд {round} · {me === active ? 'Мой ход' : me ? 'Ход оппонента' : playerLabel(active, me)}</span>
+    <span>Раунд {round}{roundHalfLabel(snapshot)} · {me === active ? 'Мой ход' : me ? 'Ход оппонента' : playerLabel(active, me)}</span>
     <strong>{phases[phase]}</strong>
     <span lang="en">{officialPhaseNames[phase]}</span>
   </div>, document.body);
@@ -284,8 +285,9 @@ function App() {
   const [templates, setTemplates] = useState<TemplateToken[]>([]);
   const [movementPreviews, setMovementPreviews] = useState<Partial<Record<Seat, MovementPreview>>>({});
   const previewQueue = useRef<{ timer?: number; queued?: string; sent?: string }>({});
-  const [unitRequest, setUnitRequest] = useState<{ code: string; id: string }>();
+  const [unitRequest, setUnitRequest] = useState<{ code: string; id: string; locate?: boolean }>();
   const [mapAttackRequest, setMapAttackRequest] = useState<{ code: string; turn: string; attacker: string; target: string; firingDeck?: boolean }>();
+  const [overwatchRequest, setOverwatchRequest] = useState<{ scope: string; id: string; attacker: string; option: string }>();
   const [attackDraft, setAttackDraft] = useState<AttackPair[]>([]);
   const [patronDraft, setPatronDraft] = useState<{ key: string; unit: string }>();
   const [profileTargets, setProfileTargets] = useState<Partial<Record<Seat, { code: string; id: string; request?: number }>>>({});
@@ -293,13 +295,15 @@ function App() {
   const [focusedModel, setFocusedModel] = useState<{ code: string; id: string }>();
   const [configuration, setConfiguration] = useState<{ code: string; layouts: Pick<Layout, 'id' | 'name' | 'missionPair' | 'variant'>[];
     pack: MissionPack | null }>();
-  const [configurationError, setConfigurationError] = useState('');
+  const [configurationError, setConfigurationError] = useGameError();
   const [code, setCode] = useState(() => new URLSearchParams(location.hash.slice(1)).get('join') ?? '');
-  const [error, setError] = useState('');
+  const [error, setError] = useGameError();
+  const reportGameError = useReportGameError();
+  const [movementError, setMovementError] = useState<{ modelId: string; message: string }>();
   const [loadingBot, setLoadingBot] = useState(false);
-  const [phaseError, setPhaseError] = useState<{ id: string; message: string }>();
   const [coherenceDraft, setCoherenceDraft] = useState<{ key: string; ids: string[] }>();
   const phaseCommands = useRef(new Set<string>());
+  const movementCommands = useRef(new Set<string>());
   const [connected, setConnected] = useState(false);
   const [record, setRecord] = useState<Replay>();
   const [secondaryArea, setSecondaryArea] = useState<SecondaryAreaSelection & { code: string }>();
@@ -420,15 +424,23 @@ function App() {
       setConfiguration({ code: roomCode, layouts, pack }))
       .catch(() => { if (!controller.signal.aborted) setConfigurationError('Не удалось загрузить настройки партии'); });
     return () => controller.abort();
-  }, [roomCode]);
+  }, [roomCode, setConfigurationError]);
 
   useEffect(() => {
     if (!session || recovery) return;
+    const movementErrorKey = 'techlab-movement-error:' + session.code;
+    try {
+      const saved = JSON.parse(sessionStorage.getItem(movementErrorKey) ?? 'null');
+      setMovementError(typeof saved?.modelId === 'string' && typeof saved.message === 'string' ? saved : undefined);
+    } catch {
+      setMovementError(undefined);
+    }
     setTemplates([]);
     setMovementPreviews({});
     let disposed = false;
     let retry: number;
     let ws: WebSocket;
+    let disconnectReported = false;
     function connect() {
       const url = new URL('/api/rooms/' + session!.code + '/live', location.href);
       url.protocol = location.protocol === 'https:' ? 'wss:' : 'ws:';
@@ -436,24 +448,55 @@ function App() {
       socket.current = ws;
       ws.onmessage = message => {
         if (disposed) return;
-        const payload = JSON.parse(message.data);
+        let payload;
+        try {
+          payload = JSON.parse(message.data);
+          if (!payload || typeof payload.type !== 'string') throw new Error();
+        } catch {
+          reportGameError({ message: 'Не удалось прочитать ответ игрового сервера.' });
+          return;
+        }
         if (payload.type === 'templates') setTemplates(payload.tokens);
+        if (payload.type === 'codex-status' && payload.status === 'error') {
+          reportGameError({ title: 'Ошибка соперника', message: 'Codex не смог выполнить игровое действие.' });
+        }
         if (payload.type === 'movementPreview' && (payload.actor === 1 || payload.actor === 2)) {
           setMovementPreviews(previous => ({ ...previous, [payload.actor]: payload }));
         }
-        if (payload.type === 'ack') phaseCommands.current.delete(payload.id);
+        if (payload.type === 'ack') {
+          const phase = phaseCommands.current.delete(payload.id);
+          if (movementCommands.current.delete(payload.id) || phase) {
+            setMovementError(undefined);
+            sessionStorage.removeItem(movementErrorKey);
+          }
+        }
         if (payload.type === 'error') {
-          if (phaseCommands.current.delete(payload.id)) setPhaseError({ id: payload.id, message: payload.error });
-          else setError(payload.error);
+          movementCommands.current.delete(payload.id);
+          const phase = phaseCommands.current.delete(payload.id);
+          const message = typeof payload.error === 'string' && payload.error ? payload.error : 'Игровой сервер отклонил действие.';
+          if (typeof payload.modelId === 'string') {
+            const failure = { modelId: payload.modelId, message };
+            setMovementError(failure);
+            sessionStorage.setItem(movementErrorKey, JSON.stringify(failure));
+            reportGameError({ message, title: phase ? 'Фазу нельзя завершить' : 'Ошибка перемещения',
+              locate: () => setUnitRequest({ code: session!.code, id: failure.modelId, locate: true }) });
+          } else if (phase) reportGameError({ message, title: 'Фазу нельзя завершить' });
+          else setError(message);
         }
         if (payload.type === 'state') {
+          disconnectReported = false;
           setConnected(true);
           setRoom(previous => previous && previous.code === payload.room.code && previous.version > payload.room.version ? previous : payload.room);
         }
       };
       ws.onclose = () => {
         if (disposed) return;
+        if (!disconnectReported) {
+          disconnectReported = true;
+          reportGameError({ title: 'Потеряно соединение', message: 'Связь с игровой комнатой прервана. Techlab пытается подключиться снова.' });
+        }
         phaseCommands.current.clear();
+        movementCommands.current.clear();
         setConnected(false);
         setMovementPreviews({});
         previewQueue.current.sent = undefined;
@@ -468,7 +511,7 @@ function App() {
       previewQueue.current = {};
       ws.close();
     };
-  }, [session, recovery]);
+  }, [session, recovery, reportGameError, setError]);
 
   useEffect(() => {
     function preventBrowserWheelZoom(event: WheelEvent) {
@@ -479,11 +522,16 @@ function App() {
   }, []);
 
   function act(action: Command['action']) {
-    if (!room || socket.current?.readyState !== WebSocket.OPEN) return;
+    if (!room || socket.current?.readyState !== WebSocket.OPEN) {
+      reportGameError({ title: 'Нет соединения', message: 'Действие не отправлено. Дождитесь подключения к комнате и повторите.' });
+      return;
+    }
     setError('');
     const id = crypto.randomUUID();
+    if (['placeModel', 'moveUnit', 'positionSelection', 'reformUnit', 'finishFallBack', 'finishProximityMove', 'scoutMove'].includes(action.type)) {
+      movementCommands.current.add(id);
+    }
     if (action.type === 'request' || action.type === 'approve' && room.snapshot.pending?.type === 'transition') {
-      setPhaseError(undefined);
       phaseCommands.current.add(id);
     }
     socket.current.send(JSON.stringify({ action, id, version: room.version }));
@@ -561,6 +609,7 @@ function App() {
   const current = record && (frame ? record.events[frame - 1].after : record.initial);
   const pending = room?.snapshot.pending;
   const patronDraftKey = room && [room.code, room.snapshot.round, room.snapshot.active, room.snapshot.phase].join(':');
+  const plannedOverwatch = overwatchRequest?.scope === patronDraftKey ? overwatchRequest : undefined;
   const patronSelection = patronDraft && patronDraft.key === patronDraftKey ? patronDraft.unit : undefined;
   function selectPatrons(unit?: string) {
     setPatronDraft(unit && patronDraftKey ? { key: patronDraftKey, unit } : undefined);
@@ -655,17 +704,19 @@ function App() {
   const settingsBelowMap = !!(room?.seats === 2 && me && room.snapshot.models?.length && (room.snapshot.layout || battleStarted));
   const replayPicker = <label className="file">Открыть файл повтора <input type="file" accept=".json,.json.gz,.gz,application/json,application/gzip"
     onChange={event => { const file = event.target.files?.[0]; if (file) void openReplay(file); event.target.value = ''; }} /></label>;
-  return <DecisionError.Provider value={error || undefined}><DecisionQueue><PlayerFactions room={record ? undefined : room}><main className={session && !record && !recovery && !simulation && !combat ? 'match-shell' : record && !simulation && !combat ? 'replay-shell' : undefined}>
+  return <DecisionError.Provider value={error || undefined}><PlayerFactions room={record ? undefined : room}><main className={session && !record && !recovery && !simulation && !combat ? 'match-shell' : record && !simulation && !combat ? 'replay-shell' : undefined}>
     <header><a className="brand" href="/">WH40K <span>TECHLAB</span></a>
       <nav aria-label="Режим игры"><a href="./">Сетевая партия</a><a href="#simulate"
         aria-current={simulation ? 'page' : undefined}>Симулятор</a><a href="#combat"
         aria-current={combat ? 'page' : undefined}>Атаки</a></nav></header>
     {simulation ? <Simulator /> : combat ? <CombatCalculator /> : <>
     {error && <p role="alert">{error}</p>}
-    {!record && phaseError && <DecisionPrompt key={phaseError.id} title="Фазу нельзя завершить"
-      detail={phaseError.message} priority={10} collapsedPriority={-1}>
-      <button type="button" onClick={() => setPhaseError(undefined)}>Понятно</button>
-    </DecisionPrompt>}
+    {!record && room && movementError && <div className="actions movement-rejection" role="alert">
+      <span>{movementError.message}</span>
+      <button type="button" onClick={() => setUnitRequest({ code: room.code, id: movementError.modelId, locate: true })}>
+        Показать модель на поле
+      </button>
+    </div>}
     {record && current ? <section className="replay-workspace">
       <div className="replay-layout">
         <div className="replay-map">
@@ -677,7 +728,7 @@ function App() {
         <aside className="replay-sidebar" aria-label="Управление повтором">
           <div className="replay-controls">
             <h1>Повтор партии</h1>
-            <p>{frame} / {record.events.length} · Раунд {current.round} · <span title={officialPhaseNames[current.phase]}>{phases[current.phase]}</span></p>
+            <p>{frame} / {record.events.length} · Раунд {current.round}{roundHalfLabel(current)} · <span title={officialPhaseNames[current.phase]}>{phases[current.phase]}</span></p>
             <p className="replay-event">{frame ? record.events[frame - 1].label + (record.events[frame - 1].voided ? ' · отменено' : '') : 'Начало партии'}</p>
             <label>Событие повтора <input type="range" min="0" max={record.events.length} value={frame}
               onChange={event => setFrame(Number(event.target.value))} /></label>
@@ -720,6 +771,7 @@ function App() {
       <button onClick={() => { localStorage.removeItem('techlab-session'); setSession(null); setRoom(undefined); setConnected(false); }}>К выбору комнаты</button>
       </div>
       {room?.practice && !room.codexOpponent && <OpponentThinking provider="Бот" waiting={opponentThinking} />}
+      {room?.codexOpponent && <OpponentThinking provider="Codex" waiting={connected && me === 1 && room.codexWaiting === true} />}
       {room?.codexOpponent && <div className="room-codex">
         <strong>Соперник: локальный Codex</strong>
         <p>Откройте Codex в корне проекта и отправьте в одной сессии: <code>$techlab-game {session.code}</code></p>
@@ -849,7 +901,7 @@ function App() {
             <h2 title={room.snapshot.preBattle ? undefined : officialPhaseNames[room.snapshot.phase]}>
               {room.snapshot.preBattle ? 'Предбоевые действия' : phases[room.snapshot.phase]}
             </h2>
-            {!room.snapshot.preBattle && <p>Раунд {room.snapshot.round} · {room.snapshot.active === me ? 'Мой ход' : 'Ход оппонента'}</p>}
+            {!room.snapshot.preBattle && <p>Раунд {room.snapshot.round}{roundHalfLabel(room.snapshot)} · {room.snapshot.active === me ? 'Мой ход' : 'Ход оппонента'}</p>}
             {mySmokescreen && <span role="status">Твоё решение · Smokescreen · {mySmokescreen.unit}</span>}
           </>}
           <div className="actions">
@@ -1049,6 +1101,7 @@ function App() {
           </div>}
           <div className="match-field">
             <Battlefield room={room} me={me} templates={templates} actOnTemplates={actOnTemplates}
+              movementError={movementError}
               attackDraft={attackDraft}
               coherenceRemoval={coherenceLosses.length ? {
                 eligible: eligibleLosses, marked: new Set(markedLosses), onMark: markLosses,
@@ -1072,6 +1125,11 @@ function App() {
               onToggleProfile={id => targetProfile(id, 'toggle')}
               onPlanAttack={(attacker, target, firingDeck) => setMapAttackRequest({ code: room.code,
                 turn: [room.snapshot.round, room.snapshot.active, room.snapshot.phase].join(':'), attacker, target, firingDeck })}
+              onPlanOverwatch={(attacker, option) => {
+                if (!patronDraftKey) return;
+                setMapAttackRequest(undefined);
+                setOverwatchRequest({ scope: patronDraftKey, id: crypto.randomUUID(), attacker, option });
+              }}
               referenceControls={<>
                 {room.snapshot.missions?.players && <TableDrawer label="Миссии" closeLabel="Закрыть миссии">
                   {close => <Missions room={room} me={me} connected={connected} act={act} compact
@@ -1116,8 +1174,9 @@ function App() {
                   disabled={!connected || pending?.type === 'rollback'} onChange={event =>
                     act({ type: 'setForcedMoraleDice', external: event.target.checked })} /> Предлагать внешние кубы для моих принудительных проверок</label>
               </details>}
-              {battleStarted && <Shooting key={room.code + ':' + room.snapshot.phase} snapshot={room.snapshot} me={me} connected={connected} act={act}
+              {battleStarted && <Shooting key={plannedOverwatch?.id ?? room.code + ':' + room.snapshot.phase} snapshot={room.snapshot} me={me} connected={connected} act={act}
                 onAttackDraft={setAttackDraft}
+                overwatchRequest={plannedOverwatch}
                 patronSelection={patronSelection} onPatronSelection={selectPatrons}
                 mapAttackRequest={mapAttackRequest?.code === room.code &&
                   mapAttackRequest.turn === [room.snapshot.round, room.snapshot.active, room.snapshot.phase].join(':') ? mapAttackRequest : undefined} />}
@@ -1136,7 +1195,7 @@ function App() {
     </section>}
     {!record && !settingsBelowMap && replayPicker}
     </>}
-  </main></PlayerFactions></DecisionQueue></DecisionError.Provider>;
+  </main></PlayerFactions></DecisionError.Provider>;
 }
 
 function Root() {
@@ -1151,4 +1210,4 @@ function Root() {
   return watchedGame ? <SelfPlaySpectator key={watchedGame} code={watchedGame} /> : <App />;
 }
 
-createRoot(document.getElementById('root')!).render(<Root />);
+createRoot(document.getElementById('root')!).render(<DecisionQueue><GameErrors><Root /></GameErrors></DecisionQueue>);

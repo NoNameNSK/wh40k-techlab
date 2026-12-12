@@ -1,8 +1,9 @@
 import { useEffect, useState } from 'react';
+import { useGameError, useReportGameError } from './game-errors';
 import { armyFactionKeyword, detachmentNames, forceDisposition, phases, rosterFactionOptions, totalPoints, type Room, type Command } from '@techlab/protocol';
 import { Board, ObjectiveStatus } from './battlefield';
 import { ShotResult } from './combat';
-import { PlayerFactions } from './player-label';
+import { PlayerFactions, roundHalfLabel } from './player-label';
 import { TerritoryControls, TerritoryOverlay, type TerritorySelection } from './secondary-areas';
 
 type RosterAction = Extract<Command['action'], { type: 'setRoster' }>;
@@ -23,7 +24,7 @@ export function SelfPlaySetup() {
   const [detachments, setDetachments] = useState('');
   const [code, setCode] = useState('');
   const [busy, setBusy] = useState(false);
-  const [error, setError] = useState('');
+  const [error, setError] = useGameError();
 
   async function run(operation: () => Promise<void>) {
     setBusy(true);
@@ -115,22 +116,32 @@ export function SelfPlaySetup() {
 
 export function SelfPlaySpectator({ code }: { code: string }) {
   const [room, setRoom] = useState<Room & { status?: string }>();
-  const [error, setError] = useState('');
+  const [error, setError] = useGameError();
+  const reportError = useReportGameError();
+  const stoppedVersion = room?.status === 'error' ? room.version : undefined;
+  useEffect(() => {
+    if (stoppedVersion !== undefined) reportError({ message: 'Движок остановил матч на событии ' + stoppedVersion + '.' });
+  }, [stoppedVersion, reportError]);
   const [zoom, setZoom] = useState(100);
   const [territory, setTerritory] = useState<TerritorySelection>();
   useEffect(() => {
     const controller = new AbortController();
     let timer: ReturnType<typeof setTimeout>;
+    let reportedFailure = false;
     async function poll() {
       try {
         const response = await fetch('/api/self-play/' + encodeURIComponent(code), { signal: controller.signal });
         if (!response.ok) throw Error('Не удалось получить состояние матча.');
         const current = await response.json() as Room & { status?: string };
         setRoom(current);
+        reportedFailure = false;
         setError('');
         if (current.snapshot.finished || current.status === 'error' || current.status === 'offline') return;
       } catch (failure) {
-        if (!controller.signal.aborted) setError(failure instanceof Error ? failure.message : String(failure));
+        if (!controller.signal.aborted && !reportedFailure) {
+          reportedFailure = true;
+          setError(failure instanceof Error ? failure.message : String(failure));
+        }
       }
       if (!controller.signal.aborted) timer = setTimeout(() => void poll(), 2000);
     }
@@ -154,7 +165,7 @@ export function SelfPlaySpectator({ code }: { code: string }) {
         <aside className="replay-sidebar">
           <div className="replay-controls">
             <h1>{factions?.[1] ?? 'ИИ 1'} против {factions?.[2] ?? 'ИИ 2'}</h1>
-            <p>{snapshot.finished ? 'Матч завершён' : 'Раунд ' + snapshot.round + ' · ' + phases[snapshot.phase]}</p>
+            <p>{snapshot.finished ? 'Матч завершён' : 'Раунд ' + snapshot.round + roundHalfLabel(snapshot) + ' · ' + phases[snapshot.phase]}</p>
             <p>VP {totalPoints(snapshot.scores?.[1])} : {totalPoints(snapshot.scores?.[2])}</p>
             <p>Матч {room.code} · событие {room.version}</p>
             <a href={'/api/self-play/' + encodeURIComponent(code) + '/replay'}>Скачать повтор</a>

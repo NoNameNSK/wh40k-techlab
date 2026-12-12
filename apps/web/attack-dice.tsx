@@ -23,10 +23,14 @@ function armourPenetration(ap?: number) {
   return ap === undefined ? '' : ' · AP ' + ap;
 }
 
-export function AttackDice({ rolls, current, failed }: { rolls: readonly number[]; current?: number; failed?: ReadonlySet<number> }) {
+export function AttackDice({ rolls, current, failed, successes }: {
+  rolls: readonly number[]; current?: number; failed?: ReadonlySet<number>; successes?: readonly boolean[];
+}) {
   return rolls.length ? <span className="attack-dice" aria-label={rolls.join(', ')}>
     {rolls.map((value, index) => <span key={index} className="attack-die" data-current={index === current || undefined}
-      data-failed={failed?.has(index) || undefined}>{value}</span>)}
+      data-failed={successes?.[index] === false || failed?.has(index) || undefined}
+      data-success={successes?.[index] === true || undefined}
+      title={successes?.[index] === undefined ? undefined : successes[index] ? 'Успех' : 'Неудача'}>{value}</span>)}
   </span> : <span>—</span>;
 }
 
@@ -52,7 +56,7 @@ export function AttackDiceWindow({ window }: { window: Window }) {
   return <section className="attack-stage">
     <strong>{stageNames[window.stage]}{requirement(diceStage)}{armourPenetration(diceStage?.ap)}</strong>
     {window.weapon && <span>{window.weapon}{window.target && ' → ' + window.target}</span>}
-    <AttackDice rolls={rolls} failed={failed} current={diceStage?.index} />
+    <AttackDice rolls={rolls} failed={diceStage?.successes ? undefined : failed} successes={diceStage?.successes} current={diceStage?.index} />
     {diceStage?.critical && diceStage.critical < 6 && <small>Критический результат с {diceStage.critical}+</small>}
   </section>;
 }
@@ -81,16 +85,19 @@ function PoolReport({ pool, attackers, names }: { pool: Pool; attackers: string[
     </div>
     {([['hit', pool.hit, pool.hitRerolls, pool.resolvedHits, pool.hits],
       ['wound', pool.wound, pool.woundRerolls, pool.resolvedWounds, pool.wounds]] as const).map(([kind, stage, rerolls, resolved, successes]) => {
-      const rerolled = new Map(rerolls.map(item => [item.index, item.value]));
+      const changed = rerolls.length > 0 || resolved.some((die, index) => die !== stage.rolls[index]);
       return <div className="attack-stage" key={kind}>
         <strong>{stageNames[kind]}{requirement(stage)} · итог {successes}</strong>
-        <AttackDice rolls={stage.rolls} />
+        {kind === 'hit' && stage.skill !== undefined && <small>BS/WS {stage.skill}+
+          {stage.skillRule && ' · ' + stage.skillRule + ' (+1 BS)'}
+          {stage.modifier && ' · Hit ' + (stage.modifier > 0 ? '+' : '') + stage.modifier}
+        </small>}
+        <AttackDice rolls={stage.rolls} successes={changed ? undefined : stage.successes} />
         <Rerolls initial={stage.rolls} rerolls={rerolls} />
-        {resolved.some((die, index) => die !== (rerolled.get(index) ?? stage.rolls[index])) &&
-          <span>После замен <AttackDice rolls={resolved} /></span>}
+        {changed && <span>Итоговые кубики <AttackDice rolls={resolved} successes={stage.successes} /></span>}
         {stage.critical && stage.critical < 6 && <small>Критический результат с {stage.critical}+</small>}
         {kind === 'hit' && pool.automaticHits > 0 && <small>Torrent · автоматических попаданий: {pool.automaticHits}</small>}
-        {kind === 'hit' && pool.automaticWounds > 0 && <small>Letheal · {pool.automaticWounds}</small>}
+        {kind === 'hit' && pool.automaticWounds > 0 && <small>Lethal Hits · автоматических ранений: {pool.automaticWounds}</small>}
         {kind === 'hit' && pool.extraHits > 0 && <small>Sustained · {pool.extraHits}</small>}
         {kind === 'wound' && !!pool.devastatingWounds && <small>Devastation · {pool.devastatingWounds}</small>}
         {kind === 'hit' && !!pool.sustainedRolls?.length &&
@@ -104,11 +111,11 @@ function PoolReport({ pool, attackers, names }: { pool: Pool; attackers: string[
         const { id, threshold, ap } = group[0];
         return <div key={key} className="attack-stage">
           <span>{names.get(id) ?? id} · {threshold}+{armourPenetration(ap)} · успешно {group.filter(save => save.saved).length}/{group.length}</span>
-          <AttackDice rolls={group.map(save => save.original)} />
+          <AttackDice rolls={group.map(save => save.final)} successes={group.map(save => save.saved)} />
           <Rerolls initial={group.map(save => save.original)} rerolls={group.flatMap((save, index) =>
             save.reroll === undefined ? [] : [{ index, value: save.reroll, source: save.rerollSource }])} />
           {group.some(save => save.final !== (save.reroll ?? save.original)) &&
-            <span>После замен <AttackDice rolls={group.map(save => save.final)} /></span>}
+            <span>Исходные кубики <AttackDice rolls={group.map(save => save.original)} /></span>}
         </div>;
       })}
       {!!pool.unusedSaves.length && <span>Без распределения <AttackDice rolls={pool.unusedSaves} /></span>}
@@ -122,7 +129,7 @@ function PoolReport({ pool, attackers, names }: { pool: Pool; attackers: string[
     {!!pool.feelNoPain.length && <div className="attack-stage">
       <strong>Feel No Pain</strong>
       {pool.feelNoPain.map(({ id, rolled, threshold }, index) =>
-        <div key={index}>{names.get(id) ?? id} · {threshold}+ <AttackDice rolls={[rolled]} failed={rolled < threshold ? new Set([0]) : undefined} /></div>)}
+        <div key={index}>{names.get(id) ?? id} · {threshold}+ <AttackDice rolls={[rolled]} successes={[rolled >= threshold]} /></div>)}
     </div>}
   </section>;
 }

@@ -1,4 +1,5 @@
 import { useEffect, useId, useRef, useState, type ReactNode } from 'react';
+import { useGameError } from './game-errors';
 import { createPortal } from 'react-dom';
 import { activePostShotEffects, closestAttackRuleOption, commanderModeApplies, dreadAbilityApplies, fightEmpowermentActive, fightEmpowermentAttackBonus, hasModelRule, hyperAdaptationEffects, infernalAegisApplies, khorneMeleeBlessings, manualPainAttackOptions, manualPainEffects, meleeChargeEffects, postShotImpactRules, postShotSupportApplies, raiderBladeAttackBonus, raiderPassengerCount, righteousFuryActive, spiritMarkApplies, treasonOfTzeentchApplies, tremorCannon, warDogAuraApplies, wreathedInShadowsIssue } from '@techlab/protocol';
 import { BoardDecision, DecisionPrompt } from './decision-prompt';
@@ -19,6 +20,7 @@ import { activeBondsmanGrant, alternativeWeaponProfileGroup, attackBoostWeaponGr
 import { activeMovementRepairRules, availableOverwatchAbilities, brutalExampleCasualties, lionAuraApplies, matriarchAuraApplies, movementPhaseKey, overwatchAbilityRules, stratagemDiscounts, tauAttackGuidance, timedEnemyMarkModifiers, unitBelowHalfStrength } from '@techlab/protocol';
 import { activeFightStance, activeMomentShackle, activePlague, attackDemiseRules, branchingFatesSource, commandRerollOffers, deadlyDemiseValue, manualAttackRerollStages, manualDefenceOptions, manualWatcherOption, independentlySelectableRangedProfile, nazdregKnowWotzApplies, piousFervourBonus, piousFervourDecision, psychicBarrierActive, psychicMarkActive, repulsorGridApplies, selectedShootingUnit, sporeWaveMortar } from '@techlab/protocol';
 import { manualAdeptOmnissiahOptions } from '@techlab/protocol';
+import { fightGeometryModels, sightGeometry } from '@techlab/protocol';
 
 const miracleAttackKinds = ['hit', 'wound', 'damage'] as const;
 const painAttackModes = ['empower', 'lethal', 'sustained', 'controlled', 'hazardous'] as const;
@@ -136,21 +138,24 @@ function RighteousRageDice({ dice, selected, select }: {
   </fieldset>;
 }
 
-export function Shooting({ snapshot, me, connected, act, mapAttackRequest, patronSelection, onPatronSelection, onAttackDraft }: {
+export function Shooting({ snapshot, me, connected, act, mapAttackRequest, overwatchRequest, patronSelection, onPatronSelection, onAttackDraft }: {
   snapshot: Snapshot; me: Seat; connected: boolean; act: (action: Command['action']) => void;
   mapAttackRequest?: MapAttack;
+  overwatchRequest?: { attacker: string; option: string };
   onAttackDraft: (pairs: AttackPair[]) => void;
   patronSelection?: string; onPatronSelection: (unit?: string) => void;
 }) {
   const formId = useId();
   const [picker, setPicker] = useState<MapAttack>();
+  const [pickerIndirect, setPickerIndirect] = useState<boolean>();
   const [pickedProfiles, setPickedProfiles] = useState<string[]>([]);
+  const [unitMeleeProfiles, setUnitMeleeProfiles] = useState<Record<string, string>>();
   const [mapDraft, setMapDraft] = useState(false);
   const [mapTokenTargets, setMapTokenTargets] = useState<Record<string, string>>({});
   const [attackOrder, setAttackOrder] = useState<TargetOrder[]>();
   const orderSubmit = useRef<HTMLButtonElement>(null);
   const [settings, setSettings] = useState(false);
-  const [selected, setSelected] = useState('');
+  const [selectedWeapon, setSelected] = useState<string>();
   const [target, setTarget] = useState('');
   const [additional, setAdditional] = useState<string[]>([]);
   const [weaponCounts, setWeaponCounts] = useState<Record<string, number>>({});
@@ -181,12 +186,23 @@ export function Shooting({ snapshot, me, connected, act, mapAttackRequest, patro
   const [closeQuarters, setCloseQuarters] = useState<Record<string, { noBlast?: true; ignoreModifiers?: true }>>({});
   const [confirmedNearest, setConfirmedNearest] = useState<Record<string, boolean>>({});
   const [smokeCover, setSmokeCover] = useState<Record<string, string>>({});
-  const [overwatchSelection, setOverwatchSelection] = useState('');
+  const [overwatchSelection, setOverwatchSelection] = useState(overwatchRequest?.option ?? '');
+  const shootingPanel = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    const panel = shootingPanel.current;
+    if (!overwatchRequest || !panel) return;
+    const settingsPanel = panel.closest<HTMLDetailsElement>('.map-action-panel');
+    if (settingsPanel) settingsPanel.open = true;
+    panel.scrollIntoView({ block: 'start' });
+    panel.querySelector('select')?.focus({ preventScroll: true });
+  }, [overwatchRequest]);
   useEffect(() => {
     if (!mapAttackRequest) return;
     setAttackOrder(undefined);
     setSettings(false);
     setPickedProfiles([]);
+    setUnitMeleeProfiles(undefined);
+    setPickerIndirect(undefined);
     setPicker(mapAttackRequest);
   }, [mapAttackRequest]);
   const reaction = activeProximityShot(snapshot, me);
@@ -289,6 +305,13 @@ export function Shooting({ snapshot, me, connected, act, mapAttackRequest, patro
     else targetUnits.set(id, [model]);
   }
   const targets = [...targetUnits.values()].map(members => members.at(-1)!);
+  const radialWeapon = overwatch && overwatchRequest && selectedWeapon === undefined
+    ? choices.find(entry => entry.attacker === overwatchRequest.attacker &&
+      overwatchChoices(entry.attacker).some(option => option.key === overwatchRequest.option))
+      ?? choices.find(entry => unitOf(entry.attacker) === unitOf(overwatchRequest.attacker) &&
+        overwatchChoices(entry.attacker).some(option => option.key === overwatchRequest.option))
+    : undefined;
+  const selected = selectedWeapon ?? radialWeapon?.id ?? '';
   const choice = choices.find(entry => entry.id === selected);
   const overwatchOptions = overwatch && choice ? overwatchChoices(choice.attacker) : [];
   const overwatchChoice = overwatchOptions.find(option => option.key === overwatchSelection) ?? overwatchOptions[0];
@@ -338,11 +361,13 @@ export function Shooting({ snapshot, me, connected, act, mapAttackRequest, patro
       selected.reduce((sum, weapon) => sum + weapon.cost, entry.cost) <= entry.deckLimit &&
       !selected.some(weapon => weapon.passenger === entry.passenger);
   };
-  const canShootIndirect = !!choice && !overwatch && !melee && (!reaction || reaction.rule === 'Inflamed Reprisal' || reaction.rule === 'Storm of Vengeance' || fieryVengeance) && !advanceFor(snapshot, choice.attacker) &&
-    !live.some(model => unitOf(model.id) === unitOf(choice.attacker) && inMeleeRange(model, live)) &&
+  const mayUseIndirect = (attacker: string) => !overwatch && !melee &&
+    (!reaction || reaction.rule === 'Inflamed Reprisal' || reaction.rule === 'Storm of Vengeance' || fieryVengeance) &&
+    !advanceFor(snapshot, attacker) && !live.some(model => unitOf(model.id) === unitOf(attacker) && inMeleeRange(model, live));
+  const canShootIndirect = !!choice && mayUseIndirect(choice.attacker) &&
     (choice.indirect || extraWeapons.some(entry => entry.indirect));
   const indirectShooting = canShootIndirect && indirect;
-  const linkedFrom = (entry: typeof choices[number]) => !melee && !entry.passenger && !indirectShooting ?
+  const linkedFrom = (entry: typeof choices[number], useIndirect = indirectShooting) => !melee && !entry.passenger && !useIndirect ?
     linkedFireSpotters(snapshot, entry.model, entry.weapon.name).find(model => model.id === spotters[entry.id]) : undefined;
   const spotterFor = (entry: typeof choices[number]) => linkedFrom(entry)?.id ?? (indirectShooting && entry.indirect ? spotters[entry.id] || undefined : undefined);
   const closeRule = (entry: typeof choices[number]) => !melee && !reaction && !entry.passenger && closeQuartersFireRule(snapshot, entry.model);
@@ -379,7 +404,9 @@ export function Shooting({ snapshot, me, connected, act, mapAttackRequest, patro
     </label>)}</fieldset>;
   };
   const rangeIssue = melee ? 'вне зоны боя этой модели' : 'вне дальности';
-  const targetIssue = (entry: typeof choices[number], targetId: string, previewCrush = false) => {
+  const firingGeometry = new Map<string, ReturnType<typeof sightGeometry>>();
+  const visibility = new Map<string, boolean>();
+  const targetIssue = (entry: typeof choices[number], targetId: string, previewCrush = false, useIndirect = indirectShooting) => {
     if (!targets.some(model => model.id === targetId)) return rangeIssue;
     const protection = overwatch && overwatchTargetProtection(snapshot, targetId);
     if (protection) return protection;
@@ -390,20 +417,33 @@ export function Shooting({ snapshot, me, connected, act, mapAttackRequest, patro
     const thrillIssue = !melee && !reaction && thrillSeekersTargetIssue(snapshot, entry.model, targetId);
     if (thrillIssue) return thrillIssue;
     const members = targetUnits.get(unitOf(targetId)) ?? [];
+    const origin = linkedFrom(entry, useIndirect) ?? entry.model;
     const restrictedTarget = rosterStratagemAttackTargetIssue(snapshot, entry.model, members);
     if (restrictedTarget) return restrictedTarget;
-    const shadows = !melee && wreathedInShadowsIssue(snapshot, linkedFrom(entry) ?? entry.model, members);
+    const shadows = !melee && wreathedInShadowsIssue(snapshot, origin, members);
     if (shadows) return shadows;
     const noBlast = closeOverrideFor(entry)?.noBlast;
     const legacy = !melee && legacyDemolisherFire(snapshot, entry.model, entry.weapon.name, members);
     const closeIssue = !melee && ((noBlast && closeQuartersNoBlastIssue(snapshot, entry.model, members)) ||
-      rangedEngagementIssue(snapshot, entry.model, entry.closeQuarters, indirectShooting, members, entry.blast && !noBlast && !(legacy && legacy.allowBlast)));
+      rangedEngagementIssue(snapshot, entry.model, entry.closeQuarters, useIndirect && entry.indirect, members, entry.blast && !noBlast && !(legacy && legacy.allowBlast)));
     if (closeIssue) return closeIssue;
     const reachable = entry.range === null ? inMeleeRange(entry.model, members) || extendedMeleeTarget(snapshot, entry.model, members) ||
       ((previewCrush || activeAttackAbility(snapshot, entry.attacker, 'Crush All Who Stand Before Us', selectedAbilities)) &&
         crushAllMeleeTarget(snapshot, entry.model, members)) :
-      distanceToUnit(linkedFrom(entry) ?? entry.model, members) <= entry.range + 1e-7;
-    return reachable ? undefined : rangeIssue;
+      distanceToUnit(origin, members) <= entry.range + 1e-7;
+    if (!reachable) return rangeIssue;
+    if (!melee && snapshot.layout && !(useIndirect && entry.indirect)) {
+      const geometryKey = origin.id + ':' + entry.attacker;
+      const key = geometryKey + ':' + unitOf(targetId);
+      if (!visibility.has(key)) {
+        if (!firingGeometry.has(geometryKey)) {
+          firingGeometry.set(geometryKey, sightGeometry(snapshot.layout, fightGeometryModels(snapshot), origin, entry.attacker));
+        }
+        visibility.set(key, members.some(model => visibleToShooter(snapshot, origin, model, firingGeometry.get(geometryKey), entry.attacker)));
+      }
+      if (!visibility.get(key)) return 'Нет линии видимости';
+    }
+    return undefined;
   };
   const inRange = (entry: typeof choices[number], targetId: string) => !targetIssue(entry, targetId);
   const allTargetsInRange = (entry: typeof choices[number], main: string) =>
@@ -505,10 +545,10 @@ export function Shooting({ snapshot, me, connected, act, mapAttackRequest, patro
       </label>{reachable && attacks > 0 && precisionField(entry, model.id)}</div>; })}
     </details>;
   }
-  function spotterField(entry: typeof choices[number]) {
-    const linked = !melee && !entry.passenger && !indirectShooting ? linkedFireSpotters(snapshot, entry.model, entry.weapon.name) : [];
+  function spotterField(entry: typeof choices[number], useIndirect = indirectShooting, allowIndirectSpotter = true) {
+    const linked = !melee && !entry.passenger && !useIndirect ? linkedFireSpotters(snapshot, entry.model, entry.weapon.name) : [];
     if (linked.length) return <label>Linked Fire · точка отсчёта для {entry.label}
-      <select value={linkedFrom(entry)?.id ?? ''} onChange={event => {
+      <select value={linkedFrom(entry, useIndirect)?.id ?? ''} onChange={event => {
         const value = event.target.value;
         setSpotters(current => ({ ...current, [entry.id]: value }));
       }}>
@@ -516,7 +556,7 @@ export function Shooting({ snapshot, me, connected, act, mapAttackRequest, patro
         {linked.map(model => <option key={model.id} value={model.id}>{model.unit} · {model.id} · 1 атака</option>)}
       </select>
     </label>;
-    if (!indirectShooting || !entry.indirect) return null;
+    if (!allowIndirectSpotter || !useIndirect || !entry.indirect) return null;
     return <label>Наблюдатель для {entry.label}
       <select value={spotters[entry.id] ?? ''} onChange={event => {
         const value = event.target.value;
@@ -583,24 +623,42 @@ export function Shooting({ snapshot, me, connected, act, mapAttackRequest, patro
   });
   const pickedTarget = picker && targets.find(model => unitOf(model.id) === unitOf(picker.target));
   const pickerWeapons = picker ? choices.filter(entry => entry.attacker === picker.attacker && !!entry.passenger === !!picker.firingDeck) : [];
+  const pickerCanUseIndirect = !!picker && mayUseIndirect(picker.attacker) &&
+    choices.some(entry => unitOf(entry.attacker) === unitOf(picker.attacker) && entry.indirect && !entry.passenger);
+  const pickerUsesIndirect = pickerCanUseIndirect && (pickerIndirect ?? indirectShooting);
   const pickerCrush = picker && pickedTarget && melee && !deathFight && pickerWeapons.some(entry =>
     inMeleeRange(entry.model, targetUnits.get(unitOf(pickedTarget.id)) ?? []) === false &&
     crushAllMeleeTarget(snapshot, entry.model, targetUnits.get(unitOf(pickedTarget.id)) ?? []))
     ? attackAbilityOptions(snapshot, me, picker.attacker, true).find(option => option.rule === 'Crush All Who Stand Before Us') : undefined;
   const usingPickerCrush = !!pickerCrush && selectedAttackAbilities.includes(pickerCrush.key);
   const pickerIssue = (entry: typeof choices[number]) => pickedTarget ?
-    targetIssue(entry, pickedTarget.id, usingPickerCrush) : rangeIssue;
+    targetIssue(entry, pickedTarget.id, usingPickerCrush, pickerUsesIndirect) : rangeIssue;
   const eligiblePickerWeapons = pickerWeapons.filter(entry => !pickerIssue(entry));
   const anotherUnit = !!(picker && mapDraft && choice && unitOf(choice.attacker) !== unitOf(picker.attacker));
+  const meleeSlots = new Map<string, typeof choices>();
+  if (picker && pickedTarget && melee && !anotherUnit && !picker.firingDeck) {
+    for (const entry of choices) {
+      if (unitOf(entry.attacker) !== unitOf(picker.attacker) || pickerIssue(entry)) continue;
+      const slot = entry.extraAttacks
+        ? JSON.stringify([entry.attacker, 'extra', alternativeWeaponProfileGroup(entry.weapon) ?? entry.id])
+        : JSON.stringify([entry.attacker, 'main']);
+      const profiles = meleeSlots.get(slot) ?? [];
+      profiles.push(entry);
+      meleeSlots.set(slot, profiles);
+    }
+  }
+  const unitMeleeChoices = [...meleeSlots].flatMap(([slot, profiles]) => {
+    const selected = profiles.length === 1 ? profiles[0] : profiles.find(profile => profile.id === unitMeleeProfiles?.[slot]);
+    return selected ? [selected] : [];
+  });
+  const showUnitMelee = meleeSlots.size > 0;
+  const unitMeleeReady = showUnitMelee && unitMeleeChoices.length === meleeSlots.size;
   const unitVolley: typeof choices = [];
   if (picker && pickedTarget && !anotherUnit && !picker.firingDeck && !melee && !reaction && !overwatch) {
     const sourceUnit = unitOf(picker.attacker);
-    const defenders = targetUnits.get(unitOf(pickedTarget.id)) ?? [];
     const byModel = new Map<string, typeof choices>();
     for (const entry of choices) {
       if (entry.passenger || unitOf(entry.attacker) !== sourceUnit || pickerIssue(entry)) continue;
-      if (!(indirectShooting && entry.indirect) && !defenders.some(model =>
-        visibleToShooter(snapshot, linkedFrom(entry) ?? entry.model, model, undefined, entry.model.id))) continue;
       const profiles = byModel.get(entry.attacker) ?? [];
       profiles.push(entry);
       byModel.set(entry.attacker, profiles);
@@ -631,19 +689,24 @@ export function Shooting({ snapshot, me, connected, act, mapAttackRequest, patro
   const pickerDeck = nextDeclarations.filter(entry => entry.passenger);
   const pickerDeckCost = pickerDeck.reduce((total, entry) => total + entry.cost, 0);
   const pickerDeckAllowed = pickerDeck.every(entry => pickerDeckCost <= entry.deckLimit);
+  const retainedTargetsValid = previousDeclarations.every(entry =>
+    !targetIssue(entry, entry.id === selected ? target : weaponTargets[entry.id] || target, usingPickerCrush, pickerUsesIndirect));
   const canAdd = pickerDeckAllowed && !anotherUnit && pickedTarget && picking.length > 0 && pickerCompatible &&
-    picking.every(entry => !pickerIssue(entry));
+    retainedTargetsValid && picking.every(entry => !pickerIssue(entry));
   function assignFromMap(weapons: typeof choices, retained: typeof choices) {
     const first = retained[0] ?? weapons[0];
     if (!picker || !pickedTarget || !first) return;
     const assigned = Object.fromEntries(retained.map(entry => [entry.id, entry.id === selected ? target : weaponTargets[entry.id] || target]));
     for (const entry of weapons) assigned[entry.id] = pickedTarget.id;
+    const all = [...retained, ...weapons];
+    if (weapons.some(pickerIssue) || all.some(entry => targetIssue(entry, assigned[entry.id], usingPickerCrush, pickerUsesIndirect))) return;
     setMapTokenTargets(previous => ({
       ...previous, ...Object.fromEntries(weapons.map(entry => [entry.id, picker.target])),
     }));
     setSelected(first.id);
     setTarget(assigned[first.id]);
-    setAdditional([...retained, ...weapons].slice(1).map(entry => entry.id));
+    setAdditional(all.slice(1).map(entry => entry.id));
+    setIndirect(pickerUsesIndirect);
     setWeaponTargets(assigned);
     setSplitAllocations({});
     setMapDraft(true);
@@ -652,9 +715,26 @@ export function Shooting({ snapshot, me, connected, act, mapAttackRequest, patro
   function addFromMap() {
     if (canAdd) assignFromMap(picking, previousDeclarations);
   }
+  function clearMapAttack() {
+    setMapDraft(false);
+    setSettings(false);
+    setAttackOrder(undefined);
+    setPicker(undefined);
+    setSelected('');
+    setTarget('');
+    setAdditional([]);
+    setWeaponTargets({});
+    setMapTokenTargets({});
+    setSplitAllocations({});
+    setIndirect(false);
+    setSpotters({});
+  }
   const showUnitVolley = unitVolley.length > 1 || unitVolley.some(entry => entry.attacker !== picker?.attacker);
   const mapReady = !!(connected && !snapshot.pending && !snapshot.darkPactTest && !snapshot.floatingDeathDamage);
-  const autoPick = !!(picker && !picker.firingDeck && !showUnitVolley && mapReady && eligiblePickerWeapons.length === 1 && canAdd);
+  const pickerCanUseLinkedFire = pickerWeapons.some(entry => !melee && !entry.passenger &&
+    linkedFireSpotters(snapshot, entry.model, entry.weapon.name).length > 0);
+  const autoPick = !!(picker && !picker.firingDeck && !showUnitVolley && !showUnitMelee && !pickerCanUseIndirect &&
+    !pickerCanUseLinkedFire && mapReady && eligiblePickerWeapons.length === 1 && canAdd);
   const orderTargets = new Map<string, TargetOrder>();
   for (const entry of selectedWeapons) {
     const main = entry.id === selected ? target : weaponTargets[entry.id] || target;
@@ -681,7 +761,7 @@ export function Shooting({ snapshot, me, connected, act, mapAttackRequest, patro
   const hasAbilitySettings = !!(attackOptions.length || activeWeaponModes.length || attackMiracleOptions.length ||
     painRules.length || canAllocatePrecision || transmuteOptions.length || novaWeapons.length || repugnanceDice.length ||
     rapturousDice.length || calculations.length || darkPact || warhead || closeRangeChoices.length);
-  return <div>
+  return <div ref={shootingPanel}>
     {mapDraft && mapReady && <PublishAttackDraft publish={onAttackDraft} pairs={selectedWeapons.flatMap(entry => {
       const main = entry.id === selected ? target : weaponTargets[entry.id] || target;
       const token = mapTokenTargets[entry.id];
@@ -712,12 +792,36 @@ export function Shooting({ snapshot, me, connected, act, mapAttackRequest, patro
       <div className="actions">
         <button type="submit" form={formId} ref={orderSubmit} disabled={!canSubmit}>Рассчитать в этом порядке</button>
         <button type="button" onClick={() => setAttackOrder(undefined)}>Назад</button>
+        {mapDraft && <button type="button" onClick={clearMapAttack}>Очистить черновик</button>}
       </div>
     </DecisionPrompt>}
-    {picker && mapReady && !autoPick && <DecisionPrompt portal title={picker.firingDeck ? 'Firing Deck · выберите оружие' : melee ? 'Выберите профиль ближнего боя' : 'Выберите оружие'}
+    {picker && mapReady && !autoPick && <DecisionPrompt portal onDismiss={() => setPicker(undefined)}
+      title={unitMeleeProfiles ? 'Все атаки отряда · выберите профили' : picker.firingDeck ? 'Firing Deck · выберите оружие' : melee ? 'Выберите профиль ближнего боя' : 'Выберите оружие'}
       detail={`${snapshot.models?.find(model => model.id === picker.attacker)?.name ?? picker.attacker} → ${pickedTarget?.unit ?? picker.target}`}>
+      {unitMeleeProfiles && !anotherUnit ? <>
+        <div className="map-attack-profiles">
+          {[...meleeSlots].filter(([, profiles]) => profiles.length > 1).map(([slot, profiles]) => {
+            const [entry] = profiles;
+            return <label key={slot}>{entry.model.name} · {entry.attacker} · {entry.extraAttacks ? 'Extra Attacks' : 'Основная атака'}
+              <select value={unitMeleeProfiles[slot] ?? ''} onChange={event => {
+                const id = event.target.value;
+                setUnitMeleeProfiles(previous => ({ ...previous, [slot]: id }));
+              }}>
+                <option value="">Выберите профиль</option>
+                {profiles.map(profile => <option key={profile.id} value={profile.id}>{profile.weapon.name}</option>)}
+              </select>
+            </label>;
+          })}
+        </div>
+        <div className="actions">
+          <button type="button" disabled={!unitMeleeReady} onClick={() => assignFromMap(unitMeleeChoices, [])}>Назначить все атаки</button>
+          <button type="button" onClick={() => setUnitMeleeProfiles(undefined)}>Назад</button>
+        </div>
+      </> : <>
       {anotherUnit ? <p>В черновике уже есть атака другого отряда. Рассчитайте или очистите её перед выбором следующего.</p> :
         <div className="map-attack-profiles">
+          {pickerCanUseIndirect && <label><input type="checkbox" checked={pickerUsesIndirect}
+            onChange={event => setPickerIndirect(event.target.checked)} />Непрямая стрельба</label>}
           {pickerCrush && <label><input type="checkbox" checked={usingPickerCrush}
             onChange={event => {
               const checked = event.target.checked;
@@ -725,7 +829,7 @@ export function Shooting({ snapshot, me, connected, act, mapAttackRequest, patro
             }} /> {pickerCrush.rule}</label>}
           {pickerWeapons.map(entry => {
           const issue = pickerIssue(entry);
-          return <label key={entry.id}><input type="checkbox" checked={picking.includes(entry)} disabled={!!issue}
+          return <div key={entry.id}><label><input type="checkbox" checked={picking.includes(entry)} disabled={!!issue}
             onChange={event => {
               const checked = event.target.checked;
               setPickedProfiles(previous => checked ? [...previous.filter(id => {
@@ -733,12 +837,19 @@ export function Shooting({ snapshot, me, connected, act, mapAttackRequest, patro
                 return other && !matchingModes(entry, other) && (!entry.passenger || entry.passenger !== other.passenger) &&
                   (!melee || entry.extraAttacks || other.extraAttacks);
               }), entry.id] : previous.filter(id => id !== entry.id));
-            }} /> {entry.weapon.name}{entry.passenger && ` · ${entry.passenger}`}{entry.range === null ? '' : ` · ${entry.range}″`}{issue && ` · ${issue}`}</label>;
+            }} /> {entry.weapon.name}{entry.passenger && ` · ${entry.passenger}`}{entry.range === null ? '' : ` · ${entry.range}″`}{issue && ` · ${issue}`}</label>
+            {spotterField(entry, pickerUsesIndirect, false)}
+          </div>;
         })}{!pickerWeapons.length && <p>У модели нет доступного профиля для автоматической атаки.</p>}
           {picker.firingDeck && !!pickerWeapons.length && <p>Места Firing Deck: {pickerDeckCost} / {pickerWeapons[0].deckLimit}</p>}
           {picking.length > 0 && !pickerCompatible && <p>Эти профили нельзя разыграть вместе в одной атаке.</p>}
+          {!retainedTargetsValid && <p>При выбранном способе стрельбы одна из целей в черновике недоступна.</p>}
         </div>}
       <div className="actions">
+        {showUnitMelee && <button type="button" onClick={() => {
+          if (unitMeleeReady) assignFromMap(unitMeleeChoices, []);
+          else setUnitMeleeProfiles({});
+        }}>Все атаки отряда</button>}
         {showUnitVolley && <button type="button" onClick={() => {
           setWeaponCounts({});
           assignFromMap(unitVolley, []);
@@ -746,6 +857,7 @@ export function Shooting({ snapshot, me, connected, act, mapAttackRequest, patro
         <button type="button" disabled={!canAdd} onClick={addFromMap}>Добавить в атаку</button>
         <button type="button" onClick={() => setPicker(undefined)}>Отмена</button>
       </div>
+      </>}
     </DecisionPrompt>}
     {mapDraft && choice && mapReady && !picker && !settings && !attackOrder && createPortal(<aside className="map-attack-tray" aria-label="Черновик атаки">
       <strong>{choice.model.unit} · {groups.reduce((sum, group) => sum + group.profiles.length, 0)} групп атак</strong>
@@ -760,7 +872,7 @@ export function Shooting({ snapshot, me, connected, act, mapAttackRequest, patro
             <button type="button" onClick={() => setSettings(true)}>{selectedWeapons.some(canSplitCopies) && targets.length > 1 ?
               'Распределить орудия' : 'Настройки атаки'}</button>
           </>}
-        <button type="button" onClick={() => { setMapDraft(false); setSelected(''); setTarget(''); setAdditional([]); setWeaponTargets({}); }}>Очистить</button>
+        <button type="button" onClick={clearMapAttack}>Очистить</button>
       </div>
     </aside>, document.body)}
     <ManualAttackDecisions snapshot={snapshot} me={me} connected={connected} act={act} />
@@ -1050,6 +1162,7 @@ export function Shooting({ snapshot, me, connected, act, mapAttackRequest, patro
         {darkPact && makePact ? 'Заключить Dark Pact' : melee ? 'Предложить ближний бой' : overwatch ?
           'Предложить Fire Overwatch · ' + (overwatchChoice?.cost ?? 1) + ' CP' : 'Предложить стрельбу'}
       </button>
+      {settings && mapDraft && <button type="button" onClick={clearMapAttack}>Очистить черновик</button>}
     </form></AttackSettings> : <p>Для автоматической атаки нужно выставленное оружие с базовым профилем.</p>)}
     <ManualAttack key={movementPhaseKey(snapshot)} snapshot={snapshot} me={me} connected={connected} act={act}
       patronChoice={patronSelection} setPatronChoice={onPatronSelection}
@@ -1846,7 +1959,7 @@ function d6() {
 
 export function CombatCalculator() {
   const [result, setResult] = useState<ReturnType<typeof resolveAttackPool>>();
-  const [error, setError] = useState('');
+  const [error, setError] = useGameError();
   return <section className="combat-calculator">
     <h1>Разрешение атак</h1>
     <p>Рассчитайте одну группу одинаковых атак против моделей с одинаковыми защитными характеристиками.

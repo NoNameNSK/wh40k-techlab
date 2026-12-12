@@ -309,7 +309,8 @@ export function Approval({ room, pending, me, connected, error, act, missionScor
         {rule} · {target.name} · {payment.label}
       </button>)}
       <button type="button" onClick={() => act({ type: 'declineAttackStratagem' })}>Продолжить без стратагемы</button>
-    </DecisionPrompt> : <>{participants}<p role="status">Атакующий выбирает стратагему · {detail}</p></>;
+      {cancel}
+    </DecisionPrompt> : <>{participants}<p role="status">Атакующий выбирает стратагему · {detail}</p>{cancel}</>;
   if (attackRoll?.stage === 'casualty') return null;
   const repeat = riseToChallengeOptions(room.snapshot)[0];
   if (repeat) return rollPrompt('Rise to the Challenge', <aside className="approval-notice">

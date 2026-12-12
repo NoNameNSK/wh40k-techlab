@@ -9,7 +9,7 @@ import {applyAction} from '../apps/server/match.ts';
 test('game 120039: resolve the after-shot reaction before selecting a hunted unit',()=>{
  const state:Snapshot=JSON.parse(gunzipSync(readFileSync(new URL('./fixtures/ai-reaction-before-hunt-120039.json.gz',import.meta.url))).toString());
  const owner=state.proximityMove!.owner;
- const choices=(snapshot:Snapshot,actor:Seat)=>candidates({state:snapshot,turnStart:state,actor,autoFinish:true,profile:'territory'});
+ const choices=(snapshot:Snapshot,actor:Seat)=>candidates({state:snapshot,turnStart:state,actor,layouts:[],autoFinish:true,profile:'territory'});
  const initialChoices=choices(state,owner);
  assert.equal(initialChoices[0]?.action.type,'skipProximityMove');
  assert.equal(initialChoices.some(choice=>choice.action.type==='selectHuntedUnit'),false);

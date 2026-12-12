@@ -7822,7 +7822,7 @@ test('Vaul’s Vengeance can answer a unit destroyed in the Fight phase', () => 
 });
 
 test('Subdermal Cysts can keep a Tyranid Monster on a point in opponent Shooting', () => {
-  const rule = 'Subdermal Cysts';
+  const rule = 'Subdermal Cysts' as const;
   const state = lethalFixture('Crusher Stampede', ['TYRANIDS', 'MONSTER'], 'Norn Emissary');
   state.active = 2;
   state.scores![1]!.cp = 2;

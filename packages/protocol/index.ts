@@ -2959,6 +2959,25 @@ export function csmUnitBearer(state: DaemonRosterState, model: BoardModel, detac
     csmDetachmentBearer(state, member, detachment, name, ...keywords));
 }
 
+export function carnifexAlphaLeader(state: Snapshot, model: BoardModel) {
+  const prefix = model.id.split('-').slice(0, 2).join('-') + '-';
+  const profiles = (state.models ?? []).flatMap(member => {
+    if (!member.id.startsWith(prefix) || !member.position || member.wounds <= 0) return [];
+    const profile = unmodifiedModelProfile(state, member);
+    return profile ? [profile] : [];
+  });
+  return profiles.some(profile => !profile.sourceUnit && hasKeyword(profile.keywords, 'CARNIFEXES')) &&
+    profiles.some(profile => !!profile.sourceUnit && hasKeyword([profile.sourceUnit], 'Old One Eye') &&
+      hasModelRule(profile, 'Alpha Leader'));
+}
+
+export function carnifexEnhancedSenses(state: Snapshot, model: BoardModel) {
+  const unit = state.armies?.[model.owner]?.[Number(model.id.split('-')[1])];
+  const carnifexes = unit?.models.filter(profile => !profile.sourceUnit && hasKeyword(profile.keywords, 'CARNIFEXES'));
+  return !!carnifexes?.length && (hasKeyword(unit?.enhancements, 'Enhanced Senses', 'Enhanced Senses (Upgrade)') ||
+    carnifexes.some(profile => hasModelRule(profile, 'Enhanced Senses') || hasModelRule(profile, 'Enhanced Senses (Upgrade)')));
+}
+
 export function activeHereticAstartesLeaderAbility(state: Snapshot, id: string,
   ability: 'Prescience' | 'Warptime' | 'Warp-sighted Butcher' | 'Dark Zealotry' | 'Fiery Faith' | 'Cruel Hunter' | 'Faithful Flock') {
   const unit = id.split('-').slice(0, 2).join('-');
@@ -15501,8 +15520,8 @@ export function invalidMovementPositions(state: Snapshot, affected?: ReadonlySet
     if (state.layout) issues.push(...validateTerrain(state.layout, { ...model, position: null }, position, angle, []));
     else if ((position.z ?? 0) > 0) issues.push('Нет площадки на указанной высоте');
     const advanced = advanceFor(state, model.id);
-    const bypassed = model.movementUsed?.phase === phase && (canScuttle(state, model) || fliesForMove(state, model));
-    if ((advanced || bypassed) && enemyWithin(model, position, angle, models, 2, 5)) {
+    const moved = model.movementUsed?.phase === phase;
+    if ((advanced || moved) && inMeleeRange(model, models)) {
       issues.push('Конечная позиция в зоне боя противника');
     }
     if (advanced && bioMinefieldBlocksAdvance(state, model)) {
@@ -15596,6 +15615,7 @@ export type Room = {
   code: string; version: number; snapshot: Snapshot; seats: number; events: RoomEvent[];
   practice?: PracticeRosterKey;
   codexOpponent?: true;
+  codexWaiting?: boolean;
   modelProvider?: 'deepseek';
   deepSeek?: { model: DeepSeekModel; ownKey: boolean };
   codexTactics?: { text: string; version: string };
@@ -17592,6 +17612,22 @@ function activeLionMode(state: Snapshot, source: BoardModel, mode: (typeof lionM
   const entry = state.lionModes?.[source.id];
   const turn = battleTurnIndex(state) - Number(state.active !== source.owner);
   return entry?.turn === turn && entry.modes.includes(mode);
+}
+
+export function broodProgenitorApplies(state: Snapshot, model: BoardModel) {
+  const unit = model.id.split('-').slice(0, 2).join('-');
+  const rosterUnit = state.armies?.[model.owner]?.[Number(unit.split('-')[1])];
+  if (!hasKeyword(model.keywords, 'TERMAGANTS') &&
+      !rosterUnit?.models.some(profile => hasKeyword(profile.keywords, 'TERMAGANTS'))) return false;
+  const onBoard = fightGeometryModels(state).filter(member => member.owner === model.owner && member.position && member.wounds > 0);
+  const members = onBoard.filter(member => member.id.startsWith(unit + '-'));
+  if (!members.some(member => hasKeyword(member.keywords, 'TERMAGANTS'))) return false;
+  return onBoard.some(source => {
+    if (!hasKeyword(source.keywords, 'TERVIGON') && !hasKeyword([source.name], 'Tervigon')) return false;
+    const profile = boardModelProfile(state, source);
+    return !!profile && (hasModelRule(profile, 'Brood Progenitor') || hasModelRule(profile, 'Brood Progenitor (Aura, Psychic)')) &&
+      distanceToUnit(source, members) <= 6 + 1e-7;
+  });
 }
 
 export function lionAuraApplies(state: Snapshot, model: BoardModel, mode: 'Martial Exemplar' | 'No Hiding from the Watchers') {
@@ -22294,8 +22330,9 @@ export function neocapacitorTargets(state: Snapshot, actor: Seat, id: string) {
 }
 
 export function canUnleashShadowInTheWarp(state: Snapshot, actor: Seat) {
+  const commandWindow = !state.pending || state.pending.type === 'transition' && state.pending.reaction === actor;
   return armyFactionMatches(state, actor, 'TYRANIDS') &&
-    !!state.firstPlayer && state.phase === 0 && !state.preBattle && !state.pending && !state.finished && !state.finalScoring &&
+    !!state.firstPlayer && state.phase === 0 && !state.preBattle && commandWindow && !state.finished && !state.finalScoring &&
     !state.shadowInTheWarpUsed?.includes(actor) && (state.models ?? []).some(model => {
       if (model.owner !== actor || !model.position || model.wounds <= 0) return false;
       const profile = boardModelProfile(state, model);

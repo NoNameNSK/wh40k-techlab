@@ -1,7 +1,8 @@
 import { AsyncLocalStorage } from 'node:async_hooks';
 import type { Snapshot } from '@techlab/protocol';
 
-type Scorer = (state: Snapshot, timing: 'command' | 'turn' | 'battle') => string[];
+export type MissionScoringTiming = 'command' | 'turn' | 'battle' | 'opponent-secondary';
+type Scorer = (state: Snapshot, timing: MissionScoringTiming) => string[];
 const scorer = new AsyncLocalStorage<Scorer>();
 
 export function withMissionScoring<T>(score: Scorer, run: () => T) {

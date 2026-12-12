@@ -1,12 +1,13 @@
 import { type RoomEvent, type Seat, type Snapshot } from '@techlab/protocol';
 import { decisionHistory, endOfBattlePrimaryOption, primaryScoringOption, secondaryScoringOptions } from './ai-policy.ts';
 import { recordMissionVP } from './match.ts';
+import type { MissionScoringTiming } from './mission-scoring-hook.ts';
 
 type HistoryEvent = RoomEvent & { after?: Snapshot };
 export type MissionAward = { player: Seat; category: 'primary' | 'secondary'; round: number; delta: number; source: string; reason?: string };
 
-export function awardMissionsAtTransition(state: Snapshot, timing: 'command' | 'turn' | 'battle', events: HistoryEvent[],
-  turnStart?: Snapshot, previousTurnStart?: Snapshot): MissionAward[] {
+export function awardMissionsAtTransition(state: Snapshot, timing: MissionScoringTiming, events: HistoryEvent[],
+  turnStart?: Snapshot, previousTurnStart?: Snapshot, deferOpponentSecondaries = false): MissionAward[] {
   if (!state.firstPlayer || state.finished || state.preBattle || !state.missions?.players) return [];
   const opening = turnStart ?? state;
   const result: MissionAward[] = [];
@@ -27,14 +28,17 @@ export function awardMissionsAtTransition(state: Snapshot, timing: 'command' | '
     return result;
   }
   const player = state.active;
-  const primaryMission = state.missions.players[player].primary;
-  const history = decisionHistory(events, state, player);
-  const prior = primaryScoringOption(state, player, opening, history, previousTurnStart);
-  if (prior) grant(player, 'primary', prior.value - (state.scores?.[player]?.primary ?? 0),
-    primaryMission, prior.reason?.replace(/ · окно [^·]+$/, ''));
+  if (timing !== 'opponent-secondary') {
+    const primaryMission = state.missions.players[player].primary;
+    const history = decisionHistory(events, state, player);
+    const prior = primaryScoringOption(state, player, opening, history, previousTurnStart);
+    if (prior) grant(player, 'primary', prior.value - (state.scores?.[player]?.primary ?? 0),
+      primaryMission, prior.reason?.replace(/ · окно [^·]+$/, ''));
+  }
   if (timing === 'command') return result;
 
   for (const seat of [1, 2] as const) {
+    if (timing === 'opponent-secondary' ? seat === player : deferOpponentSecondaries && seat !== player) continue;
     const mission = state.missions.players[seat];
     if (!mission) continue;
     for (const option of secondaryScoringOptions(state, seat, opening)) {

@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { useGameError } from './game-errors';
 import { roster, type Roster } from '@techlab/protocol';
 import { objectiveProfiles, simulateObjectives } from './simulation-engine';
 
@@ -16,7 +17,7 @@ export function Simulator() {
   const [armies, setArmies] = useState<[Army | null, Army | null]>([null, null]);
   const [runs, setRuns] = useState(200);
   const [seed, setSeed] = useState(42);
-  const [error, setError] = useState('');
+  const [error, setError] = useGameError();
   const [result, setResult] = useState<ReturnType<typeof simulateObjectives>>();
   async function load(file: File, side: 0 | 1) {
     setError('');

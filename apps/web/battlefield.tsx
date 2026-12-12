@@ -93,6 +93,7 @@ import { corsairArchraiderOptions, lucidEyeOptions } from '@techlab/protocol';
 import { tauSupportOptions } from '@techlab/protocol';
 import { moraleAbilityOptions } from '@techlab/protocol';
 import { MovementGuides, type MovementGuide } from './movement-guides';
+import { limitMovement } from './movement-limit';
 import { expandedOutline, expandedOutlinePoints, WeaponRanges } from './weapon-ranges';
 import { ModelDice, SharedDice } from './model-dice';
 import { FloatingDice } from './floating-dice';
@@ -104,6 +105,7 @@ import { unitActionMarkers } from './unit-action-markers';
 import { formationPose, rotateAngle, type FormationMove } from './formation-pose';
 import { daemonicPatronsUnit } from '@techlab/protocol';
 import { DecisionError, DecisionPrompt } from './decision-prompt';
+import { useGameError } from './game-errors';
 import { atonementOptions, atonementVows, chapletOfSacrificeChoice, holyPietyBearers, manualOfSaintGriseldaOption, nexusImperativeOptions, righteousJudgementChoice, righteousPurposeOptions } from '@techlab/protocol';
 import { armyFactionKeyword, detachmentNames, rosterFactionOptions } from '@techlab/protocol';
 import { ArmySubtitle, playerLabel } from './player-label';
@@ -112,13 +114,15 @@ import { baseDistance, enemyWithin, footprintPieces, honourGuardAttachmentAllowe
 import { watcherDamageOption } from '@techlab/protocol';
 
 type Props = { room: Room; me: Seat; connected: boolean; act: (action: Command['action']) => void;
+  movementError?: { modelId: string; message: string };
   onPlanAttack?: (attacker: string, target: string, firingDeck?: boolean) => void;
+  onPlanOverwatch?: (attacker: string, option: string) => void;
   attackDraft?: AttackPair[];
   coherenceRemoval?: { eligible: ReadonlySet<string>; marked: ReadonlySet<string>; onMark: (ids: string[]) => void; controls: ReactNode };
   templates?: TemplateToken[]; actOnTemplates?: (action: TemplateAction) => void;
   shareMovement?: (moves: MovementPreview['moves']) => void; remoteMovement?: MovementPreview;
   layouts?: Pick<Layout, 'id' | 'name' | 'missionPair' | 'variant'>[]; stagedSelection?: boolean;
-  unitRequest?: { id: string }; onFocusUnit?: (id: string) => void; onToggleProfile?: (id: string) => void; referenceControls?: ReactNode;
+  unitRequest?: { id: string; locate?: boolean }; onFocusUnit?: (id: string) => void; onToggleProfile?: (id: string) => void; referenceControls?: ReactNode;
   otherSettings?: ReactNode;
   undoLast?: { label: string; enabled: boolean; run: () => void };
   redoLast?: () => void;
@@ -231,8 +235,8 @@ export function Board({ models = [], templates = noTemplates, onPasteTemplates, 
   marked, onMark, onRotate, onRotateTemplate, placementPreview, disembarkGuide, movementAngle, movementGuide, movementGuideForDrag, markOwner, weaponRanges, chargeGuide, snapshot,
   rotationGroup, followPivot, deploymentIssue, radial, onZoom, auras, onEscape, threatIds, sight,
   chargeTargets, selectedChargeTargets, chargeNotice, chargeMoveUnit, chargeControls, chargeDraft,
-  onMovementPreview, remoteMoves, chargeIssues, legalPilePositions, fightReadyModels, showFightIssues, showChargeRoute, missionOverlay, coherenceRemoval, woundAllocation, attackDraft,
-  placeOnSelectedToken, engagementGuide, showLastSight, viewer, hud = 'tactics', painted }: {
+  onMovementPreview, remoteMoves, chargeIssues, movementError, legalPilePositions, fightReadyModels, showFightIssues, showChargeRoute, missionOverlay, coherenceRemoval, woundAllocation, attackDraft,
+  placeOnSelectedToken, engagementGuide, showLastSight, viewer, hud = 'tactics', painted, limitDrag, previewFormation }: {
   viewer?: Seat;
   hud?: HudPreset;
   painted?: boolean;
@@ -261,6 +265,7 @@ export function Board({ models = [], templates = noTemplates, onPasteTemplates, 
   onMovementPreview?: (moves: MovementPreview['moves']) => void;
   remoteMoves?: MovementPreview['moves'];
   chargeIssues?: ReadonlyMap<string, string[]>;
+  movementError?: Props['movementError'];
   legalPilePositions?: ReadonlySet<string>;
   fightReadyModels?: ReadonlySet<string>;
   showFightIssues?: boolean;
@@ -291,6 +296,8 @@ export function Board({ models = [], templates = noTemplates, onPasteTemplates, 
   movementAngle?: number;
   movementGuide?: MovementGuide;
   movementGuideForDrag?: (model: BoardModels[number]) => MovementGuide;
+  limitDrag?: (id: string, position: BoardPoint, degrees: number) => BoardPoint;
+  previewFormation?: (id: string, position: BoardPoint, degrees: number) => FormationMove[] | undefined;
   markOwner?: Seat;
   weaponRanges?: { snapshot: Snapshot; models: NonNullable<Snapshot['models']>; roomCode: string };
   chargeGuide?: { models: BoardModels; unitMembers: BoardModels; owner: Seat };
@@ -628,13 +635,16 @@ export function Board({ models = [], templates = noTemplates, onPasteTemplates, 
   const hudStyle = hudPresets[hud];
   const attackRoles = useMemo(() => snapshot?.pending?.type === 'shot' ? attackHudUnits(snapshot.pending) : undefined, [snapshot?.pending]);
   const following = followPivot && placementPoint ? { id: followPivot, position: placementPoint, degrees: 0 } : undefined;
-  const pointerPose = preview ?? following;
+  const rawPose = preview ?? following;
+  const cappedFormation = rawPose && previewFormation?.(rawPose.id, rawPose.position, rawPose.degrees);
+  const pointerPose = rawPose && { ...rawPose, position: cappedFormation?.find(move => move.id === rawPose.id)?.position ??
+    limitDrag?.(rawPose.id, rawPose.position, rawPose.degrees) ?? rawPose.position };
   const ghost = pointerPose ?? (destination && selected ? { id: selected, position: destination } : undefined);
   const dragged = shownModels.find(model => model.id === ghost?.id);
   const draggedTemplate = templates.find(token => token.id === dragged?.id);
   const movingGroup = draggedTemplate ? templates.filter(token => token.group === draggedTemplate.group) : rotationGroup;
-  const liveFormation = pointerPose && dragged && movingGroup?.some(model => model.id === dragged.id) ?
-    formationPose(movingGroup, dragged, pointerPose.position, pointerPose.degrees, chargeDraft ?? draftMoves) : undefined;
+  const liveFormation = cappedFormation ?? (pointerPose && dragged && movingGroup?.some(model => model.id === dragged.id) ?
+    formationPose(movingGroup, dragged, pointerPose.position, pointerPose.degrees, chargeDraft ?? draftMoves) : undefined);
   const liveMoves = new Map(liveFormation?.map(move => [move.id, move]));
   const optionalGuideUnit = (inspected ?? selected) && hudUnit((inspected ?? selected)!);
   const focused = models.find(model => model.id === (inspected ?? selected) && model.position && model.wounds > 0 &&
@@ -698,6 +708,10 @@ export function Board({ models = [], templates = noTemplates, onPasteTemplates, 
     ? { ...movementGuide, anchorId: pointerPose.id, waypoints: pointerPose.id === movementGuide.anchorId ? movementGuide.waypoints : [],
       angle: ghostAngle } : preview && dragged && !draggedTemplate && movementGuideForDrag
         ? { ...movementGuideForDrag(dragged), angle: ghostAngle } : movementGuide;
+  const guideCandidate = activeGuide && (pointerPose?.id === activeGuide.anchorId ? pointerPose.position : destination ??
+    (!box.current && !draftMoves?.[activeGuide.anchorId] && placementPoint
+      ? limitDrag?.(activeGuide.anchorId, placementPoint, 0) ?? placementPoint : undefined));
+  const rejectedModel = movementError && shownModels.find(model => model.id === movementError.modelId && model.position);
   const radialModel = radial && !holdingToken && !preview && !following && !rectangle && shownModels.find(model =>
     model.id === radial.id && model.position && (model.wounds > 0 || snapshot && canActAsFighter(snapshot, model) ||
       snapshot?.officersAwaitingDemise?.includes(model.id)) &&
@@ -874,9 +888,14 @@ export function Board({ models = [], templates = noTemplates, onPasteTemplates, 
       {chargeControls}
     </div>}
     {activeGuide && <MovementGuides guide={activeGuide} boardModels={models} layout={layout} level={level} transforms={liveFormation}
-      candidate={pointerPose?.id === activeGuide.anchorId ? pointerPose.position : destination ??
-        (!box.current && !draftMoves?.[activeGuide.anchorId] ? placementPoint : undefined)}
+      candidate={guideCandidate}
       committed={!!destination && !pointerPose} />}
+    {rejectedModel?.position && <span className={'movement-limit-ring movement-limit-rejected ' + rejectedModel.shape}
+      data-rejected-movement-model={rejectedModel.id}
+      style={{ left: rejectedModel.position.x / 60 * 100 + '%', top: rejectedModel.position.y / 44 * 100 + '%',
+        width: rejectedModel.width / 25.4 / 60 * 100 + '%', height: rejectedModel.length / 25.4 / 44 * 100 + '%' }}>
+      <span className="movement-limit-tag">Лимит · {rejectedModel.name} ({rejectedModel.id.split('-').slice(1).join('·')})</span>
+    </span>}
     {level === 0 && Object.entries(snapshot?.cultAmbush?.markers ?? {}).map(([id, marker]) => <div key={id}
       className={'deployment-preview round side-' + marker.owner} title="Cult Ambush" aria-label="Маркер Cult Ambush" style={{
         left: marker.position.x / 60 * 100 + '%', top: marker.position.y / 44 * 100 + '%',
@@ -1102,7 +1121,8 @@ export function Board({ models = [], templates = noTemplates, onPasteTemplates, 
       data-wound-target={woundAllocation?.eligible.has(model.id) || undefined}
       data-template={model.id.startsWith('template-') || undefined}
       aria-label={model.name + ' ' + model.id} aria-pressed={(inspected ?? selected) === model.id}
-      aria-description={[model.maxWounds > model.wounds ? 'Потеряно ран: ' + (model.maxWounds - model.wounds) : undefined, model.battleShocked ? 'Боевой шок, 0 OC' : undefined, actionLabels(model.id), ...(chargeIssues?.get(model.id) ?? [])].filter(Boolean).join(' · ') || undefined}
+      data-movement-invalid={movementError?.modelId === model.id || undefined}
+      aria-description={[model.maxWounds > model.wounds ? 'Потеряно ран: ' + (model.maxWounds - model.wounds) : undefined, model.battleShocked ? 'Боевой шок, 0 OC' : undefined, actionLabels(model.id), movementError?.modelId === model.id ? movementError.message : undefined, ...(chargeIssues?.get(model.id) ?? [])].filter(Boolean).join(' · ') || undefined}
       className={'model-token ' + (model.id.startsWith('template-') ? 'is-template' : 'side-' + model.owner) + ' ' + model.shape + (occupants.has(model.id) ? ' counts-oc' : '') +
         (model.parts?.length ? ' aegis-origin' : '') +
         (model.battleShocked ? ' battle-shocked' : '') + (marked?.includes(model.id) ? ' is-marked' : '') +
@@ -1174,8 +1194,9 @@ export function Board({ models = [], templates = noTemplates, onPasteTemplates, 
           if (target && !target.id.startsWith('template-')) onAttackDrop?.(model.id, target.id);
           return;
         }
-        if (position.x >= 0 && position.x <= 60 && position.y >= 0 && position.y <= 44) {
-          setPlacementPoint(position);
+        const endpoint = limitDrag?.(model.id, position, entry.degrees) ?? position;
+        if (endpoint.x >= 0 && endpoint.x <= 60 && endpoint.y >= 0 && endpoint.y <= 44) {
+          setPlacementPoint(endpoint);
           onDrop?.(model.id, position, entry.degrees);
         }
       }}
@@ -1319,7 +1340,7 @@ function ThreeUnitSelectionPrompt({ title, confirm, options, select, allowSkip }
   </DecisionPrompt>;
 }
 
-export function Battlefield({ room, me, templates = noTemplates, actOnTemplates, shareMovement, remoteMovement, onPlanAttack,
+export function Battlefield({ room, me, templates = noTemplates, actOnTemplates, shareMovement, remoteMovement, onPlanAttack, onPlanOverwatch, movementError,
   connected: online, act, layouts: available, stagedSelection, unitRequest, onFocusUnit, onToggleProfile,
   referenceControls, otherSettings, undoLast, redoLast, secondaryArea, onClearSecondaryArea, patronSelection, onPatronSelection, coherenceRemoval, attackDraft }: Props) {
   const rollWindow = room.snapshot.attackRollWindow;
@@ -1456,7 +1477,7 @@ export function Battlefield({ room, me, templates = noTemplates, actOnTemplates,
   }, [room.events, me]);
   const [draftArmyFaction, setDraftArmyFaction] = useState('');
   const [draftDispositions, setDraftDispositions] = useState<(typeof forceDisposition.options)[number][]>([]);
-  const [error, setError] = useState('');
+  const [error, setError] = useGameError();
   const [loading, setLoading] = useState(false);
   const [selected, setSelected] = useState('');
   const [firingDeckSource, setFiringDeckSource] = useState<string>();
@@ -2547,10 +2568,14 @@ export function Battlefield({ room, me, templates = noTemplates, actOnTemplates,
       const modelCharge = chargeFor(room.snapshot, model.id);
       const movement = movementCharacteristic(room.snapshot, model, !retreatStaging && !proximityStaging && !scoutStaging && !pileStaging);
       const displacement = activeSpecialAdvance(room.snapshot, model.id) === 'Transdimensional Displacement';
-      const limit = displacement ? Infinity : retreatStaging ? movement : proximityStaging ? proximityOption.limit! : scoutStaging ? scoutLimit! : pileStaging ? pileDistanceFor(model) : modelCharge && !modelCharge.moved ? chargeLimit(modelCharge) :
+      const limit = displacement ? Infinity : retreatStaging ? movement : proximityStaging ?
+        proximityOption.useMoveCharacteristic ? movement + (proximityOption.tacticalAdvance ?? 0) : proximityOption.limit! :
+        scoutStaging ? scoutLimit! : pileStaging ? pileDistanceFor(model) : modelCharge && !modelCharge.moved ? chargeLimit(modelCharge) :
         movement + (advancePhase ? advanceFor(room.snapshot, model.id) ?? 0 : 0);
       const reactionCharge = movementCountercharge(modelCharge);
-      const spentPhase = reactionCharge ? movePhase + ':' + reactionCharge : movePhase;
+      const retreat = retreatStaging || proximityStaging && proximityOption.endFight === 'retreat' && !!proximityOption.retreat;
+      const spentPhase = retreat ? 'fall-back' : proximityStaging ? 'proximity-reaction' :
+        pileStaging && fightMove ? movePhase + ':' + fightMove : reactionCharge ? movePhase + ':' + reactionCharge : movePhase;
       const traversal = unrestrictedModelMovement(room.snapshot, model, room.snapshot.phase === 3 ? 'charge' : 'move');
       const bypass = (traversal?.rule === 'Aggressive Advance' || traversal?.rule === 'Fire Riders') &&
         (pileStaging || scoutStaging || proximityStaging && proximityOption.surge) ?
@@ -2559,20 +2584,49 @@ export function Battlefield({ room, me, templates = noTemplates, actOnTemplates,
         enemyClearance: displacement ? displacementClearance(room.snapshot, model) : undefined,
         scuttling: canScuttle(room.snapshot, model), terrainBypass: translocationShroud(room.snapshot, model.id) ? 'horizontal' : bypass,
         flying: fliesForMove(room.snapshot, model),
-        ignoreVertical: ignoresVerticalInMove(room.snapshot, model, !!proximityStaging && !proximityOption.surge) ||
+        ignoreVertical: ignoresVerticalInMove(room.snapshot, model, retreat || !!proximityStaging &&
+          (!proximityOption.surgeTarget || proximityOption.surgeTarget.startsWith('objective:'))) ||
           advancePhase && whirlingAdvance(room.snapshot, model.id) };
     });
+  }
+  function capMoves(moves: FormationMove[]) {
+    if (!room.snapshot.firstPlayer || waiting || freeEdit) return moves;
+    const ids = new Set(moves.map(move => move.id));
+    return limitMovement(moves, movementEntries(own.filter(model => ids.has(model.id) && model.position)));
+  }
+
+  function cappedPlacement(id: string, position: BoardPoint, path = id === selected ? waypoints : [], group = false) {
+    const pivot = own.find(model => model.id === id)?.position;
+    const unit = id.split('-').slice(0, 2).join('-') + '-';
+    const moves = group && pivot ? own.flatMap(model => model.position && model.wounds > 0 && model.id.startsWith(unit) ? [{
+      id: model.id, position: translatePosition(position, pivot, model.position),
+      waypoints: path.map(point => translatePosition(point, pivot, model.position!)),
+    }] : []) : [{ id, position, waypoints: path }];
+    const capped = group ? moves.flatMap(move => capMoves([move])) : capMoves(moves);
+    if (group && pivot && capped.length) {
+      // The server translates the anchor's entire route to every model in the unit.
+      const shortest = capped.reduce((best, move) => {
+        const length = (entry: FormationMove) => routeLength(own.find(model => model.id === entry.id)!.position!,
+          [...(entry.waypoints ?? []), entry.position]);
+        return length(move) < length(best) - 1e-7 ? move : best;
+      });
+      const origin = own.find(model => model.id === shortest.id)!.position!;
+      return { id, position: translatePosition(shortest.position, origin, pivot),
+        waypoints: shortest.waypoints?.map(point => translatePosition(point, origin, pivot)) };
+    }
+    return capped.find(move => move.id === id) ?? { id, position, waypoints: path };
   }
   const movementGuide = current?.position && guideAnchor?.position && room.snapshot.firstPlayer &&
     guideAnchor.wounds > 0 && movementOpen && !reforming && !inspected
     ? { entries: movementEntries(guideMembers), anchorId: guideAnchor.id, group: groupMarked || moveTogether || charging && chargeGroup,
       waypoints: groupMarked ? [] : waypoints, angle, temporary: advancePhase }
     : undefined;
-  const movementGuideForDrag = (advancePhase || room.snapshot.phase === 3 || counterstrategyCharge || pileStaging) &&
-    movementOpen && (!reforming || pileStaging) ? (model: BoardModels[number]): MovementGuide => {
+  const movementGuideForDrag = room.snapshot.firstPlayer && movementOpen && (!reforming || pileStaging) ? (model: BoardModels[number]): MovementGuide => {
     const unit = model.id.split('-').slice(0, 2).join('-') + '-';
-    const members = own.filter(entry => entry.id.startsWith(unit) && entry.position && entry.wounds > 0);
-    return { entries: movementEntries(members), anchorId: model.id, group: room.snapshot.phase === 3 && chargeGroup,
+    const markedGroup = groupMarked && markedModels.some(entry => entry.id === model.id);
+    const members = markedGroup ? markedModels : own.filter(entry => entry.id.startsWith(unit) && entry.position && entry.wounds > 0);
+    return { entries: movementEntries(members), anchorId: model.id,
+      group: markedGroup || moveTogether && unit === currentUnit + '-' || (room.snapshot.phase === 3 || counterstrategyCharge) && chargeGroup,
       waypoints: [], temporary: advancePhase };
   } : undefined;
   const editable = !room.snapshot.firstPlayer && !room.snapshot.setup?.declared?.length && !own.some(model => model.position);
@@ -2847,6 +2901,14 @@ export function Battlefield({ room, me, templates = noTemplates, actOnTemplates,
       onFocusUnit?.(requested.id);
     }
     setLevel(requested?.position?.z ?? 0);
+    if (unitRequest.locate && requested) {
+      const frame = requestAnimationFrame(() => {
+        const token = document.querySelector<HTMLElement>('[data-board-model="' + CSS.escape(requested.id) + '"]');
+        token?.scrollIntoView({ block: 'center', inline: 'center' });
+        token?.focus({ preventScroll: true });
+      });
+      return () => cancelAnimationFrame(frame);
+    }
   }, [unitRequest]);
 
   function markModels(ids: string[], add: boolean, toggle = false) {
@@ -2879,11 +2941,12 @@ export function Battlefield({ room, me, templates = noTemplates, actOnTemplates,
       const target = destination ?? origin;
       const ordered = [pivot, ...rotationGroup!.filter(model => model.id !== id)];
       const rowPositions = arrange ? gridPositions(ordered, target, rowSize) : undefined;
-      return Object.fromEntries(formationPose(ordered, pivot, target, degrees, previous).map((move, index) =>
-        [move.id, rowPositions ? { ...move, position: rowPositions[index], angle: 0 } : {
+      const moves = formationPose(ordered, pivot, target, degrees, previous).map((move, index) =>
+        rowPositions ? { ...move, position: rowPositions[index], angle: 0 } : {
           ...move, waypoints: move.waypoints ?? (waypoints.length
             ? waypoints.map(point => translatePosition(point, pivot.position!, ordered[index].position!)) : undefined),
-        }]));
+        });
+      return Object.fromEntries(capMoves(moves).map(move => [move.id, move]));
     });
     setDestination(undefined);
   }
@@ -2940,8 +3003,8 @@ export function Battlefield({ room, me, templates = noTemplates, actOnTemplates,
       if (issue) { setError(issue); return; }
     }
     setError('');
-    const movement = { id, position, waypoints: path, override: override.trim() || undefined };
     const wholeUnit = sameUnit && moveTogether;
+    const movement = { ...cappedPlacement(id, position, path, wholeUnit), override: override.trim() || undefined };
     if (current?.position) setSubmittedMove({ version: room.version, selected, label: wholeUnit ? 'Перемещён отряд ' : 'Позиция: ' });
     act(wholeUnit ? { type: 'moveUnit', ...movement } : { type: 'placeModel', ...movement, angle: facing });
     if (!current?.position) {
@@ -2950,24 +3013,27 @@ export function Battlefield({ room, me, templates = noTemplates, actOnTemplates,
     }
   }
 
-  function stageChargeMove(id: string, position: BoardPoint, degrees = 0) {
-    if (!openCharge || !id.startsWith(chargeMoveUnit + '-')) return;
+  function chargeStep(id: string, position: BoardPoint, degrees: number, previous: Record<string, FormationMove>) {
+    if (!openCharge || !id.startsWith(chargeMoveUnit + '-')) return [];
     const pivot = own.find(model => model.id === id && model.position && model.wounds > 0);
-    if (!pivot) return;
+    if (!pivot) return [];
     const members = chargeGroup ? own.filter(model => model.id.startsWith(chargeMoveUnit + '-') &&
       model.position && model.wounds > 0) : [pivot];
+    return capMoves(formationPose(members, pivot, position, degrees, previous).map(move => {
+      const prior = previous[move.id];
+      const path = [...(prior?.waypoints ?? [])];
+      if (prior && routeLength(prior.position, [move.position]) > 1e-7) path.push(prior.position);
+      if (!prior && move.id === selected) path.push(...waypoints);
+      return { ...move, waypoints: path.length ? path : undefined };
+    }));
+  }
+
+  function stageChargeMove(id: string, position: BoardPoint, degrees = 0) {
     setChargeHistory(history => {
       const previous = history.at(-1) ?? {};
-      const next = { ...previous };
-      for (const move of formationPose(members, pivot, position, degrees, previous)) {
-        const prior = previous[move.id];
-        const path = [...(prior?.waypoints ?? [])];
-        if (prior && routeLength(prior.position, [move.position]) > 1e-7) path.push(prior.position);
-        if (!prior && move.id === selected) path.push(...waypoints);
-        if (path.length > 30) return history;
-        next[move.id] = { ...move, waypoints: path.length ? path : undefined };
-      }
-      return [...history, next];
+      const moves = chargeStep(id, position, degrees, previous);
+      if (!moves.length || moves.some(move => (move.waypoints?.length ?? 0) > 30)) return history;
+      return [...history, { ...previous, ...Object.fromEntries(moves.map(move => [move.id, move])) }];
     });
   }
 
@@ -2982,7 +3048,9 @@ export function Battlefield({ room, me, templates = noTemplates, actOnTemplates,
   }
 
   function previewMove(id: string, position: BoardPoint, facing = angle) {
-    setFormationHistory(previous => [...previous, { ...previous.at(-1), [id]: { id, position, waypoints, angle: facing } }]);
+    const path = id === selected ? waypoints : [];
+    const move = cappedPlacement(id, position, path);
+    setFormationHistory(previous => [...previous, { ...previous.at(-1), [id]: { ...move, angle: facing } }]);
     setDestination(undefined);
     setWaypoints([]);
   }
@@ -3007,6 +3075,7 @@ export function Battlefield({ room, me, templates = noTemplates, actOnTemplates,
 
   function submitFormation(moves: FormationMove[]) {
     if (!moves.length || !movementOpen || waiting || markRoute) return;
+    moves = capMoves(moves);
     if (retreatStaging && currentUnit) {
       setSubmittedMove({ version: room.version, selected, label: 'Fall Back ·' });
       act({ type: 'finishFallBack', unit: currentUnit, moves });
@@ -3038,12 +3107,32 @@ export function Battlefield({ room, me, templates = noTemplates, actOnTemplates,
     setPiousFervourUnit(undefined);
   }
 
-  function submitSelection(pivot: BoardModels[number], position: BoardPoint, degrees = 0) {
-    if (!rotationGroup || !pivot.position) return;
+  function selectionStep(pivot: BoardModels[number], position: BoardPoint, degrees: number) {
+    if (!rotationGroup || !pivot.position) return [];
     const members = [pivot, ...rotationGroup.filter(model => model.id !== pivot.id)];
     const moves = formationPose(members, pivot, position, degrees, selectionMoves);
-    submitFormation(moves.map((move, index) => ({ ...move, waypoints: move.waypoints ?? (waypoints.length
+    return capMoves(moves.map((move, index) => ({ ...move, waypoints: move.waypoints ?? (waypoints.length
       ? waypoints.map(point => translatePosition(point, pivot.position!, members[index].position!)) : undefined) })));
+  }
+
+  function submitSelection(pivot: BoardModels[number], position: BoardPoint, degrees = 0) {
+    submitFormation(selectionStep(pivot, position, degrees));
+  }
+
+  function previewDraggedFormation(id: string, position: BoardPoint, degrees: number) {
+    if (id.startsWith('template-') || freeEdit || waiting || !movementOpen) return;
+    if (openCharge) return chargeStep(id, position, degrees, chargeMoves);
+    const pivot = rotationGroup?.find(model => model.id === id);
+    if (selectionAvailable && pivot && (marked.includes(id) || degrees !== 0 || Object.keys(selectionMoves).length)) {
+      return selectionStep(pivot, position, degrees);
+    }
+  }
+
+  function limitDraggedPosition(id: string, position: BoardPoint, degrees: number) {
+    if (id.startsWith('template-') || freeEdit || waiting || !movementOpen) return position;
+    const moves = previewDraggedFormation(id, position, degrees);
+    if (moves) return moves.find(move => move.id === id)?.position ?? position;
+    return cappedPlacement(id, position, undefined, !reforming && moveTogether && id.startsWith(currentUnit + '-')).position;
   }
 
   async function lookup(file?: File) {
@@ -3970,7 +4059,7 @@ export function Battlefield({ room, me, templates = noTemplates, actOnTemplates,
       radialActions.push({ label: 'Master of Ka’tahs', disabled: !connected,
         run: () => act({ type: 'readyMartialKatah', id: radialTarget.id }) });
     }
-    if (overwatchAvailable && !template && radialTarget.owner === me && radialTarget.wounds > 0 &&
+    if (onPlanOverwatch && overwatchAvailable && !template && radialTarget.owner === me && radialTarget.wounds > 0 &&
         markedForThreat.every(model => model.id.startsWith(statusUnit + '-'))) {
       const blockedBy = overwatchBlocked(room.snapshot, radialTarget.id);
       const members = own.filter(model => model.id.startsWith(statusUnit + '-') && model.position && model.wounds > 0);
@@ -3982,10 +4071,10 @@ export function Battlefield({ room, me, templates = noTemplates, actOnTemplates,
       const cp = room.snapshot.scores?.[me]?.cp ?? 0;
       if (standard) radialActions.push({ label: 'Fire Overwatch', disabled: !connected || !eligible || cp < 1,
         title: blockedBy ?? (eligible ? 'Разыграть за 1 CP' : 'Этот отряд сейчас не может использовать стратагему'),
-        run: () => act({ type: 'declareOverwatch', id: radialTarget.id }) });
+        run: () => onPlanOverwatch(radialTarget.id, 'regular') });
       if (standard) for (const [discount, source] of stratagemDiscounts(room.snapshot, me, radialTarget.id, 'fireOverwatch')) radialActions.push({
         label: 'Fire Overwatch · ' + source.name, disabled: !connected || !eligible,
-        title: 'Разыграть за 0 CP', run: () => act({ type: 'declareOverwatch', id: radialTarget.id, discount }),
+        title: 'Разыграть за 0 CP', run: () => onPlanOverwatch(radialTarget.id, 'discount:' + discount),
       });
       for (const overwatchAbility of availableOverwatchAbilities(room.snapshot, me, radialTarget.id)) {
         const rule = overwatchAbilityRules[overwatchAbility];
@@ -3993,13 +4082,13 @@ export function Battlefield({ room, me, templates = noTemplates, actOnTemplates,
           for (const casualty of brutalExampleCasualties(room.snapshot, me, radialTarget.id)) radialActions.push({
             label: rule.name + ' · ' + casualty.name, disabled: !connected || !eligible,
             title: 'Fire Overwatch за 0 CP. Выбранная модель будет уничтожена',
-            run: () => act({ type: 'declareOverwatch', id: radialTarget.id, overwatchAbility, overwatchCasualty: casualty.id }),
+            run: () => onPlanOverwatch(radialTarget.id, overwatchAbility + ':' + casualty.id),
           });
           continue;
         }
         radialActions.push({ label: rule.name, disabled: !connected || !eligible || cp < rule.cost,
           title: blockedBy ?? 'Fire Overwatch · ' + rule.cost + ' CP · попадание на ' + rule.snapHit + '+',
-          run: () => act({ type: 'declareOverwatch', id: radialTarget.id, overwatchAbility }) });
+          run: () => onPlanOverwatch(radialTarget.id, overwatchAbility) });
       }
     }
     const canSetStatus = !template && radialTarget.owner === me && room.snapshot.firstPlayer &&
@@ -7843,6 +7932,8 @@ export function Battlefield({ room, me, templates = noTemplates, actOnTemplates,
         movementAngle={angle}
         movementGuide={movementGuide}
         movementGuideForDrag={movementGuideForDrag}
+        limitDrag={limitDraggedPosition}
+        previewFormation={previewDraggedFormation}
         engagementGuide={chargePhase && (room.snapshot.active === me || chargeReaction) ||
           fightMovement?.next === me || fightMove === 'overrun' ? { owner: me, mode: 'combat' } :
           advancePhase && !proximityStaging && !retreatStaging ? { owner: me, mode: 'movement' } : undefined}
@@ -7863,6 +7954,7 @@ export function Battlefield({ room, me, templates = noTemplates, actOnTemplates,
         chargeDraft={openCharge ? chargeMoves : pileStaging ? formationMoves : undefined}
         showChargeRoute={!!openCharge}
         chargeIssues={chargeValidation?.issues ?? pileSpatial?.issues}
+        movementError={movementError}
         legalPilePositions={legalPilePositions}
         fightReadyModels={fightReadyModels}
         showFightIssues={pileStaging}
@@ -8253,7 +8345,10 @@ export function Battlefield({ room, me, templates = noTemplates, actOnTemplates,
           return;
         }
         if (markRoute) {
-          if (waypoints.length < 30) setWaypoints([...waypoints, target]);
+          if (waypoints.length < 30) {
+            const step = cappedPlacement(current.id, target, waypoints, moveTogether);
+            setWaypoints([...(step.waypoints ?? []), step.position]);
+          }
           return;
         }
         if (angle !== undefined && (!Number.isFinite(angle) || angle < 0 || angle > 360)) {
@@ -8358,7 +8453,8 @@ export function Battlefield({ room, me, templates = noTemplates, actOnTemplates,
         {movementOpen && current.position && waypoints.length < 30 && (waypoints.at(-1)?.z ?? current.position.z ?? 0) !== level &&
           <button type="button" onClick={() => {
             const from = waypoints.at(-1) ?? current.position!;
-            setWaypoints([...waypoints, { ...from, z: level }]);
+            const step = cappedPlacement(current.id, { ...from, z: level }, waypoints, moveTogether);
+            if ((step.position.z ?? 0) !== (from.z ?? 0)) setWaypoints([...(step.waypoints ?? []), step.position]);
           }}>Добавить подъём или спуск</button>}
         {waypoints.length > 0 && <button type="button" onClick={() => setWaypoints([])}>Очистить точки</button>}
         {movementOpen && current.position && !waiting && !reforming && !groupMarked && <>

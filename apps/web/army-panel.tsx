@@ -2,6 +2,7 @@ import { ModelDatasheet } from './model-datasheet';
 import { unitTitle } from './unit-title';
 import { ArmyRuleCard } from './army-rule-card';
 import { DecisionPrompt } from './decision-prompt';
+import { useReportGameError } from './game-errors';
 import { ArmySubtitle, playerLabel } from './player-label';
 import { useEffect, useState, type MouseEvent } from 'react';
 import { canChooseDaemonicAllegiance, canEquipRatlingBattlemutt, daemonicAllegiances, drakolitheCapacity, drakolitheRemaining, isRiledUp, nartheciumBearerFor, nartheciumCandidates, nartheciumVariant, normalizeKeyword, pactboundMark, pactboundMarkOptions, plasmacyteCapacity, shrineTokenCapacity, shrineTokenName, type ArmyReference, type Command, type ReferenceCard, type Seat, type Snapshot } from '@techlab/protocol';
@@ -178,6 +179,7 @@ export function ArmyPanel({ code, snapshot, player, me, connected, act, focusedU
     unit.models.map(model => [model.name, model.keywords])])) : '';
   const [reference, setReference] = useState<ArmyReference>();
   const [referenceError, setReferenceError] = useState(false);
+  const reportError = useReportGameError();
   const [profilePreview, setProfilePreview] = useState<{ index: number; left: number; width: number; top?: number; bottom?: number; height: number }>();
   const detachments = snapshot.rosterDetachments?.[player]?.join(', ') ?? '';
   useEffect(() => {
@@ -191,9 +193,13 @@ export function ArmyPanel({ code, snapshot, player, me, connected, act, focusedU
         return response.json();
       })
       .then(setReference)
-      .catch(() => { if (!request.signal.aborted) setReferenceError(true); });
+      .catch(() => {
+        if (request.signal.aborted) return;
+        setReferenceError(true);
+        reportError({ message: 'Не удалось загрузить справочник армии.' });
+      });
     return () => request.abort();
-  }, [code, player, factionKey, detachments]);
+  }, [code, player, factionKey, detachments, reportError]);
 
 
   const enhancementKey = (name: string) => normalizeKeyword(name.replace(/\s*\(upgrade\)$/i, ''));

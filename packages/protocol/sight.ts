@@ -43,6 +43,26 @@ function crosses(a: Point, b: Point, shape: Polygon) {
   return false;
 }
 
+// Map outlines are measured separately. A ray grazing a footprint edge within
+// a quarter millimetre should not become a line of sight through a rounding gap.
+const footprintEdgeTolerance = .01;
+function blocksAcrossFootprint(a: Point, b: Point, area: Polygon) {
+  if (crosses(a, b, area)) return true;
+  const tolerance = footprintEdgeTolerance;
+  if (Math.max(a.x, b.x) < area.left - tolerance || Math.min(a.x, b.x) > area.right + tolerance ||
+      Math.max(a.y, b.y) < area.top - tolerance || Math.min(a.y, b.y) > area.bottom + tolerance) return false;
+  const near = (point: Point, start: Point, end: Point) => {
+    const dx = end.x - start.x, dy = end.y - start.y;
+    const squared = dx * dx + dy * dy;
+    const t = squared ? Math.max(0, Math.min(1, ((point.x - start.x) * dx + (point.y - start.y) * dy) / squared)) : 0;
+    return (point.x - start.x - t * dx) ** 2 + (point.y - start.y - t * dy) ** 2 <= tolerance ** 2;
+  };
+  return area.points.some((start, index) => {
+    const end = area.points[(index + 1) % area.points.length];
+    return near(start, a, b) || near(a, start, end) || near(b, start, end);
+  });
+}
+
 function intersects(a: SightPoint, b: SightPoint, { shape, bottom, top }: Obstacle) {
   if (a.z === b.z) return a.z >= bottom && a.z <= top && crosses(a, b, shape);
   const enter = (bottom - a.z) / (b.z - a.z), exit = (top - a.z) / (b.z - a.z);
@@ -114,7 +134,7 @@ export function sightGeometry(layout: Layout | undefined, models: Model[], obser
   const origins = samples(observer, position).filter(p => p.x >= 0 && p.x <= 60 && p.y >= 0 && p.y <= 44);
   function rayTo(points: SightPoint[], relevantAreas: Polygon[], targetUnit?: string) {
     for (const to of points) for (const from of origins) {
-      if (relevantAreas.some(area => crosses(from, to, area))) continue;
+      if (relevantAreas.some(area => blocksAcrossFootprint(from, to, area))) continue;
       if (obstacles.some(obstacle => (!obstacle.unit || obstacle.unit !== targetUnit) && intersects(from, to, obstacle))) continue;
       return { from, to };
     }
@@ -142,7 +162,7 @@ export function sightGeometry(layout: Layout | undefined, models: Model[], obser
       const relevantAreas = areas.filter(area => !touchesZone(target, targetPosition, target.angle ?? 0, area.points));
       const otherObstacles = obstacles.filter(obstacle => obstacle.unit !== targetUnit && obstacle.unit !== screeningUnit);
       return samples(target, targetPosition).some(to => {
-        const clearOrigins = origins.filter(from => !relevantAreas.some(area => crosses(from, to, area)) &&
+        const clearOrigins = origins.filter(from => !relevantAreas.some(area => blocksAcrossFootprint(from, to, area)) &&
           !otherObstacles.some(obstacle => intersects(from, to, obstacle)));
         return clearOrigins.length > 0 && clearOrigins.every(from => screen.some(obstacle => intersects(from, to, obstacle)));
       });

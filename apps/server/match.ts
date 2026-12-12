@@ -1,4 +1,5 @@
 import { declaredChargeModifiers } from './charge-modifiers.ts';
+import { broodProgenitorApplies, carnifexAlphaLeader, carnifexEnhancedSenses, sightGeometry } from '@techlab/protocol';
 import { settleMissionScoring } from './mission-scoring-hook.ts';
 import { discardableSecondaries } from '@techlab/protocol';
 import { missionTokenLabels, objectiveMissionActions, objectiveMissionRules, objectiveMissionTokenKind } from '@techlab/protocol';
@@ -169,9 +170,11 @@ import { canSelectFulgrimMode, canShootAfterRetreat, fallBackDraftIssues, fallBa
 
 export class MatchError extends Error {
   readonly status: number;
-  constructor(message: string, status = 409) {
+  readonly modelId?: string;
+  constructor(message: string, status = 409, modelId?: string) {
     super(message);
     this.status = status;
+    this.modelId = modelId;
   }
 }
 
@@ -4254,9 +4257,11 @@ function shootingPool(state: Snapshot, player: Seat, selection: Extract<Command[
   const counterpredation = melee && !!target && rosterStratagemActive(state, 'Counterpredation', attacker.id) && isHidden(state, target);
   const psychicGuidance = psychicGuidanceActive(state, attacker);
   const wraithlord = hasKeyword(profile(attacker)?.keywords ?? attacker.keywords, 'WRAITHLORD');
+  const enhancedSenses = !melee && carnifexEnhancedSenses(state, attacker);
   const favourableSkill = modifier('Guard Order', hasGuardOrder(state, attacker, melee ? 'Fix Bayonets!' : 'Take Aim!')) +
     Number(psychicGuidance && wraithlord) +
     modifier('Guided', !!tau?.ballisticSkill) + modifier('Doctrina skill', doctrineSkill) +
+    Number(enhancedSenses) +
     modifier('Accelerated Weapon Skill', melee && acceleratedWeaponSkill(state, attacker.id)) +
     modifier('Cartographic Data-leech', !!selection.passenger && trappedPassengerUnits(state, attacker).some(unit =>
       gscUnitEnhancement(state, unit, 'Outlander Claw', 'Cartographic Data-leech', ['GENESTEALER CULTS'])));
@@ -4632,7 +4637,7 @@ function shootingPool(state: Snapshot, player: Seat, selection: Extract<Command[
   const swarmCritical = swarmingMasses && models.filter(model => unitKey(model.id) === unitKey(attacker.id) && model.wounds > 0).length >= 15;
   const teeming = rosterStratagemActive(state, 'Teeming Masses', target.id);
   if (adaptation.has('lethal') || melee && pactPoints >= 5 || biomass?.lethal ||
-      !melee && rangedLethalStratagemApplies(state, attacker, targets)) abilities.lethalHits = true;
+      !melee && (rangedLethalStratagemApplies(state, attacker, targets) || broodProgenitorApplies(state, attacker))) abilities.lethalHits = true;
   if (adaptation.has('sustained') || melee && pactPoints >= 5 || swarmingMasses) abilities.sustainedHits = Math.max(abilities.sustainedHits ?? 0, 1);
   if (adaptation.has('precision')) abilities.precisionOnCritical = true;
   if (state.rosterStratagemEffects?.['Armour attacker:' + unitKey(target.id)] === unitKey(attacker.id) &&
@@ -4792,6 +4797,13 @@ function shootingPool(state: Snapshot, player: Seat, selection: Extract<Command[
     hiddenBeyondDetection(state, linkedFire ?? attacker, model, undefined, attacker.id))) {
     const rule = selectedDefence?.detectionReduction && state.rosterStratagemEffects?.['Attack defence:' + unitKey(target.id)];
     throw new MatchError((rule || 'Hidden') + ' · цель за пределами дальности обнаружения');
+  }
+  if (state.layout && !warhead && !melee && !indirect) {
+    const origin = linkedFire ?? attacker;
+    const geometry = sightGeometry(state.layout, fightGeometryModels(state), origin, attacker.id);
+    if (!targets.some(model => visibleToShooter(state, origin, model, geometry, attacker.id))) {
+      throw new MatchError('Нет линии видимости: ' + attacker.unit + ' → ' + target.unit);
+    }
   }
   if (selection.indirect && (melee || advanceFor(state, attacker.id))) {
     throw new MatchError('Непрямая стрельба доступна вне ближнего боя и без Advance');
@@ -5446,6 +5458,7 @@ function shootingPool(state: Snapshot, player: Seat, selection: Extract<Command[
       cabalSupport?.ruin === 'all' && 'Destiny’s Ruin', ensorcelledAnnihilation && 'Ensorcelled Annihilation',
       painRule('Hatred Eternal') && 'Hatred Eternal', spectacleReroll && 'Bloody Spectacle',
       !melee && painRule('Winged Strike') && 'Winged Strike', abilities.blast && timedRule('blightBombardment'),
+      carnifexAlphaLeader(state, attacker) && 'Alpha Leader',
       timedRule('hitAndWoundRerolls'), huntedRule('hitAndWoundRerolls', 'hitRerolls', 'precisionAndHitRerolls'), supportRule('hit-reroll'),
     ].find((value): value is string => typeof value === 'string'),
     wound: [
@@ -5606,6 +5619,7 @@ function shootingPool(state: Snapshot, player: Seat, selection: Extract<Command[
           modifier('Defensive stratagem Hit penalty', defendsHit && !swarmGuided && !ignoreHitRollPenalties) -
           Number(hitDefenceAura && !swarmGuided && !ignoresAttackModifiers && !ignoreHitRollPenalties))),
       rerollSources, rerollHits: !!rerollSources.hit, rerollWounds: !!rerollSources.wound,
+      enhancedSenses: enhancedSenses && !ignoreCloseModifiers && weapon.hit !== null,
       rerollHitOnes: !!rerollSources.hitOnes, rerollWoundOnes: !!rerollSources.woundOnes,
       criticalHit: conversion && !conversion.successfulOnly ? Math.min(criticalHit, 4) : criticalHit,
       successfulCriticalHit: drukhariDetachmentBearer(state, attacker.id, 'Ghosts of the Webway', 'Murder’s Jest', 'DEATH JESTER') &&
@@ -15954,6 +15968,7 @@ function reduceAction(current: Snapshot, events: (Omit<MatchEvent, 'after'> & { 
           (entry.copies ? ' · экземпляров: ' + entry.copies : '') +
           (entry.attacks ? ' ×' + entry.attacks : '') + ' → ' + entry.target + ' (' + entry.targetId + ')'))].join(', ') +
         (action.indirect ? pools.filter(pool => pool.spotter).map(pool => ' · наблюдатель ' + pool.spotter).join('') : '') +
+        (action.mode !== 'melee' && pools.some(pool => broodProgenitorApplies(state, pool.attacker)) ? ' · Brood Progenitor · Lethal Hits' : '') +
         pools.filter(pool => pool.linkedFire).map(pool => ' · Linked Fire · ' + pool.linkedFire).join('') +
         pools.filter(pool => pool.precisionTarget).map(pool => ' · Precision ' + pool.precisionTarget).join('') +
         pools.filter(pool => pool.smokeCover).map(pool => ' · Smokescreen ' + pool.smokeCover + ' → ' + unitKey(pool.target.id)).join('') + empowerment +
@@ -19549,7 +19564,8 @@ function reduceAction(current: Snapshot, events: (Omit<MatchEvent, 'after'> & { 
             throw new MatchError('Advance должен закончиться вне зоны боя противника');
           }
           if (distance > limit + 0.00001 && !action.override) {
-            throw new MatchError('Всего в фазе ' + distance.toFixed(2) + '″ при лимите ' + limit + '″. Укажите причину исключения');
+            throw new MatchError(model.unit + ' · ' + model.name + ' [' + model.id + ']: всего в фазе ' +
+              distance.toFixed(2) + '″ при лимите ' + limit + '″. Укажите причину исключения', 409, model.id);
           }
           if (temporary && !action.override && (movementDraft?.crossesEnemy ??
               normalMoveCrossesEnemy(state, model, action.position, angle, action.waypoints, traversal))) {
@@ -21327,8 +21343,10 @@ function reduceAction(current: Snapshot, events: (Omit<MatchEvent, 'after'> & { 
           dicePools.push({
             weapon: weapon.name, attacker: source.unit, target: target.unit,
             attackCounts: result.attackCounts, attackDice: result.attackDice, damageDice: result.damageDice,
-            hit: { rolls: result.hitRolls, threshold: result.effectiveHit, critical: result.hitCritical },
-            wound: { rolls: result.woundRolls, threshold: result.effectiveWound, critical: result.woundCritical },
+            hit: { rolls: result.hitRolls, threshold: result.effectiveHit, critical: result.hitCritical, successes: result.hitSuccesses,
+              skill: !bonuses.snapHit ? weapon.hit ?? undefined : undefined, modifier: !bonuses.snapHit ? bonuses.hitBonus || undefined : undefined,
+              skillRule: !bonuses.snapHit && bonuses.enhancedSenses ? 'Enhanced Senses' : undefined },
+            wound: { rolls: result.woundRolls, threshold: result.effectiveWound, critical: result.woundCritical, successes: result.woundSuccesses },
             hitRerolls: result.hitRerolls, woundRerolls: result.woundRerolls,
             resolvedHits: result.resolvedHits, resolvedWounds: result.resolvedWounds,
             saves: result.savesByModel.map(save => ({ ...save, id: defenders[save.model].model.id })),

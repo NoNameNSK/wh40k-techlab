@@ -1,7 +1,7 @@
 import { randomUUID } from 'node:crypto';
 import { z } from 'zod';
 import { activeFightOnDeath, activeProximityShot, baseDistance, boardModelProfile, bondsmanOptions, canSelectHyperAdaptation, canWarCry, command, currentFightMovement, datasheetRedeployOptions, detonatorOptions, fightOrder, forcedMoraleDecision, incoherentUnits, invalidMovementPositions, matchesMissionPair, missionRulesDatasetUrl, mortalWoundTargets, objectiveControlForState, officialPhaseNames, pendingAttackStratagemOptions,
-  counteroffensiveOptions, counteroffensiveOwner, openingObjectiveStratagemOptions, openingRosterStratagemOptions, primaryPair, smokescreenOptions, temptingTargetChoices, visibleToShooter,
+  counteroffensiveOptions, counteroffensiveOwner, khorneBlessingWindow, moraleAbilityOptions, openingObjectiveStratagemOptions, openingRosterStratagemOptions, primaryPair, smokescreenOptions, temptingTargetChoices, visibleToShooter,
   type Command, type Layout, type MissionPack, type Room, type Seat, type Snapshot } from '@techlab/protocol';
 import { decisionHistory, primaryScoringOption, secondaryScoringOptions } from './ai-policy.ts';
 import { armyReference } from './army-reference.ts';
@@ -112,6 +112,15 @@ export function codexShouldDecide(state: Snapshot, missions?: MissionPack, actor
     return !state.setup.ready.includes(actor);
   }
   if (state.preBattle) return state.preBattle.next === actor;
+  if (state.phase === 4 && state.phaseOpening) {
+    const openingMoraleOwner = ([state.active, state.active === 1 ? 2 : 1] as const).find(seat =>
+      state.models?.some(model => model.owner === seat &&
+        moraleAbilityOptions(state, seat, model.id).some(option => !option.recovery)));
+    if (openingMoraleOwner !== undefined) return openingMoraleOwner === actor;
+  }
+  const blessingOwner = ([state.active, state.active === 1 ? 2 : 1] as const)
+    .find(seat => khorneBlessingWindow(state, seat));
+  if (blessingOwner !== undefined) return blessingOwner === actor;
   if (canWarCry(state, actor) || canWarCry(state, actor === 1 ? 2 : 1)) return canWarCry(state, actor);
   if (canSelectHyperAdaptation(state, actor) || canSelectHyperAdaptation(state, actor === 1 ? 2 : 1))
     return canSelectHyperAdaptation(state, actor);
