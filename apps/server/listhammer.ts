@@ -169,8 +169,8 @@ function splitEquipment(group: ModelGroup, unitSize: number, equipmentTotals: Ma
     ...shared.map(weapon => ({ ...weapon, number: weapon.number / group.number * item.number }))] }));
 }
 
-function parseExport(list: string, faction: string, minimumPoints: number) {
-  type Unit = { name: string; points: number; group?: number; role?: 'Leader' | 'Support' | 'Bodyguard'; enhancements: string[]; warlord?: true;
+function parseExport(list: string, faction: string, minimumPoints: number, detachments: string[]) {
+  type Unit = { name: string; points: number; group?: number; role?: 'Leader' | 'Support' | 'Bodyguard'; enhancements: string[]; warlord?: true; trygonCharacterMarker?: true;
     lines: string[] };
   const units: Unit[] = [];
   let group: number | undefined, unit: Unit | undefined;
@@ -198,6 +198,9 @@ function parseExport(list: string, faction: string, minimumPoints: number) {
     else if (enhancement) unit.enhancements.push(enhancement[1]);
     else if (/^\d+x\s+/.test(body)) unit.lines.push(line);
     else if (/^warlord$/i.test(body)) unit.warlord = true;
+    else if (faction === 'tyranids' && normalizeKeyword(unit.name) === 'trygon' &&
+        detachments.some(name => normalizeKeyword(name) === 'subterranean assault') &&
+        /^Subterranean Assault Keywords:\s*Character$/i.test(body)) unit.trygonCharacterMarker = true;
     else throw Error(unit.name + ' has an unsupported export line: ' + body);
   }
   const points = units.reduce((sum, entry) => sum + entry.points, 0);
@@ -205,6 +208,10 @@ function parseExport(list: string, faction: string, minimumPoints: number) {
     throw Error('Expected ' + (minimumPoints === strikeForceLimit ? strikeForceLimit : minimumPoints + '–' + strikeForceLimit) + ' roster points');
   }
   return { armyData: Object.fromEntries(units.map((entry, index) => {
+    // Required Trygons are promoted by the normal formation rules. The export marker is descriptive.
+    if (entry.trygonCharacterMarker && !entry.warlord &&
+        !entry.enhancements.some(name => normalizeKeyword(name) === 'trygon prime'))
+      throw Error('Trygon Character export lacks a supported enhancement or Warlord assignment');
     const modelGroups: ModelGroup[] = [];
     const unitGear: Equipment[] = [];
     let model: typeof modelGroups[number] | undefined;
@@ -452,9 +459,9 @@ export async function importListhammerList(entry: Awaited<ReturnType<typeof list
   const disposition = officialDisposition(data[row.disposition]);
   if (!disposition) throw Error('Missing force disposition for ' + id);
   const catalogFaction = faction === 'Space Marines (Astartes)' ? 'Adeptus Astartes' : faction === 'Aeldari' ? 'Asuryani' : faction;
-  const roster = await prepareRoster(parseExport(String(data[row.listText]), normalizeKeyword(catalogFaction), minimumPoints));
-  const armyFaction = rosterFactionOptions(roster).find(name => normalizeKeyword(name) === normalizeKeyword(catalogFaction));
   const detachments = String(data[row.detachment]).split(/\s*\|\s*/);
+  const roster = await prepareRoster(parseExport(String(data[row.listText]), normalizeKeyword(catalogFaction), minimumPoints, detachments));
+  const armyFaction = rosterFactionOptions(roster).find(name => normalizeKeyword(name) === normalizeKeyword(catalogFaction));
   const selection = await detachmentSelection(roster, detachments, armyFaction);
   if (!selection.ready) throw Error(faction + ' detachments: ' + selection.invalid.join(', '));
   const problems = roster.flatMap(unit => unit.models.flatMap(model => {

@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import {test} from 'node:test';
 import {importListhammerList} from '../apps/server/listhammer.ts';
 import {applyAction} from '../apps/server/match.ts';
-import {initial} from '@techlab/protocol';
+import {initial, subterraneanTrygonOptions} from '@techlab/protocol';
 
 function list(text:string){
   return {row:{listUid:0,faction:1,eventUid:2,detachment:3,disposition:4,startDate:5,listText:6},
@@ -59,4 +59,24 @@ Canoptek Wraiths (220 points)
  assert.equal(unit.models.reduce((n,m)=>n+m.count,0),6);
  assert.deepEqual(unit.models[0].weapons?.map(w=>w.name),['Particle caster','Vicious claws']);
  assert.equal(unit.models[0].unresolvedWeapons?.length??0,0);
+});
+
+test('Subterranean Assault Trygon Prime export accepts the printed Character marker without forging keywords',async()=>{
+ const input=list(`Tyranids test
+
+CHARACTERS
+
+Trygon (155 points)
+• Subterranean Assault Keywords: Character
+• 1x Bio-electric pulse
+1x Trygon scything talons
+• Enhancement: Trygon Prime
+`);
+ input.data[1]='Tyranids'; input.data[3]='Subterranean Assault';
+ const {action}=await importListhammerList(input,1);
+ assert.deepEqual(action.roster[0].enhancements,['Trygon Prime']);
+ const state=applyAction(initial,[],2,action).state;
+ assert.equal(subterraneanTrygonOptions(state,2)[0]?.required,true);
+ input.data[6]=input.data[6].replace('• Enhancement: Trygon Prime','');
+ await assert.rejects(importListhammerList(input,1),/lacks a supported enhancement or Warlord/);
 });
