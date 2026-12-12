@@ -18,4 +18,3 @@ export function acceptsPracticeMovementEndpoint(state: Snapshot, actor: Seat, ac
   const weight = (entries: typeof invalid) => entries.reduce((n,entry) => n + entry.issues.length, 0);
   return weight(invalid) < weight(before) && invalid.every(({model,issues}) => issues.every(issue => was.get(model.id)?.has(issue)));
 }
-
