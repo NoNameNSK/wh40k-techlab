@@ -827,8 +827,8 @@ export function deploymentOptions(state: Snapshot, actor: Seat, defendHome = fal
     for (const { candidate, target, hidden, hiddenCount, hidingCount, positional } of tradeShortlist) {
       const risk = evaluateRisk(candidate, onBoard);
       const damage = estimate && projectedDamage(state, firingPositions, candidate.members, estimate);
-      const response = !aggressive && damage && target && estimate && responseOpportunity(state, candidate, target.objective,
-        onBoard, damage.threats, estimate, roles);
+      const response = !aggressive && damage && target && estimate ? responseOpportunity(state, candidate, target.objective,
+        onBoard, damage.threats, estimate, roles) : undefined;
       const point = target && objectiveCentre(target.objective);
       const needsExit = !guard && !infiltrates && (largeTarget || !!role?.melee || !!role && !role.action && unit.length >= 4);
       const progress = needsExit && point ? exitProgress(state, candidate.members, point, onBoard) : 0;

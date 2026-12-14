@@ -37,7 +37,7 @@ const run = (choice: typeof shot, seed: number) => withEvaluationSeed(seed,()=>{
   if (!apply(owner,choice)) return {status:'illegal',seed};
   for(let i=0;i<130&&!s.finished&&s.active===owner;i++){
     const reply=owner===1?2:1;
-    const seats=s.phase===4?[reply,owner]:[owner,reply];
+    const seats: Seat[]=s.phase===4?[reply,owner]:[owner,reply];
     if (!seats.some(seat=>get(s,history,seat).some(action=>apply(seat,action)))) return {status:'blocked',seed};
   }
   if(!s.finished&&s.active===owner)return {status:'timeout',seed};

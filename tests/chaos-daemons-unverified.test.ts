@@ -54,10 +54,10 @@ test('Daemonic Incursion weapon enhancements apply their god gated profile chang
 
 test('The Endless Gift grants only its Nurgle bearer Feel No Pain 5+', () => {
   const state = roster('Daemonic Incursion', ['The Endless Gift'], ['LEGIONES DAEMONICA', 'NURGLE', 'CHARACTER']);
-  assert.ok(boardModelProfile(state, state.models![0])!.rules.some(rule => /Feel No Pain 5/i.test(rule)));
+  assert.ok(boardModelProfile(state, state.models![0])!.rules?.some(rule => /Feel No Pain 5/i.test(rule)));
   const wrongGod = { ...state, armies: structuredClone(state.armies) };
   wrongGod.armies![1]![0].models[0].keywords = ['LEGIONES DAEMONICA', 'KHORNE', 'CHARACTER'];
-  assert.ok(!boardModelProfile(wrongGod, wrongGod.models![0])!.rules.some(rule => /Feel No Pain 5/i.test(rule)));
+  assert.ok(!boardModelProfile(wrongGod, wrongGod.models![0])!.rules?.some(rule => /Feel No Pain 5/i.test(rule)));
 });
 
 test('Font of Spores improves nearby Nurgle melee AP only while in range', () => {

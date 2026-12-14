@@ -40,7 +40,7 @@ test('the Emperor’s Children Incursion preset can register a real Thrill Seeke
   const old=structuredClone(pos);
   const ordinary=(words:string[])=>words.filter(word=>word!=='Emperor’s Children');
   for(const group of old.armies?.[2]??[])for(const model of group.models) model.keywords=ordinary(model.keywords);
-  for(const model of old.models!.filter(m=>m.owner===2))model.keywords=ordinary(model.keywords);
+  for(const model of old.models!.filter(m=>m.owner===2))model.keywords=ordinary(model.keywords ?? []);
   captureThrillSeekersEngagements(old);
   assert.equal(old.thrillSeekersEngagements,undefined);
 });

@@ -9382,8 +9382,8 @@ test('введённая высота террейна применяется п
   expect(raised.layout?.terrain[0].platforms[0]).toEqual({ polygon: rectangle(10, 8, 14, 16), height: 4 });
 });
 
-const profiles = (keyword: string) => [{ name: 'Unit', points: 100, models: [{ name: 'Model', count: 1, movement: 6,
-  wounds: 1, oc: 2, footprint: { shape: 'round' as const, diameter: 25.4 }, keywords: [keyword] }] }];
+const profiles = (...keywords: string[]) => [{ name: 'Unit', points: 100, models: [{ name: 'Model', count: 1, movement: 6,
+  wounds: 1, oc: 2, footprint: { shape: 'round' as const, diameter: 25.4 }, keywords }] }];
 
 test('миссии раскрываются вместе, Tactical заменяется за CP и требует совместного начисления', () => {
   let state = action(initial, 1, { type: 'chooseMissions', choice: { disposition: 'A', mode: 'tactical', fixed: [] } });

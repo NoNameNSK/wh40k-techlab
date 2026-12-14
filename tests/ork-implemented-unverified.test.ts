@@ -70,10 +70,10 @@ test('Taktikal Brigade grants Stormboyz Battleline and allows a qualifying unit 
   const snapshot = state('Taktikal Brigade', [{ name: 'Stormboyz', models: [{ ...ork, name: 'Stormboy', keywords: ['ORKS', 'INFANTRY', 'STORMBOYZ'] }] }]);
   const model = snapshot.models![0];
   assert.ok(boardModelProfile(snapshot, model)!.keywords.includes('BATTLELINE'));
-  const retreated: Snapshot = { ...snapshot, phase: 3, fallBacks: { '1-0': { turn: 3, mode: 'ordered' } } };
+  const retreated: Snapshot = { ...snapshot, phase: 3, fallBacks: { '1-0': { turn: 3, mode: 'ordered', moved: true } } };
   assert.equal(declareChargeIssue(retreated, 1, [model]), undefined);
   const control = state('', [{ name: 'Stormboyz', models: [{ ...ork, name: 'Stormboy', keywords: ['ORKS', 'INFANTRY', 'STORMBOYZ'] }] }]);
-  const controlRetreated: Snapshot = { ...control, phase: 3, fallBacks: { '1-0': { turn: 3, mode: 'ordered' } } };
+  const controlRetreated: Snapshot = { ...control, phase: 3, fallBacks: { '1-0': { turn: 3, mode: 'ordered', moved: true } } };
   assert.notEqual(declareChargeIssue(controlRetreated, 1, [control.models![0]]), undefined);
 });
 
@@ -136,7 +136,7 @@ test('Runt Swarm keeps Gretchin eligible for actions after Advance or Fall Back'
   const model = snapshot.models![0];
   const advanced: Snapshot = { ...snapshot, advances: { '1-0': { turn: 3, roll: 4 } } };
   assert.equal(unitActionPermissions(advanced, model.id).advanced, true);
-  const retreated: Snapshot = { ...snapshot, fallBacks: { '1-0': { turn: 3, mode: 'ordered' } } };
+  const retreated: Snapshot = { ...snapshot, fallBacks: { '1-0': { turn: 3, mode: 'ordered', moved: true } } };
   assert.equal(unitActionPermissions(retreated, model.id).retreated, true);
   const control = state('', [{ name: 'Gretchin', models: [{ ...ork, name: 'Gretchin', keywords: ['ORKS', 'INFANTRY', 'GRETCHIN'] }] }]);
   assert.equal(unitActionPermissions({ ...control, advances: advanced.advances }, control.models![0].id).advanced, false);

@@ -18,7 +18,8 @@ function setup(mode: 'fixed' | 'tactical', active = ['centre-ground']): Snapshot
   const a=applyAction(initial,[],1,{type:'setRoster',roster:[{name:'Scouts',points:80,models:[model]}]}).state;
   return {...a,layout:board,firstPlayer:1,active:1,round:2,phase:4,
     models:a.models!.map(m=>({...m,position:{x:22,y:22}})),
-    missions:{pack,queued:[],players:{1:{mode,active,spent:[],earned:{},replaced:false,primary:'Sabotage'}}}};
+    missions:{pack,queued:[],players:{1:{mode,active,spent:[],earned:{},replaced:false,primary:'Sabotage'},
+      2:{mode,active:[],spent:[],earned:{},replaced:false,primary:'Sabotage'}}}};
 }
 const score = (s: Snapshot) => applyAction(s,[],1,{type:'scoreSecondary',card:'centre-ground',points:3},
   [board],pack).state;
@@ -59,14 +60,14 @@ test('already-awarded tactical cards stop diverting a unit before cleanup and cl
   const rank=(state:Snapshot)=>candidates({state:playerView({...state,phase:1}),turnStart:state,actor:1,
     layouts:[board],missions:pack,profile:'territory'});
   assert.deepEqual(rank(awarded),rank({...awarded,missions:{...awarded.missions!,players:{
-    1:{...awarded.missions!.players![1]!,active:['beacon']},
+    ...awarded.missions!.players!, 1:{...awarded.missions!.players![1]!,active:['beacon']},
   }}}));
 });
 
 test('cache invalidates when the engine selects a Beacon carrier but not on an unrelated score', () => {
   const s=setup('tactical',['beacon']);
   const player=s.missions!.players![1]!;
-  const assigned={...s,missions:{...s.missions!,players:{1:{...player,beaconUnit:'1-0'}}}};
+  const assigned={...s,missions:{...s.missions!,players:{...s.missions!.players!,1:{...player,beaconUnit:'1-0'}}}};
   assert.notEqual(rosterPlanMissionKey(s,1),rosterPlanMissionKey(assigned,1));
   assert.equal(rosterPlanMissionKey(s,1),rosterPlanMissionKey({...s,scores:{1:{primary:2,secondary:0,cp:0}}},1));
 });

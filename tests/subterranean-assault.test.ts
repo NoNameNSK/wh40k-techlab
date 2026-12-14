@@ -909,7 +909,7 @@ test('Mortarion’s Hammer selects distant units, extends Plague Wind, protects 
     { name: 'Far', models: [{ ...guard, keywords: ['Vehicle'] }] }] }).state;
   const [source, spotter, vehicle, near, far] = both.models!;
   source.position = { x: 10, y: 10 }; spotter.position = { x: 10, y: 14 }; vehicle.position = { x: 12, y: 14 };
-  near.position = { x: 17, y: 10 }; far.position = { x: 29, y: 10 };
+  near.position = { x: 17, y: 8 }; far.position = { x: 29, y: 10 };
   const command: Snapshot = { ...both, firstPlayer: 1, active: 1, phase: 0, phaseOpening: '1:1:0',
     setup: { sideWinner: 1, defender: 1, ready: [], formations: { 1: { reserves: [], passengers: [], plague: 'Rattlejoint Ague', pointLimit: 2000 },
       2: { reserves: [], passengers: [] } } } };
@@ -1543,7 +1543,7 @@ test('Mechanised Assault disembarks an enhanced Officer after Advance, secures f
   assert.equal(movement.objectiveState?.[0]?.securedEffect, 'bold-leadership');
   movement.advances = { '1-2': { turn: cpTurn(movement), roll: 3 } };
   movement.models![2].movementUsed = { phase: movementPhaseKey(movement), distance: 4 };
-  const place = (id: string) => ({ type: 'arriveUnit' as const, id, placements: [{ id, position: { x: 12, y: 10 } }] });
+  const place = (id: string) => ({ type: 'arriveUnit' as const, id, placements: [{ id, position: { x: 12, y: 12 } }] });
   assert.throws(() => applyAction(movement, [], 1, place(unenhanced.id)), /Advance/);
   const arrived = applyAction(movement, [], 1, place(officer.id));
   assert.match(arrived.label, /Vanguard Honours/);
@@ -3966,7 +3966,7 @@ test('Cryptek enhancements pin targets hit by the bearer and refund a stratagem 
   ] }).state;
   const [bearer, officer, guard] = roster.models!;
   bearer.position = { x: 12, y: 15 };
-  officer.position = { x: 14, y: 15 };
+  officer.position = { x: 14, y: 13 };
   guard.position = { x: 20, y: 15 };
   const state: Snapshot = { ...roster, firstPlayer: 1, active: 1, phase: 2, scores: { 1: { cp: 1, primary: 0, secondary: 0 } },
     layout: layout.parse({ id: 'test', name: 'Test', objectives: [{ name: 'Marker', marker: officer.position }], terrain: [] }) };
@@ -4078,7 +4078,7 @@ test('Obeisance Phalanx marks Worthy Foes and applies each eligible Overlord enh
     model.position = { x: 10 + 3 * i, y: 14 };
   });
   target.position = { x: 28, y: 20 };
-  other.position = { x: 16, y: 16 };
+  other.position = { x: 16, y: 12 };
   const state: Snapshot = { ...roster, firstPlayer: 1, active: 1, phase: 0, round: 2,
     scores: { 2: { cp: 1, primary: 0, secondary: 0 } },
     layout: layout.parse({ id: 'test', name: 'Test', objectives: [{ name: 'Marker', marker: target.position }], terrain: [] }) };
@@ -4958,8 +4958,8 @@ test('Explorator Maniple marks an objective and resolves the four Tech-Priest en
   ] }).state;
   roster.models!.forEach((model, index) => { model.position = { x: 10 + index * 2, y: 12 }; });
   const [logisUnit, , artisanUnit, artisan, genetorUnit, , magos, enemy] = roster.models!;
-  const area = [{ x: 8, y: 10 }, { x: 30, y: 10 }, { x: 30, y: 14 }, { x: 8, y: 14 }];
-  enemy.position = { x: 27, y: 12 };
+  const area = [{ x: 8, y: 10 }, { x: 30, y: 10 }, { x: 30, y: 20 }, { x: 8, y: 20 }];
+  enemy.position = { x: 20, y: 19 };
   const state: Snapshot = { ...roster, firstPlayer: 1, active: 1, round: 2, phase: 0,
     layout: layout.parse({ id: 'explorator', name: 'Explorator', terrain: [], objectives: [{ name: 'Acquisition', area }] }) };
   state.phaseOpening = movementPhaseKey(state);

@@ -19,7 +19,7 @@ const rect = (x: number, y: number, right: number, bottom: number) =>
 test('Armageddon territory follows the diagonal across both sides of the vertical midline', () => {
   const boards = JSON.parse(readFileSync(new URL('../data/armageddon-layout-provisional-v1.3.json', import.meta.url), 'utf8'));
   const battlefield = layout.parse(boards.find((entry: { id: string }) => entry.id === 'armageddon-v1.3-p52'));
-  const state = { ...initial, layout: battlefield, setup: { ready: [], declared: [], defender: 2 as const } };
+  const state = { ...initial, layout: battlefield, setup: { sideWinner: 2 as const, ready: [], declared: [], defender: 2 as const } };
   const defender = missionTerritory(state, 2);
   const attacker = missionTerritory(state, 1);
   assert.ok(defender && attacker);
@@ -72,13 +72,14 @@ test('a threatened objective gets distinct guard, screen and countercharge assig
   const lost = { ...moved, models: moved.models?.map((model, index) => index === 1 ? { ...model, wounds: 0 } : model) };
   assert.equal(reviseCoordinatedPlan(defense, lost, 1, []), undefined);
   const reply = simulateCoordinatedPlan(state, [], defense, 41, 'attack', undefined, 1);
-  assert.equal(reply.status, 'complete', 'rejections' in reply ? reply.rejections.join(' · ') : undefined);
+  assert.equal(reply.status, 'complete', reply.rejections?.join(' · '));
   assert.ok(reply.actions.some(action => action.seat === 2));
   assert.equal(reply.actions.some(({ seat, phase, action }) => seat === 1 && phase === 1 &&
     action.type === 'moveUnit' && (action.id.startsWith('1-0-') || action.id.startsWith('1-2-'))), false);
   const comparison = chooseCoordinatedPlan(state, [], 41, activeTacticalPolicy, activeTacticalPolicy,
     undefined, undefined, undefined, true);
-  assert.ok(comparison?.evaluations.some(entry => entry.plan.name === 'baseline'));
+  assert.ok(comparison);
+  assert.ok(comparison.evaluations.some(entry => entry.plan.name === 'baseline'));
   assert.ok(comparison.evaluations.some(entry => entry.plan.name === 'screened-home'));
   assert.ok(comparison.evaluations.some(entry => entry.plan.name === 'assault'));
 });
@@ -108,7 +109,7 @@ test('Determined Acquisition excludes home and awards a flat 2 VP for new object
     ...opening,
     phase: 4,
     models: opening.models?.map((model, index) => model.owner === 1 ?
-      { ...model, position: board.objectives[index].marker } : model),
+      { ...model, position: board.objectives[index].marker! } : model),
   };
   const awards = awardMissionsAtTransition(end, 'turn', [], opening);
   assert.deepEqual(awards.map(award => award.delta), [2]);
@@ -592,7 +593,7 @@ test('live Meatgrinder scoring uses previous-turn losses without asking the bot 
   state.phase = 4;
   state.active = 2;
   const start = { ...structuredClone(state), phase: 0 };
-  const previous = { ...structuredClone(start), active: 1 };
+  const previous: Snapshot = { ...structuredClone(start), active: 1 };
   for (const model of state.models!.slice(0, 2)) model.wounds = 0;
   const room: Room = { code: 'game', version: 9, seats: 2, events: [], snapshot: state, practice: 'tyranids' };
   const requested: unknown[][] = [];

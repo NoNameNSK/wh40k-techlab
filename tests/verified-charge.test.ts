@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { battleTurnIndex, chargeFor, eligibleChargeTargets, initial, layout, missionPack, type ModelProfile, type Snapshot } from '@techlab/protocol';
+import { battleTurnIndex, movementPhaseKey, chargeFor, eligibleChargeTargets, initial, layout, missionPack, type ModelProfile, type Snapshot } from '@techlab/protocol';
 import { candidates, objectiveDenialChoices, verifiedChargeRoute } from '../apps/server/ai-policy.ts';
 import { activeTacticalPolicy } from '../apps/server/ai-tactical-policy.ts';
 import { declaredChargeModifiers } from '../apps/server/charge-modifiers.ts';
@@ -74,7 +74,7 @@ test('the forecasted threshold matches a reachable roll and a real movement comm
 test('forecast sees Gravitic Pulse exactly as declaration does', () => {
   const state = fixture([], false, 7);
   const marked: Snapshot = { ...state, timedEnemyMarks: { test: {
-    rule: 'Gravitic Pulse', owner: 2, target: '1-0', turn: battleTurnIndex(state),
+    rule: 'Gravitic Pulse', owner: 2, target: '1-0', turn: battleTurnIndex(state), phase: movementPhaseKey(state),
   } } };
   const first = proof(state);
   const affected = proof(marked);

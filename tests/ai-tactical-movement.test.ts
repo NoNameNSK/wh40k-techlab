@@ -108,9 +108,10 @@ test('a reserve Norn resolves Singular Purpose so the first Command phase can ad
         layouts: [board], missions, tacticalPolicy: policy }).filter(d => d.action.type === 'selectSingularPurpose')
         .map(d => ({ seat, action: d.action }))).at(0);
     if (!action || action.action.type !== 'selectSingularPurpose') break;
-    assert.ok(!choices.has(action.action.id));
-    choices.add(action.action.id);
-    namedReserve ||= state.models?.find(model => model.id === action.action.id)?.position === null;
+    const { id } = action.action;
+    assert.ok(!choices.has(id));
+    choices.add(id);
+    namedReserve ||= state.models?.find(model => model.id === id)?.position === null;
     state = applyAction(state, [], action.seat, action.action, [board], missions).state;
   }
   assert.ok(namedReserve, 'the bot must assign the Norn that has no tabletop position');

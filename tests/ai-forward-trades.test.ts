@@ -64,7 +64,7 @@ test('the acting seat cannot see the final form of an enemy pending a secret spl
   ]}]}).state;
   const original=setup('Original');
   const mask=(secret:string)=>{const actual=setup(secret);return playerView({...actual,
-    privateFormationSplits:{1:{army:original.armies![1]!,models:original.models!}}},2);};
+    privateFormationSplits:{1:{army:original.armies![1]!,models:original.models!,labels:[]}}},2);};
   assert.deepEqual(mask('Secret A'),mask('Secret B'));
   assert.equal(mask('Secret B').armies![1]![0].name,'Original');
 });

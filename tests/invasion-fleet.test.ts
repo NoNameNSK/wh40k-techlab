@@ -1162,7 +1162,8 @@ test('Parasitic Payload lets the selected Warriors ignore cover without bypassin
   const prepared = applyAction(selected, [], 1, use).state;
   const resolve = (opening: Snapshot) => {
     const shot = applyAction(opening, [], 1, { type: 'proposeShot', attacker: front.id, target: enemy.id, weapon: 0 }).state;
-    return withRecordedMatchRandom(Array(12).fill(5), () =>
+    // The unspent CP opens a nested roll trace. Seed both branches for the same hit, wound and save (5, 5, 5).
+    return withEvaluationSeed(1174, () =>
       applyAction(shot, [], 2, { type: 'approve' })).state.lastShot?.dicePools?.[0];
   };
   const normal = resolve(selected);

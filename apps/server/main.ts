@@ -220,6 +220,7 @@ app.post('/api/create', { bodyLimit: 16_000_000 }, async (request, reply) => {
     throw new MatchError('Локальный Codex не включён для этого адреса', 403);
   if (codex ? !opponent || !!practice : !!opponent)
     throw new MatchError('Укажите один способ выбора соперника', 400);
+  let rosterSource: { id: string; faction: string } | undefined;
   let imported: Parameters<Database['create']>[1];
   if (opponent?.source === 'selected') {
     const { roster: action } = opponent;
@@ -235,7 +236,9 @@ app.post('/api/create', { bodyLimit: 16_000_000 }, async (request, reply) => {
   } else if (practice === 'listhammer' || opponent?.source === 'random') {
     try {
       const { randomRecentListhammerRoster } = await import('./listhammer.ts');
-      imported = await randomRecentListhammerRoster(new Date(), recentRosterIds, lastRosterFaction);
+      const roster = await randomRecentListhammerRoster(new Date(), recentRosterIds, lastRosterFaction);
+      imported = roster;
+      if (roster) rosterSource = { id: roster.source.id, faction: roster.source.faction };
     } catch (error) {
       request.log.warn(error);
       throw new MatchError('Не удалось загрузить свежие ростеры с Listhammer. Попробуйте ещё раз.', 503);
@@ -245,7 +248,7 @@ app.post('/api/create', { bodyLimit: 16_000_000 }, async (request, reply) => {
   const { code, seat, recovery, token } = await db.create(practice, imported, !!codex);
   if (practice) queueOpponent(await db.state(code));
   return reply.header('Set-Cookie', sessionHeaders({ code, token })).send({ code, seat, recovery,
-    rosterSource: imported?.source && { id: imported.source.id, faction: imported.source.faction } });
+    rosterSource });
 });
 
 registerLocalCodex(app, { db, layouts, missions: configuredMissions, token: codexToken, publish, view: publicSnapshot });

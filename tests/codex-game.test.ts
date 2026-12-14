@@ -64,7 +64,7 @@ test('Codex is offered the neutral objective choices for the human A Tempting Ta
   const field = layout.parse({ id: 'target-choice', name: 'Test Field', terrain: [], zones: { attacker: side(0), defender: side(40) },
     objectives: [{ name: 'Home', marker: { x: 5, y: 2 } }, { name: 'Centre', marker: { x: 30, y: 22 } }] });
   const state: Snapshot = { ...initial, phase: 0, firstPlayer: 1, active: 1, layout: field,
-    missions: { pack: armageddon, queued: [], players: { 1: { ...missions, active: ['a-tempting-target'] }, 2: missions } } };
+    missions: { pack: missionPack.parse(armageddon), queued: [], players: { 1: { ...missions, active: ['a-tempting-target'] }, 2: missions } } };
   const game = codexGame(roomWith(state), state, []);
   assert.equal(codexShouldDecide(state), true);
   assert.equal(codexShouldDecide(state, undefined, 1), false);
@@ -185,7 +185,7 @@ test('One DeepSeek response places and confirms a checked deployment', async () 
       defender: [{ x: 60, y: 0 }, { x: 60, y: 44 }, { x: 30, y: 44 }] }, objectives: [] });
   const formation = { reserves: [], passengers: [] };
   const state: Snapshot = { ...seeded, firstPlayer: undefined, layout: board,
-    setup: { ready: [], defender: 1, formations: { 1: formation, 2: formation }, deployment: { next: 2, skip: [], completed: [] } } };
+    setup: { sideWinner: 1, ready: [], defender: 1, formations: { 1: formation, 2: formation }, deployment: { next: 2, skip: [], completed: [] } } };
   const room: Room = { ...roomWith(state), modelProvider: 'deepseek' };
   let asked = 0;
   let published!: (room: Room) => void;
@@ -201,7 +201,7 @@ test('One DeepSeek response places and confirms a checked deployment', async () 
       const placed = (context as ReturnType<typeof codexGame>['context']).deploymentDecision?.units[0];
       assert.deepEqual(placed?.modelIds, [model.id, ally.id]);
       assert.ok(placed?.positions?.[0]);
-      return { payload: { type: 'chooseDeploymentPosition', id: placed.positions[0].id }, reason: '' };
+      return { payload: { type: 'chooseDeploymentPosition', id: placed.positions[0].id }, reason: '', plan: undefined };
     })(room);
   const { snapshot } = await committed;
   assert.equal(asked, 1);
@@ -213,7 +213,7 @@ test('The engine passes an empty AI redeployment step without calling the model'
   const seeded = combatPhase(2, 40);
   const formation = { reserves: [], passengers: [] };
   const room: Room = { ...roomWith({ ...seeded, firstPlayer: undefined, active: 1, phase: 0,
-    setup: { ready: [], defender: 1, declared: [1, 2], formations: { 1: formation, 2: formation },
+    setup: { sideWinner: 1, ready: [], defender: 1, declared: [1, 2], formations: { 1: formation, 2: formation },
       deployment: { next: null, skip: [], completed: ['1-0', '2-0'] }, redeployment: { next: 2, passes: 0 } },
   }), modelProvider: 'deepseek' };
   let finish!: (value: Room) => void;
@@ -242,7 +242,7 @@ test('Deployment search finds a narrow gap between coarse-grid points', () => {
     zones: { attacker: rectangle(7.8, .6, 12.2, 7.4), defender: rectangle(45, 0, 60, 44) } });
   const formation = { reserves: [], passengers: [] };
   const state: Snapshot = { ...seeded, firstPlayer: undefined, layout: board,
-    setup: { ready: [], defender: 1, formations: { 1: formation, 2: formation }, deployment: { next: 2, skip: [], completed: [] } } };
+    setup: { sideWinner: 1, ready: [], defender: 1, formations: { 1: formation, 2: formation }, deployment: { next: 2, skip: [], completed: [] } } };
   const game = codexGame(roomWith(state), state, [board]);
   const [only, ...rest] = game.context.deploymentDecision?.units[0].positions ?? [];
   assert.equal(rest.length, 0);

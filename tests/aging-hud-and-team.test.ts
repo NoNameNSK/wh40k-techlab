@@ -20,7 +20,7 @@ const rostered = applyAction(applyAction(initial, [], 1, { type: 'setRoster', ro
   { name: 'Holder', points: 60, models: [infantry] },
 ] }).state, [], 2, { type: 'setRoster', roster: [{ name: 'Target', points: 180, models: [infantry] }] }).state;
 const state: Snapshot = { ...rostered, layout: board, active: 1, firstPlayer: 1, round: 2, phase: 1,
-  setup: { ready: [], defender: 2 }, models: rostered.models?.map((m, i) => ({ ...m, position:
+  setup: { sideWinner: 2, ready: [], defender: 2 }, models: rostered.models?.map((m, i) => ({ ...m, position:
     [{ x: 18, y: 14 }, { x: 22, y: 15 }, { x: 30, y: 21 }, { x: 27, y: 27 }][i] })) };
 
 test('visible OC is separate from the retained control floor (and tied vs empty)', () => {
