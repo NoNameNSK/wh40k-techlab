@@ -1,4 +1,4 @@
-import { boardModelProfile, hasDeepStrike, hasKeyword, hasModelRule, inside, reservePointsStatus, skyborneReserveExemption, transportAcceptsRoster, transportCapacityAvailable,
+import { boardModelProfile, formationSplitOptions, hasDeepStrike, hasKeyword, hasModelRule, inside, reservePointsStatus, skyborneReserveExemption, transportAcceptsRoster, transportCapacityAvailable,
   type Command, type Seat, type Snapshot } from '@techlab/protocol';
 import { rosterRoles } from './ai-roles.ts';
 
@@ -95,6 +95,39 @@ export function planDeploymentFormation(state: Snapshot, actor: Seat, initial: F
   return { formation: { ...formation, pointLimit, reserves: [...reserves], deepStrike: [...deep] }, reasons };
 }
 
+export function plannedDedicatedTransportSplit(state: Snapshot, actor: Seat, formation: Formation) {
+  const army = state.armies?.[actor] ?? [];
+  // Keep the conservative setup unless a dedicated hull would otherwise start empty.
+  const prepared = planTransportPassengers(state, actor, formation);
+  const reserved = new Set(formation.reserves);
+  const loaded = new Set(prepared.passengers.map(entry => entry.transport));
+  const assigned = new Set(prepared.passengers.map(entry => entry.unit));
+  for (const option of formationSplitOptions(state, actor)) {
+    if (option.rule !== 'Transport' || reserved.has(option.index) || assigned.has(option.index) || option.attachments.size) continue;
+    for (const { model, profile } of option.carriers) {
+      if (loaded.has(model.id) || !hasKeyword(model.keywords, 'DEDICATED TRANSPORT')) continue;
+      const second = option.bodyguard.slice(-Math.floor(option.bodyguard.length / 2));
+      // Test the two actual sets of profiles, not just headcount (e.g. some models take extra seats).
+      const fits = (members: typeof option.bodyguard) => {
+        const profiles = members.flatMap(member => {
+          const datasheet = boardModelProfile(state, member);
+          return datasheet ? [{ ...datasheet, count: 1 }] : [];
+        });
+        return profiles.length === members.length &&
+          transportAcceptsRoster(profile, model.keywords ?? [], option.unit.name, profiles) &&
+          transportCapacityAvailable(profile, profiles.map(entry => ({
+            group: option.id, unit: option.unit.name, name: entry.name, keywords: entry.keywords, wounds: entry.wounds, count: 1,
+          })));
+      };
+      const first = option.bodyguard.slice(0, option.bodyguard.length - second.length);
+      if (!fits(first) && !fits(second)) continue;
+      return { type: 'splitFormationUnit' as const, unit: option.index, transport: model.id,
+        models: second.map(member => member.id),
+        ...(profile.splitCherub && option.cherub ? { cherub: (fits(first) ? 'first' : 'second') as 'first' | 'second' } : {}) };
+    }
+  }
+}
+
 export function planTransportPassengers(state: Snapshot, actor: Seat, formation: Formation): Formation {
   const army = state.armies?.[actor] ?? [];
   const passengers = [...formation.passengers];
@@ -140,13 +173,23 @@ export function planTransportPassengers(state: Snapshot, actor: Seat, formation:
     return [{ index, score }];
   }).sort((a, b) => b.score - a.score)]));
 
+  // A transport that divided a squad must carry exactly one of its halves. Satisfy this
+  // obligation before optional loadouts can consume either fitting half.
+  for (const { model } of carriers) {
+    const halves = state.transportFormationSplits?.[model.id];
+    if (!halves || passengers.some(entry => entry.transport === model.id && halves.includes(entry.unit))) continue;
+    const fitting = (options.get(model.id) ?? []).find(({ index }) => halves.includes(index) && !assigned.has(index));
+    if (!fitting) continue;
+    passengers.push({ unit: fitting.index, transport: model.id });
+    assigned.add(fitting.index);
+  }
   const dedicated = carriers.filter(carrier => carrier.dedicated &&
     !passengers.some(entry => entry.transport === carrier.model.id));
   dedicated.sort((a, b) => options.get(a.model.id)!.length - options.get(b.model.id)!.length);
   const matched = new Map<number, string>();
   function assign(transport: string, visited: Set<number>): boolean {
     for (const { index } of options.get(transport) ?? []) {
-      if (visited.has(index)) continue;
+      if (visited.has(index) || assigned.has(index)) continue;
       visited.add(index);
       const previous = matched.get(index);
       if (!previous || assign(previous, visited)) {

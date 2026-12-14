@@ -124,6 +124,19 @@ function splitEquipment(unit: string, group: ModelGroup, unitSize: number, equip
   }
   const mixedByName = new Map(mixed.map(item => [equipmentName(item.name), item]));
   const model = normalizeKeyword(group.name);
+  // The export aggregates nine Farstalkers. Only a firearm bearer can have Pech'ra;
+  // the model replacing its firearm with a special weapon cannot take that wargear.
+  if (unit === 'kroot farstalkers' && model === 'kroot farstalker' && group.number === 9 &&
+      mixed.length === 3 && shared.length === 2 &&
+      shared.every(w => w.number === 9 && ['close combat weapon', 'kroot pistol'].includes(equipmentName(w.name)))) {
+    const bird = mixedByName.get("pech'ra"), firearm = mixedByName.get('farstalker firearm');
+    const special = mixedByName.get('dvorgite skinner') ?? mixedByName.get('londaxi tribalest');
+    if (bird?.number === 1 && firearm?.number === 8 && special?.number === 1) {
+      const each = (number: number, items: Equipment[]) => ({ ...group, number,
+        weapons: [...shared.map(item => ({ ...item, number })), ...items] });
+      return [each(1, [special]), each(1, [{ ...firearm, number: 1 }, bird]), each(7, [{ ...firearm, number: 7 }])];
+    }
+  }
   for (const rule of rules) {
     if (!rule.alsoRemoves || rule.model && rule.model !== model) continue;
     const heavy = mixed.find(item => equipmentName(item.name) === rule.to[0]);

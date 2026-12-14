@@ -1,0 +1,30 @@
+{
+  "version": "group-hold-experimental",
+  "rules": {
+    "freeMinePoints": true,
+    "lastTurnShots": true,
+    "requireChargeDisruption": true
+  },
+  "instructions": [
+    "Ставь боевые отряды ближе из проверенных легальных позиций, но оставляй выход из укрытия и не подставляй под прогнозируемый тяжёлый ответный урон.",
+    "Предпочитай атаку, если она даёт выгодный размен или успевает взять цель, сорвать действие либо изменить ожидаемую разницу VP. Уже полученные соперником VP не вычитай.",
+    "Сохраняй поддержку и гарнизон, используй дешёвые отряды для задач, если это не мешает выгодной атаке.",
+    "Оценивай только один из взаимоисключающих профилей оружия. Для каждого орудия учитывай отдельно дальность, допустимые цели и видимость."
+  ],
+  "attackPressure": 1.5,
+  "deploymentPressure": 1.5,
+  "movementWeights": {
+    "mission": 0.85,
+    "safety": 1.25,
+    "nextTurn": 1.1
+  },
+  "aggressiveTrade": true,
+  "missionTrade": true,
+  "verifiedCharges": true,
+  "missionExecution": true,
+  "tacticalMovement": true,
+  "executionPlanning": true,
+  "exactPrimaryMovement": true,
+  "objectiveHoldReply": true,
+  "groupHoldPlanning": true
+}

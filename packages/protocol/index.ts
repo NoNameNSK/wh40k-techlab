@@ -1077,7 +1077,7 @@ export const objectiveMissionRules = {
   Triangulation: { action: 'Triangulate', token: 'triangulated', minRound: 2, controlled: true, once: true },
   'Smoke and Mirrors': { action: 'Decoy', token: 'decoy', minRound: 1, controlled: false, once: false },
   'Gather Intel': { action: 'Extract Intelligence', token: 'intel', minRound: 2, controlled: true, once: false },
-  'Vital Link': { action: 'Maintain Control', token: 'link', minRound: 1, controlled: false, once: true },
+  'Vital Link': { action: 'Maintain Control', token: 'link', minRound: 1, controlled: false, completionControl: true, once: true },
   'Death Trap': { action: 'Booby Trap', token: 'trap', minRound: 1, controlled: false, once: false },
   'Secure Asset': { action: 'Secure Asset', token: undefined, minRound: 1, controlled: true, once: true },
   Sabotage: { action: 'Sabotage', token: undefined, minRound: 1, controlled: true, once: false },
@@ -4229,6 +4229,17 @@ export function boardModelProfile(snapshot: Pick<Snapshot, 'spawnedProfiles' | '
     keywords: [...new Set([...base.keywords.filter(keyword => !hasKeyword([keyword], 'Hunter Organism')),
       ...hasKeyword(model.keywords, 'WARLORD') && !hasKeyword(base.keywords, 'WARLORD') ? ['WARLORD'] : []])] } :
     deepStrike && !hasModelRule(base, 'Deep Strike') ? { ...base, rules: [...(base.rules ?? []), 'Deep Strike'] } : base;
+  if (!spawned && profile && unit && hasKeyword([unit.name], 'Kroot Farstalkers')) {
+    const equipped = (member: typeof profile) => !!member &&
+      hasKeyword([...(member.wargear ?? []), ...(member.unresolvedWeapons ?? [])], "Pech'ra") &&
+      !!member.weapons?.some(weapon => hasKeyword([weapon.name], 'Farstalker firearm') && weapon.range !== null);
+    const prefix = model.owner + '-' + unitIndex + '-';
+    if (unit.models.some(equipped) && (snapshot.models ?? [model]).some(bearer =>
+      bearer.wounds > 0 && bearer.id.startsWith(prefix) && equipped(unit.models[Number(bearer.id.split('-')[2])]))) {
+      profile = { ...profile, weapons: profile.weapons?.map(weapon => weapon.range === null ||
+        hasKeyword(weapon.keywords, 'Ignores Cover') ? weapon : { ...weapon, keywords: [...weapon.keywords, 'Ignores Cover'] }) };
+    }
+  }
   const link = snapshot.rosterStratagemEffects?.['Soul Link:' + model.id]?.split('/');
   if (profile && link && snapshot.round !== undefined && snapshot.active !== undefined &&
       Number(link[1]) > battleTurnIndex({ round: snapshot.round, active: snapshot.active, firstPlayer: snapshot.firstPlayer })) {
@@ -12231,6 +12242,14 @@ function hasKhorneBlessings(profile: Pick<z.infer<typeof modelProfile>, 'keyword
   return hasKeyword(profile.keywords, 'WORLD EATERS') && hasModelRule(profile, 'Blessings of Khorne');
 }
 
+// Skulls for the Skull Throne! is earned by the kill, but explosion damage and
+// any emergency evacuation still belong to the unresolved attack.
+export function skullThroneBlessingReady(state: Snapshot) {
+  return state.skullThroneBlessing && !state.floatingDeath?.length && !state.floatingDeathDamage &&
+    !state.deadlyDemise?.length && !state.deadlyDemiseDamage?.length && !state.emergencyDisembarkDamage
+    ? state.skullThroneBlessing : undefined;
+}
+
 export function khorneBlessingWindow(state: Snapshot, actor: Seat) {
   return armyFactionMatches(state, actor, 'WORLD EATERS') &&
     !!state.firstPlayer && state.active === state.firstPlayer && state.phase === 0 &&
@@ -15686,11 +15705,29 @@ export function demolitionChargeTargets(state: Snapshot, source: BoardModel) {
   return targets;
 }
 
+export function bossOfDaHuntEscort(state: Snapshot, boss: BoardModel, ally: BoardModel) {
+  const unit = (model: BoardModel) => model.id.split('-').slice(0, 2).join('-');
+  if (ally.owner !== boss.owner || ally.wounds <= 0 || !ally.position || unit(boss) === unit(ally) ||
+      !hasRosterModelKeyword(state, ally, 'BEAST SNAGGA')) return false;
+  // Use unit keywords (including live attached models), not only the individual escort model's keywords.
+  const members = state.models?.filter(member => member.owner === ally.owner && member.position &&
+    member.wounds > 0 && unit(member) === unit(ally)) ?? [ally];
+  return !(members.some(member => hasRosterModelKeyword(state, member, 'MONSTER')) &&
+    members.some(member => hasRosterModelKeyword(state, member, 'CHARACTER')));
+}
+
+export function isBossOfDaHunt(state: Snapshot, model: BoardModel) {
+  const profile = boardModelProfile(state, model);
+  return !!(model.position && model.wounds > 0 && profile && hasModelRule(profile, 'Boss of da Hunt'));
+}
+
 export function loneOperativeDistance(state: Snapshot, models: BoardModel[]) {
   if (models[0] && deathGuardLedBearer(state, models[0].id, 'Death Lord’s Chosen', 'Helm of The Fly King', 'TERMINATOR')) return 18;
   const distances = models.map(model => {
     const profile = boardModelProfile(state, model);
     if (dreadherderWalkers(state, model).length) return 12;
+    if (isBossOfDaHunt(state, model) && state.models?.some(ally => bossOfDaHuntEscort(state, model, ally) &&
+        baseDistance(model, ally) <= 3 + 1e-7)) return 12;
     if (model.position && model.wounds > 0 && isNekrosorAmmentar(state, model)) {
       const unit = model.id.split('-').slice(0, 2).join('-') + '-';
       if (state.models?.some(ally => ally.owner === model.owner && ally.position && ally.wounds > 0 &&

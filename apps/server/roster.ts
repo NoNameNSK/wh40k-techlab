@@ -294,11 +294,14 @@ export function normalizeRoster(payload: unknown, catalogue: Catalogue = new Map
       const explicitProfile = model.profileID && Object.hasOwn(entry.modelProfiles, model.profileID) ? entry.modelProfiles[model.profileID] : undefined;
       const byName = Object.hasOwn(entry.modelProfiles, model.name) ? entry.modelProfiles[model.name] : undefined;
       const own = explicitProfile ?? byName ?? Object.values(entry.modelProfiles).find(item => item.name && key(item.name) === key(model.name));
+      const farstalkerLeader = key(entry.name) === 'kroot farstalkers' && key(model.name) === 'kroot kill-broker';
+      const statName = farstalkerLeader ? 'kroot farstalker' : key(model.name);
+
       const modelCards = catalogue.get(key(model.name));
       const matchingCards = modelCards ?? (singleModelName ? cards : []);
       const fallback = consensus((modelCards ?? cards).map(item => item.stats?.find(stat => {
         const name = typeof stat.name === 'string' ? stat.name : stat.name?.en;
-        return name && key(name) === key(model.name);
+        return name && key(name) === statName;
       }) ??
         (item.stats?.length === 1 && (modelCards || singleModelName || declaredCompositionModels(item.composition).some(entry =>
           compositionModelKey(entry.name) === compositionModelKey(model.name))) ? item.stats[0] : null)));
@@ -314,7 +317,10 @@ export function normalizeRoster(payload: unknown, catalogue: Catalogue = new Map
         (key(model.name) === 'nob' ? base('40mm') : key(model.name) === 'tankbusta' ? base('32mm') : undefined);
       const baseModelName = key(entry.name) === 'neurogaunts' && key(model.name) === 'neurogaunt nodebeast'
         ? 'Nodebeast' : model.name;
-      const listedSize = exportedSize ?? (tankbustaSize || undefined) ??
+      const farstalkerSize = key(entry.name) === 'kroot farstalkers' && !farstalkerLeader &&
+        ['kroot farstalker', 'kroot hound'].includes(key(model.name))
+        ? consensus(cards.map(item => namedBase(item.baseSize?.en ?? '', 'Other models'))) : null;
+      const listedSize = exportedSize ?? (tankbustaSize || undefined) ?? farstalkerSize ??
         consensus(matchingCards.map(item => base(item.baseSize?.en ?? ''))) ??
         consensus(cards.map(item => namedBase(item.baseSize?.en ?? '', baseModelName) ?? (fallback ? base(item.baseSize?.en ?? '') : null)));
       const measured = hulls.get(key(model.name)) ?? unitHull;

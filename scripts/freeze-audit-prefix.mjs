@@ -1,0 +1,12 @@
+import {readFileSync,writeFileSync} from 'node:fs';
+import {createHash} from 'node:crypto';
+import {zstdDecompressSync,zstdCompressSync} from 'node:zlib';
+const [source,rawEvent,dest]=process.argv.slice(2),at=Number(rawEvent);
+const content=readFileSync(source),game=JSON.parse(zstdDecompressSync(content));
+const events=game.events.filter(row=>row.version<=at);
+if(!Number.isSafeInteger(at)||!events.some(row=>!row.voided&&row.version===at))throw Error('missing exact event');
+const digest=raw=>createHash('sha256').update(raw).digest('hex');
+const provenance={source:source.split('/').slice(-2).join('/'),sha256:digest(content),at,events:events.length};
+const packet=zstdCompressSync(Buffer.from(JSON.stringify({...game,events,frozenAt:at,provenance})));
+writeFileSync(dest,packet);
+console.log(JSON.stringify({...provenance,compressedSha256:digest(packet),compressedBytes:packet.length}));

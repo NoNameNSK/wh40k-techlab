@@ -1,17 +1,22 @@
+import { orderTyranidGuideArrivals } from '../apps/server/ai-pdf-arrival-playbook.ts';
 import { retainFeasibleOutflankAdvances } from '../apps/server/ai-outflank-advance.ts';
 import { createHash } from 'node:crypto';
-import { appendFileSync, writeFileSync, writeSync } from 'node:fs';
+import { appendFileSync, readFileSync, renameSync, rmSync, writeFileSync, writeSync } from 'node:fs';
 import { mkdir, readFile, rename, writeFile } from 'node:fs/promises';
 import { availableParallelism } from 'node:os';
 import { resolve } from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { parseEnv } from 'node:util';
-import { gzipSync } from 'node:zlib';
+import { gzipSync, gunzipSync } from 'node:zlib';
+import { deserialize, serialize } from 'node:v8';
 import { isMainThread, parentPort, Worker, workerData } from 'node:worker_threads';
-import { command, initial, matchesMissionPair, phases, totalPoints, type Command, type MatchEvent, type Seat } from '@techlab/protocol';
+import { awardMissionsAtTransition } from '../apps/server/mission-scoring.ts';
+import { withMissionScoring } from '../apps/server/mission-scoring-hook.ts';
+
+import { command, initial, matchesMissionPair, phases, totalPoints, type Command, type MatchEvent, type Seat, type Snapshot } from '@techlab/protocol';
 import { candidates, decisionHistory, playerView } from '../apps/server/ai-policy.ts';
 import { buildRosterTurnPlan, prioritizeRosterPlan, rosterDeploymentTasks, rosterPlanMissionKey, rosterPlanStage,
-  strategicRosterKey, type RosterTurnPlan } from '../apps/server/ai-roster-plan.ts';
+  executionRosterKey, strategicRosterKey, type RosterTurnPlan } from '../apps/server/ai-roster-plan.ts';
 import { understandRoster, type UnderstoodRoster } from '../apps/server/ai-roster-understanding.ts';
 import { assessOpponent } from '../apps/server/ai-opponent-understanding.ts';
 import { practiceRoster } from '../apps/server/ai-presets.ts';
@@ -62,6 +67,18 @@ const matchSettings = ['TECHLAB_AI_LAYOUT', 'TECHLAB_AI_HOLDOUT', 'TECHLAB_AI_MI
   'TECHLAB_AI_COORDINATED_LIMIT', 'TECHLAB_AI_COORDINATED_FROM_ROUND', 'TECHLAB_AI_OPPONENT_COORDINATED_LIMIT', 'TECHLAB_AI_SELF_PLAY',
   'TECHLAB_AI_ROSTER_PLANNING', 'TECHLAB_AI_SETUP_ONLY', 'TECHLAB_AI_DEPLOYMENT_VARIANT', 'TECHLAB_AI_DEPLOYMENT_VARIANT_SEAT'].map(key => process.env[key] ?? null);
 const setupOnly = process.env.TECHLAB_AI_SETUP_ONLY === '1';
+const engineScoring = process.env.TECHLAB_EVAL_ENGINE_MISSION_SCORING === '1';
+if (engineScoring) matchSettings.push('engine-mission-scoring-v1',
+  await fileHash('apps/server/mission-scoring.ts'),await fileHash('apps/server/mission-scoring-hook.ts'));
+const exactFormation = process.env.TECHLAB_AI_EXACT_FORMATION === '1';
+if (exactFormation) matchSettings.push('exact-formation-v1');
+const pdfTyr06 = process.env.TECHLAB_AI_PDF_ARRIVAL_GUIDE === 'tyr06';
+if (pdfTyr06) matchSettings.push('pdf-tyr06-arrival-order-v1');
+const rosterExecutionParity = process.env.TECHLAB_AI_PARITY_EXECUTION === '1';
+if (rosterExecutionParity && process.env.TECHLAB_AI_ROSTER_PLANNING !== '1') {
+  throw Error('TECHLAB_AI_PARITY_EXECUTION requires TECHLAB_AI_ROSTER_PLANNING=1');
+}
+if (rosterExecutionParity) matchSettings.push('roster-execution-parity-v1');
 const runFingerprint = createHash('sha256').update(JSON.stringify([rulesFingerprint, activeTacticalPolicy, inputFiles, matchSettings, packEvidence])).digest('hex');
 type MatchRow = Awaited<ReturnType<typeof play>>;
 const idleLimitMs = 5 * 60_000;
@@ -166,7 +183,6 @@ async function play(game: number) {
   }
   const name = String(game + 1).padStart(2, '0');
   const livePlans = new URL(name + '-plans.jsonl', output);
-  if (useCoordinated) writeFileSync(livePlans, '');
   const assignment = evaluationAssignment(game, mirror);
   const testedSeat = assignment.candidateSeat;
   const holdout = process.env.TECHLAB_AI_HOLDOUT === '1';
@@ -201,21 +217,48 @@ async function play(game: number) {
     const both = applyAction(firstRoster, [], 2, second, layouts, missions).state;
     await Promise.all(([1, 2] as const).map(async actor => understood.set(actor, await understandRoster(both, actor))));
   }
-  const rosterPlans = new Map<Seat, { stage: string; key: string; plan: RosterTurnPlan }>();
-  const movementSamples: number[] = [];
-  const strategyTelemetry = { moves: 0, reranked: 0, linked: 0 };
-  const result = withEvaluationSeed(seed, () => {
-    let state = structuredClone(initial);
-    const events: MatchEvent[] = [];
-    const decisions: string[] = [];
-    const movementTrace: unknown[] = [];
-    const planTrace: PlanEvidenceRow[] = [];
-    const activePlans = new Map<Seat, CoordinatedPlan>();
-    const plannedRounds = new Map<Seat, number>();
-    const searches = new Map<Seat, number>();
+  type Progress = {
+    format: 1; game: number; runFingerprint: string; rng: number; state: Snapshot; events: MatchEvent[];
+    decisions: string[]; movementTrace: unknown[]; planTrace: PlanEvidenceRow[];
+    rosterPlans: Map<Seat, { stage: string; key: string; plan: RosterTurnPlan }>;
+    activePlans: Map<Seat, CoordinatedPlan>; plannedRounds: Map<Seat, number>; searches: Map<Seat, number>;
+    movementSamples: number[]; strategyTelemetry: { moves: number; reranked: number; linked: number };
+    moves: { movement: number; shooting: number; melee: number }; livePlanOffset: number;
+  };
+  const persistent = process.env.TECHLAB_AI_PROGRESS === '1';
+  const saveEvery = Number(process.env.TECHLAB_AI_PROGRESS_EVERY ?? 25);
+  if (persistent && (!Number.isInteger(saveEvery) || saveEvery < 1 || saveEvery > 1000)) {
+    throw Error('TECHLAB_AI_PROGRESS_EVERY must be between 1 and 1000');
+  }
+  const progressFile = new URL(name + '-progress.bin.gz', output);
+  let saved: Progress | undefined;
+  if (persistent) {
+    try { saved = deserialize(gunzipSync(readFileSync(progressFile))) as Progress; }
+    catch (error) { if ((error as NodeJS.ErrnoException).code !== 'ENOENT') throw error; }
+  }
+  if (saved && (saved.format !== 1 || saved.game !== game || saved.runFingerprint !== runFingerprint)) {
+    throw Error('In-progress game belongs to different inputs: ' + name);
+  }
+  if (useCoordinated) {
+    if (saved) writeFileSync(livePlans, readFileSync(livePlans).subarray(0, saved.livePlanOffset));
+    else writeFileSync(livePlans, '');
+  }
+  const rosterPlans = saved?.rosterPlans ?? new Map<Seat, { stage: string; key: string; plan: RosterTurnPlan }>();
+  const movementSamples: number[] = saved?.movementSamples ?? [];
+  const strategyTelemetry = saved?.strategyTelemetry ?? { moves: 0, reranked: 0, linked: 0 };
+  const result = withEvaluationSeed(saved?.rng ?? seed, currentSeed => {
+    let state = saved?.state ?? structuredClone(initial);
+    const events: MatchEvent[] = saved?.events ?? [];
+    const decisions: string[] = saved?.decisions ?? [];
+    const movementTrace: unknown[] = saved?.movementTrace ?? [];
+    const planTrace: PlanEvidenceRow[] = saved?.planTrace ?? [];
+    const activePlans = saved?.activePlans ?? new Map<Seat, CoordinatedPlan>();
+    const plannedRounds = saved?.plannedRounds ?? new Map<Seat, number>();
+    const searches = saved?.searches ?? new Map<Seat, number>();
     let error: string | undefined;
     let setupReached = false;
-    const moves = { movement: 0, shooting: 0, melee: 0 };
+    const moves = saved?.moves ?? { movement: 0, shooting: 0, melee: 0 };
+    let lastSave = Date.now();
     const explicitLayout = process.env.TECHLAB_AI_LAYOUT;
     const eligible = explicitLayout ? layouts.filter(layout => layout.id === explicitLayout) :
       custom ? layouts : layouts.filter(layout => matchesMissionPair(layout.missionPair,
@@ -234,7 +277,7 @@ async function play(game: number) {
     const rotation = Math.floor(game / 2) % eligible.length;
     const rotatedLayouts = eligible.slice(rotation).concat(eligible.slice(0, rotation));
     const balanced = Math.floor(game / 2) % 2 ? 2 : 1;
-    for (let step = 0; step < 1500 && !state.finished; step++) {
+    for (let step = events.length; step < 1500 && !state.finished; step++) {
       heartbeat();
       if (setupOnly && state.firstPlayer && !state.preBattle && !state.pending && state.phase >= 1) {
         setupReached = true;
@@ -260,16 +303,19 @@ async function play(game: number) {
           ? performance.now() : undefined;
         const stage = rosterPlanning ? rosterPlanStage(view, actor, !!missions) : undefined;
         let rosterPlan = rosterPlans.get(actor);
-        const key = stage ? (tacticalPolicy.strategicLanes ? strategicRosterKey(view, actor) : rosterPlanMissionKey(view, actor)) : undefined;
+        const executionRoster = rosterExecutionParity && tacticalPolicy.executionPlanning === true;
+        const key = stage ? (tacticalPolicy.groupHoldPlanning || tacticalPolicy.holderSuccession || executionRoster ? executionRosterKey(view, actor, tacticalPolicy.groupHoldPlanning || tacticalPolicy.holderSuccession) :
+          tacticalPolicy.strategicLanes ? strategicRosterKey(view, actor) : rosterPlanMissionKey(view, actor)) : undefined;
         const known = understood.get(actor);
         if (stage && key && known && (stage !== rosterPlan?.stage || key !== rosterPlan.key)) {
           rosterPlan = { stage, key, plan: buildRosterTurnPlan(view, known, rosterPlan?.plan,
-            assessOpponent(view, actor, understood.get(actor === 1 ? 2 : 1)), tacticalPolicy.strategicLanes) };
+            assessOpponent(view, actor, understood.get(actor === 1 ? 2 : 1)), tacticalPolicy.strategicLanes,
+            executionRoster, tacticalPolicy.groupHoldPlanning, tacticalPolicy.holderSuccession) };
           rosterPlans.set(actor, rosterPlan);
         }
         const frame = { state: view, turnStart: playerView(turnStart, actor), actor,
           ...decisionHistory(events, state, actor), autoFinish: true, layouts: rotatedLayouts, missions, roster: actor === 1 ? first : second,
-          formation, deploymentTasks: !view.firstPlayer ? rosterDeploymentTasks(rosterPlan?.plan) : undefined,
+          formation, exactFormation, automaticMissionScoring: engineScoring, deploymentTasks: !view.firstPlayer ? rosterDeploymentTasks(rosterPlan?.plan) : undefined,
           profile: custom ? 'territory' as const : actor === balanced ? 'balanced' as const : 'territory' as const };
         const active = activePlans.get(actor);
         const regularChoices = () => candidates({ ...frame, tacticalPolicy: baselinePolicy });
@@ -342,6 +388,7 @@ async function play(game: number) {
             }) + '\n');
           }
         }
+        if (tacticalPolicy.factionGuideArrivals || (pdfTyr06 && actor === testedSeat)) choices = orderTyranidGuideArrivals(view, actor, choices);
         const original = choices[0]?.action;
         if (rosterPlan) choices = prioritizeRosterPlan(view, rosterPlan.plan, choices, action => {
           try { return withEvaluationSeed(0, () => applyAction(state, [], actor, action, rotatedLayouts, missions).state); }
@@ -361,7 +408,19 @@ async function play(game: number) {
         });
         for (const [index, { action, reason, movement }] of choices.entries()) {
           try {
-            const result = applyAction(state, events, actor, action, rotatedLayouts, missions);
+            const apply = () => applyAction(state, events, actor, action, rotatedLayouts, missions);
+            const closing = state.phase === phases.length - 1 && state.pending?.type === 'transition' &&
+              !state.pending.reaction && !state.pending.missionsSettled &&
+              (action.type === 'approve' || action.type === 'settleTurnMissions');
+            const startOf = (seat: Seat, round: number) => events.find(e => !e.voided && e.after.firstPlayer &&
+              !e.after.preBattle && e.after.active === seat && e.after.round === round && e.after.phase === 0)?.after;
+            const opening = engineScoring && closing ? startOf(state.active, state.round) : undefined;
+            const previousOpening = engineScoring && closing && state.round >= 2
+              ? startOf(state.active === 1 ? 2 : 1, state.round - Number(state.firstPlayer === state.active)) : undefined;
+            const result = engineScoring ? withMissionScoring((board, timing) =>
+              awardMissionsAtTransition(board, timing, events, opening, previousOpening)
+                .map(({player,source,delta,reason}) => 'Авто VP · Игрок ' + player + ' · ' + source +
+                  ' · +' + delta + ' VP' + (reason && !reason.startsWith(source) ? ' · ' + reason : '')), apply) : apply();
             if (planEvidence?.search) {
               const opening = planEvidence.search.selected.opening.action;
               planEvidence.openingApplied = action === opening || JSON.stringify(action) === JSON.stringify(opening);
@@ -405,6 +464,15 @@ async function play(game: number) {
         }
         if (advanced) break;
       }
+      if (advanced && persistent && (events.length % saveEvery === 0 || Date.now() - lastSave >= 45_000)) {
+        const checkpoint: Progress = { format: 1, game, runFingerprint, rng: currentSeed(), state, events,
+          decisions, movementTrace, planTrace, rosterPlans, activePlans, plannedRounds, searches, movementSamples,
+          strategyTelemetry, moves, livePlanOffset: useCoordinated ? readFileSync(livePlans).length : 0 };
+        const temp = new URL(name + '-progress.tmp', output);
+        writeFileSync(temp, gzipSync(serialize(checkpoint), { level: 1 }));
+        renameSync(temp, progressFile);
+        lastSave = Date.now();
+      }
       if (!advanced) {
         error = [...errors].join(' · ') || 'Нет кандидатов';
         decisions.push(`После события №${step} · раунд ${state.round} · ${phases[state.phase]} · остановка — ${error}`);
@@ -438,6 +506,11 @@ async function play(game: number) {
     balanced: result.balanced, tyranids: game % 2 === 0 ? 1 : 2, holdout, testedSeat,
     scenario: transferScenario(result.state), rulesFingerprint, runFingerprint,
     configuration: { ...packEvidence,
+      ...(exactFormation && { exactFormation: true }),
+      ...(engineScoring && { engineMissionScoring: true }),
+      ...(pdfTyr06 && { pdfArrivalGuide: 'tyr06', pdfArrivalGuideSeat: testedSeat }),
+      ...(rosterExecutionParity && { rosterExecutionParity: { baseline: baselinePolicy.executionPlanning === true,
+        candidate: alternativePolicy.executionPlanning === true, scope: 'roster plan build and cache key only' } }),
       layoutSha256: result.state.layout && createHash('sha256').update(JSON.stringify(result.state.layout)).digest('hex') },
     missionModes: [result.state.missions?.players?.[1]?.mode, result.state.missions?.players?.[2]?.mode],
     candidateSeat: testedSeat,
@@ -454,5 +527,6 @@ async function play(game: number) {
   const temporary = new URL(name + '-result.json.tmp', output);
   await writeFile(temporary, JSON.stringify(row));
   await rename(temporary, checkpoint);
+  if (persistent && (row.finished || row.setupReached) && !row.error) rmSync(progressFile, { force: true });
   return row;
 }

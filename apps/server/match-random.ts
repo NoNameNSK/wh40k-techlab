@@ -27,10 +27,10 @@ export function withRecordedMatchRandom<T>(values: number[], evaluate: () => T, 
   return recordedRandom.run({ values, position: 0, replayOnly }, evaluate);
 }
 
-export function withEvaluationSeed<T>(seed: number, evaluate: () => T) {
+export function withEvaluationSeed<T>(seed: number, evaluate: (currentSeed: () => number) => T) {
   let value = seed >>> 0;
   return evaluationRandom.run(() => {
     value = (Math.imul(value, 1664525) + 1013904223) >>> 0;
     return value / 4294967296;
-  }, evaluate);
+  }, () => evaluate(() => value));
 }

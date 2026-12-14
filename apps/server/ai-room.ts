@@ -1,10 +1,11 @@
+import { orderTyranidGuideArrivals } from './ai-pdf-arrival-playbook.ts';
 import { retainFeasibleOutflankAdvances } from './ai-outflank-advance.ts';
 import { memoizedMovementPreview } from './ai-movement-preview-cache.ts';
 import { acceptsPracticeMovementEndpoint } from './ai-movement-endpoint.ts';
 import { forwardTeamOpening } from './ai-forward-team.ts';
 import { randomUUID } from 'node:crypto';
 import { movementPhaseKey, phases, type Layout, type MissionPack, type Room, type Snapshot } from '@techlab/protocol';
-import { candidates, prioritizeFavorableTrades, decisionHistory, destroyedUnitKeys, enemyReplyChoices, objectiveDenialChoices, playerView, priorityAttackChoices } from './ai-policy.ts';
+import { candidates, frontierTradeChoices, prioritizeFavorableTrades, decisionHistory, destroyedUnitKeys, enemyReplyChoices, objectiveDenialChoices, playerView, priorityAttackChoices } from './ai-policy.ts';
 import { searchPracticePlan } from './ai-background-search.ts';
 import { prioritize, reviseCoordinatedPlan, threatenedHome, transportDeliveryLanding, type CoordinatedPlan } from './ai-plan-simulation.ts';
 import { activeTacticalPolicy, type TacticalPolicy } from './ai-tactical-policy.ts';
@@ -198,11 +199,14 @@ export function practiceOpponent(db: Pick<Database, 'dispatch' | 'replayEvents' 
         if (previous) context.previousTurnLosses = destroyedUnitKeys(previous, openingState, 2).size;
       }
       const existing = plans.get(code);
-      const guarded = releasedPolicy?.prepareAttacks && !!state.firstPlayer && !state.preBattle;
+      const policy = releasedPolicy ?? activeTacticalPolicy;
+      const guarded = policy.prepareAttacks && !!state.firstPlayer && !state.preBattle;
       const stage = rosterPlanStage(state, 2, !!missions);
       const strategic = (releasedPolicy ?? activeTacticalPolicy).strategicLanes === true;
       const execution = (releasedPolicy ?? activeTacticalPolicy).executionPlanning === true;
-      const missionKey = stage ? (execution ? executionRosterKey(state, 2) : strategic ? strategicRosterKey(state, 2) : rosterPlanMissionKey(state, 2)) : undefined;
+      const groupHold = (releasedPolicy ?? activeTacticalPolicy).groupHoldPlanning === true;
+      const succession = (releasedPolicy ?? activeTacticalPolicy).holderSuccession === true;
+      const missionKey = stage ? (groupHold || execution || succession ? executionRosterKey(state, 2, groupHold || succession) : strategic ? strategicRosterKey(state, 2) : rosterPlanMissionKey(state, 2)) : undefined;
       let scheduled = rosterPlans.get(code);
       if (stage && missionKey && (stage !== scheduled?.stage || missionKey !== scheduled?.missionKey)) {
         const reuse = (entry: UnderstoodRoster | undefined, actor: 1 | 2) => entry &&
@@ -212,7 +216,7 @@ export function practiceOpponent(db: Pick<Database, 'dispatch' | 'replayEvents' 
           reuse(scheduled?.enemyRoster, 1) ?? (state.armies?.[1]?.length ? understandRoster(state, 1) : undefined),
         ]);
         scheduled = { stage, missionKey, roster: understood, enemyRoster,
-          plan: buildRosterTurnPlan(state, understood, scheduled?.plan, assessOpponent(state, 2, enemyRoster), strategic, execution) };
+          plan: buildRosterTurnPlan(state, understood, scheduled?.plan, assessOpponent(state, 2, enemyRoster), strategic, execution, groupHold, succession) };
         rosterPlans.set(code, scheduled);
       }
       const opponent = assessOpponent(state, 2, scheduled?.enemyRoster);
@@ -226,7 +230,7 @@ export function practiceOpponent(db: Pick<Database, 'dispatch' | 'replayEvents' 
       let opening: CoordinatedPlan['opening'] | undefined;
       const defenseSearch = !releasedPolicy && state.active === 2 && state.phase === 1 && !state.pending && !state.preBattle &&
         existing?.round !== state.round && !!threatenedHome(state, 2);
-      if ((releasedPolicy || existing?.plan || defenseSearch) && state.active === 2) {
+      if ((releasedPolicy || policy.prepareAttacks || existing?.plan || defenseSearch) && state.active === 2) {
         const searches = existing?.searches ?? 0;
         const carryLanding = !state.pending && state.phase === 1 && existing?.round === state.round - 1 &&
           existing.plan && transportDeliveryLanding(existing.plan, options);
@@ -235,7 +239,8 @@ export function practiceOpponent(db: Pick<Database, 'dispatch' | 'replayEvents' 
           opening = carryLanding;
           options = prioritize(options, existing.plan, 2, 2, 'baseline');
         } else if (!searching && !state.preBattle && !state.pending && state.phase === 1 &&
-            (releasedPolicy || defenseSearch) && state.round >= searchLimit.firstRound && searches < searchLimit.maxSearches &&
+            (releasedPolicy || policy.prepareAttacks || defenseSearch) && state.round >= searchLimit.firstRound &&
+            searches < (releasedPolicy ? searchLimit.maxSearches : Math.min(2, searchLimit.maxSearches)) &&
             existing?.round !== state.round && (defenseSearch || options[0]?.movement || options[0]?.transportIntent)) {
           searching = true;
           plans.set(code, { round: state.round, searches: searches + 1 });
@@ -244,7 +249,7 @@ export function practiceOpponent(db: Pick<Database, 'dispatch' | 'replayEvents' 
             const plan = await searchPracticePlan(room.snapshot, history, room.version * 31 + state.round * 67,
               releasedPolicy ?? activeTacticalPolicy, activeTacticalPolicy,
               existing?.round === state.round - 1 ? existing.plan : undefined,
-              searchLimit.timeoutMs ?? (defenseSearch ? 6000 : undefined), defenseSearch);
+              searchLimit.timeoutMs ?? (!releasedPolicy || defenseSearch ? 6000 : undefined), defenseSearch);
             const queued = pending.get(code);
             if (queued && queued.version > room.version) return;
             const coordinated = plan?.continuation === 'baseline' ? undefined : plan;
@@ -281,6 +286,8 @@ export function practiceOpponent(db: Pick<Database, 'dispatch' | 'replayEvents' 
       const originalOptions = options;
       if (scheduled) options = prioritizeRosterPlan(state, { ...scheduled.plan, opponent }, options, preview);
       options = priorityAttackChoices(state, 2, options, preview, opponent);
+      if (policy.foreseeMovingGuns) options = frontierTradeChoices(state, 2, options, preview, frame.turnStart);
+      if (policy.factionGuideArrivals) options = orderTyranidGuideArrivals(state, 2, options);
       options = objectiveDenialChoices(state, 2, options, preview, originalOptions,
         (releasedPolicy ?? activeTacticalPolicy).verifiedCharges === true);
       options = enemyReplyChoices(state, 2, options, preview, opponent);

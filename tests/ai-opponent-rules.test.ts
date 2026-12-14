@@ -54,6 +54,10 @@ test('a short-range anti-tank squad advances its firing position against a dange
 });
 
 test('aggression ranks a legal firing position by the prospective trade', () => {
+  // Isolate the aggression multiplier from the additional unified heuristics.
+  // The server default has its own integrated dispatch test.
+  const aggressionReference = JSON.parse(readFileSync(new URL('../data/ai-pre-unified.json', import.meta.url), 'utf8'));
+
   const model = { name: 'Tank', count: 1, movement: 10, wounds: 10, oc: 1, keywords: ['VEHICLE'],
     footprint: { shape: 'round' as const, diameter: 40 }, toughness: 8, save: 3,
     weapons: [{ name: 'Gun', range: 12, attacks: 5, hit: 3, strength: 11, ap: -3, damage: 3, count: 1, keywords: [] }] };
@@ -65,7 +69,7 @@ test('aggression ranks a legal firing position by the prospective trade', () => 
     models: both.models!.map(piece => ({ ...piece, position: { x: piece.owner === 1 ? 15 : 32, y: 22 } })) });
   const choose = (attackPressure: number, attackUnits?: readonly string[]) => candidates({
     state, actor: 1, turnStart: state, layouts: [state.layout!], attackUnits,
-    profile: 'territory', tacticalPolicy: { ...activeTacticalPolicy, attackPressure },
+    profile: 'territory', tacticalPolicy: { ...aggressionReference, attackPressure },
   }).find(choice => choice.movement)!;
   const baseline = choose(0), attacking = choose(1.2);
   assert.equal(attacking.action.type, 'moveUnit');
@@ -78,13 +82,13 @@ test('aggression ranks a legal firing position by the prospective trade', () => 
     models: state.models!.map(piece => piece.owner === 2 ? { ...piece, position: { x: 43, y: 22 } } : piece),
   });
   const opening = candidates({ state: patient, actor: 1, turnStart: patient, layouts: [patient.layout!],
-    profile: 'territory', tacticalPolicy: { ...activeTacticalPolicy, attackPressure: .9, prepareAttacks: true } })
+    profile: 'territory', tacticalPolicy: { ...aggressionReference, attackPressure: .9, prepareAttacks: true } })
     .find(choice => choice.movement && choice.reason?.includes('подготовка атаки на следующий ход'));
   assert.ok(opening);
   assert.doesNotThrow(() => applyAction(patient, [], 1, opening.action, [patient.layout!]));
-  const aggressive = { ...activeTacticalPolicy, attackPressure: .9, prepareAttacks: true };
-  const knownBaseline = generateCoordinatedPlans(patient, [])[0];
-  const staged = generateCoordinatedPlans(patient, [], aggressive, undefined, undefined, activeTacticalPolicy);
+  const aggressive = { ...aggressionReference, attackPressure: .9, prepareAttacks: true };
+  const knownBaseline = generateCoordinatedPlans(patient, [], undefined, undefined, undefined, aggressionReference)[0];
+  const staged = generateCoordinatedPlans(patient, [], aggressive, undefined, undefined, aggressionReference);
   assert.equal(knownBaseline.name, 'baseline');
   assert.deepEqual(staged[0], knownBaseline);
 });

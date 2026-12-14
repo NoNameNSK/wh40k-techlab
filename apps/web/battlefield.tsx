@@ -1,3 +1,4 @@
+import { reserveArrivalMenuOptions } from './reserve-arrival-menu';
 import { attackHudUnits, hudPresets, hudUnit, objectiveBadge, type HudPreset } from './battle-hud';
 import type { MovementPreview, TemplateAction, TemplateToken } from '@techlab/protocol';
 import { artillerySupportModes, artillerySupportOptions, canSelectChivalricOath, knightDefensiveLine, knightFoundationOptions,
@@ -38,7 +39,7 @@ import { drakolitheRemaining, hasUnspentReductusMine, isRiledUp, makariBannerTar
 import { canUnleashShadowInTheWarp, canUseInsaneBravery, commandBattleShockTest, cystTargets, eligibleCystModels, floatingDeathTargets, harbingerOfDespairTargets, mortalWoundTargets, neuralDisruptionTargets, neuroloidActive, neuroloidTargets, parasiticInfectionOption, parasiticInfectionPlacementIssue, ripperSwarmTokens, seedSporeMinesIssue, seedSporeMinesModels, sporeMinePlacementIssue, sporeMineTokens, trappedPassengerUnits, emergencyCircularLanding, emergencyDisembarkPlacementIssue } from '@techlab/protocol';
 import { canRerollAdvance, selectedShootingUnit, shootingSelectionOption } from '@techlab/protocol';
 import { choiceSamplesOptions, destructionRevivalWounds, nartheciumOptions, nartheciumVariant, neocapacitorTargets, reanimationTargets, repairOptions, resurrectionOrbLoadout, resurrectionOrbTargets, revivalPlacementIssue, tearsOfIshaOptions, willOfIronPlacementIssue } from '@techlab/protocol';
-import { airRaidOptions, beastscentOption, canSelectArchonsWill, canSelectFulgrimMode, canSelectRaiderMode, closeDeepStrikeOptions, closeDeepStrikeRegionIssue, closeDeepStrikeStopsCharge, crushingImpactOptions, datasheetRedeployTarget, embarkOptions, explosivesOptions, fallBackDraftIssues, fallBackFor, fallBackOptions, firingDeckSelections, fixedAdvance, fulgrimModeNames, goldenLightPayments, groundMineOptions, guardOrderOptions, paidCloseDeepStrikeStratagem, veilOfTimeOption,
+import { airRaidOptions, beastscentOption, canSelectArchonsWill, canSelectFulgrimMode, canSelectRaiderMode, closeDeepStrikeRegionIssue, closeDeepStrikeStopsCharge, crushingImpactOptions, datasheetRedeployTarget, embarkOptions, explosivesOptions, fallBackDraftIssues, fallBackFor, fallBackOptions, firingDeckSelections, fixedAdvance, fulgrimModeNames, goldenLightPayments, groundMineOptions, guardOrderOptions, paidCloseDeepStrikeStratagem, veilOfTimeOption,
   advancedTransportDisembarkIssue, canEmpowerLitheCharge, canEmpowerPain, canEmpowerTalos, fleshcraftOptions, miracleOptions, movementCharacteristic, objectiveControlForState, overwatchBlocked, overwatchBlockOptions, painAdvanceRule, painChargeReroll, postShotImpactRules, raiderDisembarkDistance, raiderModes, raiderPassengerCount,
   adaptiveOptimisationActive, adaptiveOptimisationTargets, epicChallengeActive, epicChallengeTargets, reactiveEmbarkOptions, replenishingSwarmsTargets, reservePlacementDenial, reserveReturnOptions, retreatBelowTargets, shootingPowerOptions, simultaneousGroundMineOpening, stasisMovementOption, stratagemDiscounts, stratagemRefundLoadout, subterraneanArrivalEffect, subterraneanArrivalStratagems, subterraneanArrivalTargets,
   stratagemTargetAvailable, tauObserverSelection, tauObserverTargets, translocationShroud, whirlingAdvance, type CloseDeepStrikeRule, type GuardOrder } from '@techlab/protocol';
@@ -1852,7 +1853,7 @@ export function Battlefield({ room, me, templates = noTemplates, actOnTemplates,
     });
   })() : [];
   const currentIndex = Number(currentUnit?.split('-')[1]);
-  const closeEntries = current ? closeDeepStrikeOptions(room.snapshot, me, current.id) : [];
+  const closeEntries = current ? reserveArrivalMenuOptions(room.snapshot, me, current.id, !!override.trim()) : [];
   const closeEntryRule = closeEntry?.unit === currentIndex && closeEntries.includes(closeEntry.rule) ? closeEntry.rule : undefined;
   const movementMode = boardMovementMode(room.snapshot, me);
   const advancePhase = !!room.snapshot.firstPlayer && !room.snapshot.preBattle && !room.snapshot.finished &&

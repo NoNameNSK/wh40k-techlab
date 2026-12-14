@@ -307,7 +307,7 @@ export function rangedThreatEvaluator(state: Snapshot, opponents: Positioned[], 
   return (candidate: Pick<Candidate, 'members'>, models: Model[]) => {
     const seen = [...models, ...candidate.members];
     const view = { ...state, models: seen };
-    const lone = loneOperativeDistance(state, candidate.members) ?? Infinity;
+    const lone = loneOperativeDistance(view, candidate.members) ?? Infinity;
     const shooters = opponents.flatMap(model => {
       if (!profiles.has(model)) {
         const guns = (boardModelProfile(state, model)?.weapons ?? []).filter(weapon => weapon.range !== null);
@@ -957,6 +957,11 @@ export function deploymentOptions(state: Snapshot, actor: Seat, defendHome = fal
       }
       break;
     }
+  }
+  // Keep legality checks, but don't let an unattainable roster assignment block setup.
+  if (!options.length && tasks?.size) {
+    return deploymentOptions(state, actor, defendHome, attackPressure, undefined, estimate, aggressive)
+      .map(option => ({ ...option, reason: option.reason + ' · задача расстановки недоступна: выбрать легальное размещение' }));
   }
   return options.sort(order);
 }

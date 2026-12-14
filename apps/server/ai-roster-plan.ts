@@ -1,8 +1,8 @@
-import { baseDistance, boardModelProfile, distanceToObjective, isHidden, modelInObjectiveRange, normalizeKeyword, objectiveControlForState, visibleToShooter,
+import { baseDistance, boardModelProfile, distanceToObjective, isHidden, movementCharacteristic, movementPhaseKey, modelInObjectiveRange, normalizeKeyword, objectiveControlForState, visibleToShooter,
   type Command, type Seat, type Snapshot } from '@techlab/protocol';
 import { coverPositions, type DeploymentTasks } from './ai-deployment.ts';
 import { decisionUnit } from './ai-plan-simulation.ts';
-import { actionableTacticalCards, homeObjective, objectiveMissionValues, type Decision } from './ai-policy.ts';
+import { actionableTacticalCards, effectiveControl, homeObjective, movementPrimaryForecast, objectiveMissionValues, type Decision } from './ai-policy.ts';
 import type { UnderstoodRoster } from './ai-roster-understanding.ts';
 import { incomingPressure, type OpponentCapabilities } from './ai-opponent-understanding.ts';
 
@@ -21,6 +21,8 @@ export type RosterTurnPlan = {
   actor: Seat; round: number; revision: number; primary?: string; secondary: string[]; cp: number;
   objectiveValues?: number[];
   strategicLanes?: boolean;
+  groupHoldPlanning?: boolean;
+  holderSuccession?: boolean;
   cpReservation?: { unit: string; stratagem: string; cost: number };
   opponent?: OpponentCapabilities;
   units: Assignment[];
@@ -49,9 +51,18 @@ export function strategicRosterKey(state: Snapshot, actor: Seat) {
   return JSON.stringify([rosterPlanMissionKey(state, actor), [...alive].sort(), state.scores?.[actor]?.cp ?? 0]);
 }
 
-export function executionRosterKey(state: Snapshot, actor: Seat) {
+export function executionRosterKey(state: Snapshot, actor: Seat, groupHoldPlanning = false) {
   const ready = new Set((state.models ?? []).filter(m => m.owner === actor && m.position && m.wounds > 0 && m.oc > 0 && !m.battleShocked).map(m => unitId(m.id)));
-  return JSON.stringify([strategicRosterKey(state, actor), [...ready].sort(), state.armyFactions?.[actor], state.rosterDetachments?.[actor]]);
+  const key: unknown[] = [strategicRosterKey(state, actor), [...ready].sort(), state.armyFactions?.[actor], state.rosterDetachments?.[actor]];
+  if (groupHoldPlanning && state.firstPlayer && state.active === actor && state.phase === 1 && !state.preBattle) {
+    // Discrete changes only: an inch of inert repositioning need not replan
+    // once the moved unit, objective owners and contributing units are unchanged.
+    const spent = new Set((state.models ?? []).filter(model => model.owner === actor &&
+      model.wounds > 0 && model.movementUsed?.phase === movementPhaseKey(state)).map(model => unitId(model.id)));
+    key.push(effectiveControl(state).map(goal => [goal.controller, goal.oc[1], goal.oc[2],
+      [...new Set(goal.contributing.map(unitId))].sort()]), [...spent].sort());
+  }
+  return JSON.stringify(key);
 }
 
 export function rosterDeploymentTasks(plan?: RosterTurnPlan): DeploymentTasks | undefined {
@@ -77,7 +88,7 @@ const rolePhases: Record<Role, string[]> = {
 };
 
 export function buildRosterTurnPlan(state: Snapshot, roster: UnderstoodRoster, previous?: RosterTurnPlan,
-    opponent?: OpponentCapabilities, strategicLanes = false, executionPlanning = false): RosterTurnPlan {
+    opponent?: OpponentCapabilities, strategicLanes = false, executionPlanning = false, groupHoldPlanning = false, holderSuccession = false): RosterTurnPlan {
   const actor = roster.actor;
   const mission = state.missions?.players?.[actor];
   const secondaryCards = actionableTacticalCards(state, actor);
@@ -268,12 +279,102 @@ export function buildRosterTurnPlan(state: Snapshot, roster: UnderstoodRoster, p
       Number(b.role === 'mission') - Number(a.role === 'mission'))[0];
   return { actor, round: state.round, revision: (previous?.revision ?? 0) + 1, primary: mission?.primary,
     secondary: secondaryCards, cp, units: assignments, objectiveValues, opponent, ...(strategicLanes ? { strategicLanes } : {}),
+    ...(groupHoldPlanning ? { groupHoldPlanning } : {}),
+    ...(holderSuccession ? { holderSuccession } : {}),
     cpReservation: reserve?.stratagem?.cost ? { unit: reserve.unit, stratagem: reserve.stratagem.id, cost: reserve.stratagem.cost } : undefined };
+}
+
+// Compare the whole board, not merely how many units arrived at their
+// assigned markers. The enemy approach is a pressure bound from geometry;
+// it is not treated as a witnessed route or a forecast of future VP.
+export function groupHoldValue(state: Snapshot, actor: Seat, values: readonly number[] = []) {
+  const rival = actor === 1 ? 2 : 1;
+  const occupants = effectiveControl(state);
+  const enemies = (state.models ?? []).filter(model => model.owner === rival && model.position && model.wounds > 0 && !model.battleShocked);
+  return occupants.reduce((total, goal, index) => {
+    const objective = state.layout?.objectives[index];
+    if (!objective) return total;
+    const potential = new Map<string, number>();
+    for (const piece of enemies) {
+      if (modelInObjectiveRange(piece, objective) ||
+          distanceToObjective(piece, objective) > movementCharacteristic(state, piece) + 3) continue;
+      const id = unitId(piece.id);
+      potential.set(id, (potential.get(id) ?? 0) + piece.oc);
+    }
+    const hostile = goal.oc[rival];
+    const pressure = Math.max(0, ...potential.values());
+    if (!hostile && !pressure) return total;
+    const defending = goal.oc[actor];
+    if (!defending) return total;
+    const own = new Set(goal.contributing.filter(id => id.startsWith(actor + '-')).map(unitId));
+    const target = Math.max(1, Math.min(12, hostile + pressure + 1));
+    const weight = Math.max(.75, Math.min(2, (values[index] ?? 3) / 3));
+    return total + weight * (
+      2 * Math.min(1, defending / target) +
+      Number(goal.controller === actor) * (1 + .5 * Number(own.size > 1 && defending >= target))
+    );
+  }, 0);
+}
+
+// Experimental stress test, not a damage forecast. Only one exposed scoring
+// unit is removed, and only a different, physically contributing unit can
+// be credited as the replacement. Visibility/range here are geometric.
+export function prepareHolderSuccession(state: Snapshot, actor: Seat) {
+  if (![2, 4, 5].includes(state.round) || state.active !== actor || state.phase !== 1 ||
+      !state.layout || !state.missions || !state.firstPlayer || state.preBattle ||
+      (state.round === 5 && state.firstPlayer !== actor)) return;
+  const board = state.models ?? [];
+  const shooters = board.flatMap(model => {
+    if (model.owner === actor || !model.position || model.wounds <= 0) return [];
+    const range = Math.max(0, ...(boardModelProfile(state, model)?.weapons ?? []).map(weapon => weapon.range ?? 0));
+    return range ? [{ model, range }] : [];
+  });
+  if (!shooters.length) return;
+  const frame = { state, actor, turnStart: state, layouts: [state.layout], missions: state.missions.pack };
+  const remove = (s: Snapshot, holder: string) => ({ ...s, models: s.models?.filter(m => unitId(m.id) !== holder) });
+  const values = objectiveMissionValues(state, actor);
+  const control = objectiveControlForState(state, false);
+  const prior = movementPrimaryForecast(frame, state);
+  const goals = control.map((goal, index) => ({ goal, index }))
+    .filter(({ goal, index }) => goal.controller === actor && (values[index] ?? 0) > 0)
+    .sort((a, b) => values[b.index] - values[a.index]);
+  let selected: { index: number; holder: string; lossBoardVP: number } | undefined;
+  for (const { goal, index } of goals) {
+    const exposed = board.filter(piece => piece.owner === actor && piece.position && piece.wounds > 0 &&
+      !piece.battleShocked && goal.contributing.includes(piece.id) &&
+      shooters.some(({ model, range }) => baseDistance(model, piece) <= range && visibleToShooter(state, model, piece)))
+      .sort((a, b) => b.oc - a.oc);
+    if (!exposed.length) continue;
+    const holder = unitId(exposed[0].id);
+    const lossBoardVP = movementPrimaryForecast(frame, state, remove(state, holder)).hold;
+    const backed = new Set(goal.contributing.filter(id => id.startsWith(actor + '-')).map(unitId)).size > 1;
+    if (backed || lossBoardVP < prior.hold) { selected = { index, holder, lossBoardVP }; break; }
+  }
+  if (!selected) return;
+  const { index, holder, lossBoardVP } = selected;
+  const marker = state.layout.objectives[index];
+  return (projected: Snapshot, moved: string | undefined) => {
+    if (!moved || moved === holder) return 0;
+    const nearby = (s: Snapshot) => s.models?.some(piece => unitId(piece.id) === moved && piece.position &&
+      piece.wounds > 0 && piece.oc > 0 && !piece.battleShocked && modelInObjectiveRange(piece, marker));
+    const before = nearby(state), after = nearby(projected);
+    if (before === after) return 0;
+    const withoutHolder = remove(projected, holder);
+    const goal = objectiveControlForState(withoutHolder, false)[index];
+    if (after && !(goal?.controller === actor && goal.contributing.some(model => unitId(model) === moved))) return 0;
+    const forecast = movementPrimaryForecast(frame, projected, withoutHolder);
+    if (forecast.now < prior.now) return 0;
+    if (after && objectiveControlForState(projected, false).some((entry, i) => i !== index &&
+      control[i]?.controller === actor && entry.controller !== actor && (values[i] ?? 0) > 0)) return 0;
+    return Math.max(-4, Math.min(4, forecast.hold - lossBoardVP));
+  };
 }
 
 export function rankRosterPlanMoves(state: Snapshot, plan: RosterTurnPlan, options: Decision[],
     preview: (action: Command['action']) => Snapshot | undefined) {
   const movement = options.filter(option => option.action.type === 'moveUnit' || option.action.type === 'reformUnit');
+  const groupBefore = plan.groupHoldPlanning ? groupHoldValue(state, plan.actor, plan.objectiveValues) : 0;
+  const succession = plan.holderSuccession && prepareHolderSuccession(state, plan.actor);
   const candidates = movement.slice(0, 18).flatMap(option => {
     const id = decisionUnit(option);
     const task = plan.units.find(unit => unit.unit === id);
@@ -310,7 +411,10 @@ export function rankRosterPlanMoves(state: Snapshot, plan: RosterTurnPlan, optio
       const before = firingTargets(state, current);
       return [...firingTargets(projected, moved)].some(target => !before.has(target));
     })();
-    if (!longStep && concealment <= 0 && immediateVP <= 0 && !reachesGoal && !opensFire) return [];
+    const groupDelta = plan.groupHoldPlanning ? Math.max(-4, Math.min(4,
+      groupHoldValue(projected, plan.actor, plan.objectiveValues) - groupBefore)) : 0;
+    const successionDelta = succession ? succession(projected, id) : 0;
+    if (!longStep && concealment <= 0 && immediateVP <= 0 && !reachesGoal && !opensFire && groupDelta <= .3 && successionDelta <= 0) return [];
     const safety = option.movement?.features.safety ?? 0;
     const edge = Math.min(second.x, second.y, 60 - second.x, 44 - second.y) < 3 && task.role !== 'home';
     const partner = task.partner && (state.models ?? []).find(model =>
@@ -330,14 +434,16 @@ export function rankRosterPlanMoves(state: Snapshot, plan: RosterTurnPlan, optio
           + (dist(second, target) <= partnerReach + 3 && dist(partner, target) <= partnerReach + 3 ? 2 : 0)
           - (exposure > 0 && dist(second, partner) > partnerReach + 3 && immediateVP <= 0 ? 3 : 0)))
       : 0;
-    const score = progress + concealment * 5 + hiddenAfter * 3 + immediateVP * 2 + safety + coordination + team +
+    const score = groupDelta * 2.5 + successionDelta * 1.5 + progress + concealment * 5 + hiddenAfter * 3 + immediateVP * 2 + safety + coordination + team +
       Number(!!reachesGoal) * 3 + Number(opensFire) * 2 - Number(edge) * 4 - exposure * .45;
     const reason = concealment > 0 ? 'больше моделей в Hidden' : immediateVP > 0 ? 'лучше выполняет миссию' :
       reachesGoal ? 'выходит в зону назначенной цели' : opensFire ? 'открывает линию огня по дополнительному отряду' :
         'приближается к назначенной позиции на ' + progress.toFixed(1) + '″';
     return [{ option: { ...option, reason: [option.reason, reason, Math.abs(exposure) >= 1 &&
       (exposure > 0 ? 'выше ответная угроза соперника' : 'ниже ответная угроза соперника'),
-      Math.abs(team) >= 1 && (team > 0 ? 'движение в связке · ' + task.link : 'поддержка не успевает')].filter(Boolean).join(' · ') }, score, unit: task.unit }];
+      Math.abs(team) >= 1 && (team > 0 ? 'движение в связке · ' + task.link : 'поддержка не успевает'),
+      successionDelta !== 0 && (successionDelta > 0 ? 'готовит смену держателя к начислению' : 'лишает точку смены'),
+      Math.abs(groupDelta) >= .3 && (groupDelta > 0 ? 'усиливает совместное удержание' : 'ослабляет совместное удержание')].filter(Boolean).join(' · ') }, score, unit: task.unit }];
   });
   return candidates.sort((a, b) => b.score - a.score);
 }

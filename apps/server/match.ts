@@ -1,3 +1,4 @@
+import { skullThroneBlessingReady } from '@techlab/protocol';
 import { declaredChargeModifiers } from './charge-modifiers.ts';
 import { broodProgenitorApplies, carnifexAlphaLeader, carnifexEnhancedSenses, sightGeometry } from '@techlab/protocol';
 import { settleMissionScoring } from './mission-scoring-hook.ts';
@@ -867,7 +868,10 @@ function recountTheDeeds(before: Snapshot, state: Snapshot, attacker: Seat, unit
 
 function markedLeadershipPenalty(state: Snapshot, id: string) {
   const enemy = id.startsWith('1-') ? 2 : 1;
-  return Number(activePostShotEffects(state, id).some(entry => postShotImpactRules.get(entry.rule)?.effect === 'leadership')) +
+  const active = activePostShotEffects(state, id);
+  const crescendo = new Set(active.filter(entry => entry.rule === 'Terrifying Crescendo').map(entry => entry.source));
+  return crescendo.size + Number(active.some(entry => entry.rule !== 'Terrifying Crescendo' &&
+    postShotImpactRules.get(entry.rule)?.effect === 'leadership')) +
     Number(state.rosterStratagemEffects?.['Your Time Is Nigh:' + enemy] === 'battle');
 }
 
@@ -1761,7 +1765,8 @@ function queuePostShotImpact(before: Snapshot, state: Snapshot, owner: Seat, rul
     !postShotTargetUsed(state, owner, rule, unit) &&
     (!config?.pinned || !elementalEnsnarementActive(state, unit)) &&
     (rule === 'Daemonic Poisons' || config?.perBearer || !activePostShotEffects(state, unit).some(effect => effect.rule === rule && effect.owner === owner &&
-      (!config?.transport || rule === 'Fire Focus' || effect.source === source))));
+      (rule === 'Terrifying Crescendo' ? !effect.source || effect.source === unitKey(source) :
+        !config?.transport || rule === 'Fire Focus' || effect.source === source))));
   if (config?.applyOnHit) {
     for (const target of targets) ((state.postShotEffects ??= {})[target] ??= []).push({ rule, owner });
     return targets.map(target => `${rule} · ${target} · pinned`);
@@ -3303,7 +3308,10 @@ function validateAssignedAgents(state: Snapshot, actor: Seat, pointLimit: number
   const limits = standardBattleSizes.find(size => size.points === pointLimit)?.agentSlots;
   if (!limits) return;
   const categories = ['RETINUE', 'CHARACTER', 'REQUISITIONED'];
-  const allyKeywords = (state.rosterSources?.[actor] ?? state.armies?.[actor] ?? []).flatMap(unit => {
+  // Assigned Agents limits count units selected in the submitted roster, not the
+  // two legal battlefield halves produced later by a dedicated transport.
+  const alliesRoster = state.rosterSources?.[actor] ?? state.privateFormationSplits?.[actor]?.army ?? state.armies?.[actor] ?? [];
+  const allyKeywords = alliesRoster.flatMap(unit => {
     const components = new Map<string, string[]>();
     for (const profile of unit.models) {
       if (!hasKeyword(profile.keywords, 'AGENTS OF THE IMPERIUM')) continue;
@@ -6977,7 +6985,8 @@ function settleEndTurnMissions(state: Snapshot) {
     const present = objective && state.models?.some(model => unitKey(model.id) === entry.unit && model.position && model.wounds > 0 &&
       modelInObjectiveRange(model, objective));
     const held = control[entry.objective]?.controller === entry.owner && control[entry.objective]?.contributing.some(id => unitKey(id) === entry.unit);
-    entry.completed = !!(eligible && present && (!rule.controlled || held));
+    const requiresControl = 'completionControl' in rule ? rule.completionControl : rule.controlled;
+    entry.completed = !!(eligible && present && (!requiresControl || held));
     if (!entry.completed) continue;
     if (rule.token && (rule.token === 'link' || !state.missionObjectiveTokens?.some(token =>
         token.owner === entry.owner && token.objective === entry.objective && token.kind === rule.token))) {
@@ -9149,7 +9158,7 @@ function reduceAction(current: Snapshot, events: (Omit<MatchEvent, 'after'> & { 
   if (state.worthySkullOffer && ['request', 'proposeShot', 'declareManualAttack', 'passFightMovement', 'selectFightUnit'].includes(action.type)) {
     throw new MatchError('Сначала разыграйте или пропустите A Worthy Skull');
   }
-  const skullBlessing = state.skullThroneBlessing;
+  const skullBlessing = skullThroneBlessingReady(state);
   if (skullBlessing && action.type !== 'rollback' && action.type !== 'resolveStratagemTax' &&
       action.type !== 'roll' && action.type !== 'rerollDice' && action.type !== 'clearDice' &&
       (actor !== skullBlessing.owner || action.type !== 'chooseKhorneBlessing' && action.type !== 'rerollKhorneBlessings' &&
@@ -13683,6 +13692,7 @@ function reduceAction(current: Snapshot, events: (Omit<MatchEvent, 'after'> & { 
         label.push(...healGrotesqueRegeneration(state));
         label.push(...settleObjectives(state));
         label.push(...generateSimulacrumDice(state));
+        label.push(...settleMissionScoring(state, 'command'));
         state.phase = 1;
       }
       return { state, label: label.join(' · ') };
@@ -13707,6 +13717,7 @@ function reduceAction(current: Snapshot, events: (Omit<MatchEvent, 'after'> & { 
         labels.push(...healGrotesqueRegeneration(state));
         labels.push(...settleObjectives(state));
         labels.push(...generateSimulacrumDice(state));
+        labels.push(...settleMissionScoring(state, 'command'));
         state.phase = 1;
       }
       return { state, label: ['Nanoscarab Projector · ' + (action.id ? '+1 рана' : 'пропущено'), ...labels].join(' · ') };
@@ -20017,7 +20028,8 @@ function reduceAction(current: Snapshot, events: (Omit<MatchEvent, 'after'> & { 
       const expiry = until ?? rule.expires;
       const period = expiry === 'phase' ? movementPhaseKey(state) : expiry === 'turn' ? String(cpTurn(state)) :
         expiry === 'own-command' ? String(battleTurnIndex(state) + (choice.rule === 'Enhanced Runt-maw' && state.active !== actor ? 1 : 2)) : undefined;
-      const source = rule.requiresSource || rule.effect === 'charge-target' ? unitKey(action.id) : rule.transport || choice.rule === 'Pestilent Fallout' ? action.id : undefined;
+      const source = rule.requiresSource || rule.effect === 'charge-target' || choice.rule === 'Terrifying Crescendo'
+        ? unitKey(action.id) : rule.transport || choice.rule === 'Pestilent Fallout' ? action.id : undefined;
       const appliedRule = choice.rule === 'Tectonic Fracture' && action.spendYield ? 'Tectonic Fracture (YP)' : choice.rule;
       const existing = applied.find(effect => effect.rule === appliedRule && effect.owner === actor && effect.source === source);
       if (existing) existing.period = period;
