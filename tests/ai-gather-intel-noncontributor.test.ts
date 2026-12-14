@@ -12,7 +12,7 @@ const layouts = [state.layout!], missions = state.missions!.pack;
 const frame = { actor, layouts, missions, turnStart, autoFinish: true, profile: 'territory' as const };
 const apply = (s: Snapshot, action: Command['action']) => applyAction(s, [], actor, action, layouts, missions).state;
 const start = (unit: string) => apply(state, { type: 'beginObjectiveMissionAction', unit, objective: 1 });
-const settle = (s: Snapshot) => apply({ ...s, phase: 4, pending: { type: 'transition', endTurn: true, approvals: [] } },
+const settle = (s: Snapshot) => apply({ ...s, phase: 4, pending: { type: 'transition', endTurn: true, approvals: [], reaction: null } },
   { type: 'settleTurnMissions' });
 
 test('bot does not reserve Gather Intel with an OC-zero spore mine', () => {

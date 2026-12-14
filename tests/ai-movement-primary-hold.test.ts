@@ -23,12 +23,12 @@ const rosters = play(play(initial, 1, { type: 'setRoster', roster: [{ name: 'Hol
   { name: 'Support', points: 60, models: [squad] }] }), 2, {
   type: 'setRoster', roster: [{ name: 'Counter', points: 60, models: [foe] }],
 });
-const missionPlayer = { mode: 'tactical' as const, disposition: 'A', primary: 'Vital Link', active: [], spent: [], earned: {} };
+const missionPlayer = { mode: 'tactical' as const, disposition: 'A', primary: 'Vital Link', active: [], spent: [], earned: {}, replaced: false };
 const policy = { ...activeTacticalPolicy, exactPrimaryMovement: true, objectiveHoldReply: true };
 function scene(round = 2, firstPlayer: Seat = 1, supportX = 24): Snapshot {
   return { ...rosters, layout: board, round, firstPlayer, active: 1, phase: 1, pending: null,
-    setup: { defender: 1, ready: [], declared: [] },
-    missions: { pack, players: { 1: missionPlayer, 2: missionPlayer } },
+    setup: { sideWinner: 1, defender: 1, ready: [], declared: [] },
+    missions: { pack, queued: [], players: { 1: missionPlayer, 2: missionPlayer } },
     scores: { 1: { primary: 0, secondary: 0, cp: 0 }, 2: { primary: 0, secondary: 0, cp: 0 } },
     models: rosters.models!.map((model, i) => ({ ...model, position: [
       { x: 27.9, y: 20 }, { x: supportX, y: 20 }, { x: 36.5, y: 20 },
@@ -254,7 +254,7 @@ test('succession: a different unit holds after an identical lethal shot and earn
   const [holder, support, attacker] = s.models!;
   const near = { type: 'moveUnit' as const, id: support.id, position: { x: 28.8, y: 17.9 } };
   const far = { type: 'moveUnit' as const, id: support.id, position: { x: 24, y: 18 } };
-  const preview = (action: typeof near) => play(s, 1, action);
+  const preview = (action: Parameters<typeof play>[2]) => play(s, 1, action);
   const ranked = rankRosterPlanMoves(s, {
     actor: 1, round: 2, revision: 1, secondary: [], cp: 0, holderSuccession: true,
     units: [{ unit: '1-1', name: 'Support', role: 'escort', location: 'field', now: { round: 2, task: 'support' },

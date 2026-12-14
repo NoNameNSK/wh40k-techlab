@@ -1,5 +1,6 @@
 import { expect, test, type Page } from '@playwright/test';
 import { join } from 'node:path';
+import { readFileSync } from 'node:fs';
 import { battleTurnIndex, closeDeepStrikeOptions, initial, mayEnterReserveInFirstRound, sporeMineProfile, type Snapshot } from '@techlab/protocol';
 import { applyAction } from '../apps/server/match.ts';
 
@@ -19,13 +20,20 @@ function reserveState(round: number, early = false): Snapshot {
 async function mount(page: Page, s: Snapshot) {
   const dist=process.env.TECHLAB_RESERVE_UI_WEB_DIST;
   test.skip(!dist,'Set TECHLAB_RESERVE_UI_WEB_DIST to a built app');
+  const code='RESERVE001';
   await page.route('http://localhost:4249/**', route=>{
     const {pathname}=new URL(route.request().url());
     if(pathname==='/')return route.fulfill({path:join(dist!,'index.html')});
+    if(pathname==='/api/rooms/'+code+'/layouts')return route.fulfill({path:'tests/fixtures/layouts.json'});
+    if(pathname==='/api/rooms/'+code+'/mission-pack')return route.fulfill({json:{
+      pack:JSON.parse(readFileSync('tests/fixtures/missions.json','utf8')),
+    }});
+    if(pathname.startsWith('/api/rooms/'+code+'/army-reference/'))return route.fulfill({json:{
+      core:[],profiles:[],factions:[],unmatchedDetachments:[],coreUnavailable:false,factionUnavailable:false,
+    }});
     if(/^\/assets\/[\w.-]+$/.test(pathname))return route.fulfill({path:join(dist!,pathname)});
     return route.fulfill({status:404,json:{}});
   });
-  const code='RESERVE001';
   await page.addInitScript(value=>localStorage.setItem('techlab-session',JSON.stringify({code:value,seat:1})),code);
   await page.routeWebSocket('**/api/rooms/'+code+'/live',socket=>socket.send(JSON.stringify({
     type:'state',room:{code,version:1,snapshot:s,seats:2,events:[]},

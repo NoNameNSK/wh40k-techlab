@@ -30,7 +30,7 @@ test('Boss of da Hunt: only live friendly Beast Snagga escorts within 3 inches g
   for(const invalid of [
     {...snagga,position:{x:15.9,y:20}}, {...snagga,wounds:0}, {...snagga,position:null},
     {...snagga,owner:2 as const}, {...snagga,id:'1-0-0-1'},
-    {...snagga,keywords:[...snagga.keywords,'MONSTER','CHARACTER']},
+    {...snagga,keywords:[...(snagga.keywords ?? []),'MONSTER','CHARACTER']},
   ]) assert.equal(loneOperativeDistance({...state,models:[squig,invalid,enemy]},[squig]),undefined);
   const shooting={...state,active:2 as const,phase:2};
   assert.throws(()=>applyAction(shooting,[],2,{type:'proposeShot',attacker:enemy.id,target:squig.id,weapon:0},[board]));
