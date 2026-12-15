@@ -15,3 +15,18 @@ playwright-report/
 
 # Local interactive Codex credential
 .techlab-local-codex/
+# Local assistant configuration and generated reports
+/.agents/
+/.cursor/
+/AGENT.md
+/ai-decision-graph.html
+*.log
+.env.*
+!.env.example
+*.pem
+*.key
+*.pfx
+*.p12
+*.jks
+/*.pdf
+/*.bmp
