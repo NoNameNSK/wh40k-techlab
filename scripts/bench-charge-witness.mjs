@@ -9,7 +9,7 @@ if (!path) {
   process.exit(2);
 }
 const input = JSON.parse(gunzipSync(readFileSync(path)));
-if (input.format !== 'techlab-latency-frames-v1') throw Error('Use a Techlab latency frame fixture');
+if (input.format !== 'techlab-latency-frames-v1') throw Error('Use a NadvalCyberFly latency frame fixture');
 const samples = input.samples.filter(({ phase }) => phase === 3);
 const stats = [{ times: [], starts: 0, rerolls: 0, proposals: 0 }, { times: [], starts: 0, rerolls: 0, proposals: 0 }];
 const changed = [];

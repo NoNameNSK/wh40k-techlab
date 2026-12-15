@@ -6,7 +6,7 @@ import { tacticalPolicySchema } from '../apps/server/ai-tactical-policy.ts';
 const [path, ...policyPaths] = process.argv.slice(2);
 if (!path || policyPaths.length !== 2) throw Error('Use: node scripts/bench-aow20.mjs FRAMES.gz BASELINE.json CANDIDATE.json');
 const corpus = JSON.parse(gunzipSync(readFileSync(path)));
-if (corpus.format !== 'techlab-latency-frames-v1') throw Error('Expected Techlab latency frames');
+if (corpus.format !== 'techlab-latency-frames-v1') throw Error('Expected NadvalCyberFly latency frames');
 const policies = policyPaths.map(file => tacticalPolicySchema.parse(JSON.parse(readFileSync(file, 'utf8'))));
 const seen = new Set();
 const sample = corpus.samples.filter(({ phase, id }) => {

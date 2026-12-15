@@ -5,7 +5,7 @@ import { fileURLToPath } from 'node:url';
 
 if (process.platform !== 'win32' || process.arch !== 'x64') throw Error('Build the Windows x64 archive on Windows x64.');
 const root = fileURLToPath(new URL('../', import.meta.url));
-const output = resolve(process.argv[2] ?? 'release/wh40k-techlab-windows-x64.zip');
+const output = resolve(process.argv[2] ?? 'release/NadvalCyberFly-windows-x64.zip');
 const postgres = process.env.TECHLAB_PG_HOME ?? join(process.env.ProgramFiles, 'PostgreSQL', '17');
 await mkdir(dirname(output), { recursive: true });
 const stage = await mkdtemp(join(dirname(output), '.native-stage-'));

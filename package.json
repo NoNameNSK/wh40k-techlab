@@ -1,5 +1,5 @@
 {
-  "name":"wh40k-techlab",
+  "name":"nadvalcyberfly",
   "private":true,
   "type":"module",
   "workspaces":["apps/*","packages/*"],

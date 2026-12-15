@@ -6,7 +6,7 @@ import { activeTacticalPolicy } from '../apps/server/ai-tactical-policy.ts';
 const path = process.argv[2];
 if (!path) throw Error('Use: node scripts/bench-mission-execution.mjs latency-positions.json.gz');
 const fixture = JSON.parse(gunzipSync(readFileSync(path)));
-if (fixture.format !== 'techlab-latency-frames-v1') throw Error('Expected Techlab latency frames');
+if (fixture.format !== 'techlab-latency-frames-v1') throw Error('Expected NadvalCyberFly latency frames');
 const samples = fixture.samples.filter(({ phase }) => phase === 3 || phase === 4);
 const rows = [];
 for (let repeat = 0; repeat < 4; repeat++) {

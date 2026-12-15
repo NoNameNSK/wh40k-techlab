@@ -51,4 +51,4 @@ async function main() {
   return send(command === 'query' ? {op:command, version, queries:data} : {op:command, version, action:data});
 }
 try { console.log(JSON.stringify(await main())); }
-catch (error) { console.error(error.cause?.code === 'ECONNREFUSED' ? 'Локальный сервер Techlab не отвечает' : error.message); process.exitCode=1; }
+catch (error) { console.error(error.cause?.code === 'ECONNREFUSED' ? 'Локальный сервер NadvalCyberFly не отвечает' : error.message); process.exitCode=1; }

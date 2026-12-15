@@ -1,3 +1,6 @@
+import { Brand } from './brand';
+import { CyberFly } from './cyber-fly';
+import { LobbyIcon } from './lobby-icon';
 import { LocalCodexSetup } from './local-codex-setup';
 import { replayPointSwings } from './battle-hud';
 import { MissionName } from './mission-name';
@@ -15,6 +18,7 @@ import { adamantineAvalancheWindow, worldEatersEnhancementOptions } from '@techl
 import { coherenceCasualtyUnits, commanderModeOptions, currentFightMovement, fightOrder, khorneBlessingRerollOptions, minimumCoherenceLosses, smokescreenOptions, temptingTargetChoices } from '@techlab/protocol';
 import { z } from 'zod';
 import './style.css';
+import './lobby.css';
 import { Battlefield, Board, ObjectiveStatus } from './battlefield';
 import { MatchFinishControls, Scoreboard } from './scoring';
 import { MatchJournal } from './match-journal';
@@ -70,10 +74,14 @@ function OpponentThinking({ waiting, provider }: { waiting: boolean; provider: s
     const timer = window.setTimeout(() => setVisible(true), 250);
     return () => window.clearTimeout(timer);
   }, [waiting]);
-  return waiting && visible ? createPortal(<div className="opponent-thinking" role="status">
-    <span className="opponent-thinking-spinner" aria-hidden="true" />
-    <strong>{provider} думает…</strong>
-  </div>, document.body) : null;
+  const thinking = waiting && visible;
+  return createPortal(<>
+    <CyberFly thinking={thinking} />
+    {thinking && <div className="opponent-thinking" role="status">
+      <span className="opponent-thinking-spinner" aria-hidden="true" />
+      <strong>{provider} думает…</strong>
+    </div>}
+  </>, document.body);
 }
 
 function ReplayTurningPoints({ record, onJump }: { record: Replay; onJump: (frame: number) => void }) {
@@ -493,7 +501,7 @@ function App() {
         if (disposed) return;
         if (!disconnectReported) {
           disconnectReported = true;
-          reportGameError({ title: 'Потеряно соединение', message: 'Связь с игровой комнатой прервана. Techlab пытается подключиться снова.' });
+          reportGameError({ title: 'Потеряно соединение', message: 'Связь с игровой комнатой прервана. NadvalCyberFly пытается подключиться снова.' });
         }
         phaseCommands.current.clear();
         movementCommands.current.clear();
@@ -702,11 +710,12 @@ function App() {
   }
 
   const settingsBelowMap = !!(room?.seats === 2 && me && room.snapshot.models?.length && (room.snapshot.layout || battleStarted));
-  const replayPicker = <label className="file">Открыть файл повтора <input type="file" accept=".json,.json.gz,.gz,application/json,application/gzip"
+  const lobby = !simulation && !combat && !record && !recovery && (!session || !!invitation && invitation !== session.code);
+  const replayPicker = <label className="file">{lobby && <LobbyIcon icon="replay" />}Открыть файл повтора <input type="file" accept=".json,.json.gz,.gz,application/json,application/gzip"
     onChange={event => { const file = event.target.files?.[0]; if (file) void openReplay(file); event.target.value = ''; }} /></label>;
-  return <DecisionError.Provider value={error || undefined}><PlayerFactions room={record ? undefined : room}><main className={session && !record && !recovery && !simulation && !combat ? 'match-shell' : record && !simulation && !combat ? 'replay-shell' : undefined}>
-    <header><a className="brand" href="/">WH40K <span>TECHLAB</span></a>
-      <nav aria-label="Режим игры"><a href="./">Сетевая партия</a><a href="#simulate"
+  return <DecisionError.Provider value={error || undefined}><PlayerFactions room={record ? undefined : room}><main className={lobby ? 'game-lobby' : session && !record && !recovery && !simulation && !combat ? 'match-shell' : record && !simulation && !combat ? 'replay-shell' : undefined}>
+    <header><Brand />
+      <nav aria-label="Режим игры"><a href="./" aria-current={lobby ? 'page' : undefined}>Сетевая партия</a><a href="#simulate"
         aria-current={simulation ? 'page' : undefined}>Симулятор</a><a href="#combat"
         aria-current={combat ? 'page' : undefined}>Атаки</a></nav></header>
     {simulation ? <Simulator /> : combat ? <CombatCalculator /> : <>
@@ -750,17 +759,22 @@ function App() {
     </section> : recovery ? <section>
       <h1>Возврат в партию</h1>
       <button onClick={() => void enter('recover', { recovery })}>Восстановить место</button>
-    </section> : !session || !!invitation && invitation !== session.code ? <section>
+    </section> : !session || lobby ? <section className="lobby-menu">
+      <div className="lobby-edition">Warhammer 40,000</div>
       <h1>Комната партии</h1>
-      <button onClick={() => void enter('create', {})}>Играть против человека</button>
-      <button type="button" disabled={loadingBot} onClick={() => {
-        setLoadingBot(true);
-        void enter('create', { practice: 'listhammer' }).finally(() => setLoadingBot(false));
-      }}>{loadingBot ? 'Подбираем ростер…' : 'Играть против бота'}</button>
-      <LocalCodexSetup create={body => enter('create', body)} />
-      <button type="button" onClick={() => { location.hash = 'watch=new'; }}>Смотреть матч двух ботов</button>
-      <form onSubmit={join}><label>Код комнаты <input value={code} onChange={event => setCode(event.target.value)} required /></label>
+      <div className="lobby-modes">
+        <button type="button" className="lobby-primary" disabled={loadingBot} onClick={() => {
+          setLoadingBot(true);
+          void enter('create', { practice: 'listhammer' }).finally(() => setLoadingBot(false));
+        }}><LobbyIcon icon="fly" />{loadingBot ? 'Подбираем ростер…' : 'Играть против бота'}</button>
+        <button onClick={() => void enter('create', {})}><LobbyIcon icon="duel" />Играть против человека</button>
+        <LocalCodexSetup create={body => enter('create', body)} />
+        <button type="button" onClick={() => { location.hash = 'watch=new'; }}><LobbyIcon icon="watch" />Смотреть матч двух ботов</button>
+      </div>
+      <form className="lobby-join" onSubmit={join}><label htmlFor="join-code">Код комнаты</label>
+        <input id="join-code" value={code} onChange={event => setCode(event.target.value)} required />
         <button>Присоединиться</button></form>
+      {replayPicker}
     </section> : <section className="match-room">
       <div className="room-identity">
         <h1>Комната {session.code}</h1>
@@ -1195,7 +1209,7 @@ function App() {
         {!settingsBelowMap && <a href={'/api/rooms/' + session.code + '/replay'}>Скачать повтор</a>}
       </>}
     </section>}
-    {!record && !settingsBelowMap && replayPicker}
+    {!lobby && !record && !settingsBelowMap && replayPicker}
     </>}
   </main></PlayerFactions></DecisionError.Provider>;
 }

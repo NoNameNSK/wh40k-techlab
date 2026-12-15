@@ -67,27 +67,27 @@ try {
     $env:PGPASSWORD = $password
     "SELECT 'CREATE DATABASE techlab' WHERE NOT EXISTS (SELECT FROM pg_database WHERE datname = 'techlab')\gexec" |
         & (Join-Path $pg 'psql.exe') -X -h 127.0.0.1 -p $pgPort -U techlab -d postgres -v ON_ERROR_STOP=1 -qAt
-    if ($LASTEXITCODE -ne 0) { throw 'Could not prepare the Techlab database.' }
+    if ($LASTEXITCODE -ne 0) { throw 'Could not prepare the NadvalCyberFly database.' }
     $env:DATABASE_URL = "postgres://techlab:$password@127.0.0.1:$pgPort/techlab"
     Remove-Item Env:PGPASSWORD
     $server = Start-Process -FilePath $node -WorkingDirectory $runRoot -ArgumentList @('--env-file=data/armageddon.env', '--env-file-if-exists=.env', 'apps/server/main.ts') -NoNewWindow -PassThru
     for ($attempt = 0; $attempt -lt 60; $attempt++) {
-        if ($server.HasExited) { throw "Techlab exited with code $($server.ExitCode)." }
+        if ($server.HasExited) { throw "NadvalCyberFly exited with code $($server.ExitCode)." }
         try {
             if ((Invoke-RestMethod "$address/api/health" -TimeoutSec 1).status -eq 'ok') { break }
         } catch {}
         Start-Sleep -Milliseconds 500
     }
-    if ($attempt -eq 60) { throw "Techlab did not respond at $address." }
-    Write-Host "Techlab: $address"
+    if ($attempt -eq 60) { throw "NadvalCyberFly did not respond at $address." }
+    Write-Host "NadvalCyberFly: $address"
     if ($CheckOnly) {
         $room = Invoke-RestMethod "$address/api/create" -Method Post -ContentType 'application/json' -Body '{}'
-        if (-not $room.code) { throw 'Techlab could not create a room.' }
+        if (-not $room.code) { throw 'NadvalCyberFly could not create a room.' }
         return
     }
     if (-not $NoBrowser) { Start-Process $address }
     while (-not $server.WaitForExit(500)) {}
-    if ($server.ExitCode -ne 0) { throw "Techlab exited with code $($server.ExitCode)." }
+    if ($server.ExitCode -ne 0) { throw "NadvalCyberFly exited with code $($server.ExitCode)." }
 } finally {
     if ($server -and -not $server.HasExited) { $server.Kill(); $server.WaitForExit() }
     if ($postgres -and -not $postgres.HasExited) { & $pgctl stop -w -m fast -D $cluster | Out-Null }

@@ -4,7 +4,7 @@ import { dirname, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 const root = fileURLToPath(new URL('../', import.meta.url));
-const output = resolve(process.argv[2] ?? 'release/wh40k-techlab.tar.gz');
+const output = resolve(process.argv[2] ?? 'release/NadvalCyberFly.tar.gz');
 const manifest = JSON.parse(await readFile(new URL('../data/gdc-11th/manifest.json', import.meta.url), 'utf8'));
 const scripts = (await readdir(new URL('../scripts/', import.meta.url), { withFileTypes: true }))
   .filter(entry => entry.isFile() && /\.(?:ts|mjs)$/.test(entry.name)).map(entry => 'scripts/' + entry.name);
