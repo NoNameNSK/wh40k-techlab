@@ -1281,7 +1281,7 @@ test('Absolute Sensory Overload keeps a Battleline unit Hidden after its selecte
   state.rosterDetachments = { 1: ['Frenzied Host'] };
   state.shootingSelection = { unit: '1-0', phase: '1:1:2' };
   const result = applyAction(state, [], 1, { type: 'useRosterStratagem', rule: 'Absolute Sensory Overload', units: ['1-0'] }).state;
-  const fired = { turn: cpTurn(state), used: [front.id + ':0'] };
+  const fired = { turn: cpTurn(state), used: [front.id + ':0'], targets: { '1-0': ['2-0'] } };
   assert.equal(isHidden({ ...result, shooting: fired }, front), true);
   assert.equal(isHidden({ ...state, shooting: fired }, front), false);
   assert.equal(result.scores?.[1]?.cp, 1);

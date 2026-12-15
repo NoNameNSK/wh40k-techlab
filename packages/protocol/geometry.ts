@@ -490,10 +490,40 @@ function hull(vertices: Point[]) {
   return [...half(sorted), ...half(sorted.reverse())];
 }
 
+// Explicit wall sections with a grounded, connected frame close their low
+// underpasses for sight and final placement, not for movement along a route.
+const enclosedOpeningCache = new WeakMap<Layout['terrain'][number], { polygon: Point[]; bottom: number; top: number }[]>();
+export function solidOpeningSections(feature: Layout['terrain'][number]) {
+  if (feature.category !== 'dense' || !feature.solids?.length) return [];
+  const cached = enclosedOpeningCache.get(feature);
+  if (cached) return cached;
+  const solids = feature.solids;
+  const groundConnected = new Set(solids.filter(section => section.bottom <= epsilon));
+  // Wall pieces may be split into sill, jamb and lintel at different heights.
+  // An isolated overhead platform is not itself an enclosed window or door.
+  for (const base of groundConnected) {
+    for (const other of solids) {
+      if (!groundConnected.has(other) && base.top + epsilon >= other.bottom && other.top + epsilon >= base.bottom &&
+          gap(base.polygon, other.polygon, epsilon) <= epsilon) groundConnected.add(other);
+    }
+  }
+  const openings = solids.flatMap(section => {
+    if (section.bottom <= epsilon || section.bottom > 3 + epsilon) return [];
+    const jambs = [...groundConnected].filter(base => base.bottom < section.bottom - epsilon &&
+      base.top + epsilon >= section.bottom && gap(section.polygon, base.polygon, epsilon) <= epsilon);
+    // Two separate supports distinguish a framed opening from a cantilever.
+    const framed = jambs.some((base, index) => jambs.slice(index + 1)
+      .some(other => gap(base.polygon, other.polygon, epsilon) > epsilon));
+    return framed ? [{ polygon: section.polygon, bottom: 0, top: section.bottom }] : [];
+  });
+  enclosedOpeningCache.set(feature, openings);
+  return openings;
+}
+
 function solidTerrainAtOutline(spec: Layout, destination: Position, footprint: Point[]) {
   const height = destination.z ?? 0;
   return spec.terrain.filter(feature => {
-    const solids = feature.solids ?? (feature.category !== 'exposed' && !feature.platforms.length
+    const solids = feature.solids ? [...feature.solids, ...solidOpeningSections(feature)] : (feature.category !== 'exposed' && !feature.platforms.length
       ? [{ polygon: feature.polygon, bottom: 0, top: feature.height ?? (feature.category === 'dense' ? 3 : 0) }] : []);
     return solids.some(section => section.bottom <= height + epsilon && height < section.top - epsilon &&
       intersectsInterior(footprint, destination, section.polygon));

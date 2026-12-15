@@ -132,7 +132,7 @@ export function resolveOrderedAttackPool(
     miracleSaveSucceeds?: boolean; invulnerableRerollOnes?: string })[],
   rollD6: (sides?: 3) => number,
   abilities: AttackAbilities = {},
-  { attackBonus = 0, damageBonus = 0, hitBonus = 0, woundBonus = 0, criticalHit = 6, criticalWound = 6, minimumHit = 2, cover = false, stealthHitPenalty = false,
+  { attackBonus = 0, damageBonus = 0, hitBonus = 0, woundBonus = 0, criticalHit = 6, criticalWound = 6, minimumHit = 2, indirectShooting = false, cover = false, stealthHitPenalty = false, honorPsychicCover = false,
     successfulCriticalHit = undefined as number | undefined,
     snapHit = 0, precision = false, rerollHits = false, rerollWounds = false, rerollHitOnes = false, rerollWoundOnes = false,
     rerollSources = {} as Partial<Record<'hit' | 'wound' | 'hitOnes' | 'woundOnes' | 'woundTwos' | 'single', string>>,
@@ -163,6 +163,7 @@ export function resolveOrderedAttackPool(
   replaceWoundRoll?: (damage: () => number) => boolean,
   replaceHit?: () => boolean,
   replaceAllocatedAttack?: (damage: () => number) => boolean,
+  selectLethalWounds?: (criticalHits: number) => number,
 ) {
   const weapon = attackPool.parse(attack);
   const roll = (generate: () => number = () => rollD6()) => {
@@ -219,15 +220,18 @@ export function resolveOrderedAttackPool(
   const allocatedDamage = (defender: number) => {
     const target = targets[defender];
     const rolled = target.damageSetToOne ? 1 : value(weapon.damage, defender);
-    const scaled = target.halveDamage ? Math.ceil(rolled / 2) : rolled;
-    return Math.max(1, scaled + damageBonus + (target.damageBonus ?? 0) - (target.damageReduction ?? 0));
+    // Core 02.02.01: replacement, then additions, division, subtraction,
+    // and only then round up. Melta and other D bonuses are halved as well.
+    const increased = rolled + damageBonus + (target.damageBonus ?? 0);
+    const divided = target.halveDamage ? increased / 2 : increased;
+    return Math.max(1, Math.ceil(divided - (target.damageReduction ?? 0)));
   };
   const sources = attackSources ?? [{ count: weapon.weapons, attacks: weapon.attacks, bonus: attackBonus, bonusDice: undefined }];
   const attackCounts = sources.flatMap(source => Array.from({ length: source.count }, () =>
     Math.max(1, value(source.attacks) + source.bonus + value(source.bonusDice ?? 0))));
   const attacks = attackCounts.reduce((sum, count) => sum + count, 0);
   const hitThreshold = snapHit || (abilities.torrent || weapon.hit === null ? null :
-    weapon.hit + Number(!abilities.psychic && (stealthHitPenalty || cover && !abilities.ignoresCover)));
+    weapon.hit + Number((!abilities.psychic || honorPsychicCover) && (stealthHitPenalty || cover && !abilities.ignoresCover)));
   const substitutedHits = new Set<number>();
   const substitutedWounds = new Set<number>();
   const rollStage = (kind: 'hit' | 'wound', index: number) => roll(() => {
@@ -239,7 +243,7 @@ export function resolveOrderedAttackPool(
   const optionalReroll = (kind: 'hit' | 'wound', dice: number[], substituted: Set<number>,
     rerolls: IndexedReroll[], succeeds: (die: number) => boolean,
     threshold: number, critical?: number) => {
-    if (!chooseReroll && !commandReroll) return dice;
+    if (kind === 'hit' && (snapHit || indirectShooting) || (!chooseReroll && !commandReroll)) return dice;
     const used = new Set(rerolls.map(entry => entry.index));
     const options = dice.flatMap((value, index) => substituted.has(index) || used.has(index) ? [] : [{ index, value, failed: !succeeds(value) }]);
     if (!options.length) return dice;
@@ -267,26 +271,26 @@ export function resolveOrderedAttackPool(
   };
   const hitRolls = hitThreshold === null ? [] : Array.from({ length: attacks }, (_, index) => rollStage('hit', index));
   const succeedsOnHit = (die: number) => die !== abilities.blockedHitRoll &&
-    (snapHit ? die >= snapHit : die >= criticalHit || die >= minimumHit && die + hitBonus >= hitThreshold!);
+    (!indirectShooting || die >= minimumHit) && (snapHit ? die >= snapHit : die >= criticalHit || die >= minimumHit && die + hitBonus >= hitThreshold!);
   const hitRerolls: IndexedReroll[] = [];
   const automaticHits = hitRolls.map((die, index) => {
     if (substitutedHits.has(index)) return die;
-    if (snapHit ? die >= snapHit || !singleHitReroll || hitRerolls.length > 0 :
-        succeedsOnHit(die) || !(rerollHits || rerollHitOnes && die === 1) && (!singleHitReroll || hitRerolls.length > 0)) return die;
+    // Snap Shooting (15.09) and Indirect Shooting (10.07) forbid hit rerolls.
+    if (snapHit || indirectShooting || succeedsOnHit(die) ||
+        !(rerollHits || rerollHitOnes && die === 1) && (!singleHitReroll || hitRerolls.length > 0)) return die;
     const value = roll();
-    const source = snapHit ? rerollSources.single : rerollSources.hit ??
+    const source = rerollSources.hit ??
       (die === 1 ? rerollSources.hitOnes : undefined) ?? rerollSources.single;
     hitRerolls.push(source ? { index, value, source } : { index, value });
     return value;
   });
   const effectiveHit = hitThreshold === null ? undefined : snapHit ||
     Math.min(7, Math.max(minimumHit, hitThreshold - hitBonus));
-  const displayedHitCritical = snapHit ? undefined : successfulCriticalHit ?? criticalHit;
+  const displayedHitCritical = snapHit ? undefined : Math.max(indirectShooting ? minimumHit : 2, successfulCriticalHit ?? criticalHit);
   const resolvedHits = optionalReroll('hit', automaticHits, substitutedHits, hitRerolls, succeedsOnHit,
     effectiveHit ?? 7, displayedHitCritical)
     .map((die, index) => substitutedHits.has(index) ? die : changeRoll?.('hit', die) ?? die);
   const criticalHits = snapHit ? 0 : resolvedHits.filter(die => die >= (successfulCriticalHit ?? criticalHit) && succeedsOnHit(die)).length;
-  let automaticWounds = abilities.lethalHits ? criticalHits : 0;
   const sustainedRolls = abilities.sustainedHitsD3 ?
     Array.from({ length: criticalHits }, () => Math.ceil(roll(() => rollD6(3)) / 2)) : [];
   const extraHits = abilities.sustainedHitsD3 ? sustainedRolls.reduce((sum, value) => sum + value, 0) :
@@ -298,11 +302,12 @@ export function resolveOrderedAttackPool(
   if (replaceHit) for (let hit = 0; hit < hits; hit++) {
     if (!replaceHit()) break;
     redirectedHits++;
-    if (hit < criticalHits) {
-      redirectedCriticalHits++;
-      if (automaticWounds) automaticWounds--;
-    }
+    if (hit < criticalHits) redirectedCriticalHits++;
   }
+  // Only the original critical hits still rolling against this target can auto-wound.
+  // Extra Sustained Hits still require a wound roll.
+  const eligibleLethalHits = abilities.lethalHits ? criticalHits - redirectedCriticalHits : 0;
+  const automaticWounds = eligibleLethalHits ? selectLethalWounds?.(eligibleLethalHits) ?? eligibleLethalHits : 0;
   const requiredWound = woundThreshold(weapon.strength, toughness);
   const woundRolls: number[] = [];
   let criticalHitWoundRolls = 0;
@@ -407,11 +412,12 @@ export function resolveOrderedAttackPool(
     const live = allocation.filter(index => remainingWounds[index] > 0);
     const bodyguards = live.filter(index => !targets[index].character);
     const group = bodyguards.length ? bodyguards : live;
-    const wounded = group.filter(index => remainingWounds[index] < (targets[index].maximumWounds ?? targets[index].remainingWounds));
-    const byPriority = wounded.length ? wounded : group;
-    const allocationGroup = targets[byPriority[0]]?.allocationGroup;
-    const candidates = allocationGroup === undefined ? byPriority :
-      byPriority.filter(index => targets[index].allocationGroup === allocationGroup);
+    // Exhaust the declared group before considering wounds in any other group.
+    const allocationGroup = targets[group[0]]?.allocationGroup;
+    const currentGroup = allocationGroup === undefined ? group :
+      group.filter(index => targets[index].allocationGroup === allocationGroup);
+    const wounded = currentGroup.filter(index => remainingWounds[index] < (targets[index].maximumWounds ?? targets[index].remainingWounds));
+    const candidates = wounded.length ? wounded : currentGroup;
     if (candidates.length <= 1) {
       chosenDefender = candidates[0];
       return chosenDefender ?? fallback;

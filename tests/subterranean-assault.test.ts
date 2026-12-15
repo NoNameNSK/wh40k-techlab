@@ -25,7 +25,7 @@ import { availableOverwatchAbilities, battleFocusReactionOption, chargeMoveCross
 import { detachmentSelection } from '../apps/server/army-reference.ts';
 import { candidates } from '../apps/server/ai-policy.ts';
 import { withEvaluationSeed, withRecordedMatchRandom } from '../apps/server/match-random.ts';
-import { finishChivalricTurn } from '../apps/server/chivalry.ts';
+import { finishChivalricRound, finishChivalricTurn } from '../apps/server/chivalry.ts';
 import { battleTurnIndex, bondsmanOptions, crushingImpactOptions, dreadAbilities, dreadAbilityApplies, dreadChoiceWindow, hasChivalricQuality, knightDefensiveLine, objectiveStratagemPayments, onKnightDefensiveLine, questorisEnhancementOptions,
   questorForgepactAura, spearheadTeaching, warDogAuraApplies } from '@techlab/protocol';
 import { activeHagiomnifex, activeStarshatterCommand, armyEnhancementCount, canShootAfterRetreat, capturePowerMatrix, commandBattleShockTest,
@@ -1261,10 +1261,11 @@ test('Questoris Companions retains a completed Quality and offers a winning Knig
   oath.destroyed = { '2-0': round, '2-1': round, '2-2': round };
   const completed = { ...used, active: 2 as const };
   const cp = completed.scores?.[1]?.cp ?? 0;
-  assert.match(finishChivalricTurn(completed)[0], /Honoured.*\+1 CP/);
+  assert.deepEqual(finishChivalricTurn(completed), []);
+  assert.match(finishChivalricRound(completed)[0], /Honoured.*\+1 CP/);
   assert.equal(completed.scores?.[1]?.cp, cp + 1);
   assert.deepEqual(completed.questorisExpended, []);
-  assert.deepEqual(finishChivalricTurn(completed), []);
+  assert.deepEqual(finishChivalricRound(completed), []);
 });
 
 test('Crushing Condemnation offers only visible unengaged targets and rolls six 4+ for mortal wounds', () => {
@@ -2865,7 +2866,10 @@ test('Sigil of Exigence prevents close placement and lets the attacker select a 
   assert.throws(() => react(25), /8″/);
   const teleported = react(45);
   assert.equal(teleported.state.models?.[0].position?.x, 45);
-  assert.equal(teleported.state.pending, null);
+  const pending = teleported.state.pending;
+  assert.ok(pending?.type === 'shot' && pending.sigilRetarget);
+  assert.deepEqual(pending.sigilRetarget.slots.map(slot => slot.slot), [0]);
+  assert.equal(applyAction(teleported.state, [], 2, { type: 'resolveSigilRetarget', targets: [] }).state.pending, null);
   assert.match(teleported.label, /новые цели/);
   assert.equal(sigilOfExigenceOptions(applyAction(aimed, [], 1, { type: 'resolveSigilOfExigence', id: bearer.id }).state, 1).length, 0);
 });

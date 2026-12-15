@@ -3968,7 +3968,7 @@ test('Command phase healing distinguishes turn owner, both-player timing, end ti
   expect(beginning.state.models![1].wounds).toBeGreaterThan(4);
   expect(beginning.state.models![2].wounds).toBe(4);
   const primaris = beginning.state.models!.find(token => token.unit === 'Rhino Primaris')!;
-  expect(primaris.wounds).toBe(5);
+  expect(primaris.wounds).toBe(4); // Self-repair has no start-of-phase timing.
   const [first, second] = beginning.state.models!.filter(token => token.unit === 'Chaos Spawn');
   expect(beginning.state.commandRegeneration?.[0].options).toEqual([first.id, second.id]);
   expect(() => action(beginning.state, 2, { type: 'chooseRegeneration', id: second.id })).toThrow(/раненую/);
@@ -3989,14 +3989,17 @@ test('Command phase healing distinguishes turn owner, both-player timing, end ti
       1: { reserves: [0, 1, 2, 3, 4], passengers: [] }, 2: { reserves: [], passengers: [] },
     } } };
   const offboard = applyAction(reserved, [], 1, { type: 'approve' }, [board], pack);
-  expect(offboard.state.models!.find(token => token.unit === 'Rhino Primaris')).toMatchObject({ position: null, wounds: 5 });
+  expect(offboard.state.models!.find(token => token.unit === 'Rhino Primaris')).toMatchObject({ position: null, wounds: 4 });
   expect(offboard.state.models!.find(token => token.unit === 'Belisarius Cawl')?.wounds).toBeGreaterThan(4);
   expect(offboard.state.models!.find(token => token.unit === 'Old One Eye')?.wounds).toBeGreaterThan(4);
   expect(offboard.state.models!.find(token => token.unit === 'Questoris Knight Magaera')?.wounds).toBe(4);
   const { candidates } = await import('../apps/server/ai-policy.ts');
-  const [chosenRegeneration] = candidates({ state: offboard.state, turnStart: offboard.state, actor: 1, layouts: [board] });
+  // Keep the synthetic cross-faction fixture focused on the Spawn choice,
+  // with the imported Astartes doctrine already declined for this turn.
+  const regenerationState: Snapshot = { ...offboard.state, combatDoctrines: { 1: { turn: 2 * offboard.state.round + 1, used: [] } } };
+  const [chosenRegeneration] = candidates({ state: regenerationState, turnStart: regenerationState, actor: 1, layouts: [board] });
   expect(chosenRegeneration.action.type).toBe('chooseRegeneration');
-  const offboardHealed = action(offboard.state, 1, chosenRegeneration.action);
+  const offboardHealed = action(regenerationState, 1, chosenRegeneration.action);
   expect(offboardHealed.models!.filter(token => token.unit === spawn.name).map(token => token.wounds).sort()).toEqual([4, 7]);
   const offboardEnd = { ...offboardHealed, pending: leave.pending };
   const offboardAdvanced = applyAction(offboardEnd, [], 2, { type: 'approve' }, [board], pack);
@@ -7827,8 +7830,8 @@ test('Sanctified Flames offers a skippable Battle-shock test at −1 for a Psyke
 
 for (const card of [
   { name: 'Brôkhyr Thunderkyn', weapon: 'SP conversion beamer', range: 12, successfulOnly: false },
-  { name: 'War Dog Moirax', weapon: 'Conversion beam cannon', range: 12, successfulOnly: false },
-  { name: 'Armiger Moirax', weapon: 'Conversion beam cannon', range: 12, successfulOnly: false },
+  { name: 'War Dog Moirax', weapon: 'Conversion beam cannon', range: 12, successfulOnly: true },
+  { name: 'Armiger Moirax', weapon: 'Conversion beam cannon', range: 12, successfulOnly: true },
   { name: 'Hekaton Land Fortress', weapon: 'SP heavy conversion beamer', range: 12, successfulOnly: true },
   { name: 'Knight Defender', weapon: 'Conversion beam obliterator', range: 18, successfulOnly: true },
   { name: 'Acastus Knight Asterius', weapon: 'Twin conversion beam cannon', range: 24, successfulOnly: true },
@@ -10036,18 +10039,28 @@ test('Nazdreg grants Ignores Cover to the ranged weapons of his attached bodygua
   const [base] = profiles('ORKS');
   const [nazdreg] = await enrichGdcRoster([{ ...base, name: 'Nazdreg' }]);
   const rifle = { name: 'Test gun', count: 1, range: 24, attacks: 12, hit: 2, strength: 5, ap: 0, damage: 1, keywords: [] };
-  const bodyguard = { ...base, models: [{ ...base.models[0], weapons: [rifle] }] };
-  const opponent = { ...base, models: [{ ...base.models[0], toughness: 4, save: 5, wounds: 20, rules: ['Stealth'] }] };
+  const bodyguard = { ...base, name: 'Meganobz', models: [{ ...base.models[0], weapons: [rifle] }] };
+  const opponent = { ...base, models: [{ ...base.models[0], toughness: 4, save: 5, wounds: 20, keywords: ['ORKS', 'INFANTRY'] }] };
   const ready = action(action(initial, 1, { type: 'setRoster', roster: [bodyguard, { ...nazdreg, attachedTo: 0 }] }),
     2, { type: 'setRoster', roster: [opponent] });
   const [source, leader, target] = ready.models!;
   source.position = { x: 12, y: 12 };
   leader.position = { x: 12, y: 14 };
   target.position = { x: 23, y: 12 };
-  const state: Snapshot = { ...ready, firstPlayer: 1, active: 1, phase: 2 };
+  const terrainAreas = [[{ x: 22, y: 10 }, { x: 26, y: 10 }, { x: 26, y: 15 }, { x: 22, y: 15 }]];
+  const state: Snapshot = { ...ready, firstPlayer: 1, active: 1, phase: 2,
+    layout: { id: 'cover', name: 'Area terrain', terrain: [], objectives: [], terrainAreas } };
   const shoot = (state: Snapshot) => withEvaluationSeed(63, () => action(action(state, 1,
-    { type: 'proposeShot', attacker: source.id, target: target.id, weapon: 0 }), 2, { type: 'approve' })).lastShot!.losses[0].wounds;
-  expect(shoot(state)).toBeGreaterThan(shoot({ ...state, models: [source, { ...leader, wounds: 0 }, target] }));
+    { type: 'proposeShot', attacker: source.id, target: target.id, weapon: 0 }), 2, { type: 'approve' })).lastShot!.dicePools![0].hit.threshold;
+  expect(shoot(state)).toBe(2);
+  const withoutLeader = { ...state, models: [source, { ...leader, wounds: 0 }, target] };
+  expect(shoot(withoutLeader)).toBe(3);
+  // Ignores Cover must not remove Stealth, even when the target has ordinary cover.
+  const stealthed = { ...target, keywords: [...(target.keywords ?? []), 'Stealth'] };
+  const stealthProfile = { ...opponent, models: opponent.models.map(model => ({ ...model, rules: ['Stealth'] })) };
+  const withStealth = action(action(initial, 1, { type: 'setRoster', roster: [bodyguard, { ...nazdreg, attachedTo: 0 }] }),
+    2, { type: 'setRoster', roster: [stealthProfile] });
+  expect(shoot({ ...state, armies: withStealth.armies, models: [source, leader, stealthed] })).toBe(3);
 });
 
 test('Aetherstride allows a closer ingress, improves Dark Blessing only for this turn, and prevents charging', async () => {
@@ -16618,7 +16631,7 @@ test('Favoured Rendax optionally damages an engaged Monster before the selected 
 });
 
 test('Code Chivalric applies Quality and awards the Honoured reward once at the matching turn boundary', async () => {
-  const { finishChivalricTurn, recordChivalricKills } = await import('../apps/server/chivalry.ts');
+  const { finishChivalricRound, finishChivalricTurn, recordChivalricKills } = await import('../apps/server/chivalry.ts');
   const [base] = profiles('IMPERIAL KNIGHTS');
   const knight = { ...base, models: [{ ...base.models[0], rules: ['Code Chivalric'], leadership: 6 }] };
   const [opponent] = profiles('INFANTRY');
@@ -16645,16 +16658,16 @@ test('Code Chivalric applies Quality and awards the Honoured reward once at the 
   expect(finishChivalricTurn(tyrant)).toEqual([]);
   tyrant.models![1].wounds = 0;
   expect(finishChivalricTurn(tyrant)[0]).toContain('Honoured');
-  expect(tyrant.scores?.[1]?.cp).toBe(3);
+  expect(tyrant.scores?.[1]?.cp).toBe(2);
   expect(finishChivalricTurn(tyrant)).toEqual([]);
-  expect(tyrant.scores?.[1]?.cp).toBe(3);
+  expect(tyrant.scores?.[1]?.cp).toBe(2);
 
   const realm = choose('realm', 'legacy');
   expect(realm.models?.[0].oc).toBe(source.oc + 2);
   expect(unitLeadershipCharacteristic(realm, [realm.models![0]])).toBe(5);
   expect(finishChivalricTurn({ ...realm, firstPlayer: 1, active: 1 })).toEqual([]);
   const rivalTurn: Snapshot = { ...realm, firstPlayer: 1, active: 2 };
-  expect(finishChivalricTurn(rivalTurn)[0]).toContain('+2 CP');
+  expect(finishChivalricTurn(rivalTurn)[0]).toContain('+1 CP');
 
   const tally: Snapshot = { ...choose('tally', 'random'), firstPlayer: 1, active: 1 };
   const afterDeaths: Snapshot = { ...tally, models: [source, { ...target, wounds: 0 }, { ...escort, wounds: 0 }] };
@@ -16662,7 +16675,10 @@ test('Code Chivalric applies Quality and awards the Honoured reward once at the 
   expect(afterDeaths.chivalricOaths?.[1]?.destroyed).toEqual({ '2-0': 1, '2-1': 1 });
   expect(finishChivalricTurn(afterDeaths)).toEqual([]);
   const next: Snapshot = { ...afterDeaths, active: 2, models: [source, target, escort] };
-  expect(finishChivalricTurn(next)[0]).toContain('+3 CP');
+  expect(finishChivalricRound(afterDeaths)).toEqual([]);
+  expect(finishChivalricTurn(next)).toEqual([]);
+  expect(finishChivalricRound(next)[0]).toContain('+2 CP');
+  expect(finishChivalricRound(next)).toEqual([]);
 });
 
 test('Code Chivalric Valour chooses one Hit and one Wound die across a model’s weapon pools', async () => {
@@ -20013,4 +20029,77 @@ test('высадка требует стоящего на поле трансп�
   state = arrive(8);
   expect(state.arrivals?.['1-1']?.method).toBe('transport');
   expect(state.models?.[1].position?.x).toBe(8);
+});
+
+test('Damage modifiers apply replacement, additions, division, subtraction, then round and enforce minimum', async () => {
+  const { resolveOrderedAttackPool } = await import('@techlab/protocol');
+  for (const [damage, addition, otherAddition, halves, subtract, replaces, expected] of [
+    [3,2,0,true,0,false,3],
+    [4,2,0,true,0,false,3],
+    [3,2,1,true,0,false,3],
+    [3,2,0,true,1,false,2],
+    [4,2,0,true,0,true,2],
+    [1,0,0,true,2,false,1],
+    [3,2,0,false,0,false,5],
+  ] as const) {
+    const attack = { weapons:1, attacks:1, hit:null, strength:12, ap:-6, damage };
+    const target = { save:6, maximumWounds:10, remainingWounds:10, damageBonus:otherAddition,
+      damageReduction:subtract, halveDamage:halves, damageSetToOne:replaces };
+    const pool = resolveOrderedAttackPool(attack,4,[target],()=>4,{torrent:true},{damageBonus:addition});
+    expect(pool.damage.map(entry=>entry.rolled)).toEqual([expected]);
+  }
+});
+
+test('Declared allocation group exhausts before moving to a different wounded group', async () => {
+  const { resolveOrderedAttackPool } = await import('@techlab/protocol');
+  const attack = { weapons: 1, attacks: 2, hit: null, strength: 9, ap: -6, damage: 1 };
+  const alpha = [{ allocationGroup: 'a', save: 6, remainingWounds: 1, maximumWounds: 2 },
+    { allocationGroup: 'a', save: 6, remainingWounds: 2, maximumWounds: 2 }];
+  const beta = [{ allocationGroup: 'b', save: 5, remainingWounds: 1, maximumWounds: 3 },
+    { allocationGroup: 'b', save: 5, remainingWounds: 3, maximumWounds: 3 }];
+  for (const [groups, expected] of [[[...alpha, ...beta], [0, 1, 1, 3]], [[...beta, ...alpha], [0, 2, 1, 2]]] as const) {
+    // Use the real manual allocation path, including the natural fallback for unique candidates.
+    const pool = resolveOrderedAttackPool(attack, 4, groups, () => 4, {torrent:true}, {}, undefined, undefined, undefined, undefined, undefined, undefined,
+      undefined, undefined, undefined, undefined, undefined, (_remaining,candidates) => candidates[0]);
+    expect(pool.remainingWounds).toEqual(expected);
+  }
+});
+
+test('Choice of Piercing Talons pools changes the leader HP with the same dice', async () => {
+  const { resolveOrderedAttackPool } = await import('@techlab/protocol');
+  const attack = { weapons: 1, attacks: 2, hit: null, strength: 6, ap: -1, damage: 2 };
+  const targets = [{ save: 6, remainingWounds: 1 }, { save: 4, remainingWounds: 6, character: true }];
+  for (const criticalFirst of [true,false]) {
+    const rolls=[4,6,5,5];
+    const pool=resolveOrderedAttackPool(attack, 3, targets, () => rolls.shift()!, {torrent:true}, {criticalWoundAp:1},
+      undefined, undefined, undefined, undefined, undefined,
+      undefined, undefined, undefined, undefined, undefined, () => criticalFirst);
+    expect(pool.remainingWounds).toEqual([0,criticalFirst?6:4]);
+  }
+});
+
+test('Snap Shooting has no Hit rerolls from automatic abilities or decision callbacks', async () => {
+  const { resolveOrderedAttackPool } = await import('@techlab/protocol');
+  const weapon = { weapons: 1, attacks: 2, hit: 3, strength: 4, ap: 0, damage: 1 };
+  const target = [{ save: 3, remainingWounds: 6 }];
+  const run = (snapHit: number) => {
+    const dice = [4, 6, 3, 5, 6, 2];
+    const visited: string[] = [];
+    const result = resolveOrderedAttackPool(weapon, 4, target, () => dice.shift() ?? 3, { sustainedHitsD3: true },
+      { snapHit, criticalHit: 4, singleHitReroll: true, rerollSources: { single: 'Valour' } },
+      undefined, () => 6, undefined, undefined, undefined, undefined, undefined,
+      (kind, choices) => {
+        visited.push(kind);
+        return kind === 'hit' ? { index: choices[0].index, source: 'Valour' } : undefined;
+      });
+    return { result, visited };
+  };
+  const snap = run(6);
+  expect(snap.result.hitSuccesses).toEqual([false, true]);
+  expect(snap.result.extraHits).toBe(0);
+  expect(snap.result.hitRerolls).toEqual([]);
+  expect(snap.visited).not.toContain('hit');
+  const normal = run(0);
+  expect(normal.visited).toContain('hit');
+  expect(normal.result.hitRerolls).toHaveLength(1);
 });

@@ -79,7 +79,8 @@ function normalizeWeaponKeyword(keyword: string) {
 type WeaponRules = Pick<z.infer<typeof equippedWeapon>, 'keywords' | 'rulesText'> & Partial<Pick<z.infer<typeof equippedWeapon>, 'name'>>;
 
 const conversionProfiles = new Map([
-  ['conversion beam cannon', { range: 12, successfulOnly: false }],
+  // Both Moirax datasheets require an already successful hit.
+  ['conversion beam cannon', { range: 12, successfulOnly: true }],
   ['sp conversion beamer', { range: 12, successfulOnly: false }],
   ['sp heavy conversion beamer', { range: 12, successfulOnly: true }],
   ['conversion beam obliterator', { range: 18, successfulOnly: true }],
@@ -88,6 +89,23 @@ const conversionProfiles = new Map([
 
 function weaponRules(weapon: WeaponRules) {
   return [...new Set([...weapon.keywords, ...(weapon.rulesText?.split(/[,;\n]+/) ?? [])].map(normalizeWeaponKeyword).filter(Boolean))];
+}
+
+export type SustainedHitChoice = number | 'D3';
+export type DuplicateWeaponChoice = { sustained?: SustainedHitChoice; anti?: string };
+
+/** Variants printed on a profile, plus fixed Sustained grants the caller has verified. */
+export function duplicateWeaponAbilityOptions(weapon: WeaponRules, sustainedGrants: readonly SustainedHitChoice[] = []) {
+  const rules = weaponRules(weapon);
+  const sustained = new Set<SustainedHitChoice>(sustainedGrants);
+  const anti = new Map<string, { keyword: string; threshold: number }>();
+  for (const rule of rules) {
+    const hits = /^sustained hits ([1-9]\d?|d3)$/.exec(rule)?.[1];
+    if (hits) sustained.add(hits === 'd3' ? 'D3' : Number(hits));
+    const entry = /^anti-([\p{L}\p{N} /-]+) ([2-6])\+$/u.exec(rule);
+    if (entry) anti.set(rule, { keyword: entry[1], threshold: Number(entry[2]) });
+  }
+  return { sustained: [...sustained], anti };
 }
 
 export function hasExtraAttacks(weapon: WeaponRules) {
@@ -238,6 +256,11 @@ export const chaosMarks = ['CHAOS UNDIVIDED', 'KHORNE', 'TZEENTCH', 'NURGLE', 'S
 export const roster = z.array(z.object({
   name: z.string().trim().min(1).max(160),
   attachedTo: z.number().int().min(0).max(149).optional(),
+  // Derived from the matching catalogue datasheet; never trusted as raw roster input.
+  attachmentTargets: z.object({
+    datasheets: z.array(z.string().min(1).max(160)).max(100),
+    allKeywords: z.array(z.string().min(1).max(100)).max(20),
+  }).optional(),
   enhancements: z.array(z.string().trim().min(1).max(160)).max(150).optional(),
   drakolithe: z.union([z.literal(0), z.literal(2), z.literal(4)]).optional(),
   plasmacytes: z.number().int().min(0).max(2).optional(),

@@ -92,6 +92,29 @@ function requestDetails(room: Room, pending: Pending, me: Seat) {
   }
 }
 
+export function SigilRetarget({ plan, own, connected, error, act }: {
+  plan: NonNullable<Extract<Pending, { type: 'shot' }>['sigilRetarget']>;
+  own: boolean; connected: boolean; error?: string; act: (action: Command['action']) => void;
+}) {
+  const [targets, setTargets] = useState<Record<number, string>>({});
+  if (!own) return <p role="status">Sigil of Exigence · атакующий переназначает затронутые орудия.</p>;
+  return <DecisionPrompt portal title="Sigil of Exigence · переназначение" active={connected}
+    detail="Выберите новые цели только для орудий, потерявших прежнюю цель. Остальные назначения не меняются.">
+    {plan.locked.map(({ slot, weapon, target }) => <p key={slot}>{weapon} → {target} · назначение сохранено</p>)}
+    {plan.slots.map(({ slot, weapon, targets: options }) => <label key={slot}>{weapon}
+      <select value={targets[slot] ?? ''} onChange={event => setTargets(current => ({ ...current, [slot]: event.target.value }))}>
+        <option value="">Не стрелять этим орудием</option>
+        {options.map(({ id, name }) => <option key={id} value={id}>{name}</option>)}
+      </select>
+    </label>)}
+    {error && <p role="alert">{error}</p>}
+    <button type="button" onClick={() => act({ type: 'resolveSigilRetarget',
+      targets: plan.slots.flatMap(({ slot }) => targets[slot] ? [{ slot, target: targets[slot] }] : []) })}>
+      Подтвердить переназначение
+    </button>
+  </DecisionPrompt>;
+}
+
 export function Approval({ room, pending, me, connected, error, act, missionScoring }: {
   room: Room; pending: Pending; me: Seat; connected: boolean; error?: string; act: (action: Command['action']) => void;
   missionScoring?: ReactNode;
@@ -107,7 +130,8 @@ export function Approval({ room, pending, me, connected, error, act, missionScor
   const endTurn = pending.type === 'transition' && pending.endTurn;
   const reaction = pending.type === 'transition' ? pending.reaction : null;
   const attackStratagems = pendingAttackStratagemOptions(room.snapshot);
-  const needsApproval = !reaction && !pending.approvals.includes(me) && !attackStratagems.length;
+  const sigilRetarget = pending.type === 'shot' ? pending.sigilRetarget : undefined;
+  const needsApproval = !sigilRetarget && !reaction && !pending.approvals.includes(me) && !attackStratagems.length;
   const canReact = pending.type === 'transition' && !endTurn && room.snapshot.active !== me && !reaction;
   const resolvingReturn = pending.type === 'transition' &&
     (!!room.snapshot.reanimation || room.snapshot.willOfIron?.some(entry => entry.roll));
@@ -128,13 +152,15 @@ export function Approval({ room, pending, me, connected, error, act, missionScor
   const { title, detail } = endTurn && missionScoring
     ? { title: 'Подсчёт миссий', detail: 'Раунд ' + room.snapshot.round + ' · ход завершает ' +
       playerLabel(room.snapshot.active, me) + '. Проверьте начисления за конец хода. ЛКМ добавляет VP, ПКМ снимает.' }
+    : endTurn && room.snapshot.missions?.players
+    ? { title: 'Эффекты конца хода', detail: 'Выполните доступные эффекты или подтвердите переход.' }
     : pending.type === 'transition' && pending.guardians
     ? { title: 'Guardians of the Machine', detail: 'Techmarine может выполнить Heroic Intervention после чарджа соперника' }
     : requestDetails(room, pending, me);
   const attack = attackParticipants(room.snapshot, pending);
   const chargeUnits = useMemo(() => needsApproval ? unspentChargeUnits(room.snapshot, me) : [],
     [room.snapshot, me, needsApproval]);
-  const estimate = useMemo(() => pending.type === 'shot' && !attackRoll
+  const estimate = useMemo(() => pending.type === 'shot' && !attackRoll && !pending.sigilRetarget
     ? profileDamageEstimate(room.snapshot, pending) : undefined, [room.snapshot, pending, attackRoll]);
   const participants = attack && <div className="attack-participants" aria-label="Участники атаки">
     <span><b>{attack.melee ? 'Атакует' : 'Стреляет'}</b> {attack.attacker}</span>
@@ -297,10 +323,12 @@ export function Approval({ room, pending, me, connected, error, act, missionScor
   const packmatesNotice = packmates && <span>{ownPackmates ? 'Kroot Packmates · выберите Krootox Riders в радиальном меню' :
     'Соперник принимает решение о Kroot Packmates'}</span>;
   const status = <span>Подтверждения {pending.approvals.length}/2</span>;
-  const cancel = resolvingProximity || endTurn || pending.type === 'transition' && pending.guardians ? null :
+  const cancel = resolvingProximity || endTurn || pending.type === 'transition' && pending.guardians || pending.type === 'shot' && pending.sigilLocked ? null :
     <button type="button" disabled={!connected} onClick={() => act({ type: 'cancel' })}>Отменить предложение</button>;
   const rollPrompt = (name: string, content: ReactNode) => <DecisionPrompt key={attackRoll?.stage + ':' + name}
     title={name} active={connected && attackRoll?.owner === me}>{participants}{content}</DecisionPrompt>;
+  if (sigilRetarget && pending.type === 'shot') return <SigilRetarget plan={sigilRetarget} own={pending.player === me}
+    connected={connected} error={error} act={act} />;
   if (attackStratagems.length && pending.type === 'shot' && !attackRoll) return pending.player === me ?
     <DecisionPrompt title={attackStratagems[0].rule} detail={detail} active={connected}>
       {participants}
@@ -312,6 +340,26 @@ export function Approval({ room, pending, me, connected, error, act, missionScor
       {cancel}
     </DecisionPrompt> : <>{participants}<p role="status">Атакующий выбирает стратагему · {detail}</p>{cancel}</>;
   if (attackRoll?.stage === 'casualty') return null;
+  if (attackRoll?.stage === 'lethalHits') {
+    const count = attackRoll.lethalCriticalHits ?? 0;
+    const resolve = (lethalAutoWounds: number) => act({ type: 'resolveAttackRoll', choice: { lethalAutoWounds } });
+    return rollPrompt('Lethal Hits', <aside className="approval-notice" aria-label="Lethal Hits">
+      <p role="status">{playerLabel(attackRoll.owner, me)} · {attackRoll.weapon} → {attackRoll.target} · критических попаданий: {count}</p>
+      <p>Автоматические ранения не считаются критическими. За остальные попадания нужно бросить на ранение.</p>
+      {attackRoll.owner === me && <div className="actions">
+        <button type="button" disabled={!connected} onClick={() => resolve(count)}>Применить ко всем</button>
+        <button type="button" disabled={!connected} onClick={() => resolve(0)}>Бросить за все попадания</button>
+        {count > 1 && <form key={room.version} className="actions" onSubmit={event => {
+          event.preventDefault();
+          const amount = Number(new FormData(event.currentTarget).get('amount'));
+          if (connected && Number.isInteger(amount) && amount >= 1 && amount < count) resolve(amount);
+        }}>
+          <label>Автоматические ранения <input type="number" name="amount" min={1} max={count - 1} defaultValue={1} required /></label>
+          <button type="submit" disabled={!connected}>Подтвердить выбор</button>
+        </form>}
+      </div>}
+    </aside>);
+  }
   const repeat = riseToChallengeOptions(room.snapshot)[0];
   if (repeat) return rollPrompt('Rise to the Challenge', <aside className="approval-notice">
     <strong>{playerLabel(repeat.owner, me)} · {repeat.name}</strong>
@@ -594,7 +642,7 @@ export function Approval({ room, pending, me, connected, error, act, missionScor
           phaseDamageOrder: canOrderPhaseDamage ? phaseDamageOrder.map(entry => entry.key) : undefined,
           commandReroll: pending.type === 'shot' && pending.player !== me && offerCommandReroll ? true : undefined,
           miracleSave: miracleSave && { die: miracleSave.die, unit: miracleSave.unit } })}>
-        {endTurn && missionScoring ? 'Завершить ход' : 'Подтвердить'}
+        {endTurn && room.snapshot.missions?.players ? missionScoring ? 'Завершить ход' : 'Завершить эффекты' : 'Подтвердить'}
       </button>}
       {canReact && <button type="button" disabled={!connected} onClick={() => act({ type: 'react' })}>У меня реакция</button>}
       {cancel}

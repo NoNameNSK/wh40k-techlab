@@ -30,7 +30,7 @@ import { CombatCalculator, Shooting, ShotResult } from './combat';
 import { LatestAttackReport } from './attack-dice';
 import { BattleShockStep } from './battle-shock';
 import { mortalWoundTargets, scoutRange, scoutReserveOption } from '@techlab/protocol';
-import { Approval } from './approval';
+import { Approval, SigilRetarget } from './approval';
 import { DecisionError, DecisionPrompt, DecisionQueue } from './decision-prompt';
 import { GameErrors, useGameError, useReportGameError } from './game-errors';
 import { TableDrawer } from './table-drawer';
@@ -1088,10 +1088,12 @@ function App() {
             : ' · соперник решает, перебрасывать ли Leadership'}
         </p>}
         {me && <YieldChoices snapshot={room.snapshot} me={me} connected={connected} act={act} />}
+        {me && room.snapshot.manualAttack?.sigilRetarget && <SigilRetarget plan={room.snapshot.manualAttack.sigilRetarget}
+          own={room.snapshot.manualAttack.owner === me} connected={connected} error={error} act={act} />}
         {pending && me && ((!room.snapshot.stratagemTaxWindow && !room.snapshot.yieldCommand && !room.snapshot.forcedMoraleWindow &&
           !room.snapshot.proximityMove?.options.some(option => option.rule === 'Reactive Disembarkation')) || pending.type === 'rollback') && <Approval key={room.code + pending.type} room={room} pending={pending} me={me}
           connected={connected} error={error} act={act}
-          missionScoring={pending.type === 'transition' && pending.endTurn && room.snapshot.missions?.players ? <>
+          missionScoring={pending.type === 'transition' && pending.endTurn && pending.missionsSettled && room.snapshot.missions?.players ? <>
             <Scoreboard snapshot={room.snapshot} events={room.events} controls={{ me, connected, act }} />
             <Missions room={room} me={me} connected={connected} act={act} compact endTurnScoring />
           </> : undefined} />}

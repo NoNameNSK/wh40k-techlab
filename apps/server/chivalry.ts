@@ -39,24 +39,35 @@ export function recordChivalricKills(before: Snapshot, after: Snapshot) {
 }
 
 export function finishChivalricTurn(state: Snapshot) {
+  return finishChivalricDeeds(state, 'turn');
+}
+
+export function finishChivalricRound(state: Snapshot) {
+  if (!state.firstPlayer || state.active === state.firstPlayer) return [];
+  return finishChivalricDeeds(state, 'round');
+}
+
+function finishChivalricDeeds(state: Snapshot, boundary: 'turn' | 'round') {
   const labels: string[] = [];
-  const objectives = objectiveControlForState(state).map((objective, index) => {
+  const objectives = boundary === 'turn' ? objectiveControlForState(state).map((objective, index) => {
     const saved = state.objectiveState?.[index];
     return saved?.override ? saved.override.controller : objective.controller ?? saved?.secured ?? null;
-  });
+  }) : [];
   for (const owner of seats) {
     const oath = state.chivalricOaths?.[owner];
     if (!oath || (oath.additional ? oath.fulfilled : oath.honoured) || !armyFactionMatches(state, owner, 'IMPERIAL KNIGHTS')) continue;
+    if ((oath.deed === 'tally') !== (boundary === 'round')) continue;
     const opponent = owner === 1 ? 2 : 1;
     const done = oath.deed === 'tyrant' ? state.models?.some(model => model.id === oath.target && !presentForDestructionTriggers(state, model)) :
       oath.deed === 'realm' ? state.active === opponent &&
         objectives.filter(seat => seat === owner).length > objectives.filter(seat => seat === opponent).length :
-        state.active !== state.firstPlayer && Object.values(oath.destroyed ?? {}).filter(round => round === state.round).length > state.round;
+        Object.values(oath.destroyed ?? {}).filter(round => round === state.round).length > state.round;
     if (!done) continue;
     oath.honoured = true;
     if (oath.additional) oath.fulfilled = true;
     if (state.questorisExpended) state.questorisExpended = state.questorisExpended.filter(key => !key.startsWith(owner + '-'));
-    const cp = oath.additional ? 1 : oath.random ? 3 : 2;
+    // December faction pack erratum: this reward is exempt from the regular CP cap.
+    const cp = !oath.additional && oath.random ? 2 : 1;
     const scores = state.scores ??= {};
     (scores[owner] ??= { cp: 0, primary: 0, secondary: 0 }).cp += cp;
     labels.push('Code Chivalric · игрок ' + owner + ' · Honoured · +' + cp + ' CP');

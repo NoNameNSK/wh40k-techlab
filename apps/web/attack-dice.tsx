@@ -10,6 +10,7 @@ const unitOf = (id: string) => id.split('-').slice(0, 2).join('-');
 const woundsLost = (pool: Pool) => pool.damage.reduce((sum, damage) => sum + damage.lost, 0);
 type Reroll = Pool['hitRerolls'][number];
 const stageNames = {
+  lethalHits: 'Lethal Hits',
   attacks: 'Число атак', hit: 'Броски на попадание', wound: 'Броски на пробитие', save: 'Спасброски',
   damage: 'Броски урона', allocation: 'Распределение атаки', mortal: 'Смертельные ранения',
   precision: 'Precision', hazard: 'Hazardous', savePoolOrder: 'Порядок спасбросков', casualty: 'Распределение ран',

@@ -111,7 +111,7 @@ import { atonementOptions, atonementVows, chapletOfSacrificeChoice, holyPietyBea
 import { armyFactionKeyword, detachmentNames, rosterFactionOptions } from '@techlab/protocol';
 import { ArmySubtitle, playerLabel } from './player-label';
 import { forceDisposition, rosterDispositions } from '@techlab/protocol';
-import { baseDistance, enemyWithin, footprintPieces, honourGuardAttachmentAllowed, isEmptyDedicatedTransport, objectiveAreas, permanentRosterHost, permanentRosterJoin, retainedOnBattlefield, roster, routeLength, sanctifiersAttachmentAllowed, terrainBypassMode, translatePosition, traceTemporaryMovement, validateTerrain, type Command, type Layout, type ModelProfile, type Room, type Roster, type Seat, type Snapshot } from '@techlab/protocol';
+import { baseDistance, enemyWithin, footprintPieces, honourGuardAttachmentAllowed, isEmptyDedicatedTransport, objectiveAreas, permanentRosterHost, permanentRosterJoin, rosterAttachmentIssue, retainedOnBattlefield, roster, routeLength, sanctifiersAttachmentAllowed, terrainBypassMode, translatePosition, traceTemporaryMovement, validateTerrain, type Command, type Layout, type ModelProfile, type Room, type Roster, type Seat, type Snapshot } from '@techlab/protocol';
 import { watcherDamageOption } from '@techlab/protocol';
 
 type Props = { room: Room; me: Seat; connected: boolean; act: (action: Command['action']) => void;
@@ -1949,12 +1949,13 @@ export function Battlefield({ room, me, templates = noTemplates, actOnTemplates,
       const weapons = boardModelProfile(state, shooter)?.weapons?.filter(weapon => weapon.range !== null) ?? [];
       let geometry: ReturnType<typeof sightGeometry>;
       for (const { unit, members } of smokeOffers) {
-        const inRange = members.filter(target => weapons.some(weapon => baseDistance(shooter, target) <= (weapon.range ?? 0)));
+        const inRange = weapons.filter(weapon => members.some(target => baseDistance(shooter, target) <= (weapon.range ?? 0) + 1e-7));
         if (!inRange.length) continue;
         geometry ??= sightGeometry(state.layout, pieces, shooter, shooter.id);
-        if (!inRange.some(target => !hiddenBeyondDetection(state, shooter, target, geometry, shooter.id) &&
-          (visibleToShooter(state, shooter, target, geometry, shooter.id) || weapons.some(weapon =>
-            baseDistance(shooter, target) <= (weapon.range ?? 0) && automaticWeaponAbilities(weapon)?.indirectFire)))) continue;
+        // The models satisfying visibility and weapon range may be different members of the target unit.
+        const detected = members.filter(target => !hiddenBeyondDetection(state, shooter, target, geometry, shooter.id));
+        if (!detected.length || !detected.some(target => visibleToShooter(state, shooter, target, geometry, shooter.id)) &&
+            !inRange.some(weapon => automaticWeaponAbilities(weapon)?.indirectFire)) continue;
         const names = threats.get(unit) ?? new Set<string>();
         names.add(shooter.unit);
         threats.set(unit, names);
@@ -5280,7 +5281,7 @@ export function Battlefield({ room, me, templates = noTemplates, actOnTemplates,
         </fieldset>
         {draft.map((unit, unitIndex) => <fieldset key={unitIndex}><legend>{unit.name}</legend>
           {(unit.attachedTo !== undefined || permanentRosterJoin(unit) || unit.models.some(model =>
-            hasKeyword(model.keywords, 'CHARACTER', 'LEADER', 'SUPPORT'))) &&
+            hasKeyword(model.keywords, 'CHARACTER') || hasModelRule(model, 'Leader') || hasModelRule(model, 'Support'))) &&
             <label>Присоединить {unit.name} к отряду
               <select aria-label={'Присоединить ' + unit.name + ' к отряду'} value={unit.attachedTo ?? ''} onChange={event => {
                 const attachedTo = event.target.value === '' ? undefined : Number(event.target.value);
@@ -5289,6 +5290,8 @@ export function Battlefield({ room, me, templates = noTemplates, actOnTemplates,
                 <option value="">{permanentRosterJoin(unit) === 'Loyal Protector' ? 'Выбрать Command Squad' : 'Самостоятельный отряд'}</option>
                 {draft.map((target, index) => index !== unitIndex && target.attachedTo === undefined &&
                   permanentRosterHost(permanentRosterJoin(unit), target) && honourGuardAttachmentAllowed(unit, target) && sanctifiersAttachmentAllowed(unit, target) &&
+                  (unit.attachedTo === index || !rosterAttachmentIssue(unit, target,
+                    draft.filter((entry, position) => position !== unitIndex && entry.attachedTo === index))) &&
                   <option key={index} value={index}>{target.name} · №{index + 1}</option>)}
               </select>
             </label>}

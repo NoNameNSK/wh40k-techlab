@@ -1,7 +1,7 @@
-import { baseDistance, footprintPieces, outline, touchesZone, type Layout } from './geometry.ts';
+import { baseDistance, distanceToUnit, footprintPieces, outline, solidOpeningSections, touchesZone, type Layout } from './geometry.ts';
 import { hasKeyword, normalizeKeyword } from './keywords.ts';
 import { activeAttackDefenceStratagem, activeHagiomnifex, activePostShotEffects, ambushPredatorsUpgrade, fightGeometryModels,
-  daemonDetachmentBearer, guardSharpEyes, orkUnitIs, orkUpgrade, outcastRangedUnit, postShotImpactRules, retainedOnBattlefield, rosterStratagemActive, selectedShootingUnit,
+  daemonDetachmentBearer, guardSharpEyes, loneOperativeDistance, orkUnitIs, orkUpgrade, outcastRangedUnit, postShotImpactRules, retainedOnBattlefield, rosterStratagemActive, selectedShootingUnit,
   shadowmarkDetectionReduced, unitShotThisPhase, type Snapshot } from './index.ts';
 
 type Model = NonNullable<Snapshot['models']>[number];
@@ -101,7 +101,7 @@ function terrainSight(layout: Layout | undefined) {
   const features = terrain.map(feature => polygon(feature.polygon));
   const areas = (layout?.terrainAreas ?? []).map(polygon).filter(area => features.some(feature => polygonsIntersect(feature, area)));
   const obstacles: Obstacle[] = terrain.flatMap(feature => [
-    ...(feature.solids ?? (feature.platforms.length ? [] :
+    ...(feature.solids ? [...feature.solids, ...solidOpeningSections(feature)] : (feature.platforms.length ? [] :
       [{ polygon: feature.polygon, bottom: 0, top: feature.height ?? 3 }])).map(section => ({
       shape: polygon(section.polygon), bottom: section.bottom,
       top: section.top, dense: feature.category === 'dense',
@@ -146,6 +146,14 @@ export function sightGeometry(layout: Layout | undefined, models: Model[], obser
       return dense.length > 0 && samples(target, target.position).some(to =>
         origins.every(from => dense.some(obstacle => intersects(from, to, obstacle))));
     },
+    obscuredByTerrain(target: Model) {
+      if (!target.position || !origins.length) return false;
+      const targetPosition = target.position;
+      const intervening = areas.filter(area => !touchesZone(target, targetPosition, target.angle ?? 0, area.points));
+      return samples(target, targetPosition).some(to => origins.every(from =>
+        intervening.some(area => blocksAcrossFootprint(from, to, area)) ||
+        terrain.obstacles.some(obstacle => intersects(from, to, obstacle))));
+    },
     seesPoint: (point: SightPoint) => !!rayTo([point], areas.filter(area => !inside(point, area))),
     rayToModel(target: Model) {
       if (!target.position || target.wounds <= 0 || target.id === originalId) return;
@@ -168,6 +176,18 @@ export function sightGeometry(layout: Layout | undefined, models: Model[], obser
       });
     },
   };
+}
+
+/** Cover belongs to the whole target unit, but is evaluated for each attacking model. */
+export function terrainCoverForAttack(state: Snapshot, observer: Model, targets: Model[]) {
+  const layout = state.layout;
+  if (!layout || !targets.length || !(layout.terrainAreas?.length || layout.terrain.length)) return false;
+  let geometry: ReturnType<typeof sightGeometry>;
+  return targets.every(model => !!model.position && (
+    hasKeyword(model.keywords, 'INFANTRY', 'BEAST', 'BEASTS', 'SWARM') &&
+      layout.terrainAreas?.some(area => touchesZone(model, model.position!, model.angle ?? 0, area)) ||
+    (geometry ??= sightGeometry(layout, fightGeometryModels(state), observer, observer.id))?.obscuredByTerrain(model)
+  ));
 }
 
 export function modelScreenCover(state: Snapshot, attacker: Model, target: Model) {
@@ -218,8 +238,7 @@ export function isHidden(state: Snapshot, target: Model) {
       state.baffledHiddenAt?.[targetUnit] !== turn && state.tauHiddenShots?.[targetUnit] !== turn && (turn === current ||
       ((round > 1 || active !== firstPlayer) && turn === previous));
     if ((lastShot !== undefined && tookShot(lastShot)) ||
-        (state.shooting && tookShot(state.shooting.turn) && state.shooting.used.some(id => unitOf(id) === targetUnit &&
-          !id.endsWith(':seedSporeMines')))) return false;
+        (state.shooting && tookShot(state.shooting.turn) && !!state.shooting.targets?.[targetUnit]?.length)) return false;
   }
   return (layout.terrainAreas ?? []).some(area => {
     if (!touchesZone(target, position, target.angle ?? 0, area)) return false;
@@ -340,6 +359,14 @@ export function increasedDetectionRange(state: Snapshot, observer: Model['owner'
 export function visibleToShooter(state: Snapshot, observer: Model, target: Model, geometry = sightGeometry(
   state.layout, fightGeometryModels(state), observer, observer.id), shooter?: string) {
   const subject = target.wounds <= 0 && retainedOnBattlefield(state, target) ? { ...target, wounds: 1 } : target;
-  return !hiddenBeyondDetection(state, observer, subject, geometry, shooter) && !!geometry?.rayToModel(subject);
+  if (hiddenBeyondDetection(state, observer, subject, geometry, shooter) || !geometry?.rayToModel(subject)) return false;
+  // Lone Operative affects enemy visibility, not just whether a declared ranged attack can resolve.
+  if (observer.owner === subject.owner || loneOperativeDistance(state, [subject]) === undefined) return true;
+  const unit = unitOf(subject.id);
+  const members = fightGeometryModels(state).filter(model => model.id !== subject.id &&
+    model.owner === subject.owner && model.position && model.wounds > 0 && unitOf(model.id) === unit);
+  members.push(subject);
+  const range = loneOperativeDistance(state, members);
+  return range === undefined || distanceToUnit(observer, members) <= range + 1e-7;
 }
 

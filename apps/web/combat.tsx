@@ -2,13 +2,13 @@ import { useEffect, useId, useRef, useState, type ReactNode } from 'react';
 import { useGameError } from './game-errors';
 import { createPortal } from 'react-dom';
 import { loneOperativeDistance, loneOperativeTargetIssue } from '@techlab/protocol';
-import { activePostShotEffects, closestAttackRuleOption, commanderModeApplies, dreadAbilityApplies, fightEmpowermentActive, fightEmpowermentAttackBonus, hasModelRule, hyperAdaptationEffects, infernalAegisApplies, khorneMeleeBlessings, manualPainAttackOptions, manualPainEffects, meleeChargeEffects, postShotImpactRules, postShotSupportApplies, raiderBladeAttackBonus, raiderPassengerCount, righteousFuryActive, spiritMarkApplies, treasonOfTzeentchApplies, tremorCannon, warDogAuraApplies, wreathedInShadowsIssue } from '@techlab/protocol';
+import { duplicateWeaponAbilityOptions, type DuplicateWeaponChoice, activePostShotEffects, closestAttackRuleOption, commanderModeApplies, dreadAbilityApplies, fightEmpowermentActive, fightEmpowermentAttackBonus, hasModelRule, hyperAdaptationEffects, infernalAegisApplies, khorneMeleeBlessings, manualPainAttackOptions, manualPainEffects, meleeChargeEffects, postShotImpactRules, postShotSupportApplies, raiderBladeAttackBonus, raiderPassengerCount, righteousFuryActive, spiritMarkApplies, treasonOfTzeentchApplies, tremorCannon, warDogAuraApplies, wreathedInShadowsIssue } from '@techlab/protocol';
 import { BoardDecision, DecisionPrompt } from './decision-prompt';
 import { righteousRageOption, triptychModifierNames, triptychOfJudgementApplies } from '@techlab/protocol';
 import { armyOfFaithBearer } from '@techlab/protocol';
 import { drukhariDetachmentBearer } from '@techlab/protocol';
 import { AttackReport } from './attack-dice';
-import { blackCrusadeWoundsRemaining, epicChallengeActive, extendedMeleeTarget, fightOnDeathParticipants, mortalThrallsAlly, rosterStratagemActive } from '@techlab/protocol';
+import { psychicSkillModifierNames, psychicHitModifierNames, type PsychicIgnore, blackCrusadeWoundsRemaining, remainingOneShotCopies, epicChallengeActive, extendedMeleeTarget, fightOnDeathParticipants, mortalThrallsAlly, rosterStratagemActive } from '@techlab/protocol';
 import type { AttackPair } from './attack-arrows';
 import { playerLabel } from './player-label';
 import { acceleratedWeaponSkill, activeAttackAbility, activeDanceOfDeath, activeEversorOverkill, activeKastelanProtocol, ammoRuntsRule, attackAbilityKey, attackAbilityOptions, canActAsFighter, closeQuartersFireRule, closeQuartersNoBlastIssue, coldAndCalculatingOptions, crushAllMeleeTarget, daemonicPatronsUnit, helbruteFrenzyOptions, huntedUnitEffects, legacyDemolisherFire, rangedEngagementIssue,
@@ -159,6 +159,7 @@ export function Shooting({ snapshot, me, connected, act, mapAttackRequest, overw
   const [selectedWeapon, setSelected] = useState<string>();
   const [target, setTarget] = useState('');
   const [additional, setAdditional] = useState<string[]>([]);
+  const [psychicIgnores, setPsychicIgnores] = useState<Record<string, PsychicIgnore>>({});
   const [weaponCounts, setWeaponCounts] = useState<Record<string, number>>({});
   const [weaponTargets, setWeaponTargets] = useState<Record<string, string>>({});
   const [splitAllocations, setSplitAllocations] = useState<Record<string, Record<string, number>>>({});
@@ -183,6 +184,7 @@ export function Shooting({ snapshot, me, connected, act, mapAttackRequest, overw
   const [calculationChoice, setCalculationChoice] = useState('');
   const [warheadSource, setWarheadSource] = useState<string>();
   const [weaponModes, setWeaponModes] = useState<Record<string, keyof typeof weaponModeNames | undefined>>({});
+  const [duplicateWeaponModes, setDuplicateWeaponModes] = useState<Record<string, DuplicateWeaponChoice>>({});
   const [extraWeaponModes, setExtraWeaponModes] = useState<Record<string, keyof typeof weaponModeNames | undefined>>({});
   const [closeQuarters, setCloseQuarters] = useState<Record<string, { noBlast?: true; ignoreModifiers?: true }>>({});
   const [confirmedNearest, setConfirmedNearest] = useState<Record<string, boolean>>({});
@@ -267,7 +269,8 @@ export function Shooting({ snapshot, me, connected, act, mapAttackRequest, overw
     const weapons = [...(boardModelProfile(snapshot, model)?.weapons ?? []).map((weapon, index) => ({ weapon, index, passenger: undefined as string | undefined, cost: 0 })),
       ...(!overwatch ? deck.weapons.map(entry => ({ weapon: entry.weapon, index: entry.index, passenger: entry.model.id, cost: entry.cost })) : [])];
     const seenIndependentProfiles = new Set<string>();
-    return weapons.flatMap(({ weapon, index, passenger, cost }) => {
+    return weapons.flatMap(({ weapon: fullWeapon, index, passenger, cost }) => {
+      let weapon = fullWeapon;
       if (!passenger && independentlySelectableRangedProfile(model, weapon)) {
         const name = normalizeKeyword(weapon.name);
         if (seenIndependentProfiles.has(name)) return [];
@@ -276,12 +279,13 @@ export function Shooting({ snapshot, me, connected, act, mapAttackRequest, overw
       if (sentry && (passenger || !servoSentryWeapon(weapon.name))) return [];
       const id = model.id + ':' + (passenger ? 'deck:' + passenger + ':' : '') + index;
       const abilities = automaticWeaponAbilities(weapon);
+      if (abilities?.oneShot) weapon = { ...weapon, count: remainingOneShotCopies(snapshot, id, weapon.count) };
       const blockedByAdvance = !melee && advanceFor(snapshot, model.id) && !abilities?.assault &&
         !canShootAfterRetreat(snapshot, model) && !unitRangedAssault(snapshot, model) &&
         (passenger || reaction || overwatch || !weaponModeOptions(snapshot, me, model.id, false)
           .some(option => option.existing ? option.existing === 'assault' : option.modes.includes('assault')));
       const blockedByEngagement = !melee && closeQuartersShootingIssue(snapshot, model, !!abilities?.closeQuarters, false);
-      return blockedByAdvance || blockedByEngagement || snapshot.spentWeapons?.includes(id) ||
+      return !weapon.count || blockedByAdvance || blockedByEngagement || snapshot.spentWeapons?.includes(id) ||
         !(melee ? supportsAutomaticMelee(weapon) : supportsAutomaticShooting(weapon)) ? [] :
         [{ label: model.name + ' · ' + model.id + ' · ' + weapon.name + (passenger ? ' · Firing Deck ' + passenger : ''), id, weapon,
           attacker: model.id, index, model, range: weapon.range === null ? null : weapon.range +
@@ -297,6 +301,41 @@ export function Shooting({ snapshot, me, connected, act, mapAttackRequest, overw
             meleeChargeEffects(snapshot, model, weapon).reduce((bonus, effect) => bonus + (effect.attacks ?? 0), 0) : 0 }];
     });
   });
+  const duplicateOptionsFor = (entry: typeof choices[number]) =>
+    duplicateWeaponAbilityOptions(entry.weapon,
+      !melee && warDogAuraApplies(snapshot, entry.model, 'Offerings for the Dark Gods') ? [1] : []);
+  const duplicateFor = (entry: typeof choices[number]): DuplicateWeaponChoice | undefined => {
+    const current = duplicateWeaponModes[entry.id];
+    if (!current) return;
+    const options = duplicateOptionsFor(entry);
+    const sustained = current.sustained !== undefined && options.sustained.length > 1 &&
+      options.sustained.includes(current.sustained) ? current.sustained : undefined;
+    const anti = current.anti && options.anti.size > 1 && options.anti.has(current.anti) ? current.anti : undefined;
+    if (sustained !== undefined || anti !== undefined) return { sustained, anti };
+  };
+  const duplicateFields = (entry: typeof choices[number]) => {
+    const options = duplicateOptionsFor(entry);
+    if (options.sustained.length < 2 && options.anti.size < 2) return null;
+    const current = duplicateFor(entry);
+    return <fieldset><legend>Дублирующиеся свойства · {entry.weapon.name}</legend>
+      {options.sustained.length > 1 && <label>Sustained Hits <select aria-label="Sustained Hits" value={current?.sustained ?? ''}
+        onChange={event => {
+          const value = options.sustained.find(option => String(option) === event.target.value);
+          setDuplicateWeaponModes(previous => ({ ...previous, [entry.id]: { ...previous[entry.id], sustained: value } }));
+        }}>
+        <option value="">Автовыбор</option>
+        {options.sustained.map(value => <option key={value} value={value}>Sustained Hits {value}</option>)}
+      </select></label>}
+      {options.anti.size > 1 && <label>Anti <select aria-label="Anti" value={current?.anti ?? ''}
+        onChange={event => {
+          const value = event.target.value || undefined;
+          setDuplicateWeaponModes(previous => ({ ...previous, [entry.id]: { ...previous[entry.id], anti: value } }));
+        }}>
+        <option value="">Автовыбор</option>
+        {[...options.anti].map(([key, option]) => <option key={key} value={key}>Anti-{option.keyword} {option.threshold}+</option>)}
+      </select></label>}
+    </fieldset>;
+  };
   const targetUnits = new Map<string, typeof live>();
   for (const model of live) {
     if (model.owner === me || reaction?.target && unitOf(model.id) !== reaction.target) continue;
@@ -323,12 +362,14 @@ export function Shooting({ snapshot, me, connected, act, mapAttackRequest, overw
     return !!group && left.attacker === right.attacker && left.passenger === right.passenger && group === alternativeWeaponProfileGroup(right.weapon);
   };
   const warhead = choice && !choice.passenger && !melee && !reaction ? plasmaWarheadOption(snapshot, me, choice.attacker) : undefined;
+  const mixesSidearms = (left: typeof choices[number], right: typeof choices[number]) =>
+    !melee && left.attacker === right.attacker && !left.passenger && !right.passenger &&
+    !hasKeyword(left.model.keywords, 'MONSTER', 'VEHICLE') && left.closeQuarters !== right.closeQuarters;
   const compatibleWeapon = (main: typeof choices[number], entry: typeof choices[number]) => !sentry &&
     entry.id !== main.id && entry.attacker !== overwatchChoice?.casualty && unitOf(entry.attacker) === unitOf(main.attacker) &&
     (melee ? !entry.extraAttacks || !main.extraAttacks || !matchingModes(entry, main) :
       !matchingModes(entry, main) || Math.min(entry.weapon.count, main.weapon.count) > 1) &&
-    (melee ? entry.attacker !== main.attacker || entry.extraAttacks || main.extraAttacks : entry.attacker !== main.attacker || entry.passenger || main.passenger ||
-      hasKeyword(entry.model.keywords, 'MONSTER', 'VEHICLE') || entry.closeQuarters === main.closeQuarters);
+    (melee ? entry.attacker !== main.attacker || entry.extraAttacks || main.extraAttacks : !mixesSidearms(main, entry));
   const otherWeapons = choices.filter(entry => choice && compatibleWeapon(choice, entry));
   const extraWeapons = additional.flatMap(id => {
     const entry = otherWeapons.find(weapon => weapon.id === id);
@@ -370,7 +411,7 @@ export function Shooting({ snapshot, me, connected, act, mapAttackRequest, overw
   const indirectShooting = canShootIndirect && indirect;
   const linkedFrom = (entry: typeof choices[number], useIndirect = indirectShooting) => !melee && !entry.passenger && !useIndirect ?
     linkedFireSpotters(snapshot, entry.model, entry.weapon.name).find(model => model.id === spotters[entry.id]) : undefined;
-  const spotterFor = (entry: typeof choices[number]) => linkedFrom(entry)?.id ?? (indirectShooting && entry.indirect ? spotters[entry.id] || undefined : undefined);
+  const spotterFor = (entry: typeof choices[number]) => linkedFrom(entry)?.id;
   const closeRule = (entry: typeof choices[number]) => !melee && !reaction && !entry.passenger && closeQuartersFireRule(snapshot, entry.model);
   const closeOverrideFor = (entry: typeof choices[number]) => closeRule(entry) ? closeQuarters[entry.id] : undefined;
   const smokeOptions = (targetId: string) => melee || reaction || !targetId ? [] :
@@ -488,10 +529,10 @@ export function Shooting({ snapshot, me, connected, act, mapAttackRequest, overw
   const pactInEffect = choice && activeDarkPact(snapshot, choice.attacker);
   const selectedWeapons = choice ? [choice, ...extraWeapons] : [];
   const canSelectWeaponCount = (entry: typeof choices[number]) => !melee && !entry.passenger && entry.weapon.count > 1 &&
-    !!alternativeWeaponProfileGroup(entry.weapon) && !automaticWeaponAbilities(entry.weapon)?.oneShot;
-  const countFor = (entry: typeof choices[number]) => canSelectWeaponCount(entry) ? weaponCounts[entry.id] ?? entry.weapon.count : entry.weapon.count;
+    (!!alternativeWeaponProfileGroup(entry.weapon) || !!automaticWeaponAbilities(entry.weapon)?.oneShot);
+  const countFor = (entry: typeof choices[number]) => canSelectWeaponCount(entry) ? Math.min(weaponCounts[entry.id] ?? entry.weapon.count, entry.weapon.count) : entry.weapon.count;
   const canSplitCopies = (entry: typeof choices[number]) => !melee && !overwatch && !reaction && !entry.passenger &&
-    entry.weapon.count > 1 && !automaticWeaponAbilities(entry.weapon)?.oneShot;
+    entry.weapon.count > 1;
   const remainingCopies = (entry: typeof choices[number], main: string) => countFor(entry) -
     (splitsFor(entry, main) ?? []).reduce((total, split) => total + split.attacks, 0);
   const tooManyInstances = !melee && selectedWeapons.some(entry => selectedWeapons.filter(other => other === entry || matchingModes(entry, other))
@@ -565,16 +606,7 @@ export function Shooting({ snapshot, me, connected, act, mapAttackRequest, overw
       </select>
     </label>;
     if (!allowIndirectSpotter || !useIndirect || !entry.indirect) return null;
-    return <label>Наблюдатель для {entry.label}
-      <select value={spotters[entry.id] ?? ''} onChange={event => {
-        const value = event.target.value;
-        setSpotters(current => ({ ...current, [entry.id]: value }));
-      }}>
-        <option value="">Без наблюдателя</option>
-        {live.filter(model => model.owner === me).map(model =>
-          <option key={model.id} value={model.id}>{model.unit} · {model.id}</option>)}
-      </select>
-    </label>;
+    return <small>Для неподвижного отряда видимость цели любой дружественной моделью учитывается автоматически.</small>;
   }
   function precisionAvailable(entry: typeof choices[number], target: string) {
     const hunted = huntedUnitEffects(snapshot, entry.model, target, melee);
@@ -614,6 +646,33 @@ export function Shooting({ snapshot, me, connected, act, mapAttackRequest, overw
   function visibleCharacters(entry: typeof choices[number], target: string) {
     return (targetUnits.get(unitOf(target)) ?? []).filter(model => hasKeyword(model.keywords, 'CHARACTER') &&
       visibleToShooter(snapshot, linkedFrom(entry) ?? entry.model, model, undefined, entry.model.id));
+  }
+  const psychicFor = (entry: typeof choices[number]) => automaticWeaponAbilities(entry.weapon)?.psychic
+    ? psychicIgnores[entry.id] ?? {} : undefined;
+  function psychicModifierField(entry: typeof choices[number]) {
+    const current = psychicFor(entry);
+    if (current === undefined || entry.weapon.hit === null) return null;
+    const set = (update: Partial<PsychicIgnore>) =>
+      setPsychicIgnores(values => ({ ...values, [entry.id]: { ...current, ...update } }));
+    return <details>
+      <summary>Psychic · {entry.weapon.name} · игнорирование модификаторов</summary>
+      <label><input type="checkbox" checked={!!current.allSkill} onChange={e =>
+        set({ allSkill: e.target.checked ? true : undefined })} />Игнорировать все модификаторы BS/WS</label>
+      <label>Отдельные модификаторы BS/WS (Ctrl для нескольких)
+        <select multiple disabled={current.allSkill} value={current.skill ?? []} onChange={e =>
+          set({ skill: [...e.currentTarget.selectedOptions].map(o => o.value as NonNullable<PsychicIgnore['skill']>[number]) })}>
+          {psychicSkillModifierNames.map(name => <option key={name} value={name}>{name === 'Cover' ? 'Cover · укрытие' : name}</option>)}
+        </select>
+      </label>
+      <label><input type="checkbox" checked={!!current.allHit} onChange={e =>
+        set({ allHit: e.target.checked ? true : undefined })} />Игнорировать все модификаторы броска Hit</label>
+      <label>Отдельные модификаторы Hit (Ctrl для нескольких)
+        <select multiple disabled={current.allHit} value={current.hit ?? []} onChange={e =>
+          set({ hit: [...e.currentTarget.selectedOptions].map(o => o.value as NonNullable<PsychicIgnore['hit']>[number]) })}>
+          {psychicHitModifierNames.map(name => <option key={name}>{name}</option>)}
+        </select>
+      </label>
+    </details>;
   }
   function weaponCountField(entry: typeof choices[number]) {
     if (!canSelectWeaponCount(entry)) return null;
@@ -689,7 +748,7 @@ export function Shooting({ snapshot, me, connected, act, mapAttackRequest, overw
   const picking = !picker?.firingDeck && eligiblePickerWeapons.length === 1 ? eligiblePickerWeapons :
     pickerWeapons.filter(entry => pickedProfiles.includes(entry.id));
   const previousDeclarations = mapDraft ? selectedWeapons.filter(entry => !picking.some(next => entry.id === next.id ||
-    entry.attacker === next.attacker && (matchingModes(entry, next) ||
+    entry.attacker === next.attacker && (matchingModes(entry, next) || mixesSidearms(entry, next) ||
       !!entry.passenger && entry.passenger === next.passenger || melee && !entry.extraAttacks && !next.extraAttacks))) : [];
   const nextDeclarations = [...previousDeclarations, ...picking];
   const firstDeclaration = nextDeclarations[0];
@@ -732,6 +791,7 @@ export function Shooting({ snapshot, me, connected, act, mapAttackRequest, overw
     setTarget('');
     setAdditional([]);
     setWeaponTargets({});
+    setDuplicateWeaponModes({});
     setMapTokenTargets({});
     setSplitAllocations({});
     setIndirect(false);
@@ -767,6 +827,11 @@ export function Shooting({ snapshot, me, connected, act, mapAttackRequest, overw
   const groups = [...orderTargets.values()];
   const needsOrder = groups.some(group => group.profiles.length > 1) || groups.length > 1;
   const hasAbilitySettings = !!(attackOptions.length || activeWeaponModes.length || attackMiracleOptions.length ||
+    selectedWeapons.some(entry => {
+      if (automaticWeaponAbilities(entry.weapon)?.psychic && entry.weapon.hit !== null) return true;
+      const variants = duplicateOptionsFor(entry);
+      return variants.sustained.length > 1 || variants.anti.size > 1;
+    }) ||
     painRules.length || canAllocatePrecision || transmuteOptions.length || novaWeapons.length || repugnanceDice.length ||
     rapturousDice.length || calculations.length || darkPact || warhead || closeRangeChoices.length);
   return <div ref={shootingPanel}>
@@ -842,7 +907,7 @@ export function Shooting({ snapshot, me, connected, act, mapAttackRequest, overw
               const checked = event.target.checked;
               setPickedProfiles(previous => checked ? [...previous.filter(id => {
                 const other = pickerWeapons.find(candidate => candidate.id === id);
-                return other && !matchingModes(entry, other) && (!entry.passenger || entry.passenger !== other.passenger) &&
+                return other && !matchingModes(entry, other) && !mixesSidearms(entry, other) && (!entry.passenger || entry.passenger !== other.passenger) &&
                   (!melee || entry.extraAttacks || other.extraAttacks);
               }), entry.id] : previous.filter(id => id !== entry.id));
             }} /> {entry.weapon.name}{entry.passenger && ` · ${entry.passenger}`}{entry.range === null ? '' : ` · ${entry.range}″`}{issue && ` · ${issue}`}</label>
@@ -933,7 +998,7 @@ export function Shooting({ snapshot, me, connected, act, mapAttackRequest, overw
         }
         const declarationFor = (entry: typeof choices[number], main: string, weaponCount?: number) =>
           ({ attacker: entry.attacker, weapon: entry.index, passenger: entry.passenger, target: !overwatch ? main : undefined,
-            weaponCount,
+            weaponCount, duplicateWeaponChoice: duplicateFor(entry), psychicIgnore: psychicFor(entry),
             precisionTarget: precisionFor(entry, main),
             spotter: spotterFor(entry), closeQuartersOverride: closeOverrideFor(entry),
             smokeCover: smokeFor(entry, main) });
@@ -972,6 +1037,7 @@ export function Shooting({ snapshot, me, connected, act, mapAttackRequest, overw
           commandReroll: offerCommandReroll ? true : undefined,
           indirect: indirectShooting || undefined, spotter: spotterFor(choice),
           splitTargets: melee ? splitsFor(choice, target) : undefined,
+          duplicateWeaponChoice: duplicateFor(choice), psychicIgnore: psychicFor(choice),
           attackOrder: ordered ? attackOrder?.flatMap(group => group.profiles.flatMap(profile => profile.members)) : undefined,
           additionalWeapons: weapons.length ? weapons : undefined });
         setAttackOrder(undefined);
@@ -980,6 +1046,7 @@ export function Shooting({ snapshot, me, connected, act, mapAttackRequest, overw
         setAttackAbilityTargets({});
         setWeaponModes({});
         setExtraWeaponModes({});
+        setDuplicateWeaponModes({});
         setCloseQuarters({});
         setConfirmedNearest({});
         setSmokeCover({});
@@ -1011,6 +1078,8 @@ export function Shooting({ snapshot, me, connected, act, mapAttackRequest, overw
         {choices.map(entry => <option key={entry.id} value={entry.id}>{entry.label}</option>)}
       </select></label>
       {choice && weaponCountField(choice)}
+      {choice && psychicModifierField(choice)}
+      {choice && duplicateFields(choice)}
       {closeRangeChoices.map(option => <label key={option.id}>
         <input type="checkbox" checked={!!confirmedNearest[option.id]} onChange={event =>
           setConfirmedNearest(current => ({ ...current, [option.id]: event.target.checked }))} />
@@ -1045,14 +1114,16 @@ export function Shooting({ snapshot, me, connected, act, mapAttackRequest, overw
         {otherWeapons.map(entry => <div key={entry.id}><label>
           <input type="checkbox" checked={additional.includes(entry.id)} disabled={!canAddDeckWeapon(entry)} onChange={event => {
             const checked = event.target.checked;
-            setAdditional(current => checked ? [...current.filter(id => !melee ||
-              !choices.some(other => other.id === id && other.attacker === entry.attacker &&
-                (entry.extraAttacks ? other.extraAttacks && matchingModes(entry, other) : !other.extraAttacks))), entry.id] :
+            setAdditional(current => checked ? [...current.filter(id => !choices.some(other => other.id === id &&
+              (mixesSidearms(entry, other) || melee && other.attacker === entry.attacker &&
+                (entry.extraAttacks ? other.extraAttacks && matchingModes(entry, other) : !other.extraAttacks)))), entry.id] :
               current.filter(id => id !== entry.id));
           }} />{entry.label}
         </label>
         {additional.includes(entry.id) && closeFields(entry)}
         {additional.includes(entry.id) && weaponCountField(entry)}
+        {additional.includes(entry.id) && psychicModifierField(entry)}
+        {additional.includes(entry.id) && duplicateFields(entry)}
         {additional.includes(entry.id) && smokeField(entry, weaponTargets[entry.id] || target)}
         {additional.includes(entry.id) && !overwatch && targets.length > 1 && <label>Цель для {entry.label}
           <select value={weaponTargets[entry.id] ?? ''} onChange={event => {
@@ -1599,7 +1670,7 @@ function ManualAttackDecisions({ snapshot, me, connected, act }: {
   snapshot: Snapshot; me: Seat; connected: boolean; act: (action: Command['action']) => void;
 }) {
   const plan = snapshot.manualAttack;
-  if (!plan) return null;
+  if (!plan || plan.sigilRetarget) return null;
   const attacking = plan.owner === me;
   const stratagems = pendingAttackStratagemOptions(snapshot);
   if (stratagems.length) return <DecisionPrompt portal title={stratagems[0].rule} active={connected && attacking}>

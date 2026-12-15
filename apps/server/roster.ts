@@ -161,6 +161,8 @@ const card = z.object({
   factionId: z.string().optional(),
   name: z.object({ en: text }),
   factions: keywords.optional().catch(undefined),
+  attachesTo: z.array(z.object({ type: z.enum(['leader', 'support']), target: text,
+    targetType: z.enum(['datasheet', 'keyword']) })).optional().catch(undefined),
   transport: localizedDescription.nullish().catch(undefined),
   baseSize: z.object({ en: z.string().nullish() }).nullish(),
   points: z.array(z.object({ cost: z.unknown(), models: z.unknown(), faction: z.object({ en: text }).nullish(),
@@ -549,8 +551,10 @@ function supportedModelRules(cards: NonNullable<ReturnType<Catalogue['get']>>) {
       if (group.name && /\(psyker level \d+\)$/i.test(group.name.en)) rules.push(group.name.en);
     }
     const damaged = card.abilities?.damaged;
-    const range = /^1\s*[-–]\s*(\d+)\s+wounds remaining$/i.exec(damaged?.range?.en ?? '')?.[1];
+    const range = /^1\s*[-–‑−]\s*(\d+)\s+wounds remaining$/i.exec(damaged?.range?.en ?? '')?.[1];
     if (range && /subtract 1 from the hit roll/i.test(damaged?.description?.en ?? '')) rules.push('Damaged ' + range);
+    const damageOC = /subtract ([1-9]\d*) from this model[’']s objective control characteristic/i.exec(damaged?.description?.en ?? '')?.[1];
+    if (range && damageOC) rules.push('Damaged ' + range + ' OC -' + damageOC);
     return rules;
   };
   return names(cards[0]).filter(rule => (['never too busy to fight', 'tactical mainstay', 'network override',
@@ -682,7 +686,7 @@ function supportedModelRules(cards: NonNullable<ReturnType<Catalogue['get']>>) {
     !!deadlyDemiseExpression(rule) || ['unstable payload', 'armour obliteration', 'demolition charges', 'devastating refrain'].includes(key(rule)) ||
     /^lone operative(?:\s+[1-9]\d*["″”]?)?$/.test(key(rule)) ||
     /^firing deck\s+[1-9]\d*$/.test(key(rule)) ||
-    /^feel no pain [2-6]\+(?: against mortal wounds)?$/.test(key(rule)) || /^damaged [1-9]\d*$/.test(key(rule)) ||
+    /^feel no pain [2-6]\+(?: against mortal wounds)?$/.test(key(rule)) || /^damaged [1-9]\d*(?: oc -[1-9]\d*)?$/.test(key(rule)) ||
     proximityMoveRules.has(proximityMoveRuleKey(rule)) || rileByMovementRules.has(proximityMoveRuleKey(rule)) ||
     forcedEscapeRules.has(normalizeKeyword(rule)) || repairRuleNames.has(normalizeKeyword(rule)) || proximityMoveRuleKey(rule) === "pilin' out") &&
     cards.every(card => names(card).some(other => key(other) === key(rule))));
@@ -795,6 +799,22 @@ function permanentBearerWargear(cards: Card[], equipped: readonly string[]) {
   return modifiers;
 }
 
+function catalogueAttachmentTargets(cards: Card[]): Roster[number]['attachmentTargets'] {
+  if (!cards.length) return;
+  const list = (card: Card) => {
+    const datasheets = new Set((card.attachesTo ?? []).filter(entry => entry.targetType === 'datasheet').map(entry => key(entry.target)));
+    // Some printed Support lists include Legends targets missing from the structured index.
+    for (const ability of card.abilities?.special ?? []) {
+      if (!['leader', 'support'].includes(key(ability.name.en))) continue;
+      for (const match of (ability.description?.en ?? '').matchAll(/^\s*■\s*\*\*([^*]+)\*\*\s*$/gm)) datasheets.add(key(match[1]));
+    }
+    return { datasheets: [...datasheets].sort(), allKeywords: [...new Set((card.attachesTo ?? [])
+      .filter(entry => entry.targetType === 'keyword').map(entry => key(entry.target)))].sort() };
+  };
+  const targets = consensus(cards.map(list));
+  return targets && (targets.datasheets.length || targets.allKeywords.length) ? targets : undefined;
+}
+
 export async function enrichGdcRoster(units: Roster, preferGdc = false): Promise<Roster> {
   const catalogue = await getCatalogue();
   const inferred = rosterFaction(units, catalogue);
@@ -809,8 +829,13 @@ export async function enrichGdcRoster(units: Roster, preferGdc = false): Promise
       .map(transportKeyword))));
   const hasCalgar = units.some(unit => key(unit.name) === 'marneus calgar' || unit.models.some(model =>
     key(model.sourceUnit ?? model.name) === 'marneus calgar' || hasKeyword(model.keywords, 'MARNEUS CALGAR')));
-  return units.map(unit => ({
+  return units.map(unit => {
+    const hostCards = catalogue.get(key(unit.name)) ?? [];
+    const explicitHosts = explicitFactionCards(hostCards, unit.models.flatMap(model => model.keywords));
+    const inferredHosts = inferred ? hostCards.filter(entry => entry.factionId === inferred) : [];
+    return {
     ...unit,
+    attachmentTargets: catalogueAttachmentTargets(explicitHosts.length ? explicitHosts : inferredHosts.length ? inferredHosts : hostCards),
     models: unit.models.map(model => {
       const cards = catalogue.get(key(model.sourceUnit ?? unit.name)) ?? catalogue.get(key(model.name)) ?? [];
       const exported = new Set(model.keywords.map(transportKeyword));
@@ -875,14 +900,23 @@ export async function enrichGdcRoster(units: Roster, preferGdc = false): Promise
       const equippedRadial = equippedRadialWargear(candidates, equipped, model.name);
       if (equippedRadial.some(rule => key(rule) === 'flare launcher') && !words.some(word => transportKeyword(word) === 'SMOKE')) words.push('SMOKE');
       const catalogueRules = [...supportedModelRules(candidates), ...equippedRadial];
+      const attachmentRoles = new Set(candidates.flatMap(card => (card.attachesTo ?? []).map(entry => entry.type)));
+      if (attachmentRoles.size === 1) {
+        const canonical = attachmentRoles.has('support') ? 'Support' : 'Leader';
+        for (let i = catalogueRules.length - 1; i >= 0; i--) {
+          if (['leader', 'support'].includes(key(catalogueRules[i]))) catalogueRules.splice(i, 1);
+        }
+        catalogueRules.push(canonical);
+      }
       const ruleFamily = (name: string) => proximityMoveRuleKey(name)
         .replace(/^(firing deck|scouts|deep strike|deadly demise|feel no pain) [\dD+]+(?:["″])?$/i, '$1');
       const importedRules = preferGdc ? model.rules?.filter(rule =>
         !catalogueRules.some(canonical => ruleFamily(canonical) === ruleFamily(rule))) : model.rules;
+      const roleRules = attachmentRoles.size === 1 ? importedRules?.filter(rule => !['leader', 'support'].includes(key(rule))) : importedRules;
       const additionalRules = catalogueRules
         .filter(rule => !(model.cherubRemoved && ['cherub', 'cherubs'].includes(key(rule))) &&
-          !importedRules?.some(existing => key(existing) === key(rule)));
-      let rules = additionalRules.length ? [...(importedRules ?? []), ...additionalRules] : importedRules;
+          !roleRules?.some(existing => key(existing) === key(rule)));
+      let rules = additionalRules.length ? [...(roleRules ?? []), ...additionalRules] : roleRules;
       if (key(model.sourceUnit ?? unit.name) === 'cato sicarius' && rules?.some(rule => key(rule) === 'captain of the honour guard')) {
         rules = [...rules.filter(rule => !['leader', 'support'].includes(key(rule))), hasCalgar ? 'Support' : 'Leader'];
       }
@@ -967,11 +1001,12 @@ export async function enrichGdcRoster(units: Roster, preferGdc = false): Promise
         weapons: modelWeapons.length ? modelWeapons : undefined,
         wargear: wargear.length ? wargear : undefined,
         unresolvedWeapons: model.unresolvedWeapons?.filter(name => !activeDrones.includes(key(name)) && !appliedWargear.has(key(name))), transport,
-        keywords: replacesSmoke ? words.filter(word => transportKeyword(word) !== 'SMOKE') : words,
+        keywords: words.filter(word => (!replacesSmoke || transportKeyword(word) !== 'SMOKE') &&
+          (attachmentRoles.size !== 1 || !['leader', 'support'].includes(key(word)))),
         rules, officerOrders: orders, simulacrumImperialis, iconOfKhorne, chaosIcon, helixGauntlet, nuncioAcquila,
         guardianDrone, markerDrone, shieldDrones };
     }),
-  }));
+  }; });
 }
 
 export async function shadowAssignmentRoster(units: Roster, choices: NonNullable<Extract<Command['action'], { type: 'declareFormation' }>['formation']['shadowAssignments']>,

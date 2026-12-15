@@ -8,7 +8,7 @@ import { assessOpponent } from '../apps/server/ai-opponent-understanding.ts';
 import { understandRoster } from '../apps/server/ai-roster-understanding.ts';
 import { generateCoordinatedPlans } from '../apps/server/ai-plan-simulation.ts';
 import { practiceRoster } from '../apps/server/ai-presets.ts';
-import { finishChivalricTurn, recordChivalricKills } from '../apps/server/chivalry.ts';
+import { finishChivalricRound, finishChivalricTurn, recordChivalricKills } from '../apps/server/chivalry.ts';
 import { applyAction, MatchError } from '../apps/server/match.ts';
 import { matchRandomInt, withEvaluationSeed } from '../apps/server/match-random.ts';
 import { activeTacticalPolicy } from '../apps/server/ai-tactical-policy.ts';
@@ -329,9 +329,9 @@ test('Code Chivalric applies the oath to Knights, then rewards a deed once', asy
   canis.position = { x: 10, y: 10 };
   oath.firstPlayer = 1;
   oath.active = 1;
-  assert.match(finishChivalricTurn(oath).join(' '), /Honoured · \+2 CP/);
+  assert.match(finishChivalricTurn(oath).join(' '), /Honoured · \+1 CP/);
   assert.deepEqual(finishChivalricTurn(oath), []);
-  assert.equal(oath.scores?.[2]?.cp, 2);
+  assert.equal(oath.scores?.[2]?.cp, 1);
 });
 
 test('Challenge adds the movement characteristic and resolves Advance with its bonus', async () => {
@@ -362,8 +362,9 @@ test('Tally counts destruction of distinct enemy units even after return', async
   for (const target of targets) target.wounds = 0;
   recordChivalricKills(before, after);
   targets[0].wounds = 1;
-  assert.match(finishChivalricTurn(after).join(' '), /Honoured · \+2 CP/);
-  assert.equal(after.scores?.[2]?.cp, 2);
+  assert.deepEqual(finishChivalricTurn(after), []);
+  assert.match(finishChivalricRound(after).join(' '), /Honoured · \+1 CP/);
+  assert.equal(after.scores?.[2]?.cp, 1);
 });
 
 test('Valour rerolls exactly one missed Hit and one missed Wound', () => {

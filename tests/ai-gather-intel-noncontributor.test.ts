@@ -12,8 +12,12 @@ const layouts = [state.layout!], missions = state.missions!.pack;
 const frame = { actor, layouts, missions, turnStart, autoFinish: true, profile: 'territory' as const };
 const apply = (s: Snapshot, action: Command['action']) => applyAction(s, [], actor, action, layouts, missions).state;
 const start = (unit: string) => apply(state, { type: 'beginObjectiveMissionAction', unit, objective: 1 });
-const settle = (s: Snapshot) => apply({ ...s, phase: 4, pending: { type: 'transition', endTurn: true, approvals: [], reaction: null } },
-  { type: 'settleTurnMissions' });
+const settle = (s: Snapshot) => {
+  const open: Snapshot = { ...s, phase: 4, pending: { type: 'transition', endTurn: true, approvals: [], reaction: null } };
+  // Decline optional end-of-turn effects, as both seats do in the browser.
+  const first = apply(open, { type: 'approve' });
+  return applyAction(first, [], actor === 1 ? 2 : 1, { type: 'approve' }, layouts, missions).state;
+};
 
 test('bot does not reserve Gather Intel with an OC-zero spore mine', () => {
   const choices = objectiveMissionActions(state, actor).filter(a => a.objective === 1);

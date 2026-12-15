@@ -30,13 +30,18 @@ function deployState(withShooter: boolean, infiltrates = true, names = ['Neuroli
 
 test('two units with the same role cover different objectives when both are safe', () => {
   const state = deployState(false, true, ['Forward observers', 'Pathfinders']);
+  // An undeployed rifleman could otherwise reach detection range at Centre but not Flank.
+  state.setup!.formations![2] = { reserves: [0], passengers: [] };
   const first = deploymentOptions(state, 1)[0];
   const placed = applyAction(state, [], 1, first.action).state;
   const member = placed.models!.find(model => model.owner === 1 && !!model.position)!;
   const occupied = board.objectives.find(objective => distanceToObjective(member, objective) <= 3);
   assert.ok(occupied);
   placed.setup!.deployment = { next: 1, completed: ['1-0'], skip: [] };
-  assert.equal(deploymentOptions(placed, 1)[0].reason.includes(occupied.name), false);
+  const second = deploymentOptions(placed, 1)[0];
+  assert.equal(second.reason.includes(occupied.name), false);
+  const deployed = applyAction(placed, [], 1, second.action).state.models!.find(model => model.id === '1-1-0-0')!;
+  assert.ok(board.objectives.some(objective => objective !== occupied && distanceToObjective(deployed, objective) <= 3));
 });
 
 test('only an eligible infiltrator gets a deployment on a neutral objective', () => {
