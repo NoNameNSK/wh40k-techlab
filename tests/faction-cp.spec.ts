@@ -2,6 +2,7 @@ import { expect, test } from '@playwright/test';
 import { initial, type Roster, type Snapshot } from '@techlab/protocol';
 import { applyAction } from '../apps/server/match.ts';
 import { withEvaluationSeed } from '../apps/server/match-random.ts';
+import { mockRoomSettings } from './room-settings';
 
 test('Command CP from an enhancement is reflected in the score and match journal', async ({ page }) => {
   const profile = (name: string, keywords: string[]): Roster[number]['models'][number] => ({
@@ -19,7 +20,7 @@ test('Command CP from an enhancement is reflected in the score and match journal
   const result = withEvaluationSeed(63, () => applyAction(setup, [], 2, { type: 'passPreBattle' }));
   const code = 'ABCDE12345';
   await page.addInitScript(code => localStorage.setItem('techlab-session', JSON.stringify({ code, seat: 1 })), code);
-  await page.route('**/api/rooms/' + code + '/**', route => route.fulfill({ status: 404, json: {} }));
+  await mockRoomSettings(page, code);
   await page.routeWebSocket('**/api/rooms/' + code + '/live', socket => {
     socket.send(JSON.stringify({ type: 'state', room: {
       code, version: 1, snapshot: result.state, seats: 2,

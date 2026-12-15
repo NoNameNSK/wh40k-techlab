@@ -1,4 +1,5 @@
 import { Brand } from './brand';
+import { GameGuide } from './game-guide';
 import { CyberFly } from './cyber-fly';
 import { LobbyIcon } from './lobby-icon';
 import { LocalCodexSetup } from './local-codex-setup';
@@ -717,7 +718,9 @@ function App() {
     <header><Brand />
       <nav aria-label="Режим игры"><a href="./" aria-current={lobby ? 'page' : undefined}>Сетевая партия</a><a href="#simulate"
         aria-current={simulation ? 'page' : undefined}>Симулятор</a><a href="#combat"
-        aria-current={combat ? 'page' : undefined}>Атаки</a></nav></header>
+        aria-current={combat ? 'page' : undefined}>Атаки</a></nav>
+      <GameGuide />
+    </header>
     {simulation ? <Simulator /> : combat ? <CombatCalculator /> : <>
     {error && <p role="alert">{error}</p>}
     {!record && room && movementError && <div className="actions movement-rejection" role="alert">

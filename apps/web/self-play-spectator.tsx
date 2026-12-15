@@ -1,4 +1,5 @@
 import { Brand } from './brand';
+import { GameGuide } from './game-guide';
 import { useEffect, useState } from 'react';
 import { useGameError, useReportGameError } from './game-errors';
 import { armyFactionKeyword, detachmentNames, forceDisposition, phases, rosterFactionOptions, totalPoints, type Room, type Command } from '@techlab/protocol';
@@ -54,7 +55,7 @@ export function SelfPlaySetup() {
   }
 
   return <main className="replay-shell">
-    <header><Brand /></header>
+    <header><Brand /><GameGuide /></header>
     <section>
       <h1>Матч двух ботов</h1>
       {!own ? <div className="actions">
@@ -152,7 +153,7 @@ export function SelfPlaySpectator({ code }: { code: string }) {
   const snapshot = room?.snapshot;
   const factions = snapshot?.armyFactions;
   return <PlayerFactions room={room}><main className="replay-shell">
-    <header><Brand /></header>
+    <header><Brand /><GameGuide /></header>
     {error && <p role="alert">{error}</p>}
     {room?.status === 'error' && <p role="alert">Движок остановил матч на событии {room.version}.</p>}
     {room?.status === 'offline' && !snapshot?.finished && <p role="status">Показано последнее сохранённое состояние.</p>}
