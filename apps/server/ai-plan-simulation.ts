@@ -537,7 +537,8 @@ export function chooseCoordinatedPlan(state: Snapshot, history: MatchEvent[], se
     policy: TacticalPolicy, opponentPolicy: TacticalPolicy = policy,
     onTrial?: (trial: { plan: string; response: OpponentResponse; seed: number; status: string;
       milliseconds: number; actions: number; rejections?: string[] }) => void, previousPlan?: CoordinatedPlan,
-    referencePolicy = policy.prepareAttacks ? activeTacticalPolicy : policy, defenseOnly = false) {
+    referencePolicy = policy.prepareAttacks ? activeTacticalPolicy : policy, defenseOnly = false,
+    turns: 1 | 2 = defenseOnly ? 1 : 2) {
   const rejectedOpenings: { action: Decision['action']; reason: string }[] = [];
   const generated = generateCoordinatedPlans(state, history, policy,
     (decision, reason) => rejectedOpenings.push({ action: decision.action, reason }), previousPlan, referencePolicy);
@@ -548,7 +549,6 @@ export function chooseCoordinatedPlan(state: Snapshot, history: MatchEvent[], se
     decisions: new Map(), views: new WeakMap(), layouts: new WeakMap(), missionPacks: new WeakMap(), policies: new WeakMap(),
   };
   const responses: OpponentResponse[] = ['baseline', 'contest', 'attack'];
-  const turns = defenseOnly ? 1 : 2;
   const trial = (plan: CoordinatedPlan, response: OpponentResponse, trialSeed: number, fullSearch = false) => {
     const started = performance.now();
     const continuationPolicy = plan.continuation === 'baseline' ? referencePolicy : policy;

@@ -33,6 +33,9 @@ import { aiEvaluationVersion, policyFingerprint } from '../apps/server/ai-evalua
 import { chooseCoordinatedPlan, prioritize, reviseCoordinatedPlan, transportDeliveryLanding,
   type CoordinatedPlan } from '../apps/server/ai-plan-simulation.ts';
 
+import { configureDeploymentTraining } from '../apps/server/ai-deployment.ts';
+
+configureDeploymentTraining(process.env.TECHLAB_AI_DEPLOYMENT_VARIANT, process.env.TECHLAB_AI_DEPLOYMENT_VARIANT_SEAT);
 const number = Number(process.argv[2] ?? 1);
 if (!Number.isInteger(number) || number < 1 || number > 50) throw Error('Ожидается от 1 до 50 партий');
 const firstGame = Number(process.argv[3] ?? 1);

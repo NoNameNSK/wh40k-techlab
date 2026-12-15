@@ -22,8 +22,7 @@ import { registerLocalCodex } from './local-codex-routes.ts';
 import { localCodexState } from './local-codex-game.ts';
 import { isLocalCodexRequest, localCodexToken } from './local-codex-access.ts';
 import { codexTraceForRoom, redactCodexTrace } from './codex-trace.ts';
-import { loadReleasedAiPolicy } from './ai-release-policy.ts';
-import { activeTacticalPolicy, tacticalPolicySchema } from './ai-tactical-policy.ts';
+import { activeTacticalPolicy } from './ai-tactical-policy.ts';
 
 const requestedHost = process.env.HOST ?? '127.0.0.1';
 const localCodex = process.env.TECHLAB_LOCAL_CODEX === '1';
@@ -40,24 +39,9 @@ const withMovementTraits = await loadMovementTraits().catch(error => {
 const db = new Database(withMovementTraits);
 const { layouts, missions: configuredMissions } = await loadConfiguration(process.env.TECHLAB_LAYOUTS_FILE, process.env.TECHLAB_MISSIONS_FILE);
 const layoutById = new Map(layouts.map(layout => [layout.id, layout]));
-const releasedPolicy = await loadReleasedAiPolicy(process.env.TECHLAB_AI_RELEASE_REPORT).catch(error => {
-  app.log.warn({ err: error }, 'Сложный ИИ не включён');
-  return undefined;
-});
-const experimentalPlanner = !releasedPolicy && process.env.TECHLAB_AI_EXPERIMENTAL === '1';
-const previewFile = experimentalPlanner ? process.env.TECHLAB_AI_EXPERIMENTAL_POLICY : undefined;
-const previewPolicy = previewFile ? await readFile(previewFile, 'utf8')
-  .then(contents => tacticalPolicySchema.parse(JSON.parse(contents)))
-  .catch(error => {
-    app.log.warn({ err: error }, 'Experimental AI policy could not be loaded');
-    return undefined;
-  }) : experimentalPlanner ? activeTacticalPolicy : undefined;
-if (previewPolicy) app.log.info({ policy: previewPolicy.version, fromRound: previewFile ? 2 : 1 }, 'Experimental AI planner enabled');
-const requestedBudget = Number(process.env.TECHLAB_AI_EXPERIMENTAL_TIME_LIMIT_MS ?? 20_000);
-const previewBudget = Number.isSafeInteger(requestedBudget) && requestedBudget >= 1 && requestedBudget <= 300_000
-  ? requestedBudget : 20_000;
+app.log.info({ policy: activeTacticalPolicy.version }, 'Practice AI ready');
 const queuePracticeOpponent = practiceOpponent(db, layouts, configuredMissions, publish, error => app.log.error(error),
-  releasedPolicy ?? previewPolicy, previewFile ? { firstRound: 2, maxSearches: 1, timeoutMs: previewBudget } : undefined,
+  undefined, undefined,
   (code, status, detail) => {
     if (status === 'error') app.log.warn({ code, detail: detail && redactCodexTrace(detail) }, 'Codex decision failed');
     const message = JSON.stringify({ type: 'codex-status', status, detail });

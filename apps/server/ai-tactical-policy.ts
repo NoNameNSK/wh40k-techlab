@@ -100,15 +100,4 @@ export function fitMovementWeights(samples: MovementExample[][], previous: Movem
   return weights;
 }
 export const activeTacticalPolicyFile = new URL('../../data/ai-policy.json', import.meta.url);
-const configuredTacticalPolicy = tacticalPolicySchema.parse(JSON.parse(readFileSync(activeTacticalPolicyFile, 'utf8')));
-const selectedTacticalPolicy = process.env.TECHLAB_AI_AGGRESSIVE === '0'
-  ? tacticalPolicySchema.parse(JSON.parse(readFileSync(new URL('../../data/ai-stable-03.json', import.meta.url), 'utf8')))
-  : process.env.TECHLAB_AI_AGGRESSIVE === '1'
-    ? tacticalPolicySchema.parse(JSON.parse(readFileSync(new URL('../../data/ai-aggression.json', import.meta.url), 'utf8')))
-    : configuredTacticalPolicy;
-const movementOverride = process.env.TECHLAB_AI_MOVEMENT_TACTICS;
-export const activeTacticalPolicy: TacticalPolicy = movementOverride === '0'
-  ? { ...selectedTacticalPolicy, version: selectedTacticalPolicy.version + '-m0', tacticalMovement: false }
-  : movementOverride === '1' && !selectedTacticalPolicy.tacticalMovement
-    ? { ...selectedTacticalPolicy, version: 'tactical-reply-v1', tacticalMovement: true }
-    : selectedTacticalPolicy;
+export const activeTacticalPolicy: TacticalPolicy = tacticalPolicySchema.parse(JSON.parse(readFileSync(activeTacticalPolicyFile, 'utf8')));

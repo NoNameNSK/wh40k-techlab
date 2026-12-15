@@ -267,39 +267,28 @@ export function firingOpportunity(state: Snapshot, model: Positioned, enemy: Uni
   const projected = { ...state, models: state.models?.map(piece => piece.id === model.id ? model : piece) };
   const geometry = sightGeometry(projected.layout, projected.models ?? [], model, model.id);
   const role = rosterRoles(state).get(unitOf(model));
-  if (process.env.TECHLAB_AI_FIRING_PROFILES !== '0') {
-    return Math.max(0, ...inReach.map(group => {
-      const detection = loneOperativeDistance(projected, group) ?? Infinity;
-      const candidates = group.map(target => ({ target, distance: baseDistance(model, target) }))
-        .filter(({ distance }) => distance <= Math.min(limit, detection)).sort((a, b) => a.distance - b.distance);
-      const visibility = new Map<string, boolean>();
-      const visible = (target: Positioned) => {
-        if (!visibility.has(target.id)) visibility.set(target.id, visibleToShooter(projected, model, target, geometry));
-        return visibility.get(target.id);
-      };
-      const alternatives = new Map<string, number>();
-      let damage = 0;
-      for (const weapon of ranged) {
-        if (weaponTargetIssue(weapon, group)) continue;
-        const shot = candidates.find(({ target, distance }) => distance <= weapon.range! && visible(target));
-        if (!shot) continue;
-        const value = expectedWeaponDamage(projected, model, shot.target, group, weapon, false, 0);
-        const family = independentlySelectableRangedProfile(model, weapon) ? undefined : alternativeWeaponProfileGroup(weapon);
-        if (family) alternatives.set(family, Math.max(alternatives.get(family) ?? 0, value));
-        else damage += value;
-      }
-      damage += [...alternatives.values()].reduce((sum, value) => sum + value, 0);
-      return Math.min(8, damage) * (role?.specialist === targetClass(group) ? 1.2 : 1);
-    }));
-  }
-  return Math.max(0, ...inReach.flatMap(group => {
-    const target = group.find(other => closeEnough(model, other, limit) && baseDistance(model, other) <= limit &&
-      visibleToShooter(projected, model, other, geometry));
-    if (!target || baseDistance(model, target) > (loneOperativeDistance(state, group) ?? Infinity)) return [];
-    const distance = baseDistance(model, target);
-    const damage = ranged.reduce((sum, weapon) => sum + (weapon.range! >= distance ?
-      expectedWeaponDamage(state, model, target, group, weapon, false, 0) : 0), 0);
-    return [Math.min(8, damage) * (role?.specialist === targetClass(group) ? 1.2 : 1)];
+  return Math.max(0, ...inReach.map(group => {
+    const detection = loneOperativeDistance(projected, group) ?? Infinity;
+    const candidates = group.map(target => ({ target, distance: baseDistance(model, target) }))
+      .filter(({ distance }) => distance <= Math.min(limit, detection)).sort((a, b) => a.distance - b.distance);
+    const visibility = new Map<string, boolean>();
+    const visible = (target: Positioned) => {
+      if (!visibility.has(target.id)) visibility.set(target.id, visibleToShooter(projected, model, target, geometry));
+      return visibility.get(target.id);
+    };
+    const alternatives = new Map<string, number>();
+    let damage = 0;
+    for (const weapon of ranged) {
+      if (weaponTargetIssue(weapon, group)) continue;
+      const shot = candidates.find(({ target, distance }) => distance <= weapon.range! && visible(target));
+      if (!shot) continue;
+      const value = expectedWeaponDamage(projected, model, shot.target, group, weapon, false, 0);
+      const family = independentlySelectableRangedProfile(model, weapon) ? undefined : alternativeWeaponProfileGroup(weapon);
+      if (family) alternatives.set(family, Math.max(alternatives.get(family) ?? 0, value));
+      else damage += value;
+    }
+    damage += [...alternatives.values()].reduce((sum, value) => sum + value, 0);
+    return Math.min(8, damage) * (role?.specialist === targetClass(group) ? 1.2 : 1);
   }));
 }
 

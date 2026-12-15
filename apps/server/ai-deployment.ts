@@ -38,10 +38,15 @@ const deploymentWeights = {
   'early-threat': { reserveHidden: .55, rearScreen: 4, infantryThreat: .75, formations: 10 },
 } as const;
 export const deploymentTrainingVariants = Object.keys(deploymentWeights);
-const configuredVariant = process.env.TECHLAB_AI_DEPLOYMENT_VARIANT;
-const configuredWeights = configuredVariant && Object.hasOwn(deploymentWeights, configuredVariant)
-  ? deploymentWeights[configuredVariant as keyof typeof deploymentWeights] : deploymentWeights.current;
-const trainingSeat = process.env.TECHLAB_AI_DEPLOYMENT_VARIANT_SEAT;
+let trainingSeat: string | undefined;
+let configuredWeights: typeof deploymentWeights[keyof typeof deploymentWeights] = deploymentWeights.current;
+
+// Called only in isolated match evaluation workers.
+export function configureDeploymentTraining(variant?: string, seat?: string) {
+  configuredWeights = variant && Object.hasOwn(deploymentWeights, variant)
+    ? deploymentWeights[variant as keyof typeof deploymentWeights] : deploymentWeights.current;
+  trainingSeat = seat;
+}
 
 const unitOf = (model: Model) => model.id.split('-').slice(0, 2).join('-');
 const distance = (a: Point, b: Point) => Math.hypot(a.x - b.x, a.y - b.y);

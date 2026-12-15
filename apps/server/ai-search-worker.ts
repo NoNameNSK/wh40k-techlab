@@ -12,5 +12,12 @@ const { state, history, seed, policy, opponentPolicy, previousPlan, defenseOnly 
   previousPlan?: CoordinatedPlan;
   defenseOnly?: boolean;
 };
-const search = chooseCoordinatedPlan(state, history, seed, policy, opponentPolicy, undefined, previousPlan, undefined, defenseOnly);
-parentPort!.postMessage(search?.selected);
+// Publish only completed comparisons. A deeper result can also restore the baseline.
+function search(turns: 1 | 2) {
+  const result = chooseCoordinatedPlan(state, history, seed, policy, opponentPolicy, undefined,
+    previousPlan, undefined, defenseOnly, turns);
+  parentPort!.postMessage(result?.selected);
+  return result !== undefined;
+}
+
+if (search(1) && !defenseOnly && state.round < 5) search(2);
