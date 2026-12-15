@@ -12,7 +12,7 @@ const aiProfiles = (await readdir(new URL('../data/', import.meta.url), { withFi
   .filter(entry => entry.isFile() && /^ai-.*\.json$/.test(entry.name)).map(entry => 'data/' + entry.name);
 const files = [
   'Dockerfile', '.dockerignore', 'compose.portable.yaml', 'Start-Techlab.cmd', 'start-techlab.sh', 'PORTABLE.md',
-  'package.json', 'package-lock.json', 'apps', 'packages', ...scripts,
+  'package.json', 'package-lock.json', 'tsconfig.json', 'apps', 'packages', ...scripts,
   'data/armageddon.env', 'data/armageddon-layout-v1.4.json', 'data/armageddon-layout-provisional-v1.3.json', 'data/armageddon-mission-pack-2026-27.json',
   ...aiProfiles, 'data/AI_EXPERIMENTS.md', 'data/hull-inventory.json', 'data/gdc-11th/manifest.json',
   ...['core', ...manifest.files.map(({ id }) => id)].map(id => `data/gdc-11th/${manifest.commit}/${id}.json`),

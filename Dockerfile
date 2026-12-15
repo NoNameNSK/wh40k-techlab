@@ -5,6 +5,7 @@ COPY apps/server/package.json apps/server/package.json
 COPY apps/web/package.json apps/web/package.json
 COPY packages/protocol/package.json packages/protocol/package.json
 RUN npm ci --no-audit --no-fund
+COPY tsconfig.json ./
 COPY apps ./apps
 COPY packages ./packages
 COPY data ./data
