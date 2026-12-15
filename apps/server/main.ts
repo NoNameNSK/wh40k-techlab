@@ -289,7 +289,7 @@ app.get<{ Params: { code: string } }>('/api/rooms/:code/detachments', async requ
   const viewer = await db.authenticate(code, tokenFrom(request.headers.cookie, code));
   const snapshot = publicSnapshot((await db.state(code)).snapshot, viewer);
   const [one, two] = await Promise.all(([1, 2] as const).map(seat =>
-    detachmentSelection(snapshot.armies?.[seat], snapshot.rosterDetachments?.[seat])));
+    detachmentSelection(snapshot.armies?.[seat], snapshot.rosterDetachments?.[seat], snapshot.armyFactions?.[seat])));
   return { 1: one, 2: two };
 });
 
