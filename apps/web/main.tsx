@@ -716,9 +716,9 @@ function App() {
     onChange={event => { const file = event.target.files?.[0]; if (file) void openReplay(file); event.target.value = ''; }} /></label>;
   return <DecisionError.Provider value={error || undefined}><PlayerFactions room={record ? undefined : room}><main className={lobby ? 'game-lobby' : session && !record && !recovery && !simulation && !combat ? 'match-shell' : record && !simulation && !combat ? 'replay-shell' : undefined}>
     <header><Brand />
-      <nav aria-label="Режим игры"><a href="./" aria-current={lobby ? 'page' : undefined}>Сетевая партия</a><a href="#simulate"
-        aria-current={simulation ? 'page' : undefined}>Симулятор</a><a href="#combat"
-        aria-current={combat ? 'page' : undefined}>Атаки</a></nav>
+      <nav aria-label="Режим игры">
+        <a href="./" aria-current={lobby ? 'page' : undefined}>Сетевая партия</a>
+      </nav>
       <GameGuide />
     </header>
     {simulation ? <Simulator /> : combat ? <CombatCalculator /> : <>
