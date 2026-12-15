@@ -18,8 +18,8 @@ const squad=`Kroot Farstalkers (75 Points)
 • 2x Ripping fangs`;
 const plain=squad.replace('1x Dvorgite skinner\n8x Farstalker firearm','9x Farstalker firearm').replace('1x Pech’ra\n','');
 function payload(text:string){ return {
- row:{listUid:0,faction:1,disposition:2,detachment:3,listText:4,eventUid:5,startDate:6},
- data:['synthetic-foo',"T'au Empire",'Take and Hold','Kroot Hunting Pack','Kroot import\n\nOTHER DATASHEETS\n\n'+text,'synthetic-event','2026-10-24']
+ listUid:'synthetic-foo',faction:"T'au Empire",disposition:'Take and Hold',detachment:'Kroot Hunting Pack',
+ listText:'Kroot import\n\nOTHER DATASHEETS\n\n'+text,eventUid:'synthetic-event',startDate:'2026-10-24'
 };}
 test('aggregate Farstalkers import with correct profiles and unit-wide Pech’ra only while its equipped model lives',async()=>{
  const {action}=await importListhammerList(payload(squad+'\n\n'+plain),1);

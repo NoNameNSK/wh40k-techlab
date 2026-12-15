@@ -15,7 +15,7 @@ const rows = (await Promise.all(pages.map(page => listhammerRows(page, values['i
 const matches: { roster: Awaited<ReturnType<typeof importListhammerList>>['action'] }[] = [];
 const sources: Awaited<ReturnType<typeof importListhammerList>>['source'][] = [];
 async function importList(id: string) {
-  const entry = rows.find(({ row, data }) => data[row.listUid] === id);
+  const entry = rows.find(row => row.listUid === id);
   if (!entry) throw Error('List is absent from the selected recent lists pages: ' + id);
   const { action, source } = await importListhammerList(entry);
   matches.push({ roster: action });

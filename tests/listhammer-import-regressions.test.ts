@@ -5,8 +5,8 @@ import {applyAction} from '../apps/server/match.ts';
 import {initial, subterraneanTrygonOptions} from '@techlab/protocol';
 
 function list(text:string){
-  return {row:{listUid:0,faction:1,eventUid:2,detachment:3,disposition:4,startDate:5,listText:6},
-    data:['synthetic-import-test','Necrons','sample-event','Awakened Dynasty','Take and Hold','2026-12-05',text]};
+  return {listUid:'synthetic-import-test',faction:'Necrons',eventUid:'sample-event',detachment:'Awakened Dynasty',
+    disposition:'Take and Hold',startDate:'2026-12-05',listText:text};
 }
 
 test('Nekrosor export and catalogue aliases keep one Blade tail profile and its Extra Attacks keyword',async()=>{
@@ -72,12 +72,12 @@ Trygon (155 points)
 1x Trygon scything talons
 • Enhancement: Trygon Prime
 `);
- input.data[1]='Tyranids'; input.data[3]='Subterranean Assault';
+ input.faction='Tyranids'; input.detachment='Subterranean Assault';
  const {action}=await importListhammerList(input,1);
  assert.deepEqual(action.roster[0].enhancements,['Trygon Prime']);
  const state=applyAction(initial,[],2,action).state;
  assert.equal(subterraneanTrygonOptions(state,2)[0]?.required,true);
- input.data[6]=input.data[6].replace('• Enhancement: Trygon Prime','');
+ input.listText=input.listText.replace('• Enhancement: Trygon Prime','');
  await assert.rejects(importListhammerList(input,1),/lacks a supported enhancement or Warlord/);
 });
 
@@ -90,7 +90,7 @@ Screamer-Killer (125 Points)
 • 1x Bio-plasmic scream
 • 1x Screamer-Killer talons
 `);
- input.data[1]='Tyranids'; input.data[3]='Subterranean Assault';
+ input.faction='Tyranids'; input.detachment='Subterranean Assault';
  const {action}=await importListhammerList(input,1);
  const weapons=action.roster[0].models[0].weapons!;
  const melee=weapons.find(w=>w.name==='Screamer-Killer talons');
@@ -111,7 +111,7 @@ Hyperadapted Raveners (165 points)
 • 4x Ravener heavy claws and talons
   1x Venom bolt
 `);
- input.data[1]='Tyranids'; input.data[3]='Subterranean Assault';
+ input.faction='Tyranids'; input.detachment='Subterranean Assault';
  const {action}=await importListhammerList(input,1);
  const models=action.roster[0].models;
  assert.equal(models.reduce((n,m)=>n+m.count,0),5);
@@ -120,10 +120,10 @@ Hyperadapted Raveners (165 points)
  assert.equal(bearer[0].count,1);
  assert.ok(!bearer[0].name.includes('Prime'));
  assert.equal(bearer[0].weapons?.find(w=>w.name==='Venom bolt')?.count,1);
- input.data[6]=input.data[6].replace('4x Raveners','4x Ravener');
+ input.listText=input.listText.replace('4x Raveners','4x Ravener');
  const alternate=await importListhammerList(input,1);
  assert.deepEqual(alternate.action.roster[0].models,models);
- input.data[6]=input.data[6].replace('1x Venom bolt','2x Venom bolt');
+ input.listText=input.listText.replace('1x Venom bolt','2x Venom bolt');
  await assert.rejects(importListhammerList(input,1),/mixed equipment/);
 });
 
@@ -144,7 +144,7 @@ Neurogaunts (45 points)
 • 10x Neurogaunt
 • 10x Chitinous claws and teeth
 `);
- input.data[1]='Tyranids'; input.data[3]='Subterranean Assault';
+ input.faction='Tyranids'; input.detachment='Subterranean Assault';
  const {action}=await importListhammerList(input,1);
  assert.equal(action.roster[0].models[0].count,2);
  const models=action.roster[1].models;
@@ -162,7 +162,7 @@ Von Ryan’s Leapers (55 points)
 • 3x Von Ryan’s Leaper
 ◦ 3x Leaper’s talons
 `);
- input.data[1]='Tyranids'; input.data[3]='Subterranean Assault';
+ input.faction='Tyranids'; input.detachment='Subterranean Assault';
  const {action}=await importListhammerList(input,1);
  assert.equal(action.roster[0].models[0].count,3);
  assert.equal(action.roster[0].models[0].weapons?.[0].range,null);

@@ -1,4 +1,5 @@
 import { randomInt } from 'node:crypto';
+import { z } from 'zod';
 import { command, initial, normalizeKeyword, officialDisposition, rosterFactionOptions, weaponProfileGroup } from '@techlab/protocol';
 import { detachmentSelection } from './army-reference.ts';
 import { gdcFaction, gdcManifest } from './gdc-files.ts';
@@ -14,33 +15,24 @@ const listFactions = [
   "Emperor's Children", 'Genestealer Cult', 'Grey Knights', 'Imperial Agents', 'Imperial Knights', 'Leagues of Votann',
   'Necrons', 'Orks', 'Space Marines (Astartes)', 'Space Wolves', "T'au Empire", 'Thousand Sons', 'Tyranids', 'World Eaters',
 ];
-type Row = { listUid: number; faction: number; eventUid: number; detachment: number; disposition: number; listText: number; startDate: number };
-export async function listhammerRows(faction?: string, includeRtt = false) {
-  const url = new URL(origin);
+const listSchema = z.object({
+  listUid: z.string().min(1), eventUid: z.string().min(1), faction: z.string().min(1),
+  detachment: z.string(), disposition: z.string(), listText: z.string().min(1),
+  startDate: z.string().regex(/^\d{4}-\d{2}-\d{2}$/),
+});
+type List = z.infer<typeof listSchema>;
+
+export async function listhammerRows(faction?: string, includeRtt = false, signal = AbortSignal.timeout(10_000)) {
+  const url = new URL('api/recentLists?page=0&gameType=40k', origin);
   if (faction) url.searchParams.set('faction', faction);
   if (includeRtt) url.searchParams.set('includeRtt', 'true');
-  const response = await fetch(url, { signal: AbortSignal.timeout(20_000) });
+  const response = await fetch(url, { signal, headers: { Accept: 'application/json' } });
   if (!response.ok) throw Error('Listhammer HTTP ' + response.status);
-  const payload = (await response.text()).match(/<script\b[^>]*\bid="__NUXT_DATA__"[^>]*>([\s\S]*?)<\/script>/)?.[1];
-  if (!payload) throw Error('Listhammer did not publish its recent lists data');
-  const data = JSON.parse(payload) as unknown[];
-  return data.filter((row): row is Row => !!row && typeof row === 'object' &&
-    'listUid' in row && 'listText' in row && 'eventUid' in row && 'disposition' in row).map(row => ({ row, data }));
-}
-
-type Lists = Awaited<ReturnType<typeof listhammerRows>>;
-const cachedPages = new Map<string, { expires: number; rows: Promise<Lists> }>();
-
-function recentListPage(faction?: string) {
-  const key = faction ?? '';
-  const cached = cachedPages.get(key);
-  if (cached && cached.expires > Date.now()) return cached.rows;
-  const rows = listhammerRows(faction, true).catch(error => {
-    cachedPages.delete(key);
-    throw error;
+  const { result } = z.object({ result: z.array(z.unknown()) }).parse(await response.json());
+  return result.flatMap(entry => {
+    const parsed = listSchema.safeParse(entry);
+    return parsed.success ? [parsed.data] : [];
   });
-  cachedPages.set(key, { expires: Date.now() + 5 * 60_000, rows });
-  return rows;
 }
 
 export async function randomRecentListhammerRoster(now = new Date(), recentIds: readonly string[] = [], lastFaction?: string,
@@ -52,7 +44,7 @@ export async function randomRecentListhammerRoster(now = new Date(), recentIds: 
   const earliest = (maxAgeDays === undefined ? cutoff : new Date(now.getTime() - maxAgeDays * 86_400_000)).toISOString().slice(0, 10);
   const seen = new Set<string>();
   const excluded = new Set(recentIds);
-  const repeats: Lists = [];
+  const repeats: List[] = [];
   const excludedNames = new Set(excludedFactions.map(normalizeKeyword));
   const allowed = (name: string) => !excludedNames.has(normalizeKeyword(name));
   const pool = listFactions.filter(name => name !== lastFaction && allowed(name));
@@ -61,7 +53,7 @@ export async function randomRecentListhammerRoster(now = new Date(), recentIds: 
   if (lastFaction && listFactions.includes(lastFaction) && allowed(lastFaction)) queue.push(lastFaction);
   queue.push(undefined);
 
-  async function tryRoster(entry: Lists[number]) {
+  async function tryRoster(entry: List) {
     try {
       const imported = await importListhammerList(entry, practiceMinimum);
       if (imported.action.armyFaction && allowed(imported.action.armyFaction) && allowed(imported.source.faction) && imported.action.detachments?.length &&
@@ -72,19 +64,25 @@ export async function randomRecentListhammerRoster(now = new Date(), recentIds: 
     } catch { /* The next exported list may match the local catalogue. */ }
   }
 
+  // Bound the whole search, even if several batches of faction requests time out.
+  const deadline = AbortSignal.timeout(10_000);
+  let failedBatches = 0;
   for (let index = 0; index < queue.length; index += 4) {
-    const pages = await Promise.allSettled(queue.slice(index, index + 4).map(recentListPage));
+    deadline.throwIfAborted();
+    const signal = AbortSignal.any([deadline, AbortSignal.timeout(3_000)]);
+    const pages = await Promise.allSettled(queue.slice(index, index + 4).map(faction => listhammerRows(faction, true, signal)));
+    if (pages.every(page => page.status === 'rejected')) {
+      if (++failedBatches >= 2) throw pages[0].reason;
+      continue;
+    }
+    failedBatches = 0;
     for (const page of pages) {
       if (page.status === 'rejected') continue;
-      const candidates = page.value.filter(({ row, data }) => {
-        const date = data[row.startDate];
-        return typeof data[row.faction] === 'string' && typeof data[row.listUid] === 'string' &&
-          typeof date === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(date) && date >= earliest && date <= today &&
-          typeof data[row.listText] === 'string' && typeof data[row.detachment] === 'string';
-      });
+      const candidates = page.value.filter(({ startDate }) => startDate >= earliest && startDate <= today);
       while (candidates.length) {
+        deadline.throwIfAborted();
         const [entry] = candidates.splice(randomInt(candidates.length), 1);
-        const id = String(entry.data[entry.row.listUid]);
+        const id = entry.listUid;
         if (seen.has(id)) continue;
         seen.add(id);
         if (excluded.has(id)) { repeats.push(entry); continue; }
@@ -94,7 +92,8 @@ export async function randomRecentListhammerRoster(now = new Date(), recentIds: 
     }
   }
   for (const id of maxAgeDays === undefined ? [...recentIds].reverse() : []) {
-    const entry = repeats.find(candidate => candidate.data[candidate.row.listUid] === id);
+    deadline.throwIfAborted();
+    const entry = repeats.find(candidate => candidate.listUid === id);
     if (!entry) continue;
     const imported = await tryRoster(entry);
     if (imported) return imported;
@@ -486,15 +485,13 @@ for (const { id } of (await gdcManifest()).files) {
     weaponProfiles.set(key, exactProfiles);
   }
 }
-export async function importListhammerList(entry: Awaited<ReturnType<typeof listhammerRows>>[number], minimumPoints = strikeForceLimit) {
-  const { row, data } = entry;
-  const id = String(data[row.listUid]);
-  const faction = String(data[row.faction]);
-  const disposition = officialDisposition(data[row.disposition]);
+export async function importListhammerList(entry: List, minimumPoints = strikeForceLimit) {
+  const { listUid: id, faction } = entry;
+  const disposition = officialDisposition(entry.disposition);
   if (!disposition) throw Error('Missing force disposition for ' + id);
   const catalogFaction = faction === 'Space Marines (Astartes)' ? 'Adeptus Astartes' : faction === 'Aeldari' ? 'Asuryani' : faction;
-  const detachments = String(data[row.detachment]).split(/\s*\|\s*/);
-  const roster = await prepareRoster(parseExport(String(data[row.listText]), normalizeKeyword(catalogFaction), minimumPoints, detachments));
+  const detachments = entry.detachment.split(/\s*\|\s*/);
+  const roster = await prepareRoster(parseExport(entry.listText, normalizeKeyword(catalogFaction), minimumPoints, detachments));
   const armyFaction = rosterFactionOptions(roster).find(name => normalizeKeyword(name) === normalizeKeyword(catalogFaction));
   const selection = await detachmentSelection(roster, detachments, armyFaction);
   if (!selection.ready) throw Error(faction + ' detachments: ' + selection.invalid.join(', '));
@@ -507,6 +504,6 @@ export async function importListhammerList(entry: Awaited<ReturnType<typeof list
     type: 'setRoster', roster, dispositions: [disposition], detachments: selection.selected, armyFaction,
   });
   if (action.type !== 'setRoster') throw Error('Invalid imported roster');
-  return { action, source: { id, faction, disposition, event: new URL('events/' + data[row.eventUid], origin).href,
-    date: String(data[row.startDate]), points: roster.reduce((sum, unit) => sum + (unit.points ?? 0), 0), units: roster.length } };
+  return { action, source: { id, faction, disposition, event: new URL('events/' + entry.eventUid, origin).href,
+    date: entry.startDate, points: roster.reduce((sum, unit) => sum + (unit.points ?? 0), 0), units: roster.length } };
 }
