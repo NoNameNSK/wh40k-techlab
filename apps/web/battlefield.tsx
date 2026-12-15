@@ -40,7 +40,7 @@ import { canUnleashShadowInTheWarp, canUseInsaneBravery, commandBattleShockTest,
 import { canRerollAdvance, selectedShootingUnit, shootingSelectionOption } from '@techlab/protocol';
 import { choiceSamplesOptions, destructionRevivalWounds, nartheciumOptions, nartheciumVariant, neocapacitorTargets, reanimationTargets, repairOptions, resurrectionOrbLoadout, resurrectionOrbTargets, revivalPlacementIssue, tearsOfIshaOptions, willOfIronPlacementIssue } from '@techlab/protocol';
 import { airRaidOptions, beastscentOption, canSelectArchonsWill, canSelectFulgrimMode, canSelectRaiderMode, closeDeepStrikeRegionIssue, closeDeepStrikeStopsCharge, crushingImpactOptions, datasheetRedeployTarget, embarkOptions, explosivesOptions, fallBackDraftIssues, fallBackFor, fallBackOptions, firingDeckSelections, fixedAdvance, fulgrimModeNames, goldenLightPayments, groundMineOptions, guardOrderOptions, paidCloseDeepStrikeStratagem, veilOfTimeOption,
-  advancedTransportDisembarkIssue, canEmpowerLitheCharge, canEmpowerPain, canEmpowerTalos, fleshcraftOptions, miracleOptions, movementCharacteristic, objectiveControlForState, overwatchBlocked, overwatchBlockOptions, painAdvanceRule, painChargeReroll, postShotImpactRules, raiderDisembarkDistance, raiderModes, raiderPassengerCount,
+  activePostShotChoice, advancedTransportDisembarkIssue, canEmpowerLitheCharge, canEmpowerPain, canEmpowerTalos, fleshcraftOptions, miracleOptions, movementCharacteristic, objectiveControlForState, overwatchBlocked, overwatchBlockOptions, painAdvanceRule, painChargeReroll, postShotImpactRules, raiderDisembarkDistance, raiderModes, raiderPassengerCount,
   adaptiveOptimisationActive, adaptiveOptimisationTargets, epicChallengeActive, epicChallengeTargets, reactiveEmbarkOptions, replenishingSwarmsTargets, reservePlacementDenial, reserveReturnOptions, retreatBelowTargets, shootingPowerOptions, simultaneousGroundMineOpening, stasisMovementOption, stratagemDiscounts, stratagemRefundLoadout, subterraneanArrivalEffect, subterraneanArrivalStratagems, subterraneanArrivalTargets,
   stratagemTargetAvailable, tauObserverSelection, tauObserverTargets, translocationShroud, whirlingAdvance, type CloseDeepStrikeRule, type GuardOrder } from '@techlab/protocol';
 import { chargeDraftIssues, chargeLimit, chargeTargetUnits, consolidationObjectives, counterchargeBaseCost, counterchargeIssue, counterchargeTargets, fightMoveDistance,
@@ -2000,8 +2000,7 @@ export function Battlefield({ room, me, templates = noTemplates, actOnTemplates,
   const spiritLeech = spiritLeechChoice(room.snapshot);
   const horror = splitHorrorOption(room.snapshot);
   const placingHorror = horror?.owner === me ? horror : undefined;
-  const postShotChoice = !damagePending && !repairBarge && !reanimation && !room.snapshot.overwatchBlockChoice ?
-    room.snapshot.postShotChoice?.[0] : undefined;
+  const postShotChoice = activePostShotChoice(room.snapshot);
   const paidPostShot = postShotChoice && postShotStratagem(postShotChoice.rule);
   const faithBattleShock = postShotChoice?.rule === 'Righteous Blows' || postShotChoice?.rule === 'Rites of Fire';
   const viciousBlades = postShotChoice?.rule === 'Vicious Blades';
@@ -2044,7 +2043,7 @@ export function Battlefield({ room, me, templates = noTemplates, actOnTemplates,
     const model = models.find(model => model.id.startsWith(target + '-') && model.position && model.wounds > 0);
     return model ? [{ target, name: model.unit }] : [];
   }) : [];
-  const proximityReady = proximity && !drakolitheOption && !chargedShock && !damagePending && !repairBarge && !reanimation;
+  const proximityReady = proximity && !postShotChoice && !drakolitheOption && !chargedShock && !damagePending && !repairBarge && !reanimation;
   const moveImpact = !damagePending && !chargedShock && !chargeImpact && !drakolitheOption && !proximityReady && !repairBarge &&
     !reanimation ? room.snapshot.moveImpacts?.[0] : undefined;
   const moveImpactRule = moveImpactRules.find(rule => rule.name === moveImpact?.rule);

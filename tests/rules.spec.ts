@@ -5620,8 +5620,8 @@ test('Emergency Disembark requires hazards before placement and lets the passeng
       1: { reserves: [], passengers: [{ unit: 1, transport: wreck.id }] }, 2: { reserves: [], passengers: [] },
     } } };
   const arrive = { type: 'arriveUnit' as const, id: first.id, placements: [
-    { id: first.id, position: { x: 29, y: 25 } }, { id: second.id, position: { x: 29, y: 26.5 } },
-    { id: leader.id, position: { x: 29, y: 28 } },
+    { id: first.id, position: { x: 27.5, y: 25 } }, { id: second.id, position: { x: 27.5, y: 26.5 } },
+    { id: leader.id, position: { x: 27.5, y: 28 } },
   ] };
   const roll = { type: 'rollEmergencyDisembark' as const, id: first.id };
   const noFit = { type: 'destroyUnplacedPassenger' as const, id: leader.id };
@@ -5640,6 +5640,9 @@ test('Emergency Disembark requires hazards before placement and lets the passeng
   expect(assigned.models!.find(model => model.id === second.id)?.wounds).toBeLessThan(5);
   expect(() => action(assigned, 2, noFit)).toThrow(/Deadly Demise/);
   expect(() => action(assigned, 1, noFit)).toThrow(/можно выставить/);
+  const far = { ...arrive, placements: arrive.placements.map(entry =>
+    ({ ...entry, position: { ...entry.position, x: 29 } })) };
+  expect(() => action(assigned, 1, far)).toThrow(/пределах 3″/);
   const noRoom = structuredClone(assigned);
   Object.assign(noRoom.models!.find(model => model.id === leader.id)!, { width: 900, length: 900 });
   const blocked = applyAction(noRoom, [], 1, noFit);
@@ -5656,7 +5659,7 @@ test('Emergency Disembark requires hazards before placement and lets the passeng
   expect(action(assigned, 1, plans[0].action).models!.find(model => model.id === first.id)?.position).toBeTruthy();
   const contested = structuredClone(assigned);
   contested.models!.find(model => model.owner === 2)!.position = { x: 31, y: 25 };
-  expect(() => action(contested, 1, arrive)).toThrow(/доступно место вне Engagement Range/);
+  expect(() => action(contested, 1, far)).toThrow(/доступно место вне Engagement Range/);
   const emerged = action(assigned, 1, arrive);
   expect(emerged.models!.filter(model => model.id.startsWith('1-1-')).every(model => model.position && model.battleShocked)).toBe(true);
 });
@@ -5738,7 +5741,7 @@ test('Watcher in the Dark can be declared only by a targeted defender using exte
   expect(() => action(summoned, 1, { type: 'cancelManualAttack' })).toThrow();
 });
 
-test('A single circular emergency passenger uses the closest safe landing before any engaged fallback', async () => {
+test('A single circular emergency passenger prefers a safe landing within three before any engaged fallback', async () => {
   const { baseDistance, emergencyCircularLanding, enemyWithin } = await import('@techlab/protocol');
   const [base] = profiles('ASTRA MILITARUM');
   const transport = { ...base, models: [{ ...base.models[0], rules: ['Deadly Demise D3'], transport: { capacity: 10, accepts: [] } }] };
@@ -5757,7 +5760,8 @@ test('A single circular emergency passenger uses the closest safe landing before
   const arrive = (position: NonNullable<typeof wreck.position>) => ({ type: 'arriveUnit' as const, id: passenger.id,
     placements: [{ id: passenger.id, position }] });
   expect(() => action(state, 1, arrive({ x: 25, y: 26.5 }))).toThrow(/Engagement Range/);
-  expect(() => action(state, 1, arrive({ x: 21, y: 25 }))).toThrow(/ближе/);
+  expect(action(state, 1, arrive({ x: 21, y: 25 })).models?.[1].position).toEqual({ x: 21, y: 25 });
+  expect(() => action(state, 1, arrive({ x: 20, y: 25 }))).toThrow(/пределах 3″/);
   expect(() => action(state, 1, { type: 'destroyUnplacedPassenger', id: passenger.id })).toThrow(/можно выставить/);
   expect(action(state, 1, arrive(nearest.position)).models?.[1].position).toEqual(nearest.position);
   const { candidates } = await import('../apps/server/ai-policy.ts');
@@ -5851,7 +5855,7 @@ test('Sir Hekhtur disembarks from a destroyed Canis Rex in the same surviving un
   expect(() => action(destroyed.state, 2, arrive)).toThrow();
   const rolled = withEvaluationSeed(1, () => action(destroyed.state, 1, { type: 'rollEmergencyDisembark', id: passenger.id }));
   expect(() => action(rolled, 1, { ...arrive, placements: [{ id: passenger.id, position: { x: 37, y: 25 } }] })).toThrow(/6″/);
-  expect(() => action(rolled, 1, arrive)).toThrow(/ближе к транспорту/);
+  expect(() => action(rolled, 1, arrive)).toThrow(/в пределах 3″ от транспорта/);
   const landing = emergencyCircularLanding(rolled, passenger, rolled.models![0]);
   expect(landing?.engaged).toBe(false);
   const emerged = action(rolled, 1, { ...arrive, placements: [{ id: passenger.id, position: landing!.position }] });

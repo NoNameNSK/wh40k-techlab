@@ -40,7 +40,7 @@ import {
   canChooseNurglePlague, canUnleashShadowInTheWarp,
   chargeContacts, chargeDraftIssues, chargeFor, chargeLimit, chargeRunesOfFortune, chargeTargetUnits, closeDeepStrikeRules, coherenceCasualtyUnits, coherenceViolations, combatDisembarkOption, commandBattleShockTests, consolidationObjectives, counterchargeBaseCost, counterchargeIssue, counterchargeTargets, ctanPowerOption, deffFromShadowsOptions,
   commanderModeOptions, currentFightMovement, daemonicPatronsUnit, declareChargeIssue, displayOfMightPoints, distanceToObjective, fightGeometryModels, fightMoveDistance, fightOrder, fightStanceOption, inevitableDeathOption,
-  emergencyCircularLanding, enemyWithin, fallBackFor, fitsBattlefield, fitsZone, fixedAdvance, floatingDeathTargets, gridPositions, groundMineOptions, guardOrderOptions, hasDeepStrike, hasKeyword, hasModelRule, hasSecondaryTarget, helbruteFrenzyOptions, bossOfDaHuntEscort, isBossOfDaHunt, inMeleeRange, loneOperativeDistance, matchesMissionPair, mortalWoundTargets, transportDisembarkFormations,
+  emergencyCircularLanding, emergencyLandingRank, enemyWithin, fallBackFor, fitsBattlefield, fitsZone, fixedAdvance, floatingDeathTargets, gridPositions, groundMineOptions, guardOrderOptions, hasDeepStrike, hasKeyword, hasModelRule, hasSecondaryTarget, helbruteFrenzyOptions, bossOfDaHuntEscort, isBossOfDaHunt, inMeleeRange, loneOperativeDistance, matchesMissionPair, mortalWoundTargets, transportDisembarkFormations,
   inside, krootPackmatesOptions, lordOfTheStormOption, manualDefenceOptions, matriarchRelicOption, movementCharacteristic, movementPhaseKey, movementSpent, nearestFootprintPoint, neuralDisruptionTargets, neuroloidTargets, normalMoveCrossesEnemy, objectiveAreas, objectiveControlForState, phaseDefenceOption,
   outline, overlapsAt, parasiticInfectionOption, parasiticInfectionPlacementIssue, pileInAssessment, pileInTargets, primaryPair, rangedAttackBonuses, rangedEngagementIssue, reserveReturnRules, ripperSwarmTokens, scoutDraftIssues, scoutRange, seedSporeMinesIssue, seedSporeMinesModels,
   shootingPowerOptions, sightGeometry, simultaneousGroundMineOpening, sporeMinePlacementIssue, sporeMineTokens, stasisMovementOption, summonTheCultPlacementIssue, summonTheCultSources, supportsAutomaticMelee, supportsAutomaticShooting,
@@ -4150,15 +4150,17 @@ function emergencyDisembark(state: Snapshot, carrier: Positioned, unit: string) 
     'Аварийно высадить ' + members[0].unit + ' из уничтоженного ' + carrier.unit + ' перед Deadly Demise')];
   }
   const out: Decision[] = [];
-  const engagedOptions: Decision[] = [];
+  let best = Infinity;
   for (const { placements, engaged } of transportDisembarkFormations(state, carrier, members)) {
-    const choices = engaged ? engagedOptions : out;
-    if (choices.length < 16) choices.push(describe({ type: 'arriveUnit', id: members[0].id, placements, mode: 'combat' },
+    const rank = emergencyLandingRank(state, carrier, members.map((model, index) => ({ ...model, ...placements[index] }))).score;
+    if (rank > best) continue;
+    if (rank < best) { out.length = 0; best = rank; }
+    if (out.length < 16) out.push(describe({ type: 'arriveUnit', id: members[0].id, placements, mode: 'combat' },
       'Аварийно высадить ' + members[0].unit + ' из уничтоженного ' + carrier.unit + ' перед Deadly Demise' +
       (engaged ? ' · места вне боя не хватает' : '')));
-    if (out.length >= 16) return out;
+    if (best === 0 && out.length >= 16) break;
   }
-  return out.length || engagedOptions.length ? [...out, ...engagedOptions] : noPlacement();
+  return out.length ? out : noPlacement();
 }
 
 function chargeMovement(state: Snapshot, members: Unit, roll: NonNullable<ReturnType<typeof chargeFor>>, rival: Map<string, Unit>,

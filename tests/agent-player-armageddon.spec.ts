@@ -380,7 +380,12 @@ test((testProfilesEnabled ? 'два экипированных TEST-ростер
             const reroll = army.getByRole('button', {name: /Command Re-roll/});
             await expect(reroll).toBeVisible();
             await reroll.hover();
-            await expect(page.getByRole('tooltip').filter({hasText: 'Command Re-roll'})).toBeVisible();
+            const tooltip = page.getByRole('tooltip').filter({hasText: 'Command Re-roll'});
+            await expect(tooltip).toBeHidden();
+            await reroll.click();
+            await expect(tooltip).toBeVisible();
+            await reroll.press('Escape');
+            await expect(tooltip).toBeHidden();
             if (armies[armyIndex].some(unit => unit.name === 'Tyrannofex')) {
               await expect(army.getByRole('heading', {name: 'Tyranids', exact: true})).toBeVisible();
               await expect(army.getByRole('button', {name: 'Synapse', exact: true})).toBeVisible();

@@ -1,6 +1,6 @@
 import { randomUUID } from 'node:crypto';
 import { z } from 'zod';
-import { activeFightOnDeath, activeProximityShot, baseDistance, boardModelProfile, bondsmanOptions, canSelectHyperAdaptation, canWarCry, command, currentFightMovement, datasheetRedeployOptions, detonatorOptions, fightOrder, forcedMoraleDecision, incoherentUnits, invalidMovementPositions, matchesMissionPair, missionRulesDatasetUrl, mortalWoundTargets, objectiveControlForState, officialPhaseNames, pendingAttackStratagemOptions,
+import { activeFightOnDeath, activePostShotChoice, activeProximityShot, baseDistance, boardModelProfile, bondsmanOptions, canSelectHyperAdaptation, canWarCry, command, currentFightMovement, datasheetRedeployOptions, detonatorOptions, fightOrder, forcedMoraleDecision, incoherentUnits, invalidMovementPositions, matchesMissionPair, missionRulesDatasetUrl, mortalWoundTargets, objectiveControlForState, officialPhaseNames, pendingAttackStratagemOptions,
   counteroffensiveOptions, counteroffensiveOwner, khorneBlessingWindow, moraleAbilityOptions, openingObjectiveStratagemOptions, openingRosterStratagemOptions, primaryPair, smokescreenOptions, temptingTargetChoices, visibleToShooter,
   type Command, type Layout, type MissionPack, type Room, type Seat, type Snapshot } from '@techlab/protocol';
 import { decisionHistory, primaryScoringOption, secondaryScoringOptions } from './ai-policy.ts';
@@ -85,6 +85,8 @@ export function codexShouldDecide(state: Snapshot, missions?: MissionPack, actor
   if (state.stratagemTaxWindow) return state.stratagemTaxWindow.owner === actor;
   if (state.reanimation) return state.reanimation.owner === actor;
   if (state.yieldCommand) return state.yieldCommand.owner === actor;
+  const postShot = !pending && activePostShotChoice(state);
+  if (postShot) return postShot.owner === actor;
   if (state.proximityMove) return state.proximityMove.owner === actor;
   const morale = forcedMoraleDecision(state);
   if (morale) return morale.owner === actor;

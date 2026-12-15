@@ -15,7 +15,7 @@ function ruleText(text: string) {
 export function ArmyRuleCard({ card, detachment }: { card: ReferenceCard; detachment?: string }) {
   const id = useId();
   const anchor = useRef<HTMLButtonElement>(null);
-  const timer = useRef<number>(undefined);
+  const popup = useRef<HTMLDivElement>(null);
   const [position, setPosition] = useState<{ left: number; edge: number; above: boolean }>();
   const [catalog, setCatalog] = useState<Catalog | null>();
   const reportError = useReportGameError();
@@ -45,8 +45,8 @@ export function ArmyRuleCard({ card, detachment }: { card: ReferenceCard; detach
     return () => { cancelled = true; };
   }, [open, needsCatalog, catalog, reportError]);
 
-  function show() {
-    window.clearTimeout(timer.current);
+  function toggle() {
+    if (open) return setPosition(undefined);
     const bounds = anchor.current?.getBoundingClientRect();
     if (!bounds) return;
     const width = Math.min(420, window.innerWidth - 24);
@@ -54,29 +54,42 @@ export function ArmyRuleCard({ card, detachment }: { card: ReferenceCard; detach
     setPosition({ left: Math.max(12, Math.min(bounds.left, window.innerWidth - width - 12)),
       edge: above ? window.innerHeight - bounds.top : bounds.bottom, above });
   }
-  function hideSoon() {
-    window.clearTimeout(timer.current);
-    timer.current = window.setTimeout(() => setPosition(undefined), 160);
-  }
-  useEffect(() => () => window.clearTimeout(timer.current), []);
+  useEffect(() => {
+    if (!open) return;
+    const close = () => setPosition(undefined);
+    const closeOutside = (event: Event) => {
+      if (event.target instanceof Node && (anchor.current?.contains(event.target) || popup.current?.contains(event.target))) return;
+      close();
+    };
+    const onKeyDown = (event: KeyboardEvent) => {
+      if (event.key !== 'Escape') return;
+      event.preventDefault();
+      close();
+    };
+    document.addEventListener('pointerdown', closeOutside, true);
+    document.addEventListener('focusin', closeOutside, true);
+    document.addEventListener('scroll', closeOutside, true);
+    document.addEventListener('keydown', onKeyDown);
+    window.addEventListener('resize', close);
+    return () => {
+      document.removeEventListener('pointerdown', closeOutside, true);
+      document.removeEventListener('focusin', closeOutside, true);
+      document.removeEventListener('scroll', closeOutside, true);
+      document.removeEventListener('keydown', onKeyDown);
+      window.removeEventListener('resize', close);
+    };
+  }, [open]);
 
   return <>
     <button ref={anchor} type="button" className="army-rule-card" aria-describedby={position ? id : undefined}
-      onMouseEnter={show} onMouseLeave={hideSoon} onFocus={show} onBlur={hideSoon} onClick={show}
-      onKeyDown={event => {
-        if (event.key === 'Escape' && position) {
-          event.preventDefault();
-          setPosition(undefined);
-        }
-      }}>
+      aria-expanded={open} onClick={toggle}>
       <strong>{card.name}</strong>
       {card.cost !== undefined && <span>{card.cost} CP</span>}
       {!!card.phases?.length && <small>{card.phases.join(' · ')}</small>}
     </button>
-    {position && createPortal(<div id={id} role="tooltip" className="mission-tooltip army-rule-tooltip"
+    {position && createPortal(<div ref={popup} id={id} role="tooltip" className="mission-tooltip army-rule-tooltip"
       style={{ left: position.left, [position.above ? 'bottom' : 'top']: position.edge,
-        maxHeight: Math.max(0, window.innerHeight - position.edge - 12) }}
-      onMouseEnter={() => window.clearTimeout(timer.current)} onMouseLeave={hideSoon}>
+        maxHeight: Math.max(0, window.innerHeight - position.edge - 12) }}>
       <strong>{card.name}{card.cost === undefined ? '' : ` · ${card.cost} CP`}</strong>
       {fields.map(([label, text]) => text && <p key={label}><b>{label}</b><br />{ruleText(text)}</p>)}
       {sections?.map((block, index) => <div key={index}>

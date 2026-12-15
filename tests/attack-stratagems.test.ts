@@ -8479,6 +8479,27 @@ for (const rule of ['Benevolence of the Omnissiah', 'Machine Spirit Resurgent'] 
   }
 });
 
+test('Court of the Phoenician can use Contemptuous Disregard on declared targets before rolling', () => {
+  const rule = 'Contemptuous Disregard';
+  const state = lethalFixture('Court of the Phoenician', ['EMPEROR’S CHILDREN'], 'Flawless Blades');
+  state.active = 2;
+  const [defender, source] = state.models!;
+  state.armies![1]!.push(structuredClone(state.armies![1]![0]));
+  state.models!.push({ ...defender, id: '1-1-0-0', position: { x: 20, y: 26 } });
+  const shot = applyAction(state, [], 2, { type: 'proposeShot', attacker: source.id, target: defender.id, weapon: 0 }).state;
+  assert.deepEqual(rosterStratagemTargets(shot, 1, rule, true).map(entry => entry.unit), ['1-0']);
+  const use = (unit: string) => applyAction(shot, [], 1, { type: 'useRosterStratagem', rule, units: [unit] }).state;
+  assert.throws(() => use('1-1'), /Недопустимые цели/);
+  const protectedShot = use('1-0');
+  assert.equal(protectedShot.scores?.[1]?.cp, 0);
+  assert.equal(protectedShot.pending?.type, 'shot');
+  assert.deepEqual(rosterStratagemTargets(protectedShot, 1, rule, true), []);
+  const result = withRecordedMatchRandom([6, 6, 6], () => applyAction(protectedShot, [], 1, { type: 'approve' })).state;
+  assert.equal(result.lastShot?.dicePools?.[0].wound.threshold, 4);
+  assert.ok(rosterStratagemActive(result, rule, defender.id));
+  assert.equal(rosterStratagemActive({ ...result, phase: 3 }, rule, defender.id), false);
+});
+
 test('Court of the Phoenician Contemptuous Disregard protects against higher Strength after pre-emptive activation', () => {
   const rule = 'Contemptuous Disregard' as const;
   const state = lethalFixture('Court of the Phoenician', ['EMPEROR’S CHILDREN']);

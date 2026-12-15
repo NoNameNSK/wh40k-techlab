@@ -10,7 +10,7 @@ export function localCodexState(room: Room, view: Snapshot, missions?: MissionPa
   const reactionOwner = !view.pending && !view.attackRollWindow && !view.stratagemTaxWindow &&
     !view.deadlyDemise?.length && !view.deadlyDemiseDamage?.length && !view.proximityMove
     ? (view.outOfPhaseCharge && outOfPhaseChargeOptions(view).length ? view.outOfPhaseCharge.owner : undefined)
-      ?? view.chargeBattleShock?.owner ?? view.chargeImpacts?.[0]?.owner ?? view.postShotChoice?.[0]?.owner
+      ?? view.chargeBattleShock?.owner ?? view.chargeImpacts?.[0]?.owner
     : undefined;
   const ready = room.attackReview === undefined &&
     (reactionOwner === undefined ? codexShouldDecide(view, missions) : reactionOwner === 2);

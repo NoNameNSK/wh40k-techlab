@@ -77,6 +77,7 @@ import { activePostShotEffects, archonsWillActive, canSelectArchonsWill, canSele
   whirlingAdvance, willOfIronPlacementIssue, destructionRevivalRules, destructionRevivalWounds } from '@techlab/protocol';
 import { boardMovementMode, canOverrunFight, canReroll, chargeFor, chargeRunesOfFortune, currentFightMovement, declareChargeIssue, engagedFightUnits, fightOrder, gridPositions, inMeleeRange, isEndOfBattleRound, movementCountercharge, movementPhaseKey, movementSpent, transportDisembarkBlocksCharge, unleashWrathOptions } from '@techlab/protocol';
 import { automaticWeaponAbilities, boardModelProfile, hasDeepStrike, hasExtraAttacks, hasModelRule, modelScreenCover, rangedAttackBonuses, resolveOrderedAttackPool, supportsAutomaticMelee, supportsAutomaticShooting, weaponTargetMatches } from '@techlab/protocol';
+import { loneOperativeTargetIssue } from '@techlab/protocol';
 import { alternativeWeaponProfileGroup, chargeForSelectedTargets, chargeTargetsAfterRoll, closestAttackRuleOption, combatDeploymentTransport, gravAssaultUnit, infernalAegisApplies, manualFightTargetUnits, manualOverwatchTargets, manualShootingShooters, overwatchTargetProtection, proximityShotUsesSourceOnly, smokescreenCoverSources, unitShotThisPhase, warDogAuraApplies, weaponTargetIssue, wreathedInShadowsIssue } from '@techlab/protocol';
 import { mortalThrallsAlly, shootingSacrificeAlly } from '@techlab/protocol';
 import { hasActivePlague } from '@techlab/protocol';
@@ -124,7 +125,7 @@ import { artillerySupportAffects, artillerySupportOptions, brandfastFirebase, ce
   questorisEnhancementOptions, spearheadTeaching, traitorisLanceBearer, tyrantsShadowOptions,
   steelHammerBearer, votannAssailed, votannDeploymentOptions, votannDetachmentBearer, votannIronskein,
   votannYieldOptions, votannStratagemYieldOptions, whollyNearAny } from '@techlab/protocol';
-import { emergencyCircularLanding, honourGuardAttachmentAllowed, independentlySelectableRangedProfile, nazdregKnowWotzApplies, pileInAssessment } from '@techlab/protocol';
+import { emergencyCircularLanding, emergencyDisembarkPriorityIssue, honourGuardAttachmentAllowed, independentlySelectableRangedProfile, nazdregKnowWotzApplies, pileInAssessment } from '@techlab/protocol';
 import { scoutDraftIssues, scoutRange, scoutReserveOption, scoutReservePlacementIssue } from '@techlab/protocol';
 import { aggressiveDisembarkationOptions, combatDisembarkOption } from '@techlab/protocol';
 import { mechanisedAssaultEmbarkOptions, summonedSlaughterOptions, whollyNear } from '@techlab/protocol';
@@ -2065,6 +2066,9 @@ function manualAttackModels(state: Snapshot, actor: Seat, result: ManualAttack, 
       baseDistance(model, member) <= 24 + 1e-7 && visibleToShooter(state, model, member)))) {
       throw new MatchError(reaction.rule + ' · Snap shooting требует видимую цель в пределах 24″');
     }
+    const limit = melee ? undefined : loneOperativeDistance(state, targetModels);
+    const loneIssue = loneOperativeTargetIssue(Math.min(...attackModels.map(model => distanceToUnit(model, targetModels))), limit);
+    if (loneIssue) throw new MatchError(loneIssue);
     if (!melee && attackModels.every(model => wreathedInShadowsIssue(state, model, targetModels))) {
       throw new MatchError('Wreathed in Shadows · цель дальше 18″');
     }
@@ -2075,6 +2079,7 @@ function manualAttackModels(state: Snapshot, actor: Seat, result: ManualAttack, 
       const weapon = participant && boardModelProfile(state, participant)?.weapons?.[index];
       const restriction = melee && participant && rosterStratagemAttackTargetIssue(state, participant, targetModels);
       if (restriction) throw new MatchError(restriction);
+      if (participant && limit !== undefined && loneOperativeTargetIssue(distanceToUnit(participant, targetModels), limit)) return true;
       return !entry.hit || !participant || !weapon || (weapon.range === null) !== melee || !melee && !!wreathedInShadowsIssue(state, participant, targetModels) ||
         !melee && state.active === actor && state.phase === 2 && !reaction && !overwatch && !!tremorCannon(state, participant) &&
           normalizeKeyword(weapon.name) === 'tremor cannon' && plan?.tremorTarget !== target ||
@@ -4266,10 +4271,27 @@ function shootingPool(state: Snapshot, player: Seat, selection: Extract<Command[
   const psychicGuidance = psychicGuidanceActive(state, attacker);
   const wraithlord = hasKeyword(profile(attacker)?.keywords ?? attacker.keywords, 'WRAITHLORD');
   const enhancedSenses = !melee && carnifexEnhancedSenses(state, attacker);
+  let plungingFire = false;
+  if (!melee && !warhead && target && !hasKeyword(attacker.keywords, 'AIRCRAFT')) {
+    const elevation = attacker.position.z ?? 0;
+    const onHighTerrain = elevation >= 3 - 1e-7 && state.layout?.terrain.some(feature =>
+      feature.platforms.some(platform => Math.abs(platform.height - elevation) <= 1e-7 &&
+        inside(attacker.position!, platform.polygon)));
+    const towering = hasKeyword(attacker.keywords, 'TOWERING');
+    if (onHighTerrain || towering) {
+      const defenders = models.filter(model => model.position && model.wounds > 0 &&
+        unitKey(model.id) === unitKey(target.id));
+      const sight = sightGeometry(state.layout, models, attacker, attacker.id);
+      plungingFire = !defenders.some(model => hasKeyword(model.keywords, 'AIRCRAFT')) &&
+        defenders.some(model => (model.position?.z ?? 0) <= 1e-7) &&
+        (onHighTerrain || distanceToUnit(attacker, defenders) <= 12 + 1e-7) &&
+        defenders.some(model => visibleToShooter(state, attacker, model, sight));
+    }
+  }
   const favourableSkill = modifier('Guard Order', hasGuardOrder(state, attacker, melee ? 'Fix Bayonets!' : 'Take Aim!')) +
     Number(psychicGuidance && wraithlord) +
     modifier('Guided', !!tau?.ballisticSkill) + modifier('Doctrina skill', doctrineSkill) +
-    Number(enhancedSenses) +
+    Number(enhancedSenses) + Number(plungingFire) +
     modifier('Accelerated Weapon Skill', melee && acceleratedWeaponSkill(state, attacker.id)) +
     modifier('Cartographic Data-leech', !!selection.passenger && trappedPassengerUnits(state, attacker).some(unit =>
       gscUnitEnhancement(state, unit, 'Outlander Claw', 'Cartographic Data-leech', ['GENESTEALER CULTS'])));
@@ -4849,9 +4871,8 @@ function shootingPool(state: Snapshot, player: Seat, selection: Extract<Command[
   if (defenceRange && distanceToUnit(attacker, targets) > defenceRange.range + 1e-7) {
     throw new MatchError(defenceRange.rule + ' · цель дальше ' + defenceRange.range + '″');
   }
-  if (loneOperative !== undefined && distance > loneOperative) {
-    throw new MatchError('Lone Operative · цель дальше ' + loneOperative + '″');
-  }
+  const loneIssue = loneOperativeTargetIssue(distance, loneOperative);
+  if (loneIssue) throw new MatchError(loneIssue);
   const crushing = melee && activeAttackAbility(state, attacker.id, 'Crush All Who Stand Before Us', selection.attackAbilities);
   if (melee ? !inMeleeRange(attacker, targets) && !extendedMeleeTarget(state, attacker, targets) &&
     !(crushing && crushAllMeleeTarget(state, attacker, targets)) :
@@ -18520,29 +18541,10 @@ function reduceAction(current: Snapshot, events: (Omit<MatchEvent, 'after'> & { 
           aggression?.withinOnly)) issues.add(issue);
       }
       if (disc && !contact && !cultIngress) issues.add('Хотя бы одна модель должна касаться базы маркера Cult Ambush');
-      if (emergency && members.length === 1 && !issues.size && !action.override) {
-        const model = members[0];
-        const entry = positions.get(model.id)!;
-        const wreck = demise!;
-        const closest = emergencyCircularLanding(state, model, wreck);
-        if (closest) {
-          const placed = { ...model, position: entry.position, angle: entry.angle ?? 0 };
-          if (!closest.engaged && inMeleeRange(placed, models)) issues.add('Аварийная высадка · доступно место вне Engagement Range');
-          else if (baseDistance(placed, wreck) > 3 + 1e-7 &&
-              baseDistance({ ...model, position: closest.position, angle: 0 }, wreck) <= 3 + 1e-7) {
-            issues.add('Аварийная высадка · выставьте модель в пределах 3″ от транспорта');
-          }
-        }
-      }
-      if (emergency && !issues.size && !action.override && members.some(model => {
-        const entry = positions.get(model.id)!;
-        return enemyWithin(model, entry.position, entry.angle ?? 0, models, 2, 5);
-      })) {
-        for (const witness of transportDisembarkFormations(state, demise!, members)) {
-          if (witness.engaged) continue;
-          issues.add('Аварийная высадка · доступно место вне Engagement Range');
-          break;
-        }
+      if (emergency && !issues.size && !action.override) {
+        const submitted = members.map(model => ({ ...model, ...positions.get(model.id)! }));
+        const issue = emergencyDisembarkPriorityIssue(state, demise!, submitted);
+        if (issue) issues.add(issue);
       }
       if (beaconModels.length && !contact) issues.add('Homing Beacon · отряд должен выставиться в пределах 3″ от носителя');
       if (homer && !contact) issues.add('Отряд должен выставиться в пределах 3″ от Teleport Homer');

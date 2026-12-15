@@ -1,14 +1,37 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { initial, snapshot, visibleToShooter, type ModelProfile } from '@techlab/protocol';
+import { initial, rayHeight, sightGeometry, snapshot, visibleToShooter, type ModelProfile } from '@techlab/protocol';
 import { applyAction } from '../apps/server/match.ts';
 
+const profile: ModelProfile = {
+  name: 'Shooter', count: 1, movement: 6, wounds: 2, toughness: 4, save: 4, oc: 1, keywords: [],
+  footprint: { shape: 'round', diameter: .1 },
+  weapons: [{ name: 'Rifle', range: 24, attacks: 1, hit: 3, strength: 4, ap: 0, damage: 1, count: 1, keywords: [] }],
+};
+
+test('a model from another friendly unit is transparent only to its own side', () => {
+  const infantry = { ...profile, footprint: { shape: 'round' as const, diameter: 32 } };
+  const ally = { ...profile, name: 'Prince', keywords: ['MONSTER'], footprint: { shape: 'round' as const, diameter: 60 } };
+  const mine = applyAction(initial, [], 1, { type: 'setRoster', roster: [
+    { name: 'Noise Marines', models: [infantry] }, { name: 'Prince', models: [ally] },
+  ] }).state;
+  const both = applyAction(mine, [], 2, { type: 'setRoster', roster: [{ name: 'Allarus', models: [infantry] }] }).state;
+  const state = snapshot.parse({ ...both, firstPlayer: 1, active: 1, round: 1, phase: 2,
+    layout: { id: 'open', name: 'Open', objectives: [], terrain: [] },
+    models: both.models!.map((model, index) => ({ ...model, position: { x: 10 + 7 * index, y: 10 } })),
+  });
+  const [shooter, prince, target] = state.models!;
+  const sight = sightGeometry(state.layout, state.models!, shooter, shooter.id)!;
+  assert.equal(sight.seesPoint({ x: 22, y: 10, z: rayHeight() }), true);
+  assert.equal(visibleToShooter(state, shooter, target, sight), true);
+  assert.equal(applyAction(state, [], 1, { type: 'proposeShot', attacker: shooter.id, target: target.id, weapon: 0 }).state.pending?.type, 'shot');
+  assert.equal(visibleToShooter(state, target, prince), true);
+  assert.equal(visibleToShooter(state, target, shooter), false);
+  assert.throws(() => applyAction({ ...state, active: 2 }, [], 2,
+    { type: 'proposeShot', attacker: target.id, target: shooter.id, weapon: 0 }), /Нет линии видимости/);
+});
+
 test('direct shooting rejects a ray that only grazes the edge of a terrain footprint', () => {
-  const profile: ModelProfile = {
-    name: 'Shooter', count: 1, movement: 6, wounds: 2, toughness: 4, save: 4, oc: 1, keywords: [],
-    footprint: { shape: 'round', diameter: .1 },
-    weapons: [{ name: 'Rifle', range: 24, attacks: 1, hit: 3, strength: 4, ap: 0, damage: 1, count: 1, keywords: [] }],
-  };
   const mine = applyAction(initial, [], 1, { type: 'setRoster', roster: [{ name: 'Shooter', models: [profile] }] }).state;
   const both = applyAction(mine, [], 2, { type: 'setRoster', roster: [{ name: 'Target', models: [profile] }] }).state;
   const box = (x1: number, y1: number, x2: number, y2: number) =>

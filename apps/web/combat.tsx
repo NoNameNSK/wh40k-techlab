@@ -1,6 +1,7 @@
 import { useEffect, useId, useRef, useState, type ReactNode } from 'react';
 import { useGameError } from './game-errors';
 import { createPortal } from 'react-dom';
+import { loneOperativeDistance, loneOperativeTargetIssue } from '@techlab/protocol';
 import { activePostShotEffects, closestAttackRuleOption, commanderModeApplies, dreadAbilityApplies, fightEmpowermentActive, fightEmpowermentAttackBonus, hasModelRule, hyperAdaptationEffects, infernalAegisApplies, khorneMeleeBlessings, manualPainAttackOptions, manualPainEffects, meleeChargeEffects, postShotImpactRules, postShotSupportApplies, raiderBladeAttackBonus, raiderPassengerCount, righteousFuryActive, spiritMarkApplies, treasonOfTzeentchApplies, tremorCannon, warDogAuraApplies, wreathedInShadowsIssue } from '@techlab/protocol';
 import { BoardDecision, DecisionPrompt } from './decision-prompt';
 import { righteousRageOption, triptychModifierNames, triptychOfJudgementApplies } from '@techlab/protocol';
@@ -406,6 +407,7 @@ export function Shooting({ snapshot, me, connected, act, mapAttackRequest, overw
   const rangeIssue = melee ? 'вне зоны боя этой модели' : 'вне дальности';
   const firingGeometry = new Map<string, ReturnType<typeof sightGeometry>>();
   const visibility = new Map<string, boolean>();
+  const loneLimits = new Map<string, number | undefined>();
   const targetIssue = (entry: typeof choices[number], targetId: string, previewCrush = false, useIndirect = indirectShooting) => {
     if (!targets.some(model => model.id === targetId)) return rangeIssue;
     const protection = overwatch && overwatchTargetProtection(snapshot, targetId);
@@ -418,6 +420,12 @@ export function Shooting({ snapshot, me, connected, act, mapAttackRequest, overw
     if (thrillIssue) return thrillIssue;
     const members = targetUnits.get(unitOf(targetId)) ?? [];
     const origin = linkedFrom(entry, useIndirect) ?? entry.model;
+    if (!melee && !(warhead && warheadSource === entry.attacker)) {
+      const unit = unitOf(targetId);
+      if (!loneLimits.has(unit)) loneLimits.set(unit, loneOperativeDistance(snapshot, members));
+      const issue = loneOperativeTargetIssue(distanceToUnit(origin, members), loneLimits.get(unit));
+      if (issue) return issue;
+    }
     const restrictedTarget = rosterStratagemAttackTargetIssue(snapshot, entry.model, members);
     if (restrictedTarget) return restrictedTarget;
     const shadows = !melee && wreathedInShadowsIssue(snapshot, origin, members);
@@ -1288,7 +1296,9 @@ function ManualAttack({ snapshot, me, connected, act, fighters, overwatchSources
     targets.set(unit, members);
   }
   if (!melee) for (const [unit, members] of targets) {
-    if (attackModels.every(model => wreathedInShadowsIssue(snapshot, model, members) ||
+    const limit = loneOperativeDistance(snapshot, members);
+    if (attackModels.every(model => loneOperativeTargetIssue(distanceToUnit(model, members), limit) ||
+        wreathedInShadowsIssue(snapshot, model, members) ||
         rosterStratagemAttackTargetIssue(snapshot, model, members))) targets.delete(unit);
   }
   const casualties = [...targets].flatMap(([unit, members]) => targetResults[unit] === 'hit'

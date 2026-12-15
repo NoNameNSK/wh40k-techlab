@@ -1,5 +1,6 @@
 import { expect, test, type Page } from '@playwright/test';
 import { join } from 'node:path';
+import { readFileSync } from 'node:fs';
 import { activeProximityShot, attackBoostStratagems, boardModelProfile, chargeMortalStratagems, command, commandHealingStratagems, fightOrder, guardOrderStratagems, increasedDetectionRange, initial, objectiveControlForState, reactiveMovementStratagemEntries, unitActionPermissions, type ModelProfile, type Snapshot } from '@techlab/protocol';
 import { applyAction } from '../apps/server/match.ts';
 import { withEvaluationSeed, withRecordedMatchRandom } from '../apps/server/match-random.ts';
@@ -10,7 +11,7 @@ const profile: ModelProfile = {
   weapons: [{ name: 'Rifle', range: 30, attacks: 1, hit: 3, strength: 4, ap: 0, damage: 1, count: 1, keywords: [] }],
 };
 
-async function mountMatch(page: Page, state: Snapshot, seed?: number) {
+async function mountMatch(page: Page, state: Snapshot, seed?: number, reference?: Partial<import('@techlab/protocol').ArmyReference>) {
   const dist = process.env.TECHLAB_STRATAGEM_WEB_DIST;
   if (dist) await page.route('http://localhost:4249/**', route => {
     const { pathname } = new URL(route.request().url());
@@ -21,7 +22,17 @@ async function mountMatch(page: Page, state: Snapshot, seed?: number) {
   const code = 'ABCDE12345';
   let result: ReturnType<typeof applyAction> | undefined;
   await page.addInitScript(value => localStorage.setItem('techlab-session', JSON.stringify({ code: value, seat: 1 })), code);
-  await page.route('**/api/rooms/' + code + '/**', route => route.fulfill({ status: 404, json: {} }));
+  await page.route('**/api/rooms/' + code + '/**', route => {
+    const { pathname } = new URL(route.request().url());
+    if (pathname.endsWith('/layouts')) return route.fulfill({ path: 'tests/fixtures/layouts.json' });
+    if (pathname.endsWith('/mission-pack')) return route.fulfill({ json: {
+      pack: JSON.parse(readFileSync('tests/fixtures/missions.json', 'utf8')),
+    } });
+    if (pathname.includes('/army-reference/')) return route.fulfill({ json: {
+      core: [], profiles: [], factions: [], unmatchedDetachments: [], coreUnavailable: false, factionUnavailable: false, ...reference,
+    } });
+    return route.fulfill({ status: 404, json: {} });
+  });
   await page.routeWebSocket('**/api/rooms/' + code + '/live', socket => {
     const publish = (version: number) => socket.send(JSON.stringify({ type: 'state', room: {
       code, version, snapshot: state, seats: 2,
@@ -53,6 +64,66 @@ async function mountMatch(page: Page, state: Snapshot, seed?: number) {
   await page.goto(dist ? 'http://localhost:4249/' : '/');
   return () => result;
 }
+
+test('roster rules and stratagems open only on activation', async ({ page }) => {
+  const roster = [{ name: 'Rangers', models: [profile] }];
+  const one = applyAction(initial, [], 1, { type: 'setRoster', roster }).state;
+  const both = applyAction(one, [], 2, { type: 'setRoster', roster }).state;
+  await mountMatch(page, { ...both, firstPlayer: 1, active: 1, phase: 2 }, undefined, {
+    factions: [{ name: 'Adeptus Mechanicus', rules: [{ name: 'Doctrina Imperatives', url: '', effect: 'Army rule text' }], detachments: [] }],
+    core: [{ name: 'Command Re-roll', url: '', effect: 'Stratagem text', cost: 1 }],
+  });
+  await page.getByRole('button', { name: 'Я', exact: true }).click();
+  const panel = page.locator('.army-panel.side-1');
+  const popup = page.locator('.army-rule-tooltip');
+  await panel.getByText('Правила армии', { exact: true }).click();
+  const rule = panel.getByRole('button', { name: 'Doctrina Imperatives' });
+  await rule.hover();
+  await expect(popup).toHaveCount(0);
+  await rule.focus();
+  await expect(popup).toHaveCount(0);
+  await rule.click();
+  await expect(popup).toContainText('Army rule text');
+  await page.mouse.move(0, 0);
+  await popup.click();
+  await expect(popup).toBeVisible();
+  await rule.click();
+  await expect(popup).toHaveCount(0);
+  await panel.getByText('Стратагемы', { exact: true }).click();
+  await panel.getByText('Основные', { exact: true }).click();
+  const stratagem = panel.getByRole('button', { name: /Command Re-roll/ });
+  await stratagem.hover();
+  await expect(popup).toHaveCount(0);
+  await stratagem.click();
+  await expect(popup).toContainText('Stratagem text');
+  await page.keyboard.press('Escape');
+  await expect(popup).toHaveCount(0);
+  await expect(panel).toBeVisible();
+  await stratagem.press('Enter');
+  await expect(popup).toBeVisible();
+  await panel.getByText('Основные', { exact: true }).click();
+  await expect(popup).toHaveCount(0);
+});
+
+test('Contemptuous Disregard is available to Flawless Blades while confirming incoming fire', async ({ page }) => {
+  const blades = { ...profile, name: 'Flawless Blade', keywords: ['EMPEROR’S CHILDREN', 'INFANTRY'] };
+  const own = applyAction(initial, [], 1, { type: 'setRoster', detachments: ['Court of the Phoenician'],
+    roster: [{ name: 'Flawless Blades', models: [blades] }] }).state;
+  const ready = applyAction(own, [], 2, { type: 'setRoster', roster: [{ name: 'Rangers', models: [profile] }] }).state;
+  const [target, attacker] = ready.models!;
+  target.position = { x: 20, y: 20 };
+  attacker.position = { x: 30, y: 20 };
+  const pending = applyAction({ ...ready, firstPlayer: 2, active: 2, phase: 2,
+    scores: { 1: { cp: 2, primary: 0, secondary: 0 } } }, [], 2,
+    { type: 'proposeShot', attacker: attacker.id, target: target.id, weapon: 0 }).state;
+  const result = await mountMatch(page, pending);
+  const defence = page.getByRole('group', { name: 'Необязательная защита' })
+    .getByRole('button', { name: /Contemptuous Disregard.*Flawless Blades/ });
+  await defence.click();
+  await expect.poll(() => result()?.state.scores?.[1]?.cp).toBe(1);
+  expect(result()?.state.pending?.type).toBe('shot');
+  await expect(defence).toHaveCount(0);
+});
 
 test('a map volley assigns all in-range models from the selected unit', async ({ page }) => {
   const rifle = { ...profile.weapons![0], range: 12 };

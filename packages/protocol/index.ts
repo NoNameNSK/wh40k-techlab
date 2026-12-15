@@ -6695,6 +6695,46 @@ export function* transportDisembarkFormations(state: Snapshot, carrier: BoardMod
   }
 }
 
+// Each additional engaged model is worse than any number of placements outside 3″.
+export function emergencyLandingRank(state: Snapshot, carrier: BoardModel, models: BoardModel[]) {
+  const field = fightGeometryModels(state);
+  const engaged = models.filter(model => inMeleeRange(model, field)).length;
+  const outside = models.filter(model => baseDistance(model, carrier) > 3 + 1e-7).length;
+  return { engaged, outside, score: engaged * (models.length + 1) + outside };
+}
+
+export function emergencyDisembarkPriorityIssue(state: Snapshot, carrier: BoardModel,
+  placements: BoardModel[]) {
+  const submitted = emergencyLandingRank(state, carrier, placements);
+  if (!submitted.score) return;
+  const reason = (candidate: ReturnType<typeof emergencyLandingRank>) =>
+    candidate.engaged < submitted.engaged ? 'Аварийная высадка · доступно место вне Engagement Range' :
+      candidate.engaged === submitted.engaged && candidate.outside < submitted.outside ? 'Аварийная высадка · выставьте модель в пределах 3″ от транспорта' : undefined;
+  if (placements.length === 1) {
+    const model = placements[0];
+    const candidate = emergencyCircularLanding(state, model, carrier);
+    return candidate ? reason(emergencyLandingRank(state, carrier, [{ ...model, position: candidate.position, angle: 0 }])) : undefined;
+  }
+  const passengers = placements.map(model => ({ ...model, position: null }));
+  // Reject only when a legal alternative has actually been found; never reduce the 6″ limit to 3″.
+  for (const model of placements) {
+    if (!inMeleeRange(model, fightGeometryModels(state)) && baseDistance(model, carrier) <= 3 + 1e-7) continue;
+    const peers = placements.filter(other => other.id !== model.id);
+    const adjusted = { ...state, models: [...(state.models ?? []).filter(other => !peers.some(peer => peer.id === other.id)), ...peers] };
+    const candidate = emergencyCircularLanding(adjusted, model, carrier);
+    if (!candidate) continue;
+    const updated = [...peers, { ...model, position: candidate.position, angle: 0 }];
+    if (!coherence(updated)) continue;
+    const issue = reason(emergencyLandingRank(state, carrier, updated));
+    if (issue) return issue;
+  }
+  for (const witness of transportDisembarkFormations(state, carrier, passengers)) {
+    const projected = passengers.map((model, index) => ({ ...model, ...witness.placements[index] }));
+    const issue = reason(emergencyLandingRank(state, carrier, projected));
+    if (issue) return issue;
+  }
+}
+
 function tacticalDisembarkLanding(state: Snapshot, passenger: BoardModel, carrier: BoardModel, distance: number) {
   const circular = circularDisembarkLanding(state, passenger, carrier, distance);
   if (circular !== undefined) return circular;
@@ -8639,7 +8679,7 @@ export function fallBackDraftIssues(state: Snapshot, members: BoardModel[], mode
         !canMoveThroughEnemies(state, origin) &&
         !activeMartialKatah(state, model.id, 'Calistus') &&
         crossesModels(origin, move.position, move.angle ?? model.angle ?? 0, move.waypoints ?? [],
-          result.others.filter(other => other.owner !== model.owner))) {
+          result.others.filter(other => other.owner !== model.owner && !hasKeyword(other.keywords, 'AIRCRAFT')))) {
       result.add(model.id, 'Ordered Retreat не позволяет двигаться сквозь модели противника');
     }
   }
@@ -8647,7 +8687,7 @@ export function fallBackDraftIssues(state: Snapshot, members: BoardModel[], mode
 }
 
 export function fallBackHazardModels(state: Snapshot, members: BoardModel[], moves: ModelDraft) {
-  const enemies = (state.models ?? []).filter(model => model.owner !== members[0]?.owner);
+  const enemies = (state.models ?? []).filter(model => model.owner !== members[0]?.owner && !hasKeyword(model.keywords, 'AIRCRAFT'));
   return members.filter(model => {
     const move = moves[model.id];
     return move && !fliesForMove(state, model) && !canMoveThroughEnemies(state, model) &&
@@ -8666,7 +8706,7 @@ export function normalMoveCrossesEnemy(state: Snapshot, model: BoardModel, targe
   const blocked = traversal?.blockedModels;
   if (!blocked && traversal && !traversal.terrainOnly) return false;
   const monsterVehicle = hasKeyword(model.keywords, 'MONSTER', 'VEHICLE');
-  return crossesModels(model, target, angle, path, (state.models ?? []).filter(enemy => enemy.owner !== model.owner &&
+  return crossesModels(model, target, angle, path, (state.models ?? []).filter(enemy => enemy.owner !== model.owner && !hasKeyword(enemy.keywords, 'AIRCRAFT') &&
     (blocked ? hasKeyword(enemy.keywords, ...blocked) : !monsterVehicle || hasKeyword(enemy.keywords, 'MONSTER', 'VEHICLE'))));
 }
 
@@ -8675,7 +8715,7 @@ export function chargeMoveCrossesEnemy(state: Snapshot, model: BoardModel, targe
   if (fliesForMove(state, model) || hasKeyword(state.rosterDetachments?.[model.owner], 'Ghosts of the Webway', 'Fateful Performance') &&
       hasRosterModelKeyword(state, model, 'HARLEQUINS')) return false;
   const blocked = traversal?.blockedModels;
-  const obstacles = (state.models ?? []).filter(other => other.owner !== model.owner &&
+  const obstacles = (state.models ?? []).filter(other => other.owner !== model.owner && !hasKeyword(other.keywords, 'AIRCRAFT') &&
     (blocked ? hasKeyword(other.keywords, ...blocked) : !traversal || traversal.terrainOnly));
   return crossesModels(model, target, angle, path, obstacles);
 }
@@ -14671,6 +14711,14 @@ export function novaChargeAvailable(state: Snapshot, actor: Seat, id: string) {
   return !!model && hasModelRule(boardModelProfile(state, model) ?? { keywords: [] }, 'Nova Charge');
 }
 
+/** Resolve the shot's effects before offering either player the reactive move. */
+export function activePostShotChoice(state: Snapshot) {
+  if (state.floatingDeath?.length || state.floatingDeathDamage || state.deadlyDemise?.length ||
+      state.deadlyDemiseDamage?.length || state.cystMines || state.cystDamage || state.burningSpray ||
+      state.repairBarge || state.reanimation || state.overwatchBlockChoice) return;
+  return state.postShotChoice?.[0];
+}
+
 export function activeProximityShot(state: Snapshot, owner: Seat) {
   const reaction = state.proximityMove;
   const option = reaction?.owner === owner && reaction.options.find(option => option.shooting);
@@ -15721,11 +15769,22 @@ export function isBossOfDaHunt(state: Snapshot, model: BoardModel) {
   return !!(model.position && model.wounds > 0 && profile && hasModelRule(profile, 'Boss of da Hunt'));
 }
 
+function hasLordOfExcessEscort(state: Snapshot, prince: BoardModel) {
+  if (!prince.position || prince.wounds <= 0) return false;
+  const unit = (model: BoardModel) => model.id.split('-').slice(0, 2).join('-');
+  const allies = state.models?.filter(model => model.owner === prince.owner && model.position &&
+    model.wounds > 0 && unit(model) !== unit(prince)) ?? [];
+  return allies.some(ally => baseDistance(prince, ally) <= 3 + 1e-7 &&
+    ['SLAANESH', 'INFANTRY'].every(keyword => allies.some(member =>
+      unit(member) === unit(ally) && hasRosterModelKeyword(state, member, keyword))));
+}
+
 export function loneOperativeDistance(state: Snapshot, models: BoardModel[]) {
   if (models[0] && deathGuardLedBearer(state, models[0].id, 'Death Lord’s Chosen', 'Helm of The Fly King', 'TERMINATOR')) return 18;
   const distances = models.map(model => {
     const profile = boardModelProfile(state, model);
     if (dreadherderWalkers(state, model).length) return 12;
+    if (profile && hasModelRule(profile, 'Lord of Excess') && hasLordOfExcessEscort(state, model)) return 12;
     if (isBossOfDaHunt(state, model) && state.models?.some(ally => bossOfDaHuntEscort(state, model, ally) &&
         baseDistance(model, ally) <= 3 + 1e-7)) return 12;
     if (model.position && model.wounds > 0 && isNekrosorAmmentar(state, model)) {
@@ -15753,6 +15812,10 @@ export function loneOperativeDistance(state: Snapshot, models: BoardModel[]) {
       hasKeyword(ally.keywords, 'ADEPTUS MECHANICUS') && baseDistance(ally, model) <= 3 + 1e-7)) return 12;
   });
   return distances.length && distances.every(distance => distance !== undefined) ? Math.max(...distances) : undefined;
+}
+
+export function loneOperativeTargetIssue(distance: number, limit: number | undefined) {
+  return limit !== undefined && distance > limit + 1e-7 ? 'Lone Operative · цель дальше ' + limit + '″' : undefined;
 }
 
 export function unseenLurkersDistance(state: Snapshot, models: BoardModel[]) {
@@ -21008,7 +21071,8 @@ export function rosterStratagemTargets(state: Snapshot, actor: Seat, rule: Roste
   const damage = state.emergencyDisembarkDamage ?? state.floatingDeathDamage ?? state.deadlyDemiseDamage?.[0] ?? state.cystDamage;
   const mortalDefence = rule === 'Protection of the Dark Prince' || rule === 'Catalytic Biofortification' || !!attackDefence?.mortalFeelNoPain;
   const fight = state.phase === 4;
-  const proactiveDefence = attackDefence?.proactive;
+  // A phase-wide defence can also react to a declaration. In that window only declared targets qualify.
+  const proactiveDefence = shot && attackDefence?.proactive === 'phase' ? undefined : attackDefence?.proactive;
   if (proactiveDefence && (pending || state.phase === 2 && state.active === actor || proactiveDefence === 'opening' && state.phaseOpening !== period ||
       proactiveDefence === 'own-command' && state.active !== actor)) return [];
   if (attackBoost?.closingPhase && (pending?.type !== 'transition' || !!pending.reaction || !!pending.endTurn ||

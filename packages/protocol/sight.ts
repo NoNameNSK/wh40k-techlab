@@ -120,9 +120,9 @@ export function sightGeometry(layout: Layout | undefined, models: Model[], obser
   const terrain = terrainSight(layout);
   const areas = terrain.areas.filter(area => !touchesZone(observer, position, observer.angle ?? 0, area.points));
   const obstacles = [...terrain.obstacles];
-  const observerUnit = unitOf(originalId);
   for (const model of models) {
-    if (!model.position || model.wounds <= 0 || unitOf(model.id) === observerUnit) continue;
+    // House rule: all friendly models are transparent from the observer's side.
+    if (!model.position || model.wounds <= 0 || model.owner === observer.owner) continue;
     for (const [index, part] of footprintPieces(model).entries()) {
       const center = part.position!;
       const height = model.parts?.[index]?.height;

@@ -144,3 +144,31 @@ test('an attack consequence on the human turn is assigned to its actual owner', 
   const human={...state, active:2, postShotChoice:[{...state.postShotChoice![0],owner:1}]} as Snapshot;
   assert.equal(localCodexState(match(human),human).state,'player');
 });
+
+test('Sanctified Flames is resolved before the other player can skip a reactive move', () => {
+  const profile = { name: 'Infantry', count: 1, movement: 6, wounds: 3, toughness: 4, save: 4, oc: 1, leadership: 7,
+    keywords: ['INFANTRY'], footprint: { shape: 'round' as const, diameter: 25.4 } };
+  const one = applyAction(initial, [], 1, { type: 'setRoster', roster: [{ name: 'Human squad', models: [profile] }] }).state;
+  const both = applyAction(one, [], 2, { type: 'setRoster', roster: [{ name: 'Witchseeker Squad',
+    models: [{ ...profile, rules: ['Sanctified Flames'] }] }] }).state;
+  const state: Snapshot = { ...both, firstPlayer: 2, active: 2, round: 1, phase: 2, phaseOpening: '1:2:2',
+    models: both.models!.map(model => ({ ...model, position: { x: model.owner === 1 ? 25 : 20, y: 20 } })),
+    proximityMove: { owner: 1, trigger: '2-0', options: [{ unit: '1-0', rule: 'Lethal Surge', reactionRules: ['Lethal Surge'] }] },
+    postShotChoice: [{ owner: 2, source: '2-0-0-0', rule: 'Sanctified Flames', targets: ['1-0'] }] };
+  const skip = { type: 'skipProximityMove' as const, unit: '1-0' };
+  assert.throws(() => applyAction(state, [], 1, skip), /Sanctified Flames/);
+  const game = localCodexGame(match(state), state, []);
+  assert.equal(game.state.state, 'codex');
+  const action = game.choices()[0]?.action;
+  assert.deepEqual(action, { type: 'resolvePostShotImpact', id: '2-0-0-0', target: '1-0' });
+  const after = applyAction(state, [], 2, game.command(action).action).state;
+  assert.equal(localCodexState(match(after), after).state, 'player');
+  assert.equal(applyAction(after, [], 1, skip).state.proximityMove, undefined);
+
+  const reversed: Snapshot = { ...state, active: 1, proximityMove: { owner: 2, trigger: '1-0',
+    options: [{ unit: '2-0', rule: 'Lethal Surge', reactionRules: ['Lethal Surge'] }] },
+    postShotChoice: [{ owner: 1, source: '1-0-0-0', rule: 'Sanctified Flames', targets: ['2-0'] }] };
+  assert.equal(localCodexState(match(reversed), reversed).state, 'player');
+  const passed = applyAction(reversed, [], 1, { type: 'resolvePostShotImpact', id: '1-0-0-0' }).state;
+  assert.equal(localCodexState(match(passed), passed).state, 'codex');
+});

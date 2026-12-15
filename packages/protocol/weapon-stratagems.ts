@@ -232,7 +232,7 @@ type AttackDefenceConfig = {
   unconditionalWhileEntrenched?: true;
   hitPenalty?: true;
   hitPenaltyClosest?: true;
-  proactive?: 'opening' | 'between-attacks' | 'own-command';
+  proactive?: 'opening' | 'phase' | 'own-command';
   expires?: 'own-command';
   partner?: StratagemPartner;
   hitPenaltyAura?: { sourceKeywords: readonly string[]; beneficiaryKeywords: readonly string[]; distance: number };
@@ -280,7 +280,7 @@ type AttackDefenceConfig = {
   loneOperativeAttackRange?: number;
   rangeKeyword?: string;
   excludedModelKeyword?: string;
-  variants?: readonly { id: string; detachment: string; keywords: readonly string[]; proactive?: 'opening' | 'between-attacks';
+  variants?: readonly { id: string; detachment: string; keywords: readonly string[]; proactive?: 'opening' | 'phase';
     excludedKeyword?: string; apPenalty?: 'attack' | 'phase'; greaterStrengthOnly?: true;
     phases?: readonly number[]; anyKeyword?: readonly string[]; fightOnDeath?: AttackDefenceConfig['fightOnDeath']; retainUntilFight?: true;
     deathRollAgainstVowedObjective?: true; deathRollModifier?: AttackDefenceConfig['deathRollModifier'] }[];
@@ -805,7 +805,7 @@ export const attackDefenceStratagems: Record<AttackDefenceStratagem, AttackDefen
     keywords: ['HERETIC ASTARTES'], excludedKeyword: 'DAMNED', apPenalty: 'attack',
     variants: [{ id: '88b399d8-5c76-5b60-a629-7b154ca3433b', detachment: 'Court of the Phoenician',
       keywords: ['EMPEROR’S CHILDREN'], excludedKeyword: undefined, apPenalty: undefined,
-      proactive: 'between-attacks', greaterStrengthOnly: true }],
+      proactive: 'phase', greaterStrengthOnly: true }],
   },
   'Armour of Contempt': {
     id: 'a62d36df-8706-5f7b-bba9-dd9db8778c45', detachment: 'Ordo Xenos, Alien Hunters', cost: 1, phases: [2, 4],
