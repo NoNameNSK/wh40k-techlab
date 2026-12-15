@@ -19,4 +19,4 @@ for (const [name, size] of hulls) {
 }
 console.log(JSON.stringify({ source: inventory.source, total: known.size,
   covered: [...known].filter(name => hulls.has(name)).length, missing, issues }, null, 2));
-if (issues.length) process.exitCode = 1;
+if (missing.length || issues.length) process.exitCode = 1;

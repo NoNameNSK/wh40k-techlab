@@ -7,8 +7,21 @@ const digitalHullSource = 'https://github.com/wn-mitch/40kdc-data/blob/e6ddb480d
 const baneblade = { length: 232, width: 181, source };
 const lemanRuss = { length: 119, width: 105, source };
 
-// Physical model measurements in millimetres. Variants with different fittings may differ.
+// Approximate footprints in mm. Import exposes the source on every suggested size.
+// See docs/hull-estimates.md for pose, scale and assembly assumptions.
 export const hulls = new Map([
+  ['aegis defence line', { length: 185, width: 115, source: 'https://www.reddit.com/r/astramilitarum/comments/14cgqds/' }],
+  ['commissar graves', { length: 121, width: 57, source: 'https://www.reddit.com/r/TheAstraMilitarum/comments/1syvmpk/removed/' }],
+  ['hippogriff afv', { length: 102, width: 64, source: 'https://www.reddit.com/r/TheAstraMilitarum/comments/1syvmpk/removed/' }],
+  ['falchion', { length: 232, width: 124, source: 'https://www.reddit.com/r/LegionsImperialis/comments/1qkjmmd/fellbladeglaive_size/' }],
+  ['kratos', { length: 192, width: 108, source: 'https://www.reddit.com/r/LegionsImperialis/comments/189fdxe/' }],
+  ['rapier carrier', { length: 60, width: 60, source: 'https://www.reddit.com/r/Warhammer30k/comments/1x4v2pf/can_you_deploy_rapiers_without_base/' }],
+  ...['tarantula air defence battery', 'tarantula sentry battery'].map(name => [name, { length: 60, width: 60,
+    source: 'https://miniswap.gg/no/category/games-workshop/the-horus-heresy/legiones-astartes/products/tarantula-sentry-guns-2025' }] as const),
+  ...['reaver titan', 'warbringer nemesis titan'].map(name => [name, { length: 305, width: 305,
+    source: 'https://www.reddit.com/r/Titan40k/comments/1pq0db0/this_base_is_too_small_right/' }] as const),
+  ['warhound titan', { length: 260, width: 130, source: 'https://www.reddit.com/r/adeptustitanicus/comments/1laotfk/' }],
+  ['warlord titan', { length: 375, width: 275, source: 'https://www.reddit.com/r/PrintedWarhammer/comments/1egelad/' }],
   ['astraeus', { length: 300, width: 210, source: 'https://www.reddit.com/r/BloodAngels/comments/1bnr2r3/super_heavy_tank_astraeus/' }],
   ...['baneblade', 'banehammer', 'banesword', 'doomhammer', 'hellhammer', 'shadowsword', 'stormlord', 'stormsword']
     .map(name => [name, baneblade] as const),
@@ -16,8 +29,8 @@ export const hulls = new Map([
   ...['cerberus', 'typhon'].map(name => [name, { length: 190, width: 120,
     source: 'https://www.reddit.com/r/Warhammer30k/comments/vifh3c/anyone_have_the_dimensions_of_the_spartan_or_just/' }] as const),
   ['big trakk', { length: 159, width: 86, source: orkSource }],
-  // Both wagon builds use the same chassis. The estimate excludes optional fittings.
-  ...['battlewagon', 'gunwagon'].map(name => [name, { length: 165, width: 76, source: orkSource }] as const),
+  // Shared chassis without optional fittings.
+  ...['battlewagon', 'gunwagon', 'lifta wagon'].map(name => [name, { length: 165, width: 76, source: orkSource }] as const),
   ...['chimera', 'inquisitorial chimera'].map(name => [name, { length: 116, width: 87, source }] as const),
   ['cyclops demolition vehicle', { length: 45, width: 29, source }],
   ['gargantuan squiggoth', { length: 330, width: 140, source: orkSource }],
@@ -72,7 +85,7 @@ export const hulls = new Map([
   ['miasmic malignifier', { length: 144, width: 132, source: digitalHullSource }],
   ['noctilith crown', { length: 225, width: 101, source: digitalHullSource }],
   ['phantom titan', { length: 408, width: 240, source: digitalHullSource }],
-  ['razorback', { length: 129, width: 85, source: digitalHullSource }],
+  ...['razorback', 'relic razorback'].map(name => [name, { length: 129, width: 85, source: digitalHullSource }] as const),
   ['revenant titan', { length: 209, width: 184, source: digitalHullSource }],
   ['seraptek heavy construct', { length: 296, width: 227, source: digitalHullSource }],
   ['skull altar', { length: 137, width: 119, source: digitalHullSource }],

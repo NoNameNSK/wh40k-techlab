@@ -1,5 +1,6 @@
 import { expect, test } from '@playwright/test';
 import { enrichGdcRoster, normalizeRoster, prepareRoster } from '../apps/server/roster.ts';
+import inventory from '../data/hull-inventory.json' with { type: 'json' };
 
 test('combat import preserves per-model assignments and flags unresolved weapon profiles', () => {
   const [unit] = normalizeRoster({ units: { squad: {
@@ -84,11 +85,23 @@ test('a measured unit hull is only a fallback for a single model name', () => {
   expect(roster[1].models[1].footprintHint).toBeUndefined();
 });
 
-test('a listed hull without measurements gets a shape hint and still needs dimensions', () => {
+test('every inventory hull imports editable dimensions with a source', () => {
+  for (const { name } of inventory.entries) {
+    const [unit] = normalizeRoster({ units: { vehicle: { name, models: { models: { model: { name, number: 1 } } } } } });
+    expect(unit.models[0], name).toMatchObject({
+      footprint: { shape: 'hull', length: expect.any(Number), width: expect.any(Number) },
+      footprintSource: expect.stringMatching(/^https?:\/\//),
+    });
+  }
+});
+
+test('exported dimensions take precedence over a suggested hull', () => {
   const [unit] = normalizeRoster({ units: {
-    kratos: { name: 'Kratos', models: { models: { kratos: { name: 'Kratos', number: 1 } } } },
+    kratos: { name: 'Kratos', models: { models: { kratos: { name: 'Kratos', number: 1,
+      base: { shape: 'hull', w: 112, h: 191 } } } } },
   } });
-  expect(unit.models[0]).toMatchObject({ footprint: null, footprintHint: 'hull' });
+  expect(unit.models[0].footprint).toEqual({ shape: 'hull', width: 112, length: 191 });
+  expect(unit.models[0].footprintSource).toBeUndefined();
 });
 
 test('import keeps explicitly supplied transport capacity and eligibility', () => {
@@ -134,42 +147,25 @@ test('mixed unit models do not inherit an unrelated unit footprint or stat line'
   ]);
 });
 
-test('later imports retry missing sections and refresh stale catalogue data', async () => {
+test('repeated imports use local GDC cards offline and keep unknown profiles editable', async () => {
   const originalFetch = globalThis.fetch;
-  const originalNow = Date.now;
-  let clock = originalNow();
-  Date.now = () => clock;
-  const root = 'https://raw.githubusercontent.com/game-datacards/datasources/main/11th/gdc/';
-  const payload = { units: {
-    available: { name: 'Available', models: { models: { a: { name: 'Available', number: 1 } } } },
-    recovered: { name: 'Recovered', models: { models: { b: { name: 'Recovered', number: 1 } } } },
-  } };
-  let attempts = 0;
+  const requests: string[] = [];
   globalThis.fetch = async input => {
-    const url = String(input);
-    if (url.startsWith('https://api.github.com/')) {
-      return Response.json(['Available', 'Recovered'].map(name => ({ download_url: root + name + '.json' })));
-    }
-    const name = url === root + 'Available.json' ? 'Available' : 'Recovered';
-    if (name === 'Recovered' && ++attempts === 1) return new Response(null, { status: 503 });
-    const size = name === 'Recovered' && attempts === 3 ? '40mm' : '32mm';
-    return Response.json({ datasheets: [{ name: { en: name }, baseSize: { en: size } }] });
+    requests.push(String(input));
+    throw new Error('Unexpected network request');
   };
   try {
-    const first = await prepareRoster(payload);
-    expect(first[0].models[0].footprint).toEqual({ shape: 'round', diameter: 32 });
-    expect(first[1].models[0].footprint).toBeNull();
-    const second = await prepareRoster(payload);
-    expect(second[1].models[0].footprint).toEqual({ shape: 'round', diameter: 32 });
-    await prepareRoster(payload);
-    expect(attempts).toBe(2);
-    clock += 60 * 60 * 1000;
-    const refreshed = await prepareRoster(payload);
-    expect(refreshed[1].models[0].footprint).toEqual({ shape: 'round', diameter: 40 });
-    expect(attempts).toBe(3);
+    for (let i = 0; i < 2; i++) {
+      const [known, unknown] = await prepareRoster({ units: {
+        known: { name: 'Intercessor Squad', models: { models: { a: { name: 'Intercessor', number: 1 } } } },
+        unknown: { name: 'Unlisted unit', models: { models: { b: { name: 'Custom model', number: 1 } } } },
+      } });
+      expect(known.models[0].footprint).toEqual({ shape: 'round', diameter: 32 });
+      expect(unknown.models[0].footprint).toBeNull();
+    }
+    expect(requests).toEqual([]);
   } finally {
     globalThis.fetch = originalFetch;
-    Date.now = originalNow;
   }
 });
 
@@ -253,8 +249,8 @@ test('catalogue faction consensus enriches exports and preserves ambiguity', () 
     models: { models: { rhino: { name, number: 1 } } } } } };
   const children = { name: { en: name }, factions: ['Emperor’s Children'], keywords: [{ en: 'TRANSPORT' }, { en: 'SLAANESH' }] };
   const other = { name: { en: name }, factions: ['Heretic Astartes'], keywords: [{ en: 'TRANSPORT' }] };
-  expect(normalizeRoster(payload, new Map([['chaos rhino', [children]]]))[0].models[0].keywords).toContain('EMPEROR’S CHILDREN');
+  expect(normalizeRoster(payload, new Map([['chaos rhino', [children]]]))[0].models[0].keywords).toContain("EMPEROR'S CHILDREN");
   expect(normalizeRoster(payload, new Map([['chaos rhino', [children, other]]]))[0].models[0].keywords).toEqual(['TRANSPORT']);
   payload.units.rhino.keywords.push('Slaanesh');
-  expect(normalizeRoster(payload, new Map([['chaos rhino', [children, other]]]))[0].models[0].keywords).toContain('EMPEROR’S CHILDREN');
+  expect(normalizeRoster(payload, new Map([['chaos rhino', [children, other]]]))[0].models[0].keywords).toContain("EMPEROR'S CHILDREN");
 });

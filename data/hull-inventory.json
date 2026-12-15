@@ -56,6 +56,12 @@
       ]
     },
     {
+      "name": "Battlewagon",
+      "catalogues": [
+        "orks.json"
+      ]
+    },
+    {
       "name": "Big Trakk",
       "catalogues": [
         "orks.json"
@@ -210,6 +216,12 @@
     },
     {
       "name": "Grot Tanks",
+      "catalogues": [
+        "orks.json"
+      ]
+    },
+    {
+      "name": "Gunwagon",
       "catalogues": [
         "orks.json"
       ]

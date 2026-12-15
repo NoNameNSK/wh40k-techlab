@@ -9392,7 +9392,7 @@ test('введённая высота террейна применяется п
 const profiles = (...keywords: string[]) => [{ name: 'Unit', points: 100, models: [{ name: 'Model', count: 1, movement: 6,
   wounds: 1, oc: 2, footprint: { shape: 'round' as const, diameter: 25.4 }, keywords }] }];
 
-test('миссии раскрываются вместе, Tactical заменяется за CP и требует совместного начисления', () => {
+test('миссии раскрываются вместе, Tactical заменяется за CP и засчитывается владельцем', () => {
   let state = action(initial, 1, { type: 'chooseMissions', choice: { disposition: 'A', mode: 'tactical', fixed: [] } });
   expect(state.missions?.players).toBeUndefined();
   state = action(state, 2, { type: 'chooseMissions', choice: { disposition: 'B', mode: 'fixed', fixed: ['x','y'] } });
@@ -9405,6 +9405,8 @@ test('миссии раскрываются вместе, Tactical заменя�
   state = action(state, 1, { type: 'replaceSecondary', card: drawn });
   expect(state.scores?.[1].cp).toBe(0);
   expect(state.missions?.players?.[1].active).toHaveLength(2);
+  expect(state.missions!.players![1].spent).toContain(drawn);
+  expect(state.missions!.players![1].active).not.toContain(drawn);
   state = { ...state, phase: 4 };
   const active = state.missions!.players![1].active[0];
   state = action(state, 1, { type: 'scoreSecondary', card: active, points: 3 });
@@ -9451,6 +9453,12 @@ test('начало хода выдаёт Tactical только новому ак
   state = action({ ...state, phase: 4 }, 1, { type: 'request' });
   state = action(state, 1, { type: 'approve' });
   state = action(state, 2, { type: 'approve' });
+  expect(state).toMatchObject({ active: 1, phase: 4,
+    pending: { type: 'transition', endTurn: true, missionsSettled: true, approvals: [] } });
+  expect(state.missions!.players![2].active).toEqual([]);
+  state = action(state, 1, { type: 'approve' });
+  expect(state.missions!.players![2].active).toEqual([]);
+  state = action(state, 2, { type: 'approve' });
   expect(state).toMatchObject({ active: 2, phase: 0 });
   expect(state.missions!.players![1].active).toEqual(firstHand);
   expect(new Set(state.missions!.players![2].active).size).toBe(2);
@@ -9463,11 +9471,18 @@ test('карта Tactical остаётся активной после смен�
   const tactical = state.missions!.players![1];
   tactical.active = [pack.secondary[0].id];
   const retained = tactical.active[0];
+  const otherHand = [...state.missions!.players![2].active];
   state = action(state, 2, { type: 'request' });
   state = action(state, 2, { type: 'approve' });
   state = action(state, 1, { type: 'approve' });
+  expect(state).toMatchObject({ round: 1, active: 2, phase: 4,
+    pending: { type: 'transition', endTurn: true, missionsSettled: true, approvals: [] } });
+  expect(state.missions!.players![1].active).toEqual([retained]);
+  state = action(state, 2, { type: 'approve' });
+  state = action(state, 1, { type: 'approve' });
   expect(state).toMatchObject({ round: 2, active: 1, phase: 0 });
-  expect(state.missions!.players![1].active).toHaveLength(3);
+  expect(new Set(state.missions!.players![1].active).size).toBe(3);
+  expect(state.missions!.players![2].active).toEqual(otherHand);
   expect(state.missions!.players![1].active).toContain(retained);
 });
 

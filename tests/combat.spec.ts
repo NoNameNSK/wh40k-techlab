@@ -1,10 +1,24 @@
-import { expect, test } from '@playwright/test';
-import { automaticWeaponAbilities, baseDistance, currentFightMovement, fightOrder, initial, rangedAttackBonuses, replay, resolveAttackPool, resolveOrderedAttackPool, woundThreshold, type Command, type Piece, type Roster, type Seat, type Snapshot } from '@techlab/protocol';
+import { expect, test, type Page } from '@playwright/test';
+import { automaticWeaponAbilities, baseDistance, command, currentFightMovement, fightOrder, initial, rangedAttackBonuses, replay, resolveAttackPool, resolveOrderedAttackPool, snapshot as snapshotSchema, woundThreshold, type Command, type Piece, type Roster, type Seat, type Snapshot } from '@techlab/protocol';
 import { applyAction } from '../apps/server/match.ts';
 import { connect } from './room-client';
+import { mockRoomSettings } from './room-settings';
 
 const attack = { weapons: 1, attacks: 3, hit: 3, strength: 4, ap: -2, damage: 3 };
 const target = { toughness: 4, save: 3, maximumWounds: 2, remainingWounds: [2, 1, 2] };
+
+async function openFightSettings(page: Page, attacker: string, target: string) {
+  const token = (id: string) => page.locator('[data-board-model="' + id + '"]');
+  await token(attacker).scrollIntoViewIfNeeded();
+  const from = (await token(attacker).boundingBox())!;
+  const to = (await token(target).boundingBox())!;
+  await page.mouse.move(from.x + from.width / 2, from.y + from.height / 2);
+  await page.mouse.down();
+  await page.mouse.move(to.x + to.width / 2, to.y + to.height / 2, { steps: 12 });
+  await page.mouse.up();
+  await page.getByRole('button', { name: 'Добавить в атаку' }).click();
+  await page.getByRole('button', { name: 'Настройки атаки' }).click();
+}
 
 test('Fight controls open after Pile In without unmounting the match', async ({ page }) => {
   const fighter: Roster = [{ name: 'Squad', models: [{ name: 'Fighter', count: 1, movement: 6, wounds: 2,
@@ -26,7 +40,7 @@ test('Fight controls open after Pile In without unmounting the match', async ({ 
   const errors: Error[] = [];
   page.on('pageerror', error => errors.push(error));
   await page.addInitScript(code => localStorage.setItem('techlab-session', JSON.stringify({ code, seat: 1 })), code);
-  await page.route('**/api/rooms/' + code + '/**', route => route.fulfill({ status: 404, json: {} }));
+  await mockRoomSettings(page, code);
   let publish!: (snapshot: Snapshot, version: number) => void;
   await page.routeWebSocket('**/api/rooms/' + code + '/live', socket => {
     publish = (snapshot, version) => socket.send(JSON.stringify({ type: 'state',
@@ -36,6 +50,8 @@ test('Fight controls open after Pile In without unmounting the match', async ({ 
   await page.goto('/');
   await expect(page.getByRole('button', { name: 'Завершить шаг', exact: true })).toBeVisible();
   publish(after, 2);
+  await expect(page.getByRole('button', { name: 'Завершить шаг', exact: true })).toBeHidden();
+  await openFightSettings(page, lead.id, foe.id);
   await expect(page.getByRole('button', { name: 'Предложить ближний бой', exact: true })).toBeVisible();
   await expect(page.getByLabel('Игровое поле')).toBeVisible();
   expect(errors).toEqual([]);
@@ -177,14 +193,16 @@ test('indirect shooting validates the spotter and blocks starting an action afte
   target.keywords = ['Lone Operative 6"'];
   expect(() => applyAction(state, [], 1, propose)).toThrow(/Lone Operative/);
   target.keywords = [];
-  expect(() => applyAction(state, [], 1, { ...propose, spotter: target.id })).toThrow(/дружественного наблюдателя/);
+  expect(() => applyAction(state, [], 1, { ...propose, spotter: target.id })).toThrow(/Наблюдатель должен видеть выбранный отряд/);
   source.movedOnTurn = 3;
-  expect(() => applyAction(state, [], 1, { ...propose, spotter: source.id })).toThrow(/неподвижному отряду/);
+  const moving = applyAction(state, [], 1, { ...propose, spotter: source.id });
+  expect(applyAction(moving.state, [], 2, { type: 'approve' }).state.lastShot?.dicePools?.[0].hit.threshold).toBe(6);
   delete source.movedOnTurn;
   const proposed = applyAction(state, [], 1, { ...propose, spotter: source.id });
   expect(proposed.label).toContain('наблюдатель');
   const result = applyAction(proposed.state, [], 2, { type: 'approve' });
   expect(result.label).toContain('Непрямая стрельба');
+  expect(result.state.lastShot?.dicePools?.[0].hit.threshold).toBe(4);
   expect(() => applyAction(result.state, [], 1, { type: 'setUnitAction', id: source.id, performing: true })).toThrow(/не может начать экшен/);
 });
 
@@ -332,10 +350,10 @@ test('devastating wounds skip saves and excess mortal damage stays on one model'
   expect(dice).toEqual([]);
 });
 
-test('one fixed melee profile allocates all attacks across two engaged units', () => {
+function meleeSplitFixture(attacks: number | string) {
   const profile: Roster[number]['models'][number] = { name: 'Trooper', count: 1, movement: 6, wounds: 4, oc: 1,
     toughness: 4, save: 4, footprint: { shape: 'round', diameter: 25.4 }, keywords: [],
-    weapons: [{ name: 'Blade', count: 1, range: null, attacks: 4, hit: 3, strength: 4, ap: 0, damage: 1, keywords: [] }] };
+    weapons: [{ name: 'Blade', count: 1, range: null, attacks, hit: 3, strength: 4, ap: 0, damage: 1, keywords: [] }] };
   const unit = { name: 'Patrol', models: [profile] };
   const model = { id: '1-0-0-0', owner: 1 as const, name: 'Trooper', unit: 'Patrol', shape: 'round' as const,
     width: 25.4, length: 25.4, diameter: 25.4, position: { x: 5, y: 5 }, wounds: 4, maxWounds: 4, movement: 6, oc: 1 };
@@ -346,11 +364,71 @@ test('one fixed melee profile allocates all attacks across two engaged units', (
     fightMovement: { phase: '1:1:4', pileIn: { passes: [1, 2], moved: [] }, consolidate: { passes: [], moved: [] } },
   };
   const action = { type: 'proposeShot', mode: 'melee', attacker: model.id, weapon: 0, target: first.id } as const;
+  return { state, action, second };
+}
+
+test('one fixed melee profile allocates all attacks across two engaged units', () => {
+  const { state, action, second } = meleeSplitFixture(4);
   expect(() => applyAction(state, [], 1, { ...action, splitTargets: [{ target: second.id, attacks: 4 }] })).toThrow(/фиксированное число/);
   const proposal = applyAction(state, [], 1, { ...action, splitTargets: [{ target: second.id, attacks: 1 }] }).state;
   const result = applyAction(proposal, [], 2, { type: 'approve' }).state.lastShot!;
   expect(result.hitRolls).toHaveLength(4);
   expect(result.declarations).toMatchObject([{ targetId: '2-0', attacks: 3 }, { targetId: '2-1', attacks: 1 }]);
+});
+
+for (const expression of ['2D3+1', 'D6+2']) test('melee split uses one server roll and one bonus for ' + expression, () => {
+  const { state, action, second } = meleeSplitFixture(expression);
+  state.soulEaterAttacks = { [action.attacker]: 1 };
+  const request = { type: 'rollMeleeAttacks', attacker: action.attacker, target: action.target, weapon: 0 } as const;
+  const split = { ...action, splitTargets: [{ target: second.id, attacks: 2 }] };
+  expect(() => applyAction(state, [], 1, split)).toThrow(/Сначала определите/);
+  expect(() => applyAction(state, [], 2, request)).toThrow();
+  const rolled = snapshotSchema.parse(applyAction(state, [], 1, request).state);
+  const { rolls, base, sides } = rolled.meleeAttackRolls!.profiles[action.attacker + ':0'];
+  expect(rolls).toHaveLength(expression === '2D3+1' ? 2 : 1);
+  expect(rolls.every(v => v >= 1 && v <= sides)).toBe(true);
+  expect(base).toBe(rolls.reduce((sum, die) => sum + die, expression === '2D3+1' ? 1 : 2));
+  expect(() => applyAction(rolled, [], 1, { ...request, target: second.id })).toThrow(/уже определено/);
+  expect(() => applyAction(rolled, [], 1, { ...split, splitTargets: [{ target: second.id, attacks: base + 1 }] })).toThrow();
+  expect(() => applyAction(rolled, [], 1, { ...split, splitTargets: [{ target: action.target, attacks: 1 }] })).toThrow();
+  const far = structuredClone(rolled);
+  far.models![2].position = { x: 30, y: 30 };
+  expect(() => applyAction(far, [], 1, split)).toThrow();
+  const pending = applyAction(rolled, [], 1, split).state;
+  const result = applyAction(pending, [], 2, { type: 'approve' }).state.lastShot!;
+  expect(result.declarations).toMatchObject([{ targetId: '2-0', attacks: base - 1 }, { targetId: '2-1', attacks: 2 }]);
+  expect(result.hitRolls).toHaveLength(base + 1);
+  expect(result.dicePools!.flatMap(pool => pool.attackDice)).toEqual([{ rolls, sides, rerolls: [] }]);
+  const unsplit = applyAction(rolled, [], 1, action).state;
+  expect(applyAction(unsplit, [], 2, { type: 'approve' }).state.lastShot!.hitRolls).toHaveLength(base + 1);
+});
+
+test('melee split shows the shared roll and reserves one attack for the main target', async ({ page }) => {
+  const { state, action } = meleeSplitFixture('D6+2');
+  const code = 'ABCDE12346';
+  await page.addInitScript(code => localStorage.setItem('techlab-session', JSON.stringify({ code, seat: 1 })), code);
+  await mockRoomSettings(page, code);
+  let total = 0;
+  await page.routeWebSocket('**/api/rooms/' + code + '/live', socket => {
+    const publish = (snapshot: Snapshot, version: number) => socket.send(JSON.stringify({ type: 'state',
+      room: { code, version, snapshot, seats: 2, events: [] } }));
+    socket.onMessage(data => {
+      const message = JSON.parse(String(data));
+      if (message.action?.type !== 'rollMeleeAttacks') return;
+      const rolled = applyAction(state, [], 1, command.parse(message).action).state;
+      total = rolled.meleeAttackRolls!.profiles[action.attacker + ':0'].base;
+      publish(rolled, 2);
+    });
+    publish(state, 1);
+  });
+  await page.goto('/');
+  await openFightSettings(page, action.attacker, action.target);
+  await page.getByRole('button', { name: /Определить число атак/ }).click();
+  const details = page.locator('details').filter({ has: page.locator('summary', { hasText: 'Разделить атаки' }) }).last();
+  await details.locator('summary').click();
+  await expect(details).toContainText('D6+2 · кубики');
+  await details.getByRole('spinbutton').fill('100');
+  await expect(details).toContainText('На основную цель · 1 из ' + total);
 });
 
 test('a charging unit whose initial target is gone can overrun once before attacking', () => {
@@ -494,7 +572,7 @@ test('either player can resolve melee with opponent approval and only once per u
   state = applyAction(state, [], 1, { type: 'passFightMovement', step: 'pileIn' }).state;
   state = applyAction(state, [], 2, { type: 'passFightMovement', step: 'pileIn' }).state;
   expect(() => applyAction(state, [], 2, fight)).toThrow(/очередь другого отряда/);
-  expect(() => applyAction(state, [], 1, { type: 'request' })).toThrow(/отрядов в очереди/);
+  expect(() => applyAction(state, [], 1, { type: 'request' })).toThrow(/Игрок 1 должен разыграть бой/);
   expect(fightOrder({ ...state, charges: { '2-0': { phase: '1:1:3', target: '1-0', dice: [4, 4], moved: true, successful: true } } }).next).toBe(2);
   const afterFirst = applyAction(state, [], 1, { type: 'recordFight', id: model.id, note: 'Бой разыгран вручную' }).state;
   const proposed = applyAction(afterFirst, [], 2, fight).state;

@@ -576,16 +576,30 @@ export function Shooting({ snapshot, me, connected, act, mapAttackRequest, overw
     });
   }) : [];
   function splitFields(entry: typeof choices[number], main: string) {
+    if (!main || targets.length < 2) return null;
+    const random = melee && entry.weapon.count === 1 && typeof entry.weapon.attacks === 'string';
+    const roll = random && snapshot.meleeAttackRolls?.phase === movementPhaseKey(snapshot)
+      ? snapshot.meleeAttackRolls.profiles[entry.id] : undefined;
+    if (random && !roll) {
+      if (!inRange(entry, main) || !targets.some(model => unitOf(model.id) !== unitOf(main) && inRange(entry, model.id))) return null;
+      return <button type="button" disabled={!connected || !!snapshot.pending}
+        onClick={() => act({ type: 'rollMeleeAttacks', attacker: entry.attacker, weapon: entry.index, target: main })}>
+        Определить число атак для распределения · {entry.label} · {entry.weapon.attacks}
+      </button>;
+    }
     const mode = painSelection ?? (painEmpowered(snapshot, entry.attacker) ? snapshot.painModes?.[unitOf(entry.attacker)] : undefined);
-    const splits = canSplitCopies(entry) ? countFor(entry) : melee && entry.weapon.count === 1 && !hasKeyword(entry.model.keywords, 'CHARACTER') &&
+    const splits = roll ? Math.max(1, roll.base + roll.bonus) :
+      canSplitCopies(entry) ? countFor(entry) : melee && entry.weapon.count === 1 && !hasKeyword(entry.model.keywords, 'CHARACTER') &&
       (mode === 'controlled' || mode === 'hazardous') ? mode === 'hazardous' ? 4 : 3 : entry.splits;
-    if (!main || splits < 2 || targets.length < 2) return null;
+    if (splits < 2) return roll ? <p>{entry.label} · выпала одна атака, она направлена на основную цель.</p> : null;
+    const remaining = splits - (splitsFor(entry, main) ?? []).reduce((sum, part) => sum + part.attacks, 0);
     return <details><summary>{melee ? 'Разделить атаки' : 'Распределить орудия по целям'} · {entry.label}</summary>
-      {!melee && <p>На основную цель · {remainingCopies(entry, main)} из {countFor(entry)}</p>}
+      {roll && <p>{roll.expression} · кубики {roll.rolls.join(', ')} · до модификаторов {roll.base}</p>}
+      <p>На основную цель · {remaining} из {splits}</p>
       {targets.filter(model => unitOf(model.id) !== unitOf(main)).map(model => {
         const reachable = inRange(entry, model.id);
         const attacks = splitAllocations[entry.id]?.[model.id] ?? 0;
-        const maximum = !reachable ? 0 : melee ? splits - 1 : Math.max(0, remainingCopies(entry, main) + attacks - 1);
+        const maximum = !reachable ? 0 : Math.max(0, remaining + attacks - 1);
         return <div key={model.id}><label>{model.unit} · {unitOf(model.id)}{!reachable && ' · ' + rangeIssue}
         <input type="number" min="0" max={maximum} disabled={!reachable && !attacks} value={attacks} onChange={event => {
           const attacks = Math.min(maximum, Math.max(0, Math.trunc(Number(event.target.value))));

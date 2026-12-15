@@ -5935,10 +5935,21 @@ function shootingPools(state: Snapshot, player: Seat, selection: Parameters<type
       throw new MatchError('Модель выбирает либо Pistol и Close-quarters, либо остальные стрелковые профили');
     }
   }
+  const rolled = selection.mode === 'melee' && state.meleeAttackRolls?.phase === movementPhaseKey(state)
+    ? state.meleeAttackRolls.profiles : undefined;
   return [...pools.flatMap<ReturnType<typeof shootingPool> & { allocatedAttacks?: number }>((pool, index) => {
+    const saved = rolled?.[pool.usedKey];
+    // Keep the original characteristic through rule evaluation. Apply the roll only
+    // once, even when a proposal is cancelled or the defence window rebuilds pools.
+    if (saved && saved.expression === pool.weapon.attacks) {
+      pool = { ...pool, weapon: { ...pool.weapon, attacks: saved.base } };
+    }
     const declaration = weapons[index];
     if (!declaration.splitTargets?.length) return [pool];
     const { attacks, count } = pool.weapon;
+    if (typeof attacks !== 'number' && selection.mode === 'melee') {
+      throw new MatchError('Сначала определите число атак для распределения');
+    }
     const mainAttacks = typeof attacks === 'number'
       ? Math.max(1, attacks + pool.bonuses.attackBonus) - declaration.splitTargets.reduce((total, entry) => total + entry.attacks, 0) : 0;
     const targets = [declaration.target, ...declaration.splitTargets.map(entry => entry.target)];
@@ -16163,6 +16174,31 @@ function reduceAction(current: Snapshot, events: (Omit<MatchEvent, 'after'> & { 
       (plan.rerolls ??= []).push({ unit, stage, original, value, sides });
       return { state, label: 'Command Re-roll · ' + unit + ' · ' + stage + ' · D' + (sides ?? 6) + ': ' + original + ' → ' + value + payment };
     }
+    case 'rollMeleeAttacks': {
+      if (pending || state.phase !== 4 || state.callousSacrificeLoss || state.proximityMove) {
+        throw new MatchError('Сейчас нельзя определять число атак');
+      }
+      const phase = movementPhaseKey(state);
+      const [pool] = shootingPools(state, actor, { type: 'proposeShot', mode: 'melee',
+        attacker: action.attacker, target: action.target, weapon: action.weapon });
+      const expression = pool.weapon.attacks;
+      if (state.meleeAttackRolls?.phase === phase && state.meleeAttackRolls.profiles[pool.usedKey]) {
+        throw new MatchError('Число атак этого профиля уже определено');
+      }
+      if (pool.weapon.count !== 1 || typeof expression !== 'string') {
+        throw new MatchError('Выберите один профиль со случайным числом атак');
+      }
+      if (state.meleeAttackRolls?.phase !== phase) state.meleeAttackRolls = { phase, profiles: {} };
+      const { profiles } = state.meleeAttackRolls;
+      const [count, dice] = expression.split('D');
+      const [sides, modifier = 0] = dice.split('+').map(Number);
+      const rolls = Array.from({ length: Number(count || 1) }, () =>
+        sides === 3 ? Math.ceil(rollDie(state, actor, 3) / 2) : rollDie(state, actor));
+      const base = rolls.reduce((sum, die) => sum + die, modifier);
+      profiles[pool.usedKey] = { expression, rolls, sides, base, bonus: pool.bonuses.attackBonus };
+      return { state, label: pool.attacker.name + ' · ' + pool.weapon.name + ' · число атак ' +
+        expression + ' [' + rolls.join(', ') + '] = ' + base + ' до модификаторов' };
+    }
     case 'proposeShot': {
       if (state.callousSacrificeLoss) throw new MatchError('Сначала снимите потери Callous Sacrifice');
       if (state.active === actor && state.phase === 2 && action.mode !== 'melee') delete state.shootingCompletionStratagemWindow;
@@ -21260,6 +21296,7 @@ function reduceAction(current: Snapshot, events: (Omit<MatchEvent, 'after'> & { 
         // A bodyguard's protection lasts through all pools of this attacking unit.
         const guardianProtected = new Set([...defendersByTarget.values()].flatMap(entries =>
           entries.filter(({model}) => guardianOrganismApplies(state, model)).map(({model}) => model.id)));
+        const reportedAttackRolls = new Set<string>();
         for (const identical of identicalAttackPools(current, pools, pending.attackOrder)) {
           const [{ weapon, toughness, abilities, bonuses, target, modelReward, wholeUnitReward, bloodySpectacle, shotImpactNames, soulEater, righteousVahl,
             explosiveBlight, harpoon, precisionTarget, valour, attacker: source }] = identical;
@@ -21635,9 +21672,16 @@ function reduceAction(current: Snapshot, events: (Omit<MatchEvent, 'after'> & { 
             (state.collateralDamageQueue ??= []).push({ rule: 'Double-cross', entries: [{ target: doubleCrossAlly, wounds: redirectedDamage }] });
             righteousLog += ' · Double-cross · смертельных ран: ' + redirectedDamage;
           }
+          const preRolled = identical.flatMap(({ usedKey }) => {
+            if (!melee || state.meleeAttackRolls?.phase !== movementPhaseKey(state) || reportedAttackRolls.has(usedKey)) return [];
+            const roll = state.meleeAttackRolls.profiles[usedKey];
+            if (!roll) return [];
+            reportedAttackRolls.add(usedKey);
+            return [{ sides: roll.sides, rolls: roll.rolls, rerolls: [] }];
+          });
           dicePools.push({
             weapon: weapon.name, attacker: source.unit, target: target.unit,
-            attackCounts: result.attackCounts, attackDice: result.attackDice, damageDice: result.damageDice,
+            attackCounts: result.attackCounts, attackDice: [...preRolled, ...result.attackDice], damageDice: result.damageDice,
             hit: { rolls: result.hitRolls, threshold: result.effectiveHit, critical: result.hitCritical, successes: result.hitSuccesses,
               skill: !bonuses.snapHit ? weapon.hit ?? undefined : undefined, modifier: !bonuses.snapHit ? bonuses.hitBonus || undefined : undefined,
               skillRule: !bonuses.snapHit && bonuses.enhancedSenses ? 'Enhanced Senses' : undefined },

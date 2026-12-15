@@ -357,8 +357,9 @@ test('End of turn scores active and opposing secondaries and leaves spent cards 
 });
 
 test('Opening the mission scoring panel awards VP and confirming it does not award twice', () => {
-  const opening = prepare('Sabotage', false, ['plunder', 'cleanse']);
+  const opening = prepare('Determined Acquisition', false, ['plunder', 'cleanse']);
   const ending = structuredClone(opening);
+  ending.models![2].position = board.objectives[1].marker!;
   ending.missions!.players![1].plunderTurn = 5;
   ending.phase = 4;
   ending.pending = { type: 'transition', approvals: [1], reaction: null };
@@ -369,12 +370,17 @@ test('Opening the mission scoring panel awards VP and confirming it does not awa
   }, () => applyAction(snapshot, [], actor, action).state);
   const panel = apply(ending, 2, { type: 'approve' });
   assert.equal(panel.pending?.type === 'transition' && panel.pending.missionsSettled, true);
+  assert.equal(panel.scores?.[1]?.primary, 2);
   assert.equal(panel.scores?.[1]?.secondary, 5);
   assert.throws(() => apply(panel, 1, { type: 'discardSecondaries', cards: ['plunder'] }), MatchError);
-  const discarded = apply(panel, 1, { type: 'discardSecondaries', cards: ['cleanse'] });
+  const corrected = apply(panel, 1, { type: 'adjustMissionVP', delta: -1 });
+  assert.equal(corrected.scores?.[1]?.primary, 1);
+  const discarded = apply(corrected, 1, { type: 'discardSecondaries', cards: ['cleanse'] });
   assert.equal(discarded.scores?.[1]?.cp, (panel.scores?.[1]?.cp ?? 0) + 1);
   const first = apply(discarded, 1, { type: 'approve' });
   const next = apply(first, 2, { type: 'approve' });
+  assert.equal(next.scores?.[1]?.primary, 1);
+  assert.equal(next.active, 2);
   assert.equal(next.scores?.[1]?.secondary, 5);
   assert.equal(awards.filter(award => award.source === 'Plunder').length, 1);
 });
