@@ -58,37 +58,6 @@ NadvalCyberFly сверяет даташиты с локальным катал�
 
 По умолчанию бот ищет безопасную передовую позицию, ведёт бой ради выгодного размена или VP, оценивает ответ противника и отдельно выполняет задачи матчевого плана. Состав штатного профиля и откат: [единый профиль](data/AI_EXPERIMENTS.md). Описание, тестовый режим и диагностические переключатели: [профиль безопасного натиска](playtest/aggressive-policy.md).
 
-## OpenClaw
-
-Локальный OpenClaw использует корень репозитория как рабочую папку и берёт ключ OpenRouter из переменной `OPENROUTER_API_KEY`. Настройки и сеансы находятся в `.openclaw-local/`. При запуске шлюз слушает только `127.0.0.1:18849`. На Windows для служебных блокировок OpenClaw требуется доступ на запись в `%LOCALAPPDATA%\OpenClaw\locks`.
-
-На этой машине установка уже есть внутри репозитория. Проверить её можно командой `./scripts/openclaw.ps1 --version`.
-
-Для установки на новой машине откройте PowerShell в корне репозитория. Временно добавьте локальный Node в начало `PATH`, чтобы его использовали и npm, и скрипты установки пакетов.
-
-```powershell
-$env:npm_config_cache = Join-Path $env:TEMP 'wh40k-openclaw-npm'
-npm.cmd install --prefix .openclaw-local/runtime --no-audit --no-fund node@24.22.1
-$npmDirectory = Split-Path -Parent (Get-Command npm.cmd).Source
-$runtimeDirectory = (Resolve-Path .openclaw-local/runtime/node_modules/node/bin).Path
-$previousPath = $env:Path
-try {
-    $env:Path = "$runtimeDirectory;$previousPath"
-    node --version
-    node (Join-Path $npmDirectory 'node_modules/npm/bin/npm-cli.js') install --prefix .openclaw-local/cli --no-audit --no-fund openclaw@2026.12.1
-} finally {
-    $env:Path = $previousPath
-}
-```
-
-Запуск шлюза и открытие панели из отдельного терминала:
-
-```powershell
-./scripts/openclaw.ps1 gateway run
-# Во втором терминале
-./scripts/openclaw.ps1 dashboard
-```
-
 ## Проверка
 
 На работающей PostgreSQL и при остановленном приложении:

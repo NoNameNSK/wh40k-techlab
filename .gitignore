@@ -8,7 +8,6 @@ playwright-report/
 /.techlab-git/
 /codex-*.json
 /playtest/tmp-*/
-.openclaw-local/
 /data/.local-postgres/
 /data/.native-state/
 /release/
