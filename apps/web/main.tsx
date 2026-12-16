@@ -13,7 +13,7 @@ import type { MovementPreview, TemplateAction, TemplateToken } from '@techlab/pr
 import { useEffect, useMemo, useRef, useState, type FormEvent } from 'react';
 import { createPortal } from 'react-dom';
 import { createRoot } from 'react-dom/client';
-import { canSelectHyperAdaptation, bloodTitheBlessings, bloodTitheOptions, bloodTitheStratagemOptions, canWarCry, combatDoctrineOptions, doctrinaImperatives, imperativeWindow, kindredSorceryOptions, khorneBlessingOptions, khorneBlessingWindow, khorneIdolOptions, matchesMissionPair, phases, primaryPair, rebornInBloodOptions, replay, resultLabel, rosterStratagemPayments, type Command, type Layout, type MissionPack, type Room, type Seat, type Snapshot } from '@techlab/protocol';
+import { canSelectHyperAdaptation, bloodTitheBlessings, bloodTitheOptions, bloodTitheStratagemOptions, canWarCry, combatDoctrineOptions, doctrinaImperatives, imperativeWindow, kindredSorceryOptions, khorneBlessingOptions, khorneBlessingWindow, khorneIdolOptions, matchesMissionPair, phases, primaryPair, rebornInBloodOptions, replay, resultLabel, totalPoints, rosterStratagemPayments, type Command, type Layout, type MissionPack, type Room, type Seat, type Snapshot } from '@techlab/protocol';
 import { dreadAbilities, dreadChoiceWindow, forcedMoraleDecision, miracleOptions, moraleAbilityOptions, unitInSynapseRange } from '@techlab/protocol';
 import { adamantineAvalancheWindow, worldEatersEnhancementOptions } from '@techlab/protocol';
 import { coherenceCasualtyUnits, commanderModeOptions, currentFightMovement, fightOrder, khorneBlessingRerollOptions, minimumCoherenceLosses, smokescreenOptions, temptingTargetChoices } from '@techlab/protocol';
@@ -981,12 +981,18 @@ function App() {
         {strategy && battleStarted && room.seats === 2 && me && <div className="match-score-panel">
           <Scoreboard snapshot={room.snapshot} events={room.events} controls={{ me, connected, act }} compact />
         </div>}
+        {battleStarted && me && room.snapshot.finalScoring && !room.snapshot.finished &&
+          <div className="final-review">
+            <MatchFinishControls room={room} me={me} connected={connected} act={act} />
+          </div>}
         {battleStarted && room.snapshot.finished && <div className="match-outcome" role="status">
           <strong>{resultLabel(room.snapshot)}</strong>
+          {me && <span className="outcome-score">Я · {totalPoints(room.snapshot.scores?.[me])} VP
+            {' / '}Оппонент · {totalPoints(room.snapshot.scores?.[me === 1 ? 2 : 1])} VP</span>}
           <span>Партия завершена · {room.snapshot.finished}</span>
           <a href={'/api/rooms/' + room.code + '/replay'} download>Сохранить повтор</a>
         </div>}
-        {battleStarted && !room.snapshot.finished && <div className="turn-panel room-turn-panel">
+        {battleStarted && !room.snapshot.finished && !room.snapshot.finalScoring && <div className="turn-panel room-turn-panel">
           {battleStarted && <>
             {strategy && !room.snapshot.preBattle && <ol className="strategy-phases" aria-label="Фазы хода">
               {phases.map((name, index) => <li key={name} aria-current={room.snapshot.phase === index ? 'step' : undefined}>{name}</li>)}
@@ -1283,7 +1289,7 @@ function App() {
                 patronSelection={patronSelection} onPatronSelection={selectPatrons}
                 mapAttackRequest={mapAttackRequest?.code === room.code &&
                   mapAttackRequest.turn === [room.snapshot.round, room.snapshot.active, room.snapshot.phase].join(':') ? mapAttackRequest : undefined} />}
-              {battleStarted && <MatchFinishControls room={room} me={me} connected={connected} act={act} />}
+              {battleStarted && !room.snapshot.finalScoring && !room.snapshot.finished && <MatchFinishControls room={room} me={me} connected={connected} act={act} />}
                 <a href={'/api/rooms/' + session.code + '/replay'}>Скачать повтор</a>
                 {settingsBelowMap && replayPicker}
               </>}

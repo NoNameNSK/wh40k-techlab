@@ -593,6 +593,30 @@ body { background: #111519; color: #e2e8ef; font-family: "Segoe UI", system-ui, 
 .replay-map .battlefield:not(.board-painted) { background-color: #222a30; }
 .match-outcome, .replay-bookends { display: flex; flex-wrap: wrap; align-items: center; gap: .65rem; }
 .match-outcome { padding: .8rem 1rem; margin-block: .55rem; background: #1d303d; border-left: 3px solid var(--accent); }
+.final-review { margin-block: .55rem; padding: .75rem 1rem; background: #19242c; border-left: 3px solid #b9a779; }
+.final-review summary { margin-bottom: .45rem; font-weight: 600; }
+.final-review button { margin: .2rem .5rem .2rem 0; max-width: 100%; }
+.outcome-score, .attack-modifiers, .combat-controls:empty { display: none; }
+.combat-controls .strategy-note { padding: 0; background: transparent; }
+.combat-controls button { padding: .35rem .55rem; font-size: .84rem; min-height: 2rem; white-space: normal; }
+.combat-controls :is(label,select,button) { max-width: 100%; overflow-wrap: anywhere; }
+.combat-step { font-variant-numeric: tabular-nums; }
+.outcome-score { font-weight: 600; }
+.attack-order {
+  display: grid; gap: .7rem; margin: .75rem 0; padding-left: 1.6rem;
+  max-height: 48dvh; overflow: auto;
+}
+.attack-order > li {
+  padding: .6rem .8rem; border: 1px solid #40515b; background: #172129;
+  border-radius: .35rem; overflow-wrap: anywhere;
+}
+.attack-order > li::marker { color: #d8c7a4; font-weight: 600; }
+.attack-order ol { padding: .4rem 0 0; margin-top: .4rem; border-top: 1px solid #40515b; color: #c3d1da; }
+.attack-order .actions { gap: .4rem; margin: 0; }
+.attack-order .actions > :first-child { flex: 1 1 8rem; min-width: 0; }
+.attack-order button { min-width: 2.15rem; min-height: 2.15rem; }
+.attack-modifiers { display: flex; flex-wrap: wrap; gap: .4rem 1.25rem; color: #c6d9e5; margin-block: .5rem; }
+.combat-step { display: block; color: #e0cca3; font-size: .87rem; margin-bottom: .3rem; }
 .match-outcome a { margin-left: auto; color: #cce7fa; }
 .replay-bookends { margin: .45rem 0; }
 .replay-result, .match-outcome strong { font-size: 1.1rem; color: var(--accent); }

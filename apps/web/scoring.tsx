@@ -260,7 +260,7 @@ export function Scoreboard({ snapshot, controls, events, compact = false }: {
         </button> : <span>{score?.cp ?? 0} CP</span>}
       </span>
       {disposition && <small className="army-subtitle">Force Disposition · <b>{disposition}</b></small>}
-      {compact ? <details className="score-card-details">
+      {compact && !snapshot.finalScoring && !snapshot.finished ? <details className="score-card-details">
         <summary>Детали счёта</summary>
         {details}
       </details> : details}

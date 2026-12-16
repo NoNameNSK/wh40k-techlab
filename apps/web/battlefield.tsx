@@ -353,7 +353,7 @@ function ModelHoverName({ anchor, name, status }: { anchor: HTMLElement; name: s
 export function Board({ models = [], templates = noTemplates, onPasteTemplates, onDeleteModels, layout, level, selected, inspected, waypoints, onSelect, onToggleProfile, onPlace, pointPlacement, dragOwner, arrivalDraft, destination, onDrop, onAttackDrop, attackOwner, onTrayDrop, draftMoves, zoom = 100,
   marked, onMark, onRotate, onRotateTemplate, placementPreview, disembarkGuide, movementAngle, movementGuide, movementGuideForDrag, placementDock, markOwner, weaponRanges, chargeGuide, snapshot,
   rotationGroup, followPivot, deploymentIssue, rosterHover, strategyView, radial, onZoom, auras, onEscape, threatIds, sight,
-  chargeTargets, selectedChargeTargets, chargeNotice, chargeMoveUnit, chargeControls, chargeDraft,
+  chargeTargets, selectedChargeTargets, chargeNotice, chargeMoveUnit, chargeControls, chargeDock, chargeDraft,
   onMovementPreview, remoteMoves, chargeIssues, movementError, legalPilePositions, fightReadyModels, readiness, showFightIssues, showChargeRoute, missionOverlay, coherenceRemoval, woundAllocation, attackDraft,
   placeOnSelectedToken, engagementGuide, showLastSight, viewer, hud = 'tactics', painted, limitDrag, previewFormation }: {
   viewer?: Seat;
@@ -380,6 +380,7 @@ export function Board({ models = [], templates = noTemplates, onPasteTemplates, 
   chargeNotice?: string;
   chargeMoveUnit?: string;
   chargeControls?: ReactNode;
+  chargeDock?: HTMLDivElement | null;
   chargeDraft?: Record<string, FormationMove>;
   showChargeRoute?: boolean;
   onMovementPreview?: (moves: MovementPreview['moves']) => void;
@@ -1055,7 +1056,7 @@ export function Board({ models = [], templates = noTemplates, onPasteTemplates, 
       <div className="charge-map-notice" onPointerDown={event => event.stopPropagation()}
         onClick={event => event.stopPropagation()}>
         <span role="status">{chargeNotice}</span>
-        {chargeControls}
+        {chargeDock && chargeControls ? <BoardNote dock={chargeDock}>{chargeControls}</BoardNote> : chargeControls}
       </div>
     </BoardNote>}
     {activeGuide && <MovementGuides guide={activeGuide} boardModels={models} layout={layout} level={level} transforms={liveFormation}
@@ -1698,6 +1699,7 @@ export function Battlefield({ room, me, strategy, templates = noTemplates, actOn
   const [placementDock, setPlacementDock] = useState<HTMLDivElement | null>(null);
   const [profiles, setProfiles] = useState<HTMLDivElement | null>(null);
   const [notes, setNotes] = useState<HTMLDivElement | null>(null);
+  const [chargeDock, setChargeDock] = useState<HTMLDivElement | null>(null);
   const [commandDock, setCommandDock] = useState<HTMLDivElement | null>(null);
   const workspace = useStrategyLayout(!!strategy);
   const [hoveredSquad, highlightSquad] = useState<string>();
@@ -8259,6 +8261,7 @@ export function Battlefield({ room, me, strategy, templates = noTemplates, actOn
         showFightIssues={pileStaging}
         onMovementPreview={shareMovement}
         remoteMoves={remoteMovement?.version === room.version ? remoteMovement.moves : undefined}
+        chargeDock={strategy ? chargeDock : null}
         chargeControls={(pileSelecting || pileStaging) ? <div className="charge-move-actions">
           {piousMarshal && <label><input type="checkbox" checked={piousFervourUnit === currentUnit}
             onChange={event => setPiousFervourUnit(event.target.checked ? currentUnit : undefined)} />
@@ -8695,9 +8698,19 @@ export function Battlefield({ room, me, strategy, templates = noTemplates, actOn
           <div title="Базовая сумма без модификаторов"><small>Базовый OC</small>{selection.reduce((n,m) => n + m.oc, 0)}</div>
         </>}
         <div className="strategy-command-slot">
-          <small>{room.snapshot.finished ? 'Партия завершена' : room.snapshot.preBattle ? 'Предбоевые действия' :
+          <small>{room.snapshot.finished ? 'Партия завершена' : room.snapshot.finalScoring ? 'Итоговый счёт' :
+            room.snapshot.preBattle ? 'Предбоевые действия' :
             phases[room.snapshot.phase] + (room.snapshot.active === me ? ' · Мой ход' : ' · Ход соперника')}</small>
+          {!room.snapshot.pending && !room.snapshot.finished && !room.snapshot.finalScoring && (
+            choosingChargeTarget && eligibleTargets ? <span className="combat-step" role="status">
+              Цели чарджа · выбрано {selectedTargetUnits.size} из {eligibleTargets.size}
+            </span> : fightMovement?.next ? <span className="combat-step" role="status">
+              {fightMovement.step === 'pileIn' ? 'Сближение' : 'Консолидация'} · {fightMovement.next === me ? 'Ваша очередь' : 'Очередь соперника'}
+            </span> : fightTurn?.next ? <span className="combat-step" role="status">
+              {fightTurn.next === me ? 'Выберите отряд' : 'Выбирает соперник'} · доступно {fightTurn.selectable.length}
+            </span> : null)}
           <div ref={setCommandDock} />
+          <div className="combat-controls" ref={setChargeDock} />
         </div>
         {!!selection.length && <button type="button" onClick={clearSelection}>Снять выбор</button>}
         <div><small>Миссия</small>{strategy.mission ?? activeLayout?.name ?? 'Свободная партия'}</div>

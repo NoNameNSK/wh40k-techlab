@@ -170,12 +170,17 @@ test('Strategy · выбор цели чарджа и готовность к б
   await page.getByRole('button', { name: 'Бросить 2D6' }).click();
   send({ ...seed, charges: { '1-0': { phase: movementPhaseKey(seed), dice: [4, 5], moved: false } } });
   await expect(badge).toHaveText('Цель чарджа · 5.6″');
+  await expect(page.locator('.combat-step')).toContainText('выбрано 0 из 1');
   await rival.click();
   await expect(badge).toContainText('Цель выбрана');
+  await expect(page.locator('.combat-step')).toContainText('выбрано 1 из 1');
+  await expect(page.locator('.combat-controls').getByRole('button', { name: 'Подтвердить цели (1)' })).toBeInViewport({ ratio: 1 });
+  await page.screenshot({ path: 'test-results/strategy-charge-step.png' });
   await expect(rival).toHaveClass(/is-charge-target-selected/);
   const fight: Snapshot = { ...seed, phase: 4, models: [models[0], { ...models[1], position: { x: 23, y: 20 } }] };
   send(fight);
   await expect(badge).toHaveText('Сближение');
+  await expect(page.locator('.combat-step')).toContainText('Сближение');
   await expect(own).toHaveClass(/is-fight-move-ready/);
   send({ ...fight, fightMovement: { phase: movementPhaseKey(fight),
     pileIn: { passes: [1, 2], moved: [] }, consolidate: { passes: [], moved: [] } } });

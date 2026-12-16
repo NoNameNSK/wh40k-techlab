@@ -166,6 +166,10 @@ export function AttackReport({ shot, models, popup }: { popup?: boolean; shot: S
       {lossesByModel.size > 0 && ' · ' + [...lossesByModel].map(([name, count]) => name + ' × ' + count).join(', ')}
     </p>
     </>}
+    {popup && (!!shot.bonusAttacks || !!shot.automaticHits) && <div className="attack-modifiers">
+      {!!shot.automaticHits && <span>Автоматические попадания · {shot.automaticHits}</span>}
+      {!!shot.bonusAttacks && <span>{shot.bonusAttacks > 0 ? 'Дополнительные атаки' : 'Модификатор атак'} · {shot.bonusAttacks}</span>}
+    </div>}
     {popup && lossesByModel.size > 0 && <p className="attack-losses">Потери · {[...lossesByModel].map(([name, count]) => name + ' × ' + count).join(', ')}</p>}
     {targets.size > (popup ? 1 : 0) && <ul className="attack-target-totals" aria-label="Потери по целям">
       {[...targets].map(([id, { name, wounds }]) => <li key={id}>{name} · {id} · потеряно ран {wounds}</li>)}

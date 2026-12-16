@@ -8,7 +8,7 @@ const standard = process.env.TECHLAB_ARMAGEDDON_TEST === '1';
 for (const scenario of ['tactical', 'rapid', 'combat', 'saved-roster', 'preparation'] as const) {
 const preparation = scenario === 'preparation';
 const mode = preparation || scenario === 'saved-roster' ? 'tactical' : scenario;
-test(preparation ? 'Strategy · миссии, резервы и предбоевые действия' : 'выставление резерва и высадка ' + scenario + ' сохраняются в сетевом повторе', async ({ playwright, browser, baseURL }) => {
+test(preparation ? 'Strategy · миссии, резервы, предбоевые действия и итог пяти раундов' : 'выставление резерва и высадка ' + scenario + ' сохраняются в сетевом повторе', async ({ playwright, browser, baseURL }) => {
   test.skip(preparation && (standard || process.env.TECHLAB_CONFIGURED_TEST !== '1'), 'Нужен тестовый пак');
   test.skip(scenario === 'saved-roster' && !savedArmies, 'Нужны сохранённые ростеры');
   test.setTimeout(60000);
@@ -165,6 +165,31 @@ test(preparation ? 'Strategy · миссии, резервы и предбоев
         } finally { await page.context().close(); }
       }
       expect(state().preBattle).toBeUndefined();
+      for (let vote = 0; vote < 65 && !state().finalScoring; vote++) {
+        const active = state().active;
+        if (!state().pending) await send(active, { type: 'request' });
+        await send(active, { type: 'approve' });
+        await send(active === 1 ? 2 : 1, { type: 'approve' });
+      }
+      expect(state().round).toBe(5);
+      expect(state().finalScoring).toBeTruthy();
+      const final = await openSeat(1);
+      try {
+        const finish = final.getByRole('button', { name: 'Предложить итоговый счёт' });
+        await expect(finish).toBeVisible();
+        await expect(final.locator('.room-turn-panel')).toHaveCount(0);
+        await final.getByRole('button', { name: /Начислить Battle Ready/ }).click();
+        await expect.poll(() => players[1].current().snapshot.scores?.[1]?.battleReady).toBe(10);
+        await finish.click();
+        await expect.poll(() => players[1].current().snapshot.pending?.type).toBe('finish');
+        await send(2, { type: 'approve' });
+        await expect(final.locator('.match-outcome')).toContainText('Завершено пять раундов');
+        await expect(final.locator('.outcome-score')).toContainText('Я · 10 VP / Оппонент · 0 VP');
+        await final.screenshot({ path: 'test-results/strategy-final.png' });
+        const record = replay.parse(await (await second.get(prefix + '/replay')).json());
+        expect(record.events.at(-1)?.after.scores).toEqual(state().scores);
+        expect(record.events.at(-1)?.after.finished).toEqual(state().finished);
+      } finally { await final.context().close(); }
       return;
     }
     for (let step = state().preBattle; step; step = state().preBattle) await send(step.next, { type: 'passPreBattle' });

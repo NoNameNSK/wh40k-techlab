@@ -665,16 +665,20 @@ test('approved shooting changes the shared target and rolls back with the match 
       await page.goto('/');
       const board = page.getByLabel('Игровое поле');
       const token = board.getByRole('button', { name: 'Trooper ' + attacker, exact: true });
+      page.setDefaultTimeout(5000);
       await token.click();
       const ranges = board.getByLabel('Дальность оружия');
-      await expect(ranges).toContainText('2″ Short');
-      await expect(ranges).toContainText('60″ Long');
-      await expect(ranges).not.toContainText('Blade');
+      const legend = page.locator('.weapon-range-legend');
+      await expect(legend).toContainText('2″ Short');
+      await expect(legend).toContainText('60″ Long');
+      await expect(legend).not.toContainText('Blade');
       const short = ranges.locator('circle[data-weapon-range="2"]');
       await expect(short).toHaveCount(1);
       expect(Number(await short.getAttribute('r'))).toBeCloseTo(2 + 32 / 50.8);
       await token.press('Enter');
       await expect(ranges).toHaveCount(0);
+      await page.locator('.strategy-options > summary').click();
+      await page.locator('.map-action-panel > summary').click();
       await page.getByLabel('Оружие модели').selectOption(attacker + ':0');
       const distant = page.getByLabel('Целевой отряд').locator('option[value="' + target + '"]');
       await expect(distant).toBeDisabled();
@@ -683,27 +687,40 @@ test('approved shooting changes the shared target and rolls back with the match 
       await page.getByLabel('Оружие модели').selectOption(attacker + ':3');
       await expect(distant).toBeEnabled();
       await page.getByLabel('Целевой отряд').selectOption(target);
+      await page.getByLabel('Предлагать Command Re-roll для бросков атаки').uncheck();
       await page.getByRole('button', { name: 'Предложить стрельбу' }).click();
       await expect.poll(() => state().pending?.type).toBe('shot');
       const torrentProposal = players[0].current().version;
       await send(opponent, { type: 'approve' });
       expect(state().lastShot).toMatchObject({ automaticHits: 5, bonusAttacks: 2, hitRolls: [] });
       expect(state().lastShot?.woundRolls).toHaveLength(5);
-      await page.getByText(/^Torrent → /).click();
-      await expect(page.getByText(/автоматические попадания: 5/)).toBeVisible();
-      await expect(page.getByText(/Дополнительные атаки: 2/)).toBeVisible();
+      const report = page.getByRole('dialog', { name: 'Результат атаки' });
+      await expect(report.locator('.attack-modifiers')).toContainText('Автоматические попадания · 5');
+      await expect(report.locator('.attack-modifiers')).toContainText('Дополнительные атаки · 2');
+      await page.screenshot({ path: 'test-results/strategy-fire-result.png' });
+      await report.getByRole('button', { name: 'Закрыть', exact: true }).click();
       await send(actor, { type: 'rollback', target: torrentProposal });
       await page.getByLabel('Оружие модели').selectOption(attacker + ':3');
+      await page.getByLabel('Целевой отряд').selectOption(target);
+      await page.getByLabel('Предлагать Command Re-roll для бросков атаки').uncheck();
       await page.getByText('Другое оружие этого отряда', { exact: true }).click();
       await page.getByRole('checkbox', { name: /· Long$/ }).check();
       const secondTarget = opponent + '-1-0-0';
       await page.getByLabel(/Цель для .* · Long/).selectOption(secondTarget);
       await page.getByRole('button', { name: 'Предложить стрельбу' }).click();
+      const order = page.getByRole('dialog', { name: 'Порядок розыгрыша атак' });
+      await expect(order).toContainText('Second Patrol');
+      await page.screenshot({ path: 'test-results/strategy-attack-order.png' });
+      await order.getByRole('button', { name: 'Рассчитать в этом порядке' }).click();
       await expect.poll(() => state().pending).toMatchObject({
         type: 'shot', additionalWeapons: [{ attacker, weapon: 1, target: secondTarget }],
       });
       const volleyProposal = players[0].current().version;
       await send(opponent, { type: 'approve' });
+      if (state().attackRollWindow?.stage === 'lethalHits') {
+        await page.getByRole('button', { name: 'Применить ко всем', exact: true }).click();
+        await expect.poll(() => state().lastShot?.weapon).toBe('Torrent, Long');
+      }
       expect(state().lastShot?.weapon).toBe('Torrent, Long');
       expect(state().lastShot?.declarations?.map(entry => entry.targetId)).toEqual([opponent + '-0', opponent + '-1']);
       expect(players[1].current().snapshot.lastShot).toEqual(state().lastShot);
@@ -722,12 +739,17 @@ test('approved shooting changes the shared target and rolls back with the match 
     const proposal = players[0].current().version;
     expect(state().models?.find(model => model.id === target)?.wounds).toBe(2);
     await send(opponent, { type: 'approve' });
+    const roll = state().attackRollWindow;
+    if (roll?.stage === 'lethalHits') {
+      await send(roll.owner, { type: 'resolveAttackRoll', choice: { lethalAutoWounds: roll.lethalCriticalHits ?? 0 } });
+    }
+    const resolved = players[0].current().version;
     const result = state().lastShot!;
     expect(result.hitRolls).toHaveLength(12);
     expect(result.declarations).toMatchObject([{ hitModifier: 1 }]);
     expect(state().spentWeapons).toEqual([attacker + ':1']);
     expect(() => applyAction({ ...state(), round: 2 }, [], actor, { ...shot, target: opponent + '-1-0-0' }))
-      .toThrow(/One Shot уже использовано/);
+      .toThrow(/One Shot · недостаточно неиспользованных экземпляров/);
     const criticals = result.hitRolls.filter(die => die === 6).length;
     expect(result.automaticWounds ?? 0).toBe(criticals);
     expect(result.extraHits ?? 0).toBe(criticals);
@@ -736,14 +758,14 @@ test('approved shooting changes the shared target and rolls back with the match 
       result.woundRolls.flatMap((die, index) => die === 1 ? [index] : []));
     expect(players[1].current().snapshot.lastShot).toEqual(result);
     expect(state().models?.find(model => model.id === target)?.wounds).toBe(result.saveRolls.length ? 0 : 2);
-    await send(actor, shot, /уже стреляло/);
+    await send(actor, shot, /One Shot · недостаточно неиспользованных экземпляров/);
     await send(actor, { ...shot, weapon: 3 }, /отряд уже стрелял/);
     await send(actor, { type: 'rollback', target: proposal });
     expect(state().lastShot).toBeUndefined();
     expect(state().spentWeapons ?? []).toEqual([]);
     expect(state().models?.find(model => model.id === target)?.wounds).toBe(2);
     const file = replay.parse(await (await first.get('/api/rooms/' + code + '/replay')).json());
-    expect(file.events.find(event => event.version === proposal + 1)).toMatchObject({
+    expect(file.events.find(event => event.version === resolved)).toMatchObject({
       voided: true, after: { lastShot: result },
     });
     if (!configured) {
