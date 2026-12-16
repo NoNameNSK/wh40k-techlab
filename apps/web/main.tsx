@@ -864,7 +864,7 @@ function App() {
         <PhaseAnnouncement key={room.code} snapshot={room.snapshot} me={me} />
         {room.snapshot.preBattle && <div>
           <p>Предбоевые действия · очередь — {playerLabel(room.snapshot.preBattle.next, me)}</p>
-          {room.snapshot.preBattle.next === me && <DecisionPrompt title="Предбоевые действия" active={connected && !pending}>{viewMap => <>
+          {room.snapshot.preBattle.next === me && <DecisionPrompt title="Предбоевые действия" active={connected && !pending}>{viewMap => <div className="prebattle-options">
             {[...scouts].flatMap(([unit, members]) => {
               const model = members[0];
               const range = scoutRange(room.snapshot, me, members);
@@ -873,7 +873,7 @@ function App() {
               return [<button key={unit} type="button" disabled={!connected || !!pending} onClick={() => {
                 setUnitRequest({ code: room.code, id: model.id });
                 viewMap();
-              }}>Scouts · {model.unit} · {range ? range + '″' : 'из резерва'}</button>];
+              }}><span>Scouts · {model.unit}</span> <strong>· {range ? range + '″' : 'из резерва'}</strong></button>];
             })}
             <button type="button" disabled={!connected || !!pending} onClick={() => act({ type: 'passPreBattle' })}>
               Пропустить предбоевое действие
@@ -885,7 +885,7 @@ function App() {
           }}>
             <label>Выполненное действие <input name="note" required maxLength={200} /></label>
             <button disabled={!connected || !!pending}>Записать и передать очередь</button>
-          </form></details></>}</DecisionPrompt>}
+          </form></details></div>}</DecisionPrompt>}
         </div>}
         {me && <ArmyAbilitySetup snapshot={room.snapshot} me={me} connected={connected} act={act} />}
         {room.seats === 2 && me && !battleStarted && room.snapshot.armies?.[me] &&

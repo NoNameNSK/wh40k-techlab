@@ -54,7 +54,7 @@ function DetachmentForm({ catalogue, waiting, connected, act }: {
   const [selected, setSelected] = useState(catalogue.selected);
   const [editing, setEditing] = useState(false);
   const parsed = detachmentNames.safeParse(selected);
-  const form = <form onSubmit={event => {
+  const form = <form className="detachment-picker" onSubmit={event => {
     event.preventDefault();
     if (connected && parsed.success && selected.length) act({ type: 'setRosterDetachments', detachments: parsed.data });
   }}>
@@ -62,16 +62,19 @@ function DetachmentForm({ catalogue, waiting, connected, act }: {
       <legend>{catalogue.faction ?? 'Детачменты армии'}</legend>
       {catalogue.invalid.length > 0 && <p>Не найдены в каталоге: {catalogue.invalid.join(', ')}</p>}
       {!!catalogue.conflicts?.length && <p role="alert">Повторяются уникальные теги детачментов: {catalogue.conflicts.join('; ')}</p>}
-      {catalogue.options.map(name => <label key={name}>
+      <div className="detachment-grid">{catalogue.options.map(name => <label key={name}>
         <input type="checkbox" checked={selected.includes(name)} onChange={event =>
           setSelected(event.target.checked ? [...selected, name] : selected.filter(choice => choice !== name))} />
         {name}
-      </label>)}
+      </label>)}</div>
     </fieldset>
+    <div className="prep-footer">
+    <span role="status">Выбрано · {selected.length}</span>
     <button disabled={!connected || !parsed.success || !selected.length ||
       (catalogue.ready && selected.length === catalogue.selected.length && selected.every(name => catalogue.selected.includes(name)))}>
       Сохранить детачменты
     </button>
+    </div>
   </form>;
   return catalogue.ready ? <div className="detachment-setup">
     <button type="button" disabled={!connected} onClick={() => setEditing(true)}>

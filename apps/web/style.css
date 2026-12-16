@@ -491,7 +491,41 @@ main.match-shell:has(.match-table) > header { padding-bottom: .4rem; }
 .army-panel-heading { display: grid; gap: .2rem; }
 .army-subtitle { display: block; color: #b9c9cb; overflow-wrap: anywhere; }
 .detachment-options { display: grid; gap: .35rem; max-height: 45dvh; overflow: auto; }
-.detachment-options label { display: flex; align-items: baseline; gap: .45rem; }
+.decision-dialog .detachment-picker, .decision-dialog .prebattle-options {
+  display: grid; width: 100%; min-width: 0; grid-template-columns: minmax(0, 1fr);
+}
+.detachment-picker .detachment-options { margin: 0; min-width: 0; }
+.detachment-grid, .formation-zones {
+  display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 13rem), 1fr)); gap: .55rem;
+}
+.detachment-options label, .formation-zones .token-zone {
+  background: #172129; border: 1px solid #41515a; border-radius: .35rem;
+  padding: .65rem; overflow-wrap: anywhere;
+}
+.detachment-options label { display: flex; align-items: baseline; gap: .55rem; cursor: pointer; }
+.detachment-options label:hover { border-color: #81949f; }
+.detachment-options label:has(:checked), .formation-zones .tray-token[aria-pressed=true] {
+  background: #33332c; border-color: #cbb995; color: #fff1d4;
+}
+.detachment-options input { accent-color: #cbb995; }
+.prep-footer, .prebattle-options > button:has(strong) {
+  display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between;
+  gap: .55rem; overflow-wrap: anywhere;
+}
+.prep-footer { margin-block: .5rem; color: #c1ced5; font-variant-numeric: tabular-nums; }
+.formation-zones .token-tray { display: grid; grid-template-columns: minmax(0,1fr); padding: .25rem; }
+.formation-zones .tray-token {
+  display: flex; align-items: center; justify-content: space-between; gap: .5rem;
+  border: 1px solid #455866; border-radius: .25rem; background: #253540; color: #e4edf1;
+  text-align: left; min-width: 0; white-space: normal; overflow-wrap: anywhere; padding: .55rem;
+}
+.formation-zones .tray-token small, .formation-zones legend small, .prebattle-options strong { color: #d5c3a0; }
+.formation-zones .token-zone > button { width: 100%; margin-top: .45rem; }
+.prebattle-options, .prebattle-options form, .prebattle-options label { display: grid; gap: .65rem; min-width: 0; }
+.prebattle-options details { border-top: 1px solid #40515b; padding-top: .7rem; }
+.prebattle-options form { margin-top: .75rem; }
+.prebattle-options input { min-width: 0; width: 100%; }
+.prebattle-options > button:has(strong) { text-align: left; white-space: normal; padding: .75rem; }
 .army-panel-heading h2 { font-size: 1rem; margin: 0; }
 .army-panel-heading span, .army-unit-card small, .army-rule-card small { color: #b9c9cb; }
 .army-unit-list { display: grid; gap: .35rem; order: 1; }

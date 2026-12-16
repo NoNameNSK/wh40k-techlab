@@ -408,8 +408,13 @@ export function Deployment({ room, me, connected, act }: {
         </button>
       </fieldset>;
     })}
-    <p>Перетащите жетон отряда в нужную область или выберите жетон и нажмите «Поместить сюда».</p>
-    <div className="token-zones">{zones.map(zone => <fieldset className="token-zone" key={zone.id}
+    <div className="prep-footer" role="status">
+      {selected !== undefined && own[selected] ? <>
+        <strong>Выбран отряд · {own[selected].name}</strong>
+        <button type="button" onClick={() => setSelected(undefined)}>Снять выбор</button>
+      </> : 'Перетащите отряд или выберите его и нажмите «Поместить сюда».'}
+    </div>
+    <div className="token-zones formation-zones">{zones.map(zone => <fieldset className="token-zone" key={zone.id}
       onDragOver={event => {
         if (event.dataTransfer.types.includes('application/techlab-unit')) event.preventDefault();
       }}
@@ -418,7 +423,7 @@ export function Deployment({ room, me, connected, act }: {
         const unit = event.dataTransfer.getData('application/techlab-unit');
         if (unit) move(Number(unit), zone.id);
       }}>
-      <legend>{zone.label}</legend>
+      <legend>{zone.label} <small aria-hidden="true">· {own.filter((_, index) => zoneOf(index) === zone.id).length}</small></legend>
       <div className="token-tray">{own.map((unit, index) => zoneOf(index) === zone.id &&
         <button type="button" className={'tray-token side-' + me} draggable={connected} key={index}
           aria-pressed={selected === index} onClick={() => setSelected(index)}
@@ -438,7 +443,9 @@ export function Deployment({ room, me, connected, act }: {
     {missingSplitPassengers.map(([id, pair]) => <p key={id} role="status">
       Поместите одно отделение ({pair.map(index => index + 1).join(' или ')}) в транспорт {transports.find(model => model.id === id)?.name ?? id}.
     </p>)}
-    <button disabled={!canConfirm || missingSplitPassengers.length > 0}>Подтвердить формирования</button>
-    <p>Подтвердили {setup.declared?.length ?? 0}/2</p>
+    <div className="prep-footer">
+      <span>Подтвердили {setup.declared?.length ?? 0}/2</span>
+      <button disabled={!canConfirm || missingSplitPassengers.length > 0}>Подтвердить формирования</button>
+    </div>
   </form>}</DecisionPrompt>;
 }
