@@ -59,6 +59,11 @@ main.match-shell:has(.strategy-stage) { padding: .4rem .75rem; }
   padding: .45rem .65rem;
 }
 .strategy-stage > .map-toolbar { order: 1; font-size: .82rem; }
+.strategy-stage > .arrival-toolbar { order: 1; margin: 0; }
+.strategy-stage:has(> .arrival-toolbar) > .strategy-selection { order: 1; }
+.strategy-stage:has(> .arrival-toolbar) > .map-toolbar { order: 2; }
+.strategy-stage > .arrival-toolbar .arrival-summary { flex: 1 1 15rem; }
+.strategy-stage > .live-token-zones:empty { display: none; }
 .strategy-stage .map-history-button span { font-size: .8rem; vertical-align: .1rem; }
 @container (max-width: 960px) {
   .strategy-stage .map-history-button span { display: none; }

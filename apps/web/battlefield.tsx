@@ -7920,10 +7920,12 @@ export function Battlefield({ room, me, strategy, templates = noTemplates, actOn
           {cultStratagemChoices.some(option => !option.marker) && <button type="button"
             onClick={() => act({ type: 'skipCultAmbushIngress' })}>Пропустить The Downtrodden Rise</button>}
         </div>}
-        {waiting && current && <div className="actions deployment-toolbar">
-          <strong>{current.unit}</strong>
-          {sigil && <span>Sigil of Exigence</span>}
-          <span>{draftPlacements.length}/{unitModels.length} моделей размещено в черновике</span>
+        {waiting && current && <div className="actions deployment-toolbar arrival-toolbar">
+          <div className="arrival-summary">
+            <strong>{current.unit}</strong>
+            {sigil && <span>Sigil of Exigence</span>}
+            <span role="status">Черновик · {draftPlacements.length}/{unitModels.length} моделей</span>
+          </div>
           {emergencyArrival && !emergencyDamage && room.snapshot.emergencyDisembarkHazards?.[demise?.id + ':' + currentUnit] &&
             unitModels.filter(model => !arriving[model.id]).map(model => <button type="button" key={model.id} disabled={!connected}
               onClick={() => act({ type: 'destroyUnplacedPassenger', id: model.id })}>Нет места · уничтожить {model.name} · {model.id}</button>)}
@@ -8008,7 +8010,7 @@ export function Battlefield({ room, me, strategy, templates = noTemplates, actOn
               reserve ? 'Подтвердить выход из резерва' : 'Завершить размещение'}
           </button>)}
           {sigil && <button type="button" onClick={() => { setArriving({}); setSigilDraft(undefined); }}>Отменить черновик Sigil</button>}
-          <button type="button" onClick={() => setArriving({})}>Очистить черновик расстановки</button>
+          <button type="button" disabled={!draftPlacements.length} onClick={() => setArriving({})}>Очистить черновик расстановки</button>
       </div>}
       {(freeEdit || formation || destroyed.length > 0 || available?.length === 0 || (stagedSelection === false && !room.snapshot.setup?.defender)) &&
         <div className={room.snapshot.firstPlayer ? "token-zones live-token-zones" : "token-zones"} aria-label={showDeploymentCards ? 'Резервы и транспорты' : 'Модели вне поля'}>
@@ -8022,7 +8024,7 @@ export function Battlefield({ room, me, strategy, templates = noTemplates, actOn
             return zone === 'К развёртыванию';
           });
           if (!entries.length) return null;
-          return <fieldset className="token-zone" key={zone}><legend>{zone}</legend>
+          return <fieldset className="token-zone" key={zone}><legend>{zone} <small aria-hidden="true">· {entries.length}</small></legend>
             <div className="token-tray">{entries.map(model => {
               const carrier = formation?.passengers.find(entry => entry.unit === Number(model.id.split('-')[1]));
               const carrierName = carrier && own.find(entry => entry.id === carrier.transport)?.name;
@@ -8037,7 +8039,7 @@ export function Battlefield({ room, me, strategy, templates = noTemplates, actOn
                   if (!freeEdit && carrier && selected !== model.id) selectModel(model.id);
                 }}
                 onClick={() => freeEdit ? setSelected(model.id) : selectModel(model.id)}>{model.name} <small>{model.id.split('-').slice(1).join('·')}</small>
-                {carrierName && <small>{carrierName}</small>}
+                {carrierName && <small>На борту · {carrierName}</small>}
               </button>;
             })}</div>
           </fieldset>;

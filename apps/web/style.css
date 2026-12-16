@@ -655,6 +655,27 @@ main.match-shell:has(.match-table) > header { padding-bottom: .4rem; }
 .movement-issue { color: #ffac9c; }
 .army-unit-card[aria-pressed=true] { border-color: #a4f0db; background: #29413d; }
 .deployment-toolbar { margin-block: .55rem; }
+.arrival-toolbar {
+  padding: .65rem; background: #19242c; border: 1px solid #40515b;
+  border-inline-start: 3px solid #b9a779; border-radius: .3rem;
+}
+.arrival-summary {
+  display: flex; flex-wrap: wrap; align-items: baseline; gap: .35rem .85rem;
+  flex: 1 0 100%; min-width: 0; overflow-wrap: anywhere;
+}
+.arrival-summary [role=status] { margin-inline-start: auto; color: #c7d6df; font-variant-numeric: tabular-nums; }
+.arrival-toolbar :is(button, select) { max-width: 100%; white-space: normal; }
+.live-token-zones .token-zone legend small { color: #cfbb92; font-size: inherit; }
+.live-token-zones .tray-token {
+  color: #e3ebee; background: #253540; border: 1px solid #475c67; border-radius: .25rem;
+  border-inline-start: 3px solid #cbb38a; max-width: 100%; white-space: normal;
+  overflow-wrap: anywhere; text-align: start; line-height: 1.4; font-size: .82rem;
+}
+.live-token-zones .tray-token.side-2 { border-inline-start-color: #81c4d6; }
+.live-token-zones .tray-token small { font-size: .78rem; }
+.live-token-zones .tray-token[aria-pressed=true] {
+  background: #34352f; color: #fff1cf; outline: 1px solid #ceb787; outline-offset: -1px;
+}
 .advance-control { min-inline-size: 8.25rem; }
 .unit-action-markers { position: absolute; z-index: 6; display: inline-flex; gap: 2px; pointer-events: none; }
 .unit-action-markers > span { display: grid; place-items: center; width: 1rem; height: 1rem;

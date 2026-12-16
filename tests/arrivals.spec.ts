@@ -41,6 +41,11 @@ test(preparation ? 'Strategy · миссии, резервы и предбоев
     attackers = [rhino, infractors, squad('Резерв')];
     defenders = [tyranids.find(unit => unit.name === 'Neurolictor')!];
   }
+  if (mode === 'combat') {
+    // The base cannot fit wholly within 3″ and the passenger can survive a hazard wound.
+    attackers[1].models[0].footprint = { shape: 'round', diameter: 82 };
+    attackers[1].models[0].wounds = 2;
+  }
   const deepStrike = standard && mode === 'rapid';
   if (deepStrike) attackers[2].models[0].keywords.push('Deep Strike');
   const points = Array.from({ length: 232 }, (_, x) =>
@@ -194,7 +199,7 @@ test(preparation ? 'Strategy · миссии, резервы и предбоев
         !enemyWithin(model, positions[index], 0, state().models!, 2, 5))) : undefined;
     if (standard) expect(squadPositions).toBeDefined();
     const placements = disembarking.map((model, index) => ({ id: model.id, position: squadPositions?.[index] ?? {
-      x: scenario === 'saved-roster' ? 7.3 + (index % 2) * 1.3 : mode === 'combat' ? 9 : 7,
+      x: scenario === 'saved-roster' ? 7.3 + (index % 2) * 1.3 : mode === 'combat' ? 8 : 7,
       y: scenario === 'saved-roster' ? 10.7 + Math.floor(index / 2) * 1.3 : 12,
     } }));
     if (scenario === 'tactical') {
@@ -296,6 +301,18 @@ test(preparation ? 'Strategy · миссии, резервы и предбоев
         await context.close();
       }
     } else {
+      if (mode === 'combat') {
+        await send(1, { type: 'arriveUnit', id: passenger, mode, placements }, /Сначала бросьте опасность/);
+        const page = await openSeat(1);
+        try {
+          await page.getByRole('button', { name: /1-1-0-0$/ }).click();
+          await page.getByLabel('Режим высадки').selectOption('combat');
+          await expect(page.locator('.arrival-summary')).toContainText('0/1');
+          await page.screenshot({ path: 'test-results/strategy-combat-landing.png' });
+          await page.getByRole('button', { name: /бросить опасность/ }).click();
+          await expect.poll(() => players[1].current().snapshot.combatDisembarks?.['1-1']).toBeDefined();
+        } finally { await page.context().close(); }
+      }
       await send(1, { type: 'arriveUnit', id: passenger, mode, placements });
     }
     const remote = players[1].current().snapshot;
@@ -334,6 +351,9 @@ test(preparation ? 'Strategy · миссии, резервы и предбоев
         await field.click({ position: { x: reservePoint!.x / 60 * bounds.width, y: reservePoint!.y / 44 * bounds.height } });
         const confirm = page.getByRole('button', { name: 'Подтвердить выход из резерва' });
         await expect(confirm).toBeEnabled();
+        await expect(page.locator('.arrival-summary')).toContainText('1/1');
+        await expect(confirm).toBeInViewport({ ratio: 1 });
+        await page.screenshot({ path: 'test-results/strategy-reserve-arrival.png' });
         await expect(trayToken).toHaveCount(0);
         await page.keyboard.press('Escape');
         await expect(trayToken).toBeVisible();
