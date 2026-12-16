@@ -60,6 +60,7 @@ app.get('/api/rooms/HUDTEST/live', { websocket: true }, socket => {
         oc: model.oc, footprint: null, keywords: model.keywords,
       })) };
     });
+    start.rosterDetachments = { 1: ['Gladius Task Force'], 2: ['Gladius Task Force'] };
     start.armies = { 1: army(1), 2: army(2) };
     for (const model of start.models) {
       model.id = model.id.split('-').slice(0, 2).join('-') + '-' + model.id.split('-')[3] + '-0';
@@ -68,7 +69,7 @@ app.get('/api/rooms/HUDTEST/live', { websocket: true }, socket => {
     delete start.firstPlayer;
     start.round = 1;
     start.phase = 0;
-    start.setup = { sideWinner: 1, defender: 2, ready: [1, 2], declared: [1, 2],
+    start.setup = { sideWinner: 1, defender: 2, ready: [], declared: [1, 2],
       formations: { 1: { reserves: [], passengers: [] }, 2: { reserves: [], passengers: [] } },
       deployment: { next: 1, completed: [], skip: [] } };
   }
@@ -104,7 +105,7 @@ app.get('/api/rooms/HUDTEST/live', { websocket: true }, socket => {
         room.snapshot = batch.at(-1).after;
         room.version++;
       } else {
-        if (!['placeModel', 'moveUnit', 'setWounds', 'chooseChargeTargets', 'finishCharge', 'passFightMovement', 'rollCharge', 'completeDeployment', 'deployGrid'].includes(action.type)) {
+        if (!['placeModel', 'moveUnit', 'setWounds', 'chooseChargeTargets', 'finishCharge', 'passFightMovement', 'rollCharge', 'completeDeployment', 'deployGrid', 'readyForFirstTurn'].includes(action.type)) {
           throw Error('Это действие недоступно в демонстрации фазы.');
         }
         const { state, label } = applyAction(structuredClone(room.snapshot), room.events, 1, action);
@@ -119,9 +120,22 @@ app.get('/api/rooms/HUDTEST/live', { websocket: true }, socket => {
             if (overlap) throw Error('Позиция занята. Выберите место без пересечения с другой моделью.');
           }
         }
+        // One undo restores the position before the player and demo opponent acted.
+        let after = state;
+        let description = label;
+        if (deploying && (state.setup.deployment?.next === 2 || action.type === 'readyForFirstTurn')) {
+          const second = state.setup.deployment.completed.includes('2-0');
+          const reply = action.type === 'readyForFirstTurn' ? { type: 'readyForFirstTurn' } : {
+            type: 'deployGrid', id: second ? '2-1-0-0' : '2-0-0-0',
+            position: { x: 52, y: second ? 30 : 9, z: 0 }, modelsPerRow: 2, finish: true,
+          };
+          const response = applyAction(state, room.events, 2, reply);
+          after = response.state;
+          description += ' · Соперник · ' + response.label;
+        }
         undone.length = 0;
-        room.snapshot = state;
-        room.events.push({ version: ++room.version, actor: 1, label, after: state, voided: false });
+        room.snapshot = after;
+        room.events.push({ version: ++room.version, actor: 1, label: description, after, voided: false });
         if (room.events.length > 40) baseline = room.events.shift().after;
       }
       send({ type: 'ack', id });

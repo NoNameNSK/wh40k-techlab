@@ -127,6 +127,13 @@ test('Развёртывание · счётчик, очередь и подтв
   const { send } = await openStrategy(page, seed);
   const own = page.getByLabel('Модели вне поля');
   await expect(own).toContainText('На поле · 0/2');
+  await own.locator('.deployment-card-grid').click();
+  const board = page.locator('.battlefield');
+  const bounds = (await board.boundingBox())!;
+  await board.hover({ position: { x: bounds.width * .8, y: bounds.height * .25 } });
+  const warning = page.locator('.deployment-feedback[data-invalid]');
+  await expect(warning).toBeVisible();
+  expect((await warning.boundingBox())!.y).toBeGreaterThanOrEqual(bounds.y + bounds.height - 1);
   await expect(page.locator('.zone.attacker')).toHaveAttribute('data-deployment-active', 'true');
   const placed = (count: number) => models.map((m,i) => i < count ? { ...m, position: { x: 5 + i * 3, y: 8 } } : m);
   const drafting = { ...setup, deployment: { ...setup.deployment!, drafting: '1-0' } };
@@ -138,6 +145,10 @@ test('Развёртывание · счётчик, очередь и подтв
   await expect(own).toContainText('Развёрнут');
   await expect(page.locator('.zone.defender')).toHaveAttribute('data-deployment-active', 'true');
   await expect(page.getByLabel('Развёртывание соперника')).toContainText('Ход соперника');
+  send({ ...seed, models: placed(2), setup: { ...setup, ready: [],
+    deployment: { next: null, completed: ['1-0', '2-0'], skip: [] } } });
+  const recap = page.getByLabel('Итог расстановки');
+  await expect(recap.locator('div').first().locator('b')).toHaveText(['2', '2', '0']);
 });
 
 test('Strategy · выбор цели чарджа и готовность к ближнему бою', async ({ page }) => {

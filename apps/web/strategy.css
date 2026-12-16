@@ -75,6 +75,13 @@ main.match-shell:has(.strategy-stage) { padding: .4rem .75rem; }
 .strategy-stage button:not(:disabled):hover { border-color: #8da8ba; }
 .strategy-stage button:focus-visible { outline: 2px solid #aad5ef; outline-offset: 1px; }
 .strategy-stage > .map-toolbar button[aria-expanded=true] { color: #abd5f2; border-color: #57758b; }
+.deployment-summary { display: grid; grid-template-columns: repeat(auto-fit,minmax(min(100%,12rem),1fr)); gap: .6rem; margin-block: .8rem; }
+.deployment-summary > div { display: grid; gap: .35rem; background: #202c36; padding: .75rem; }
+.deployment-summary span { display: flex; justify-content: space-between; gap: .5rem; color: #c3d3df; }
+.deployment-summary b { color: #fff; font-variant-numeric: tabular-nums; }
+.deployment-feedback-slot { min-height: 2.4rem; }
+.deployment-feedback:not(:empty) { display: block; padding: .5rem; background: #1d2b35; color: #daebf3; overflow-wrap: anywhere; }
+.deployment-feedback[data-invalid] { color: #ffd1c8; background: #382528; border-inline-start: 3px solid #ec9783; }
 .deployment-phase.board-decision {
   position: static; transform: none; display: flex; flex-wrap: wrap; align-items: center;
   gap: .35rem .8rem; width: 100%; max-width: none; text-align: left; box-shadow: none;

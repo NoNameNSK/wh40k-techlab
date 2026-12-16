@@ -7,6 +7,33 @@ import { agentsFormationOptions, deathGuardPlagueChoice, deceptorFormationOption
   tauPrototypeOptions, tauStudentOptions } from '@techlab/protocol';
 import { alliedChaosCult, alliedRosterRule, assaultIngressTransports, backroomDealsOptions, canChooseNurglePlague, canSelectChivalricOath, cerebrexScoutsOptions, datasheetRedeployOptions, formationSplitOptions, hasDeepStrike, hasKeyword, invalidTransportFormationSplits, normalizeKeyword, nurglePlagues, reservePointsStatus, shadowAssassinNames, standardBattleSizes, subterraneanTrygonOptions, thunderhawkInsertionOptions, type Command, type Room, type Seat } from '@techlab/protocol';
 
+export function DeploymentSummary({ room, me }: { room: Room; me: Seat }) {
+  const { models, setup } = room.snapshot;
+  if (!models?.length || !setup?.formations) return null;
+  const rows = ([me, me === 1 ? 2 : 1] as Seat[]).map(seat => {
+    const plan = setup.formations![seat];
+    const counts = { field: 0, reserve: 0, aboard: 0, other: 0 };
+    for (const model of models) {
+      if (model.owner !== seat || model.wounds <= 0) continue;
+      const unit = Number(model.id.split('-')[1]);
+      if (model.position) counts.field++;
+      else if (plan.passengers.some(entry => entry.unit === unit)) counts.aboard++;
+      else if (plan.reserves.includes(unit)) counts.reserve++;
+      else counts.other++;
+    }
+    return { seat, ...counts };
+  });
+  return <section className="deployment-summary" aria-label="Итог расстановки">
+    {rows.map(row => <div key={row.seat}>
+      <strong>{row.seat === me ? 'Моя армия' : 'Соперник'}</strong>
+      <span>На поле <b>{row.field}</b></span>
+      <span>В резерве <b>{row.reserve}</b></span>
+      <span>В транспорте <b>{row.aboard}</b></span>
+      {!!row.other && <span>Прочие вне поля <b>{row.other}</b></span>}
+    </div>)}
+  </section>;
+}
+
 export function Deployment({ room, me, connected, act }: {
   room: Room; me: Seat; connected: boolean; act: (action: Command['action']) => void;
 }) {

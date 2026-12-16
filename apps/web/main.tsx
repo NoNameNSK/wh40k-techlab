@@ -30,7 +30,7 @@ import { DetachmentSetup, useDetachmentSetup } from './detachment-setup';
 import { ModelDatasheet } from './model-datasheet';
 import { Missions } from './missions';
 import { type SecondaryAreaSelection } from './secondary-areas';
-import { Deployment } from './deployment';
+import { Deployment, DeploymentSummary } from './deployment';
 import { Simulator } from './simulator';
 import { CombatCalculator, Shooting, ShotResult } from './combat';
 import { LatestAttackReport } from './attack-dice';
@@ -916,6 +916,7 @@ function App() {
             ((!room.snapshot.layout?.zones && !room.snapshot.missions && !room.snapshot.setup.deployment) || room.snapshot.setup.deployment?.next === null) &&
             <DecisionPrompt title="Подтвердите расстановку" detail="После подтверждения обоих игроков сервер бросит за первый ход."
               active={connected && !pending && !room.snapshot.setup.ready.includes(me!)}>
+              {me && <DeploymentSummary room={room} me={me} />}
               <button disabled={!connected || !!pending || room.snapshot.setup.ready.includes(me!)}
                 onClick={() => act({ type: 'readyForFirstTurn' })}>Подтвердить расстановку</button>
             </DecisionPrompt>}

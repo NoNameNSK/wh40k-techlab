@@ -351,7 +351,7 @@ function ModelHoverName({ anchor, name, status }: { anchor: HTMLElement; name: s
 }
 
 export function Board({ models = [], templates = noTemplates, onPasteTemplates, onDeleteModels, layout, level, selected, inspected, waypoints, onSelect, onToggleProfile, onPlace, pointPlacement, dragOwner, arrivalDraft, destination, onDrop, onAttackDrop, attackOwner, onTrayDrop, draftMoves, zoom = 100,
-  marked, onMark, onRotate, onRotateTemplate, placementPreview, disembarkGuide, movementAngle, movementGuide, movementGuideForDrag, markOwner, weaponRanges, chargeGuide, snapshot,
+  marked, onMark, onRotate, onRotateTemplate, placementPreview, disembarkGuide, movementAngle, movementGuide, movementGuideForDrag, placementDock, markOwner, weaponRanges, chargeGuide, snapshot,
   rotationGroup, followPivot, deploymentIssue, rosterHover, strategyView, radial, onZoom, auras, onEscape, threatIds, sight,
   chargeTargets, selectedChargeTargets, chargeNotice, chargeMoveUnit, chargeControls, chargeDraft,
   onMovementPreview, remoteMoves, chargeIssues, movementError, legalPilePositions, fightReadyModels, readiness, showFightIssues, showChargeRoute, missionOverlay, coherenceRemoval, woundAllocation, attackDraft,
@@ -411,6 +411,7 @@ export function Board({ models = [], templates = noTemplates, onPasteTemplates, 
   onRotateTemplate?: (id: string, degrees: number) => void;
   rotationGroup?: BoardModels;
   followPivot?: string;
+  placementDock?: HTMLDivElement | null;
   placementPreview?: { models: NonNullable<Snapshot['models']>; angle: number; modelsPerRow?: number };
   deploymentIssue?: (moves: FormationMove[], grid?: boolean) => string | undefined;
   disembarkGuide?: { carrier: BoardModels[number]; distance: number; issue: (position: BoardPoint) => string | undefined };
@@ -1179,7 +1180,12 @@ export function Board({ models = [], templates = noTemplates, onPasteTemplates, 
           width: model.width / 25.4 / 60 * 100 + '%', height: model.length / 25.4 / 44 * 100 + '%',
           transform: `translate(-50%, -50%) rotate(${placementPreview!.angle}deg)` }} />;
     })}
-    {placementWarning && <BoardNote order={-5}><output className="placement-warning">{placementWarning}</output></BoardNote>}
+    {placementDock ? createPortal(<output className="deployment-feedback" data-invalid={!!placementWarning || undefined}>
+      {placementWarning || (placementPreview ? placementPreview.models.length > 1
+        ? 'Сетка · ' + placementPreview.models.length + ' моделей · Q/E для поворота'
+        : placementPreview.models[0]?.name + ' · выберите место на поле' : null)}
+    </output>, placementDock) :
+      placementWarning && <BoardNote order={-5}><output className="placement-warning">{placementWarning}</output></BoardNote>}
     {rectangle && <div className="selection-box" style={{
       left: Math.min(rectangle.start.x, rectangle.end.x) / 60 * 100 + '%',
       top: Math.min(rectangle.start.y, rectangle.end.y) / 44 * 100 + '%',
@@ -1679,6 +1685,7 @@ export function Battlefield({ room, me, strategy, templates = noTemplates, actOn
   const [loading, setLoading] = useState(false);
   const [selected, setSelected] = useState('');
   const [dock, setDock] = useState<'journal' | 'dice'>();
+  const [placementDock, setPlacementDock] = useState<HTMLDivElement | null>(null);
   const [profiles, setProfiles] = useState<HTMLDivElement | null>(null);
   const [notes, setNotes] = useState<HTMLDivElement | null>(null);
   const [commandDock, setCommandDock] = useState<HTMLDivElement | null>(null);
@@ -8185,7 +8192,7 @@ export function Battlefield({ room, me, strategy, templates = noTemplates, actOn
         models={freeEdit ? models : placingRippers ? [...models, ...rippers] : placingMines ? [...models, ...stagedMines] : waiting ? draftBoard : chargeDraft ?? pileDraftBoard ?? revivalBoard ?? models}
         layout={activeLayout} level={level} selected={template?.id ?? selected} inspected={enemy?.id} waypoints={waypoints} destination={destination}
         draftMoves={openCharge || pileStaging ? undefined : reforming ? formationMoves : selectionMoves}
-        placementPreview={placementPreview}
+        placementDock={showDeploymentCards ? placementDock : null} placementPreview={placementPreview}
         deploymentIssue={placingMines ? moves => sporeMinePlacementIssue(room.snapshot, mineSources,
           sporeMineTokens(room.snapshot, me, moves.map(move => move.position), mucolid), !!cystSource, mineRange) : waiting ? moves => {
           const [move] = moves;
@@ -8636,6 +8643,7 @@ export function Battlefield({ room, me, strategy, templates = noTemplates, actOn
       </div>
       {showDeploymentCards && deploymentCards(farSeat)}
       </div>
+      {showDeploymentCards && <div ref={setPlacementDock} className="deployment-feedback-slot" />}
       </div>
       </BoardNotes.Provider>
       {strategy && workspace.army && <StrategyRoster enemy readiness={readiness} snapshot={room.snapshot} me={me} selected={selection}
