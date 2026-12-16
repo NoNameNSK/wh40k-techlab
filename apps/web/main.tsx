@@ -914,9 +914,14 @@ function App() {
             {canChooseLayout && <DecisionPrompt key={room.snapshot.layout?.id ? 'roll-sides' : 'choose-map'}
               title={!room.snapshot.layout && config.layouts.length ? 'Выберите раскладку' : 'Бросьте кубики за стороны'}
               active={connected && !pending && (availableLayouts.length > 0 || config.layouts.length === 0)}>
-            {!!config.layouts.length && <>
-              <h2>Раскладка и стороны</h2>
-              {pair && <p>Основные миссии · {playerLabel(1, me)} — {pair[0]} · {playerLabel(2, me)} — {pair[1]}</p>}
+            <div className="match-choices">
+            {pair && <div className="mission-pair">
+              {([1, 2] as const).map(side => <div key={side}>
+                <small>{playerLabel(side, me)} · Основная миссия</small>
+                <strong>{pair[side - 1]}</strong>
+              </div>)}
+            </div>}
+            {!!config.layouts.length ? <>
               {availableLayouts.length ? <label>Раскладка <select disabled={!connected || !!pending}
                 value={room.snapshot.layout?.id ?? ''} onChange={event => {
                   if (event.target.value) act({ type: 'chooseLayout', id: event.target.value });
@@ -926,17 +931,20 @@ function App() {
                   {layout.variant ? layout.variant + ' · ' : ''}{layout.name}
                 </option>)}
               </select></label> : <p>Для этой пары первичных миссий в загруженном паке нет раскладки.</p>}
-            </>}
+            </> : <p>Раскладка не задана. Победитель броска выберет сторону.</p>}
             {(room.snapshot.layout || config.layouts.length === 0) &&
               <button disabled={!connected || !!pending} onClick={() => act({ type: 'rollSides' })}>Ролл-офф за стороны</button>}
+            </div>
             </DecisionPrompt>}
           </>}
           {room.snapshot.setup && !room.snapshot.setup.defender && <>
             <span>Выбор стороны · {playerLabel(room.snapshot.setup.sideWinner, me)}</span>
             {room.snapshot.setup.sideWinner === me && <DecisionPrompt title="Выберите сторону"
               detail="Вы выиграли ролл-офф. Выберите атакующего или защитника." active={connected && !pending}>
+              <div className="mission-pair">
               <button disabled={!connected || !!pending} onClick={() => act({ type: 'chooseRole', role: 'attacker' })}>Выбрать атакующего</button>
               <button disabled={!connected || !!pending} onClick={() => act({ type: 'chooseRole', role: 'defender' })}>Выбрать защитника</button>
+              </div>
             </DecisionPrompt>}
           </>}
           {room.snapshot.setup?.defender && <span>Защитник · {playerLabel(room.snapshot.setup.defender, me)}</span>}

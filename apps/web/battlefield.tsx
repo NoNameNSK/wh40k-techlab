@@ -5543,7 +5543,13 @@ export function Battlefield({ room, me, strategy, templates = noTemplates, actOn
             {name}
           </label>)}</div>
         </fieldset>
-        {draft.map((unit, unitIndex) => <fieldset key={unitIndex}><legend>{unit.name}</legend>
+        {draft.map((unit, unitIndex) => <details className="unit-editor" key={unitIndex} open
+          onInvalidCapture={event => { event.currentTarget.open = true; }}>
+          <summary><strong>{unitIndex + 1}. {unit.name.trim() || 'Новый отряд'}</strong>
+            <span>Модели · {unit.models.reduce((sum, model) => sum + model.count, 0)}</span>
+            <span>Очки · {unit.points ?? '—'}</span>
+          </summary>
+          <div className="unit-fields">
           {(unit.attachedTo !== undefined || permanentRosterJoin(unit) || unit.models.some(model =>
             hasKeyword(model.keywords, 'CHARACTER') || hasModelRule(model, 'Leader') || hasModelRule(model, 'Support'))) &&
             <label>Присоединить {unit.name} к отряду
@@ -5573,6 +5579,7 @@ export function Battlefield({ room, me, strategy, templates = noTemplates, actOn
             const sizeLabel = shape === 'round' ? 'Диаметр, мм' : 'Ширина, мм';
             const width = shape === 'round' ? model.footprint?.diameter : model.footprint?.width;
             return <div className="profile" key={profileIndex}>
+              <strong>Профиль {profileIndex + 1}</strong>
               <label>Модель <input required maxLength={160} value={model.name} onChange={event =>
                 update(unitIndex, profileIndex, { name: event.target.value })} /></label>
               <label>Количество <input required type="number" min="1" max="100" value={model.count} onChange={event =>
@@ -5649,7 +5656,8 @@ export function Battlefield({ room, me, strategy, templates = noTemplates, actOn
           <button type="button" onClick={() => setDraft(previous => previous?.map((entry, index) => index === unitIndex
             ? { ...entry, models: [...entry.models, { name: '', count: 1, movement: null, wounds: null, oc: null, footprint: null, keywords: [] }] }
             : entry))}>Добавить профиль</button>
-        </fieldset>)}
+          </div>
+        </details>)}
         <button type="button" onClick={() => setDraft(previous => [...(previous ?? []), { name: '', models: [] }])}>Добавить отряд</button>
         <button disabled={!connected}>Подтвердить ростер</button>
         {ownArmy && <button type="button" onClick={() => {

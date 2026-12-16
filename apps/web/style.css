@@ -18,6 +18,44 @@ details, form { margin: 1rem 0; }
 .journal li { justify-content: space-between; padding: .55rem 0; border-bottom: 1px solid #52595c; }
 .file { display: block; }
 .roster-form { display: grid; align-items: start; }
+.unit-editor, .mission-pair > div {
+  min-width: 0;
+  border: 1px solid #40515b;
+  background: #182128;
+  border-radius: .35rem;
+  overflow-wrap: anywhere;
+}
+.unit-editor > summary { padding: .8rem; background: #24323b; cursor: pointer; }
+.unit-editor > summary span {
+  display: inline-block; margin-left: 1rem; font-size: .9rem; color: #c3d2da;
+  font-variant-numeric: tabular-nums;
+}
+.unit-fields, .unit-fields .profile, .mission-pair, .match-choices {
+  display: grid; gap: .8rem; min-width: 0;
+}
+.unit-fields { padding: .85rem; grid-template-columns: minmax(0, 1fr) minmax(0, 10rem); }
+.unit-fields > :is(.profile, button, label:has(select)) { grid-column: 1 / -1; }
+.unit-fields > button { justify-self: start; }
+.unit-fields .profile {
+  border-top: 1px solid #40515b; padding: .8rem 0 0;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 8rem), 1fr));
+}
+.unit-fields .profile > strong { grid-column: 1 / -1; color: #cbb995; }
+.unit-fields .profile > details { grid-column: 1 / -1; min-width: 0; order: 1; }
+.unit-fields label, .match-choices label { display: grid; gap: .35rem; min-width: 0; color: #c4d0d7; }
+.unit-fields label:has([type=checkbox]) { display: block; }
+.unit-fields :is(input:not([type=checkbox]), select), .match-choices select {
+  width: 100%; min-width: 0; box-sizing: border-box; min-height: 2.35rem;
+}
+.mission-pair { grid-template-columns: repeat(auto-fit, minmax(min(100%, 15rem), 1fr)); }
+.mission-pair > div { display: grid; gap: .35rem; padding: .85rem; }
+.mission-pair small { color: #b8c8d2; }
+.match-choices p { margin: 0; color: #c4d0d7; }
+.match-choices > button { justify-self: end; }
+@media (max-width: 600px) {
+  .unit-fields { grid-template-columns: minmax(0, 1fr); }
+  .unit-editor > summary strong { display: inline-block; width: 90%; }
+}
 fieldset { min-width: 0; border: 1px solid #52595c; }
 .profile { display: flex; flex-wrap: wrap; align-items: end; gap: .6rem; padding: .55rem 0; }
 .profile strong { width: 100%; }
