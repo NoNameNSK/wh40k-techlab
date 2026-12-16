@@ -118,7 +118,7 @@ import { forceDisposition, rosterDispositions } from '@techlab/protocol';
 import { baseDistance, enemyWithin, footprintPieces, honourGuardAttachmentAllowed, isEmptyDedicatedTransport, objectiveAreas, permanentRosterHost, permanentRosterJoin, rosterAttachmentIssue, retainedOnBattlefield, roster, routeLength, sanctifiersAttachmentAllowed, terrainBypassMode, translatePosition, traceTemporaryMovement, validateTerrain, type Command, type Layout, type ModelProfile, type Room, type Roster, type Seat, type Snapshot } from '@techlab/protocol';
 import { watcherDamageOption } from '@techlab/protocol';
 
-type Props = { strategy?: { mission?: string; select: (id: string) => void }; room: Room; me: Seat; connected: boolean; act: (action: Command['action']) => void;
+type Props = { packDispositions?: readonly string[]; strategy?: { mission?: string; select: (id: string) => void }; room: Room; me: Seat; connected: boolean; act: (action: Command['action']) => void;
   movementError?: { modelId: string; message: string };
   onPlanAttack?: (attacker: string, target: string, firingDeck?: boolean) => void;
   onPlanOverwatch?: (attacker: string, option: string) => void;
@@ -1555,7 +1555,7 @@ function ThreeUnitSelectionPrompt({ title, confirm, options, select, allowSkip }
   </DecisionPrompt>;
 }
 
-export function Battlefield({ room, me, strategy, templates = noTemplates, actOnTemplates, shareMovement, remoteMovement, onPlanAttack, onPlanOverwatch, movementError,
+export function Battlefield({ room, me, strategy, packDispositions, templates = noTemplates, actOnTemplates, shareMovement, remoteMovement, onPlanAttack, onPlanOverwatch, movementError,
   connected: online, act, layouts: available, stagedSelection, unitRequest, onFocusUnit, onToggleProfile,
   referenceControls, profileControls, otherSettings, undoLast, redoLast, secondaryArea, onClearSecondaryArea, patronSelection, onPatronSelection, coherenceRemoval, attackDraft }: Props) {
   const rollWindow = room.snapshot.attackRollWindow;
@@ -5547,7 +5547,10 @@ export function Battlefield({ room, me, strategy, templates = noTemplates, actOn
         <label>Детачменты ростера <input value={draftDetachments} onChange={event => setDraftDetachments(event.target.value)}
           placeholder="Названия через запятую" /></label>
         <fieldset><legend>Force Disposition в ростере</legend>
-          <div className="disposition-cards">{forceDisposition.options.map(name => <label key={name} className="disposition-card">
+          {packDispositions && draftDispositions.some(name => !packDispositions.includes(name)) &&
+            <p role="status">Пак не поддерживает {draftDispositions.filter(name => !packDispositions.includes(name)).join(', ')}. Снимите отметки и выберите доступный вариант.</p>}
+          <div className="disposition-cards">{forceDisposition.options.filter(name =>
+            !packDispositions || packDispositions.includes(name) || draftDispositions.includes(name)).map(name => <label key={name} className="disposition-card">
             <input type="checkbox" checked={draftDispositions.includes(name)}
               disabled={draftDispositions.length === 3 && !draftDispositions.includes(name)}
               onChange={event => setDraftDispositions(previous => event.target.checked ? [...previous, name] :

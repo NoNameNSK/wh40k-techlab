@@ -5,7 +5,7 @@ import { useEffect, useState } from 'react';
 import { DecisionPrompt } from './decision-prompt';
 import { useReportGameError } from './game-errors';
 import { secondaryAreas, type SecondaryAreaSelection } from './secondary-areas';
-import { canGainExtraCp, discardableSecondaries, hasSecondaryTarget, primaryPair, tacticalPool, type Command, type MissionPack, type Room, type Seat } from '@techlab/protocol';
+import { forceDisposition, canGainExtraCp, discardableSecondaries, hasSecondaryTarget, primaryPair, tacticalPool, type Command, type MissionPack, type Room, type Seat } from '@techlab/protocol';
 
 type Props = { room: Room; me: Seat; connected: boolean; compact?: boolean; endTurnScoring?: boolean; act: (action: Command['action']) => void;
   highlighted?: SecondaryAreaSelection; onToggleArea?: (selection: SecondaryAreaSelection) => void };
@@ -64,12 +64,18 @@ export function Missions({ room, me, connected, act, compact, endTurnScoring, hi
   const staged = deck.stagedSelection;
   const lockedDisposition = missions?.dispositions?.[me];
   const registered = room.snapshot.armyDispositions?.[me];
-  const available = deck.dispositions.filter(name => !registered || registered.some(entry => entry === name));
-  const chosen = lockedDisposition ?? (available.includes(disposition) ? disposition : available.length === 1 ? available[0] : '');
+  const permitted = deck.dispositions.filter(name => !registered || registered.some(entry => entry === name));
+  const source = room.snapshot.rosterSources?.[me] ?? room.snapshot.armies?.[me];
+  const repair = !!registered && !permitted.length && !!source && !room.snapshot.setup &&
+    !missions?.dispositionQueued?.includes(me) && !missions?.queued.includes(me);
+  const available = repair ? deck.dispositions.filter(name => forceDisposition.safeParse(name).success) : permitted;
+  const chosen = lockedDisposition ?? (available.includes(disposition) ? disposition : !repair && available.length === 1 ? available[0] : '');
   const dispositionCards = <fieldset>
     <legend>Force Disposition</legend>
     {!registered && <p>В импортированном ростере нет вариантов. Выберите указанный в вашем ростере.</p>}
-    {available.length === 0 && <p>В паке миссий нет вариантов из этого ростера.</p>}
+    {repair && <p role="status">Пак «{deck.name}» не поддерживает {registered.join(', ')}.
+      Выберите замену для этой партии. После обновления ростера подтвердите выбор отдельно.</p>}
+    {available.length === 0 && <p role="alert">Нет совместимых диспозиций. Сверните окно и отредактируйте ростер.</p>}
     <div className="disposition-cards">{available.map(name => <label key={name} className="disposition-card">
       <input type="radio" name="force-disposition" checked={chosen === name} onChange={() => setDisposition(name)} />
       {name}
@@ -81,10 +87,19 @@ export function Missions({ room, me, connected, act, compact, endTurnScoring, hi
     {staged && !missions?.dispositions && room.snapshot.armies?.[me] && <DecisionPrompt title="Выберите Force Disposition"
       active={idle && !missions?.dispositionQueued?.includes(me)}><form onSubmit={event => {
       event.preventDefault();
-      if (chosen) act({ type: 'chooseDisposition', disposition: chosen });
+      if (!idle || !chosen || missions?.dispositionQueued?.includes(me)) return;
+      if (repair) {
+        const replacement = forceDisposition.safeParse(chosen);
+        if (replacement.success) act({ type: 'setRoster', roster: source, dispositions: [replacement.data],
+          detachments: room.snapshot.rosterDetachments?.[me], armyFaction: room.snapshot.armyFactions?.[me] });
+        return;
+      }
+      act({ type: 'chooseDisposition', disposition: chosen });
     }}>
       {dispositionCards}
-      <button disabled={!idle || !chosen}>Подтвердить Force Disposition</button>
+      <button disabled={!idle || !chosen || missions?.dispositionQueued?.includes(me)}>
+        {repair ? 'Заменить диспозиции в ростере' : 'Подтвердить Force Disposition'}
+      </button>
       <p>Подтвердили {missions?.dispositionQueued?.length ?? 0}/2</p>
     </form></DecisionPrompt>}
     {staged && pair && !choices && <p>Основные миссии · {playerLabel(1, me)} — {pair[0]} · {playerLabel(2, me)} — {pair[1]}</p>}

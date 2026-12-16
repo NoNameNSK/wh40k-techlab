@@ -1204,7 +1204,7 @@ function App() {
             <Scoreboard snapshot={room.snapshot} events={room.events} controls={{ me, connected, act }} compact />
           </div>}
           <div className="match-field">
-            <Battlefield room={room} me={me}
+            <Battlefield room={room} me={me} packDispositions={pack?.dispositions}
               strategy={strategy && battleStarted ? {
                 mission: pair?.[me - 1],
                 select: id => setUnitRequest({ code: room.code, id, locate: true })

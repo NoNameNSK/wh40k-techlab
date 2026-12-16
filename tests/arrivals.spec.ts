@@ -61,7 +61,7 @@ test(preparation ? 'Strategy · миссии, резервы, предбоевы
     return page;
   }
   try {
-    await send(1, { type: 'setRoster', roster: attackers, detachments: ['Elegant Brutes'], dispositions: standard ? ['Take and Hold'] : undefined });
+    await send(1, { type: 'setRoster', roster: attackers, detachments: ['Elegant Brutes'], dispositions: standard ? ['Take and Hold'] : preparation ? ['Purge the Foe'] : undefined });
     await send(2, { type: 'setRoster', roster: defenders,
       detachments: [scenario === 'saved-roster' ? 'Talons of the Norn Queen' : 'Elegant Brutes'],
       dispositions: standard ? ['Reconnaissance'] : undefined });
@@ -70,7 +70,20 @@ test(preparation ? 'Strategy · миссии, резервы, предбоевы
       await send(2, { type: 'chooseDisposition', disposition: 'Reconnaissance' });
       await send(1, { type: 'chooseLayout', id: 'armageddon-v1.3-p18' });
     } else if (process.env.TECHLAB_CONFIGURED_TEST === '1') {
-      for (const seat of [1, 2] as const) await send(seat, { type: 'chooseDisposition', disposition: 'Take and Hold' });
+      await send(2, { type: 'chooseDisposition', disposition: 'Take and Hold' });
+      if (preparation) {
+        const page = await openSeat(1);
+        try {
+          const prompt = page.getByRole('dialog', { name: 'Выберите Force Disposition' });
+          await expect(prompt).toContainText('Purge the Foe');
+          await prompt.getByRole('radio', { name: 'Take and Hold' }).check();
+          await page.screenshot({ path: 'test-results/strategy-disposition.png' });
+          await prompt.getByRole('button', { name: 'Заменить диспозиции в ростере' }).click();
+          await prompt.getByRole('button', { name: 'Подтвердить Force Disposition' }).click();
+          await expect.poll(() => state().missions?.dispositions).toEqual({ 1: 'Take and Hold', 2: 'Take and Hold' });
+          await expect(page.getByRole('dialog', { name: 'Выберите раскладку' })).toBeVisible();
+        } finally { await page.context().close(); }
+      } else await send(1, { type: 'chooseDisposition', disposition: 'Take and Hold' });
       await send(1, { type: 'chooseLayout', id: 'test-board' });
     }
     await send(1, { type: 'rollSides' });
