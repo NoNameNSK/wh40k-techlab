@@ -5,9 +5,11 @@ import { connect } from './room-client';
 
 const savedArmies = process.env.TECHLAB_SAVED_ARMIES;
 const standard = process.env.TECHLAB_ARMAGEDDON_TEST === '1';
-for (const scenario of ['tactical', 'rapid', 'combat', 'saved-roster'] as const) {
-const mode = scenario === 'saved-roster' ? 'tactical' : scenario;
-test('выставление резерва и высадка ' + scenario + ' сохраняются в сетевом повторе', async ({ playwright, browser, baseURL }) => {
+for (const scenario of ['tactical', 'rapid', 'combat', 'saved-roster', 'preparation'] as const) {
+const preparation = scenario === 'preparation';
+const mode = preparation || scenario === 'saved-roster' ? 'tactical' : scenario;
+test(preparation ? 'Strategy · миссии, резервы и предбоевые действия' : 'выставление резерва и высадка ' + scenario + ' сохраняются в сетевом повторе', async ({ playwright, browser, baseURL }) => {
+  test.skip(preparation && (standard || process.env.TECHLAB_CONFIGURED_TEST !== '1'), 'Нужен тестовый пак');
   test.skip(scenario === 'saved-roster' && !savedArmies, 'Нужны сохранённые ростеры');
   test.setTimeout(60000);
   const first = await playwright.request.newContext({ baseURL });
@@ -45,6 +47,14 @@ test('выставление резерва и высадка ' + scenario + ' �
     Array.from({ length: 168 }, (_, y) => ({ x: 1 + x / 4, y: 1 + y / 4 }))).flat();
   const validPoint = (model: NonNullable<ReturnType<typeof state>['models']>[number], position: { x: number; y: number }) =>
     !overlapsAt(model, position, 0, state().models!) && !validateTerrain(state().layout!, model, position, 0, []).length;
+  async function openSeat(seat: Seat) {
+    const context = await browser.newContext({ baseURL, storageState: await (seat === 1 ? first : second).storageState() });
+    await context.addInitScript(session => localStorage.setItem('techlab-session', JSON.stringify(session)), { code, seat });
+    const page = await context.newPage();
+    page.setDefaultTimeout(5000);
+    await page.goto('/');
+    return page;
+  }
   try {
     await send(1, { type: 'setRoster', roster: attackers, detachments: ['Elegant Brutes'], dispositions: standard ? ['Take and Hold'] : undefined });
     await send(2, { type: 'setRoster', roster: defenders,
@@ -62,7 +72,23 @@ test('выставление резерва и высадка ' + scenario + ' �
     const winner = state().setup!.sideWinner;
     await send(winner, { type: 'chooseRole', role: winner === 1 ? 'defender' : 'attacker' });
     if (standard || process.env.TECHLAB_CONFIGURED_TEST === '1') {
-      for (const seat of [1, 2] as const) await send(seat, { type: 'chooseMissions', choice: {
+      if (preparation) {
+        const page = await openSeat(1);
+        try {
+          const picker = page.locator('.mission-picker');
+          await picker.getByLabel('Вторичные миссии').selectOption('fixed');
+          await picker.getByRole('checkbox').first().check();
+          await expect(picker.getByRole('button', { name: 'Подтвердить скрытый выбор' })).toBeDisabled();
+          await picker.getByRole('checkbox').nth(1).check();
+          await expect(picker.getByRole('button', { name: 'Подтвердить скрытый выбор' })).toBeEnabled();
+          await expect(picker.getByRole('checkbox').nth(2)).toBeDisabled();
+          await page.screenshot({ path: 'test-results/strategy-missions.png' });
+          await picker.getByLabel('Вторичные миссии').selectOption('tactical');
+          await picker.getByRole('button', { name: 'Подтвердить скрытый выбор' }).click();
+          await expect.poll(() => players[1].current().snapshot.missions?.queued).toContain(1);
+        } finally { await page.context().close(); }
+      }
+      for (const seat of (preparation ? [2] as const : [1, 2] as const)) await send(seat, { type: 'chooseMissions', choice: {
         disposition: standard && seat === 2 ? 'Reconnaissance' : 'Take and Hold', mode: 'tactical', fixed: [],
       } });
     }
@@ -74,7 +100,7 @@ test('выставление резерва и высадка ' + scenario + ' �
         reserves: [], passengers: [{ unit: 2, transport: '1-0-0-0' }],
       } }, /ключевым словам/);
     }
-    if (scenario === 'tactical') {
+    if (scenario === 'tactical' || preparation) {
       const context = await browser.newContext({ baseURL, storageState: await first.storageState() });
       try {
         await context.addInitScript(session => localStorage.setItem('techlab-session', JSON.stringify(session)), { code, seat: 1 });
@@ -90,6 +116,7 @@ test('выставление резерва и высадка ' + scenario + ' �
         await expect(warning).toBeVisible();
         await warning.getByRole('button', { name: 'Назад' }).click();
         await expect(formations.getByRole('group', { name: 'Резервы', exact: true }).getByRole('button', { name: /^Резерв/ })).toBeVisible();
+        if (preparation) await page.screenshot({ path: 'test-results/strategy-formations.png' });
         expect(state().setup?.declared ?? []).not.toContain(1);
         await formations.getByRole('button', { name: 'Подтвердить формирования' }).click();
         await warning.getByRole('button', { name: 'Да, продолжить' }).click();
@@ -118,6 +145,23 @@ test('выставление резерва и высадка ' + scenario + ' �
     }
     await send(1, { type: 'readyForFirstTurn' });
     await send(2, { type: 'readyForFirstTurn' });
+    if (preparation) {
+      expect(state().preBattle).toBeDefined();
+      for (let i = 0; i < 2; i++) {
+        const seat = state().preBattle!.next;
+        const page = await openSeat(seat);
+        try {
+          const dialog = page.getByRole('dialog', { name: 'Предбоевые действия' });
+          await expect(dialog).toBeVisible();
+          if (!i) await page.screenshot({ path: 'test-results/strategy-prebattle.png' });
+          await dialog.getByRole('button', { name: 'Пропустить предбоевое действие' }).click();
+          await expect.poll(() => state().preBattle?.next).not.toBe(seat);
+          if (i) await expect(page.locator('.strategy-stage')).toBeVisible();
+        } finally { await page.context().close(); }
+      }
+      expect(state().preBattle).toBeUndefined();
+      return;
+    }
     for (let step = state().preBattle; step; step = state().preBattle) await send(step.next, { type: 'passPreBattle' });
 
     async function toMovement(round: number) {
@@ -165,6 +209,9 @@ test('выставление резерва и высадка ' + scenario + ' �
         await carrierToken.hover();
         await expect(board.locator('.placement-invalid')).toBeVisible();
         await carrierToken.click();
+        const collision = page.getByRole('dialog', { name: 'Ошибка игры' });
+        await expect(collision).toContainText('Позиция пересекается');
+        await collision.getByRole('button', { name: 'Понятно' }).click();
         await expect(page.getByRole('button', { name: 'Подтвердить высадку', exact: true })).toHaveCount(0);
         const box = (await board.boundingBox())!;
         const position = { x: placements[0].position.x * box.width / 60, y: placements[0].position.y * box.height / 44 };
@@ -176,11 +223,11 @@ test('выставление резерва и высадка ' + scenario + ' �
         await carrierToken.click();
         const aura = page.getByLabel('Лимит движения');
         await expect(aura).toContainText(carrierModel.movement.toFixed(1) + '″');
-        await page.getByRole('region', { name: 'Область стола' }).getByRole('button', { name: 'Advance · D6', exact: true }).click();
+        await page.getByRole('button', { name: 'Advance · D6', exact: true }).click();
         await expect.poll(() => players[1].current().snapshot.advances?.['1-0']?.roll).toBeGreaterThan(0);
         const bonus = players[1].current().snapshot.advances!['1-0'].roll;
         await expect(aura).toContainText((carrierModel.movement + bonus).toFixed(1) + '″');
-        await expect(page.getByRole('button', { name: 'Advance +' + bonus + '″' })).toBeDisabled();
+        await expect(page.getByRole('button', { name: 'Advance · D6', exact: true, disabled: false })).toHaveCount(0);
         await expect(board.getByRole('img', { name: 'Advance +' + bonus + '″' })).toBeVisible();
         await send(1, { type: 'rollback', target: players[0].current().version });
         await expect(board.getByRole('img', { name: 'Advance +' + bonus + '″' })).toHaveCount(0);

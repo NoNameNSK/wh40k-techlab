@@ -91,7 +91,7 @@ export function Missions({ room, me, connected, act, compact, endTurnScoring, hi
     {!compact && lockedDisposition && <p className="disposition-card">Ваша Force Disposition · <strong>{lockedDisposition}</strong></p>}
     {!choices && !firstPlayer && room.snapshot.armies?.[me] && (!staged || !!lockedDisposition && !!room.snapshot.setup?.defender) &&
       <DecisionPrompt title="Выберите Tactical или Fixed" detail="При выборе Fixed отметьте две карты. Выбор откроется после подтверждения обоих игроков."
-        active={idle && !missions?.queued.includes(me)}><form onSubmit={event => {
+        active={idle && !missions?.queued.includes(me)}><form className="mission-picker" onSubmit={event => {
       event.preventDefault();
       act({ type: 'chooseMissions', choice: { disposition: chosen, mode, fixed: mode === 'fixed' ? fixed : [] } });
     }}>
@@ -99,12 +99,15 @@ export function Missions({ room, me, connected, act, compact, endTurnScoring, hi
       <label>Вторичные миссии <select value={mode} onChange={event => setMode(event.target.value === 'fixed' ? 'fixed' : 'tactical')}>
         <option value="tactical">Tactical</option><option value="fixed">Fixed</option>
       </select></label>
-      {mode === 'fixed' && deck.secondary.filter(card => card.fixed).map(card => <div className="actions" key={card.id}>
+      {mode === 'fixed' && <><div role="status">Выбрано карт · {fixed.length}/2</div>
+      <div className="mission-list">{deck.secondary.filter(card => card.fixed).map(card => <div className="actions" key={card.id}>
         <input type="checkbox" aria-label={card.name} checked={fixed.includes(card.id)} disabled={fixed.length >= 2 && !fixed.includes(card.id)}
           onChange={() => setFixed(toggle(fixed, card.id))} /><MissionName name={card.name} url={card.url} kind="secondary" version={deck.source?.version} />
-      </div>)}
+      </div>)}</div></>}
+      <div className="prep-footer">
+      <span>Подтвердили {missions?.queued.length ?? 0}/2</span>
       <button disabled={!idle || !chosen || (mode === 'fixed' && fixed.length !== 2)}>Подтвердить скрытый выбор</button>
-      <p>Подтвердили {missions?.queued.length ?? 0}/2</p>
+      </div>
     </form></DecisionPrompt>}
     {choices && deploymentOrder(deploymentEdges(room.snapshot)).map(player => {
       const mission = choices[player];

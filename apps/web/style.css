@@ -495,6 +495,13 @@ main.match-shell:has(.match-table) > header { padding-bottom: .4rem; }
   display: grid; width: 100%; min-width: 0; grid-template-columns: minmax(0, 1fr);
 }
 .detachment-picker .detachment-options { margin: 0; min-width: 0; }
+.decision-dialog .mission-picker { display: grid; gap: .75rem; width: 100%; min-width: 0; }
+.mission-picker > label { display: grid; gap: .4rem; }
+.mission-picker select { min-height: 2.4rem; }
+.mission-list { display: grid; gap: .4rem; max-height: 40dvh; overflow: auto; }
+.mission-list .actions { margin: 0; padding: .6rem; background: #172129; border: 1px solid #41515a; border-radius: .35rem; }
+.mission-list .actions:has(:checked) { background: #33332c; border-color: #cbb995; }
+.mission-list input { accent-color: #cbb995; }
 .detachment-grid, .formation-zones {
   display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 13rem), 1fr)); gap: .55rem;
 }
