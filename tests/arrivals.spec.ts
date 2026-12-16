@@ -1,6 +1,7 @@
 import { readFile } from 'node:fs/promises';
 import { expect, test } from '@playwright/test';
 import { coherence, enemyWithin, fitsZone, gridPositions, overlapsAt, replay, roster, touchesZone, validateTerrain, whollyNear, withinTableEdge, type Command, type Roster, type Seat } from '@techlab/protocol';
+import { monitor, type Step } from './gameplay-progress.ts';
 import { connect } from './room-client';
 
 const savedArmies = process.env.TECHLAB_SAVED_ARMIES;
@@ -21,10 +22,21 @@ test(preparation ? 'Strategy · миссии, резервы, предбоевы
   const prefix = '/api/rooms/' + code;
   const players = [await connect(first, baseURL!, code), await connect(second, baseURL!, code)];
   const state = () => players[0].current().snapshot;
+  const steps: Step[] = [];
+  const watch = monitor(scenario, steps, 4000);
   async function send(seat: Seat, action: Command['action'], error?: RegExp) {
     const version = Math.max(...players.map(player => player.current().version));
+    steps.push({ actor: seat, action });
+    watch(state(), version, true, undefined, performance.now());
     await players[seat - 1].send(action, version, error);
-    if (!error) await expect.poll(() => Math.min(...players.map(player => player.current().version))).toBe(version + 1);
+    if (!error) {
+      watch(state(), version, false, undefined, performance.now());
+      await expect.poll(() => {
+        const received = Math.min(...players.map(player => player.current().version));
+        watch(state(), received, false, undefined, performance.now());
+        return received;
+      }, { timeout: 6000, intervals: [10, 20, 50] }).toBe(version + 1);
+    }
   }
   const squad = (name: string): Roster[number] => ({ name, points: 100, models: [{ name, count: 1, movement: 6,
     wounds: 1, oc: 1, keywords: ['INFANTRY', "EMPEROR'S CHILDREN"], footprint: { shape: 'round', diameter: 25.4 } }] });

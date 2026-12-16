@@ -97,6 +97,7 @@ export function Missions({ room, me, connected, act, compact, endTurnScoring, hi
       act({ type: 'chooseDisposition', disposition: chosen });
     }}>
       {dispositionCards}
+      {!chosen && <span role="status">Выберите доступную диспозицию для подтверждения</span>}
       <button disabled={!idle || !chosen || missions?.dispositionQueued?.includes(me)}>
         {repair ? 'Заменить диспозиции в ростере' : 'Подтвердить Force Disposition'}
       </button>

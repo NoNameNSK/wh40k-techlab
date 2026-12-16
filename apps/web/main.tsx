@@ -12,7 +12,8 @@ import type { MovementPreview, TemplateAction, TemplateToken } from '@techlab/pr
 import { useEffect, useMemo, useRef, useState, type FormEvent } from 'react';
 import { createPortal } from 'react-dom';
 import { createRoot } from 'react-dom/client';
-import { canSelectHyperAdaptation, bloodTitheBlessings, bloodTitheOptions, bloodTitheStratagemOptions, canWarCry, combatDoctrineOptions, doctrinaImperatives, imperativeWindow, kindredSorceryOptions, khorneBlessingOptions, khorneBlessingWindow, khorneIdolOptions, matchesMissionPair, phases, primaryPair, rebornInBloodOptions, replay, resultLabel, totalPoints, rosterStratagemPayments, type Command, type Layout, type MissionPack, type Room, type Seat, type Snapshot } from '@techlab/protocol';
+import { transitionBlock } from './transition-issue';
+import { bloodTitheBlessings, bloodTitheOptions, bloodTitheStratagemOptions, canWarCry, combatDoctrineOptions, doctrinaImperatives, imperativeWindow, kindredSorceryOptions, khorneBlessingOptions, khorneBlessingWindow, khorneIdolOptions, matchesMissionPair, phases, primaryPair, rebornInBloodOptions, replay, resultLabel, totalPoints, rosterStratagemPayments, type Command, type Layout, type MissionPack, type Room, type Seat, type Snapshot } from '@techlab/protocol';
 import { dreadAbilities, dreadChoiceWindow, forcedMoraleDecision, miracleOptions, moraleAbilityOptions, unitInSynapseRange } from '@techlab/protocol';
 import { adamantineAvalancheWindow, worldEatersEnhancementOptions } from '@techlab/protocol';
 import { coherenceCasualtyUnits, commanderModeOptions, currentFightMovement, fightOrder, khorneBlessingRerollOptions, minimumCoherenceLosses, smokescreenOptions, temptingTargetChoices } from '@techlab/protocol';
@@ -635,9 +636,8 @@ function App() {
   const active = room?.snapshot.active === me;
   const [strategy, setStrategy] = useState(true);
   const battleStarted = !!room?.snapshot.firstPlayer;
-  const adaptationRequired = room && ([1, 2] as const).find(owner => canSelectHyperAdaptation(room.snapshot, owner));
-  const transitionIssue = !connected ? 'Нет связи с сервером' : adaptationRequired
-    ? (adaptationRequired === me ? 'Выберите Hyper-adaptation' : 'Соперник выбирает Hyper-adaptation') : undefined;
+  const transitionIssue = !connected ? 'Нет связи с сервером' :
+    room && me ? transitionBlock(room.snapshot, me) : undefined;
   const mySmokescreen = (room?.practice || room?.codexOpponent) && me === 1 && room.snapshot.active === 2 && room.snapshot.phaseOpening && !pending
     ? room.snapshot.models?.find(model => model.owner === me && smokescreenOptions(room.snapshot, me, model.id))
     : undefined;

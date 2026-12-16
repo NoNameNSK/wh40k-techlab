@@ -772,8 +772,15 @@ export function Shooting({ snapshot, me, connected, act, mapAttackRequest, overw
   const pickerDeckAllowed = pickerDeck.every(entry => pickerDeckCost <= entry.deckLimit);
   const retainedTargetsValid = previousDeclarations.every(entry =>
     !targetIssue(entry, entry.id === selected ? target : weaponTargets[entry.id] || target, usingPickerCrush, pickerUsesIndirect));
-  const canAdd = pickerDeckAllowed && !anotherUnit && pickedTarget && picking.length > 0 && pickerCompatible &&
-    retainedTargetsValid && picking.every(entry => !pickerIssue(entry));
+  const addIssue = !pickedTarget ? 'Выберите цель' :
+    anotherUnit ? 'Сначала завершите атаку другого отряда' :
+    !pickerDeckAllowed ? 'Превышено число профилей Firing Deck' :
+    !picking.length ? (pickerWeapons.length && !eligiblePickerWeapons.length
+      ? pickerIssue(pickerWeapons[0]) : 'Выберите профиль атаки') :
+    !pickerCompatible ? 'Выбранные профили нельзя использовать вместе' :
+    !retainedTargetsValid ? 'Проверьте цели ранее выбранных профилей' :
+    picking.map(pickerIssue).find(Boolean);
+  const canAdd = !addIssue;
   function assignFromMap(weapons: typeof choices, retained: typeof choices) {
     const first = retained[0] ?? weapons[0];
     if (!picker || !pickedTarget || !first) return;
@@ -941,6 +948,7 @@ export function Shooting({ snapshot, me, connected, act, mapAttackRequest, overw
           setWeaponCounts({});
           assignFromMap(unitVolley, []);
         }}>Вся стрельба отряда</button>}
+        {addIssue && <span role="status">{addIssue}</span>}
         <button type="button" disabled={!canAdd} onClick={addFromMap}>Добавить в атаку</button>
         <button type="button" onClick={() => setPicker(undefined)}>Отмена</button>
       </div>

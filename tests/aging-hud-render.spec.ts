@@ -36,7 +36,7 @@ async function openStrategy(page: Page, seed: Snapshot, attackReview?: number, p
   const actions: unknown[] = [];
   let pause: (version: number, reason: string) => void;
   const acknowledgements: number[] = [];
-  let update: (snapshot: Snapshot) => void;
+  let update: (snapshot: Snapshot, duplicate?: boolean) => void;
   await page.addInitScript(() => localStorage.setItem('techlab-session', JSON.stringify({ code: 'HUDTEST', seat: 1 })));
   const catalogue = { options: [], selected: [], invalid: [], ready: true };
   await page.route('**/api/rooms/HUDTEST/detachments', route => route.fulfill({ json: { 1: catalogue, 2: catalogue } }));
@@ -52,14 +52,14 @@ async function openStrategy(page: Page, seed: Snapshot, attackReview?: number, p
     });
     pause = (version, reason) => ws.send(JSON.stringify({ type: 'practice-pause', version, reason }));
     let version = 0;
-    update = snapshot => ws.send(JSON.stringify({ type: 'state', room: {
-      code: 'HUDTEST', version: ++version, seats: 2, events: [], snapshot, attackReview, practice: practice ? 'listhammer' : undefined
+    update = (snapshot, duplicate) => ws.send(JSON.stringify({ type: 'state', room: {
+      code: 'HUDTEST', version: duplicate ? version : ++version, seats: 2, events: [], snapshot, attackReview, practice: practice ? 'listhammer' : undefined
     } }));
     update(seed);
   });
   await page.goto('/');
   return { acknowledgements, actions, pause: (version: number, reason: string) => pause(version, reason),
-    send: (snapshot: Snapshot) => update(snapshot) };
+    send: (snapshot: Snapshot, duplicate = false) => update(snapshot, duplicate) };
 }
 
 test('Решение игрока в ход бота заменяет индикатор ожидания до ответа', async ({ page }) => {
@@ -89,13 +89,20 @@ test('Решение игрока в ход бота заменяет индик
   send({ ...done, phase: 1, phaseOpening: undefined });
   await expect(page.locator('.map-decision')).toHaveCount(0);
   await expect(page.locator('.opponent-thinking')).toBeVisible();
-  send({ ...done, phase: 1, pending: { type: 'transition', approvals: [2], reaction: null } });
+  const second: Snapshot = { ...done, phase: 1, pending: { type: 'transition', approvals: [2], reaction: null } };
+  send(second);
+  send(second, true);
   const approval = page.getByRole('dialog', { name: 'Завершение фазы' });
   await expect(approval.locator('.decision-notice')).toBeVisible();
   await expect(page.locator('.opponent-thinking')).toHaveCount(0);
   await expect(page).toHaveTitle(/Ваше решение · Завершение фазы/);
   await approval.getByText('Свернуть').click();
   await expect(page.locator('.is-inline .decision-notice')).toBeVisible();
+  expect(actions).toHaveLength(1);
+  await page.getByText('Открыть подтверждение').click();
+  await approval.getByRole('button', {name:'Подтвердить', exact:true}).click();
+  await expect.poll(() => actions.length).toBe(2);
+  expect(actions[1]).toMatchObject({type:'approve'});
   send({ ...done, phase: 2, phaseOpening: undefined });
   await expect(page.locator('.decision-notice')).toHaveCount(0);
   await expect(page.locator('.opponent-thinking')).toBeVisible();
@@ -537,4 +544,32 @@ test('Strategy · состав, выбор и панели рядом со ст�
   await page.getByRole('button', { name: 'Интерфейс · Strategy' }).click();
   await expect(page.locator('.classic-stage')).toHaveCount(1);
   await expect(page.getByLabel('Игровое поле')).toBeVisible();
+});
+
+test('Strategy · время выбора модели из ста', async ({ page }) => {
+  test.setTimeout(90000);
+  await page.setViewportSize({ width: 1366, height: 768 });
+  const models: NonNullable<Snapshot['models']> = Array.from({ length: 100 }, (_, i) => ({
+    id: '1-' + i + '-0-0', owner: 1, name: 'Model #' + i + '.', unit: 'Squad ' + i,
+    position: { x: 5 + 5 * (i % 10), y: 4 + 4 * Math.floor(i / 10) },
+    movement: 6, diameter: 32, width: 32, length: 32, shape: 'round', wounds: 2, maxWounds: 2, oc: 1, keywords: []
+  }));
+  await openStrategy(page, { ...initial, models, firstPlayer: 1, active: 1, round: 2, phase: 2 });
+  const token = (i: number) => page.locator('[data-board-model="' + models[i].id + '"]');
+  await token(0).click();
+  await page.getByLabel('Сводка выбора').getByRole('button', { name: 'Профиль', exact: true }).click();
+  const sheet = page.locator('.strategy-profiles .model-datasheet.side-1');
+  await expect(sheet).toBeVisible();
+  const samples: number[] = [];
+  for (let n = 1; n <= 35; n++) {
+    const i = n * 17 % 100;
+    await token(i).evaluate(el => el.addEventListener('pointerdown', () => performance.mark('pick'), { once: true }));
+    await token(i).click();
+    await expect(sheet).toContainText(models[i].name);
+    const time = await page.evaluate(() => new Promise<number>(resolve => requestAnimationFrame(() =>
+      resolve(performance.measure('profile', 'pick').duration))));
+    if (n > 5) samples.push(time);
+  }
+  samples.sort((a,b) => a-b);
+  console.log('profile ms', { median: (samples[14]+samples[15])/2, p95: samples[28], samples });
 });
