@@ -15756,7 +15756,8 @@ export function isRedoEvent(label: string) {
 export type RoomEvent = Omit<MatchEvent, 'after'> & {
   vp?: { player: Seat; category: 'primary' | 'secondary'; round: number; delta: number; source?: string; reason?: string }[];
 };
-export const replay = z.object({ format: z.literal(1), initial: snapshot, events: z.array(event) });
+export const replay = z.object({ format: z.literal(1), initial: snapshot, events: z.array(event),
+  strategies:z.array(z.object({afterVersion:z.int().nonnegative(),version:z.string(),reason:z.string()})).optional() });
 export const practiceRosterKey = z.enum(['tyranids', 'knights', 'tyranids-incursion', 'emperors-children', 'listhammer']);
 export type PracticeRosterKey = z.infer<typeof practiceRosterKey>;
 export const deepSeekModel = z.enum(['deepseek-flash', 'deepseek-v4-pro']);

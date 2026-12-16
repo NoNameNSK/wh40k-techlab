@@ -1,4 +1,5 @@
 import pg from 'pg';
+import { AiRegistry } from './ai-registry.ts';
 import { createHash, randomBytes } from 'node:crypto';
 import { initial, manualStratagemAllowsOffBoard, manualStratagemCards, manualStratagemTargets, manualStratagemUsageIssue, phases, type Command, type Layout, type MatchEvent, type MissionPack, type PracticeRosterKey,
   type Room, type RoomEvent, type Seat, type Snapshot } from '@techlab/protocol';
@@ -30,17 +31,20 @@ function scoreChanges(round: number, before: Snapshot['scores'], after: Snapshot
 }
 
 export class Database {
-  readonly pool = new pg.Pool({
-    connectionString: process.env.DATABASE_URL ?? 'postgres://techlab:techlab@127.0.0.1:55432/techlab',
-  });
+  readonly pool:pg.Pool;
+  readonly registry:AiRegistry;
 
   private readonly withMovementTraits: (snapshot: Snapshot) => Snapshot;
 
-  constructor(withMovementTraits: (snapshot: Snapshot) => Snapshot = snapshot => snapshot) {
+  constructor(withMovementTraits: (snapshot: Snapshot) => Snapshot = snapshot => snapshot, pool?:pg.Pool) {
+    this.pool=pool??new pg.Pool({
+      connectionString: process.env.DATABASE_URL ?? 'postgres://techlab:techlab@127.0.0.1:55432/techlab',
+    });
+    this.registry=new AiRegistry(this.pool);
     this.withMovementTraits = withMovementTraits;
   }
 
-  async migrate() {
+  async migrate(rules?:string) {
     await this.pool.query(`
       CREATE TABLE IF NOT EXISTS rooms (
         code text PRIMARY KEY, version integer NOT NULL DEFAULT 0, snapshot jsonb NOT NULL
@@ -74,6 +78,7 @@ export class Database {
       ALTER TABLE rooms ADD COLUMN IF NOT EXISTS codex_tactics text;
       ALTER TABLE rooms ADD COLUMN IF NOT EXISTS codex_plan text;
     `);
+    await this.registry.migrate(rules);
   }
 
   private async transaction<T>(operation: (client: Client) => Promise<T>): Promise<T> {
@@ -111,6 +116,7 @@ export class Database {
       const state = roster ? imported?.source ? { ...roster.state, botRosterSource: imported.source } : roster.state : initial;
       await client.query('INSERT INTO rooms(code,version,snapshot,practice_preset,codex_opponent,codex_tactics,model_provider,deepseek_settings) VALUES ($1,$2,$3,$4,$5,$6,$7,$8)',
         [code, roster ? 1 : 0, state, practicePreset ?? null, codexOpponent, codexOpponent ? codexTactics || null : null, modelProvider ?? null, deepSeek ?? null]);
+      if(practicePreset && !codexOpponent) await this.registry.bind(client,code);
       if (roster) await client.query(
         'INSERT INTO match_events(code,version,actor,label,after,before_state,action_type) VALUES ($1,1,2,$2,$3,$4,$5)',
         [code, imported?.source ? 'ИИ · ростер с Listhammer · ' + imported.source.faction + ' · ' + imported.source.date : 'Codex · выбранный ростер', state, initial, 'setRoster']);
@@ -225,8 +231,9 @@ export class Database {
     return row?.after;
   }
 
-  async dispatch(code: string, actor: Seat, command: Command, layouts: Layout[], missionPack?: MissionPack, agentReason?: string, agentPlan?: string, exactVersion = false) {
+  async dispatch(code: string, actor: Seat, command: Command, layouts: Layout[], missionPack?: MissionPack, agentReason?: string, agentPlan?: string, exactVersion = false, expectedPolicy?:string) {
     return this.transaction(async client => {
+      if(expectedPolicy) await this.registry.guard(client,code,expectedPolicy);
       const row = await this.lock(client, code);
       const { rows: [prior] } = await client.query<{result: { version: number }}>(
         'SELECT result FROM match_commands WHERE code=$1 AND seat=$2 AND id=$3', [code, actor, command.id],

@@ -1,7 +1,16 @@
 import { readFile } from 'node:fs/promises';
 import { auditAiRelease, type ReleaseMatch } from '../../scripts/ai-release-gate.ts';
-import { aiEvaluationVersion, policyFingerprint } from './ai-evaluation-version.ts';
+import { aiEvaluationVersion, policyFingerprint, sameBudget } from './ai-evaluation-version.ts';
 import { activeTacticalPolicy, tacticalPolicySchema } from './ai-tactical-policy.ts';
+
+export function matchesIdentity(match: ReleaseMatch, candidate: typeof activeTacticalPolicy,
+    baseline: typeof activeTacticalPolicy, rules: string) {
+  return match.rulesFingerprint === rules &&
+    match.candidatePolicyFingerprint === policyFingerprint(candidate) &&
+    match.baselinePolicyFingerprint === policyFingerprint(baseline) &&
+    match.candidateVersion === candidate.version && match.baselineVersion === baseline.version &&
+    sameBudget(match.candidateSearch) && sameBudget(match.baselineSearch);
+}
 
 export async function loadReleasedAiPolicy(path: string | undefined) {
   if (!path) return;
@@ -16,12 +25,8 @@ export async function loadReleasedAiPolicy(path: string | undefined) {
     throw Error('AI release report does not pass the independent comparison');
   }
   const policy = tacticalPolicySchema.parse(release.candidatePolicy);
-  const policyHash = policyFingerprint(policy), baselineHash = policyFingerprint(activeTacticalPolicy);
   const { rulesFingerprint } = await aiEvaluationVersion();
-  if (release.matches.some(match => match.rulesFingerprint !== rulesFingerprint ||
-      match.candidatePolicyFingerprint !== policyHash || match.baselinePolicyFingerprint !== baselineHash ||
-      match.candidateVersion !== policy.version + '+coordination-v1-l5' ||
-      match.baselineVersion !== activeTacticalPolicy.version)) {
+  if (release.matches.some(match => !matchesIdentity(match, policy, activeTacticalPolicy, rulesFingerprint))) {
     throw Error('AI release report differs from the installed rules or policies');
   }
   return policy;

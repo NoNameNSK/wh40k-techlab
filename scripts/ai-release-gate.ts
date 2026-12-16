@@ -10,6 +10,8 @@ export type ReleaseMatch = {
   candidateRoster: string;
   baselineRoster: string;
   candidateVersion: string;
+  candidateSearch?: import('../apps/server/ai-evaluation-version.ts').SearchBudget;
+  baselineSearch?: import('../apps/server/ai-evaluation-version.ts').SearchBudget;
   baselineVersion: string;
   candidatePolicyFingerprint?: string;
   baselinePolicyFingerprint?: string;

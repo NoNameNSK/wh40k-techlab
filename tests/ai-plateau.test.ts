@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { auditAiPlateau, type SelfPlayCycle } from '../scripts/ai-plateau.ts';
+import {cycleState} from '../scripts/training/learning.ts';
 
 const played = (index: number): SelfPlayCycle => {
   const match: SelfPlayCycle['matches'][number] = {
@@ -21,6 +22,8 @@ test('five complete consecutive cycles with new scenarios provide a plateau resu
   assert.equal(auditAiPlateau(cycles, false).outcome, 'level-unconfirmed');
   assert.equal(auditAiPlateau(cycles, true).outcome, 'post-release-plateau');
   assert.equal(auditAiPlateau(cycles, true, [cycles[0].matches[0].scenario]).streak, 4);
+  assert.equal(cycleState(cycles,'old',false).next,'wait');
+  assert.equal(cycleState(cycles,'old',false,true).next,'attackPressure');
 });
 
 test('failed evidence and a substantial outstanding finding prevent plateau', () => {

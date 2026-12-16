@@ -45,3 +45,23 @@ test('shorter landing search does not add an unverified landing at roll five',()
   const low=rolling(5);
   assert.equal(opts(low).some(d=>d.action.type==='reformUnit'&&d.action.id===id),false);
 });
+
+test('Horrifying Visage selects its target before closing a countercharge reaction',()=>{
+  const rolled=rolling(10);
+  const profile=rolled.armies![actor]![12].models[0];
+  profile.rules=[...(profile.rules??[]),'Horrifying Visage'];
+  const move=opts(rolled).find(d=>d.action.type==='reformUnit'&&d.action.id===id)!;
+  const moved=applyAction(rolled,[],actor,move.action,[rolled.layout!],rolled.missions!.pack).state;
+  assert.equal(moved.chargeBattleShock?.owner,actor);
+  assert.equal(moved.pending?.type,'transition');
+  assert.throws(()=>applyAction(moved,[],actor,{type:'finishReaction'}),/Horrifying Visage/);
+  assert.deepEqual(candidates({state:moved,turnStart:state,actor:1,layouts:[moved.layout!]}),[]);
+  const [choice]=opts(moved);
+  assert.equal(choice.action.type,'resolveChargeBattleShock');
+  assert.ok(moved.chargeBattleShock.targets.includes(choice.action.target));
+  const resolved=withRecordedMatchRandom([4,4],()=>applyAction(moved,[],actor,choice.action)).state;
+  assert.equal(resolved.chargeBattleShock,undefined);
+  const finish=opts(resolved).find(d=>d.action.type==='finishReaction')!;
+  const after=applyAction(resolved,[],actor,finish.action).state;
+  assert.ok(after.pending?.type!=='transition'||after.pending.reaction!==actor);
+});

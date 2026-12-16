@@ -1,3 +1,5 @@
+import { attachImportedLeaders } from './imported-leaders';
+import { RosterAttachment } from './roster-attachment';
 import { Brand } from './brand';
 import { GameGuide } from './game-guide';
 import { useEffect, useState } from 'react';
@@ -5,7 +7,7 @@ import { useGameError, useReportGameError } from './game-errors';
 import { armyFactionKeyword, detachmentNames, forceDisposition, phases, rosterFactionOptions, totalPoints, type Room, type Command } from '@techlab/protocol';
 import { Board, ObjectiveStatus } from './battlefield';
 import { ShotResult } from './combat';
-import { PlayerFactions, roundHalfLabel } from './player-label';
+import { roundHalfLabel } from './player-label';
 import { TerritoryControls, TerritoryOverlay, type TerritorySelection } from './secondary-areas';
 
 type RosterAction = Extract<Command['action'], { type: 'setRoster' }>;
@@ -41,7 +43,7 @@ export function SelfPlaySetup() {
       if (file && file.size > 8_000_000) throw Error('Файл ростера превышает 8 МБ');
       const payload = await postSelfPlay('/import', file
         ? { source: 'file', data: JSON.parse(await file.text()) } : { source: 'code', code });
-      setDraft({ ...payload, type: 'setRoster' });
+      setDraft({ ...payload, type: 'setRoster', roster: attachImportedLeaders(payload.roster) });
       setDetachments(payload.detachments?.join(', ') ?? '');
       setCode('');
     });
@@ -90,7 +92,14 @@ export function SelfPlaySetup() {
                 }} />{name}
             </label>)}
           </fieldset>
-          <ul>{draft.roster.map((unit, index) => <li key={index}>{unit.name}</li>)}</ul>
+          <fieldset>
+            <legend>Отряды и прикрепление лидеров</legend>
+            <p>Проверьте назначения лидеров. Автоматический выбор можно изменить до подтверждения ростера.</p>
+            <ol>{draft.roster.map((unit, index) => <li key={index}>
+              {unit.name}
+              <RosterAttachment roster={draft.roster} index={index} onChange={roster => setDraft({ ...draft, roster })} />
+            </li>)}</ol>
+          </fieldset>
           <button>Подтвердить ростер</button>
           <button type="button" onClick={() => setDraft(undefined)}>Загрузить другой ростер</button>
         </form> : rosters.length < 2 ? <fieldset disabled={busy}>
@@ -152,7 +161,7 @@ export function SelfPlaySpectator({ code }: { code: string }) {
   }, [code]);
   const snapshot = room?.snapshot;
   const factions = snapshot?.armyFactions;
-  return <PlayerFactions room={room}><main className="replay-shell">
+  return <main className="replay-shell">
     <header><Brand /><GameGuide /></header>
     {error && <p role="alert">{error}</p>}
     {room?.status === 'error' && <p role="alert">Движок остановил матч на событии {room.version}.</p>}
@@ -167,7 +176,10 @@ export function SelfPlaySpectator({ code }: { code: string }) {
         <aside className="replay-sidebar">
           <div className="replay-controls">
             <h1>{factions?.[1] ?? 'ИИ 1'} против {factions?.[2] ?? 'ИИ 2'}</h1>
-            <p>{snapshot.finished ? 'Матч завершён' : 'Раунд ' + snapshot.round + roundHalfLabel(snapshot) + ' · ' + phases[snapshot.phase]}</p>
+            <p>{snapshot.finished ? 'Матч завершён' : !snapshot.firstPlayer
+              ? snapshot.setup?.deployment?.next ? 'Расстановка · ' + (factions?.[snapshot.setup.deployment.next] ?? 'ИИ ' + snapshot.setup.deployment.next)
+                : 'Подготовка к матчу'
+              : 'Раунд ' + snapshot.round + roundHalfLabel(snapshot) + ' · ' + phases[snapshot.phase]}</p>
             <p>VP {totalPoints(snapshot.scores?.[1])} : {totalPoints(snapshot.scores?.[2])}</p>
             <p>Матч {room.code} · событие {room.version}</p>
             <a href={'/api/self-play/' + encodeURIComponent(code) + '/replay'}>Скачать повтор</a>
@@ -180,5 +192,5 @@ export function SelfPlaySpectator({ code }: { code: string }) {
         </aside>
       </div>
     </section>}
-  </main></PlayerFactions>;
+  </main>;
 }

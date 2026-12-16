@@ -5,7 +5,7 @@ import { distinctCompleteOpponentReplies, material, planPositions, simulatedPoin
 
 type Search = NonNullable<ReturnType<typeof chooseCoordinatedPlan>>;
 type Trial = Search['evaluations'][number]['trials'][number];
-export type PlanEvidenceRow = { event?: number; round: number; actor: Seat; search?: Search; openingApplied?: boolean };
+export type PlanEvidenceRow = { event?: number; round: number; actor: Seat; search?: Search; report?: import('../apps/server/ai-background-search.ts').SearchReport; openingApplied?: boolean };
 
 function replyIdentity(outcome: Trial['outcome'], opponent: Seat) {
   const actions = outcome.actions.filter(step => step.seat === opponent).map(step => step.action);

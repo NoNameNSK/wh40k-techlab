@@ -218,16 +218,10 @@ app.post('/api/create', { bodyLimit: 16_000_000 }, async (request, reply) => {
     if (points <= 0 || points > 2000) throw new MatchError('Ростер должен стоить от 1 до 2000 очков', 422);
     imported = { action: { ...action, detachments: selection.selected } };
   } else if (practice === 'listhammer' || opponent?.source === 'random') {
-    try {
-      const { randomRecentListhammerRoster } = await import('./listhammer.ts');
-      const roster = await randomRecentListhammerRoster(new Date(), recentRosterIds, lastRosterFaction);
-      imported = roster;
-      if (roster) rosterSource = { id: roster.source.id, faction: roster.source.faction };
-    } catch (error) {
-      request.log.warn(error);
-      throw new MatchError('Не удалось загрузить свежие ростеры с Listhammer. Попробуйте ещё раз.', 503);
-    }
-    if (!imported) throw new MatchError('Среди свежих ростеров Listhammer не нашлось списка, который удалось сверить с GDC.', 503);
+    const { practiceList } = await import('./listhammer.ts');
+    const roster = await practiceList(recentRosterIds ?? [],lastRosterFaction,error=>request.log.warn(error));
+    imported = roster;
+    rosterSource = { id: roster.source.id, faction: roster.source.faction };
   }
   const { code, seat, recovery, token } = await db.create(practice, imported, !!codex);
   if (practice) queueOpponent(await db.state(code));
@@ -317,7 +311,7 @@ app.get<{Params:{code:string}}>('/api/rooms/:code/replay', async (request, reply
   await db.authenticate(code, tokenFrom(request.headers.cookie, code));
   const events = await db.replayEvents(code);
   return reply.header('Content-Disposition', 'attachment; filename="techlab-' + code + '.json"')
-    .send({ format: 1, initial, events: events.map(event => ({ ...event, after: publicSnapshot(event.after) })) });
+    .send({ format: 1, initial, strategies:await db.registry.timeline(code), events: events.map(event => ({ ...event, after: publicSnapshot(event.after) })) });
 });
 
 const localBotMatches = new Map<string, 'running' | 'finished' | 'error'>();

@@ -27,10 +27,13 @@ import { withEvaluationSeed, withRecordedMatchRandom } from '../apps/server/matc
 import { analyzeReplay, renderAnalysis } from './replay-analysis.ts';
 import { activeTacticalPolicy, tacticalPolicySchema } from '../apps/server/ai-tactical-policy.ts';
 import { transferScenario } from './ai-transfer.ts';
+import type { Decision } from '../apps/server/ai-policy.ts';
+import { writeFailure, type Refusal } from './training/failure.ts';
 import { analyzePlanEvidence, type PlanEvidenceRow } from './ai-plan-evidence.ts';
 import { evaluationAssignment, evaluationSearchLimits } from './ai-match-assignment.ts';
-import { aiEvaluationVersion, policyFingerprint } from '../apps/server/ai-evaluation-version.ts';
-import { chooseCoordinatedPlan, prioritize, reviseCoordinatedPlan, transportDeliveryLanding,
+import { aiEvaluationVersion, policyFingerprint, searchBudget } from '../apps/server/ai-evaluation-version.ts';
+import { searchComparison, canPlanRound } from '../apps/server/ai-background-search.ts';
+import { threatenedHome, prioritize, reviseCoordinatedPlan, transportDeliveryLanding,
   type CoordinatedPlan } from '../apps/server/ai-plan-simulation.ts';
 
 import { configureDeploymentTraining } from '../apps/server/ai-deployment.ts';
@@ -127,6 +130,7 @@ if (!isMainThread) {
         worker.on('message', (message: MatchRow | 'progress') => {
           timeout.refresh();
           if (message !== 'progress') report(message);
+          else process.send?.('progress');
         });
         worker.on('error', reject);
         worker.on('exit', status => {
@@ -223,6 +227,7 @@ async function play(game: number) {
   type Progress = {
     format: 1; game: number; runFingerprint: string; rng: number; state: Snapshot; events: MatchEvent[];
     decisions: string[]; movementTrace: unknown[]; planTrace: PlanEvidenceRow[];
+    applied?: Decision[]; rejected?: number;
     rosterPlans: Map<Seat, { stage: string; key: string; plan: RosterTurnPlan }>;
     activePlans: Map<Seat, CoordinatedPlan>; plannedRounds: Map<Seat, number>; searches: Map<Seat, number>;
     movementSamples: number[]; strategyTelemetry: { moves: number; reranked: number; linked: number };
@@ -249,10 +254,13 @@ async function play(game: number) {
   const rosterPlans = saved?.rosterPlans ?? new Map<Seat, { stage: string; key: string; plan: RosterTurnPlan }>();
   const movementSamples: number[] = saved?.movementSamples ?? [];
   const strategyTelemetry = saved?.strategyTelemetry ?? { moves: 0, reranked: 0, linked: 0 };
-  const result = withEvaluationSeed(saved?.rng ?? seed, currentSeed => {
+  const result = await withEvaluationSeed(saved?.rng ?? seed, async currentSeed => {
     let state = saved?.state ?? structuredClone(initial);
     const events: MatchEvent[] = saved?.events ?? [];
     const decisions: string[] = saved?.decisions ?? [];
+    const applied: Decision[] = saved?.applied ?? [];
+    let rejected = saved?.rejected ?? 0;
+    const latencies:number[]=[];
     const movementTrace: unknown[] = saved?.movementTrace ?? [];
     const planTrace: PlanEvidenceRow[] = saved?.planTrace ?? [];
     const activePlans = saved?.activePlans ?? new Map<Seat, CoordinatedPlan>();
@@ -280,8 +288,23 @@ async function play(game: number) {
     const rotation = Math.floor(game / 2) % eligible.length;
     const rotatedLayouts = eligible.slice(rotation).concat(eligible.slice(0, rotation));
     const balanced = Math.floor(game / 2) % 2 ? 2 : 1;
+    const refused: Refusal[] = [];
     for (let step = events.length; step < 1500 && !state.finished; step++) {
+      refused.length = 0;
       heartbeat();
+      const startedAt=performance.now();
+      if(process.env.TECHLAB_AI_LIVE==='1' && events.length) {
+        const path=new URL('live.json',output);
+        const tmp=new URL('live.tmp',output);
+        // An open spectator file can briefly block replacement on Windows.
+        // A dropped preview must never cancel the simulation or alter its evidence.
+        try {
+          writeFileSync(tmp,JSON.stringify({event:step,state:playerView(state),labels:events.slice(-15).map(e=>e.label)}));
+          renameSync(tmp,path);
+        } catch (error) {
+          if(!['EPERM','EACCES','EBUSY'].includes((error as NodeJS.ErrnoException).code??'')) throw error;
+        }
+      }
       if (setupOnly && state.firstPlayer && !state.preBattle && !state.pending && state.phase >= 1) {
         setupReached = true;
         break;
@@ -321,7 +344,7 @@ async function play(game: number) {
           formation, exactFormation, automaticMissionScoring: engineScoring, deploymentTasks: !view.firstPlayer ? rosterDeploymentTasks(rosterPlan?.plan) : undefined,
           profile: custom ? 'territory' as const : actor === balanced ? 'balanced' as const : 'territory' as const };
         const active = activePlans.get(actor);
-        const regularChoices = () => candidates({ ...frame, tacticalPolicy: baselinePolicy });
+        const regularChoices = () => candidates({ ...frame, tacticalPolicy });
         const planChoices = (plan?: CoordinatedPlan) => candidates({ ...frame, tacticalPolicy, attackUnits: guarded ? plan?.units : undefined });
         let choices = guarded && !active ? regularChoices() : planChoices(active);
         let selectedOpening: CoordinatedPlan['opening'] | undefined;
@@ -329,6 +352,8 @@ async function play(game: number) {
         const usesPlanner = searchLimit > 0 && state.round >= coordinatedFromRound;
         const previousPlan = activePlans.get(actor);
         const previousPlanRound = plannedRounds.get(actor);
+        const defenseSearch = usesPlanner && actor === state.active && state.phase === 1 &&
+          !state.pending && !state.preBattle && previousPlanRound !== state.round && !!threatenedHome(state, actor);
         const carryLanding = usesPlanner && actor === state.active && state.phase === 1 && !state.pending &&
           plannedRounds.get(actor) === state.round - 1 && previousPlan && transportDeliveryLanding(previousPlan, choices);
         if (carryLanding && previousPlan) {
@@ -337,27 +362,23 @@ async function play(game: number) {
           choices = prioritize(choices, previousPlan, actor, actor, 'baseline');
           appendFileSync(livePlans, JSON.stringify({ event: events.at(-1)?.version, round: state.round,
             status: 'continued-transport-delivery', units: previousPlan.units }) + '\n');
-        } else if (usesPlanner && actor === state.active && state.phase === 1 &&
-            state.round !== plannedRounds.get(actor) && !state.pending && !state.preBattle &&
-            (choices[0]?.movement || choices[0]?.transportIntent) && (searches.get(actor) ?? 0) < searchLimit) {
+        } else if (usesPlanner && actor === state.active && state.phase === 1 && !state.pending && !state.preBattle &&
+            (tacticalPolicy.prepareAttacks || defenseSearch) &&
+            canPlanRound(state.round, { round: previousPlanRound ?? 0, searches: searches.get(actor) ?? 0 },
+              searchBudget(searchLimit, coordinatedFromRound)) &&
+            (defenseSearch || choices[0]?.movement || choices[0]?.transportIntent)) {
           plannedRounds.set(actor, state.round);
           searches.set(actor, (searches.get(actor) ?? 0) + 1);
           const version = events.at(-1)?.version;
-          appendFileSync(livePlans, JSON.stringify({ event: version, round: state.round, status: 'searching' }) + '\n');
-          let failureReplay: string | undefined;
-          const search = chooseCoordinatedPlan(state, events, seed * 31 + state.round * 67,
-            actor === testedSeat ? alternativePolicy : baselinePolicy,
-            actor === testedSeat ? baselinePolicy : alternativePolicy, trial => {
-              heartbeat();
-              if (trial.status !== 'complete' && !failureReplay && version !== undefined) {
-                failureReplay = name + '-plan-failure-' + version + '-replay.json.gz';
-                writeFileSync(new URL(failureReplay, output), gzipSync(JSON.stringify({ format: 1, initial,
-                  events: events.map(event => ({ ...event, after: playerView(event.after) })) })));
-              }
-              appendFileSync(livePlans, JSON.stringify({ event: version, round: state.round, status: 'trial-finished', trial,
-                replay: trial.status === 'complete' ? undefined : failureReplay }) + '\n');
-            }, previousPlanRound === state.round - 1 ? previousPlan : undefined, guarded ? baselinePolicy : tacticalPolicy);
-          planEvidence = { event: events.at(-1)?.version, round: state.round, actor, search };
+          appendFileSync(livePlans, JSON.stringify({ event: version, round: state.round, actor, status: 'searching' }) + '\n');
+          const { search, report } = await searchComparison(state, events, (version ?? 0) * 31 + state.round * 67,
+            tacticalPolicy, tacticalPolicy, previousPlanRound === state.round - 1 ? previousPlan : undefined,
+            searchBudget().timeoutMs, defenseSearch, result => {
+              if (result.reason === 'error') appendFileSync(livePlans,
+                JSON.stringify({ event: version, round: state.round, actor, report: result }) + '\n');
+            });
+          heartbeat();
+          planEvidence = { event: version, round: state.round, actor, search, report };
           planTrace.push(planEvidence);
           appendFileSync(livePlans, JSON.stringify(planEvidence) + '\n');
           const activePlan = search?.selected.continuation === 'baseline' ? undefined : search?.selected;
@@ -450,12 +471,16 @@ async function play(game: number) {
               alternatives.length ? 'другие варианты — ' + alternatives.join(' / ') : undefined,
               errors.size ? 'отклонено — ' + [...errors].join(' / ') : undefined,
             ].filter(Boolean).join(' | ').replace(/[\r\n]+/g, ' '));
+            applied.push({ action, reason, movement });
+            latencies.push(Math.round(performance.now()-startedAt));
             state = result.state;
             events.push({ version: step + 1, actor, label: result.label + (reason ? ' · ИИ: ' + reason : ''), after: state, voided: false });
             advanced = true;
             break;
           } catch (issue) {
             if (!(issue instanceof MatchError)) throw issue;
+            rejected++;
+            refused.push({ actor, action, reason: issue.message });
             if (action === selectedOpening?.action) {
               activePlans.delete(actor);
               if (planEvidence) planEvidence.openingApplied = false;
@@ -469,7 +494,7 @@ async function play(game: number) {
       }
       if (advanced && persistent && (events.length % saveEvery === 0 || Date.now() - lastSave >= 45_000)) {
         const checkpoint: Progress = { format: 1, game, runFingerprint, rng: currentSeed(), state, events,
-          decisions, movementTrace, planTrace, rosterPlans, activePlans, plannedRounds, searches, movementSamples,
+          decisions, applied, rejected, movementTrace, planTrace, rosterPlans, activePlans, plannedRounds, searches, movementSamples,
           strategyTelemetry, moves, livePlanOffset: useCoordinated ? readFileSync(livePlans).length : 0 };
         const temp = new URL(name + '-progress.tmp', output);
         writeFileSync(temp, gzipSync(serialize(checkpoint), { level: 1 }));
@@ -483,10 +508,17 @@ async function play(game: number) {
       }
     }
     if (!state.finished && !setupReached && !error) error = 'Достигнут лимит событий прогона';
-    return { state, events, decisions, movementTrace, planTrace, error, moves, balanced, setupReached };
+    if (error) writeFailure(output, {
+      game: game + 1, seed, runFingerprint, rulesFingerprint, candidateSeat: testedSeat,
+      candidatePolicy: policyFingerprint(alternativePolicy), baselinePolicy: policyFingerprint(baselinePolicy),
+      firstRoster: policyFingerprint(first), secondRoster: policyFingerprint(second),
+      event: events.length, state, reason: error, refused: events.length >= 1500 ? [] : refused,
+    });
+    return { state, events, applied, latencies, rejected, decisions, movementTrace, planTrace, error, moves, balanced, setupReached };
   });
   const events = result.events.map(event => ({ ...event, after: playerView(event.after) }));
   const replay = JSON.stringify({ format: 1, initial, events });
+  await writeFile(new URL(name + '-actions.json', output), JSON.stringify(result.applied));
   if (game === 0) await writeFile(new URL(name + '-replay.json', output), replay);
   await writeFile(new URL(name + '-decisions.txt', output), '\uFEFF' + result.decisions.join('\r\n') + '\r\n');
   await writeFile(new URL(name + '-movement.jsonl', output),
@@ -504,6 +536,9 @@ async function play(game: number) {
   await writeFile(new URL(name + '-review.json', output), JSON.stringify(report, null, 2) + '\n');
   const row = { game: game + 1, seed, firstPlayer: result.state.firstPlayer, layout: result.state.layout?.id,
     finished: !!result.state.finished, round: result.state.round, phase: result.state.phase,
+    rejected: result.rejected, sources: result.state.scores, searches: result.planTrace.map(p=>({actor:p.actor,round:p.round,...p.report})),
+    automatic:engineScoring, decisions:result.latencies.length, durationMs:result.latencies.reduce((a,b)=>a+b,0),
+    longestMs:Math.max(0,...result.latencies),
     setupReached: result.setupReached,
     score: [totalPoints(result.state.scores?.[1]), totalPoints(result.state.scores?.[2])],
     balanced: result.balanced, tyranids: game % 2 === 0 ? 1 : 2, holdout, testedSeat,
@@ -517,10 +552,9 @@ async function play(game: number) {
       layoutSha256: result.state.layout && createHash('sha256').update(JSON.stringify(result.state.layout)).digest('hex') },
     missionModes: [result.state.missions?.players?.[1]?.mode, result.state.missions?.players?.[2]?.mode],
     candidateSeat: testedSeat,
-    candidateVersion: alternativePolicy.version + (useCoordinated ? '+coordination-v1-l' + coordinatedLimit : '') +
-      (useCoordinated && coordinatedFromRound > 1 ? '-r' + coordinatedFromRound : ''),
-    baselineVersion: baselinePolicy.version + (opponentLimit ? '+coordination-v1-l' + opponentLimit : '') +
-      (opponentLimit && coordinatedFromRound > 1 ? '-r' + coordinatedFromRound : ''),
+    candidateVersion: alternativePolicy.version, baselineVersion: baselinePolicy.version,
+    candidateSearch: searchBudget(coordinatedLimit, coordinatedFromRound),
+    baselineSearch: searchBudget(opponentLimit, coordinatedFromRound),
     candidatePolicyFingerprint: policyFingerprint(alternativePolicy), baselinePolicyFingerprint: policyFingerprint(baselinePolicy),
     candidateRoster: createHash('sha256').update(JSON.stringify(testedSeat === 1 ? first : second)).digest('hex'),
     baselineRoster: createHash('sha256').update(JSON.stringify(testedSeat === 1 ? second : first)).digest('hex'),

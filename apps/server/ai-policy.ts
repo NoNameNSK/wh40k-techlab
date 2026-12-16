@@ -4529,6 +4529,29 @@ function defensiveCharge(state: Snapshot, actor: Seat, own: Map<string, Unit>, r
   }).sort((a, b) => b.value - a.value).map(option => option.decision);
 }
 
+// An empty list means the other seat must act. Undefined leaves earlier effects in control.
+function reanimationChoices(state: Snapshot, actor: Seat): Decision[] | undefined {
+  const admin = (action: Action) => [describe(action)];
+  const reanimation = state.reanimation;
+  const recovery = reanimation?.queue[0];
+  if (recovery && !state.floatingDeath?.length && !state.floatingDeathDamage && !state.deadlyDemise?.length &&
+      !state.deadlyDemiseDamage?.length && !state.burningSpray && !state.cystMines && !state.cystDamage) {
+    if (reanimation.owner !== actor) return [];
+    const { unit } = recovery;
+    if (recovery.projectors?.length) return admin({ type: 'useNanoscarabProjector', unit, id: recovery.projectors[0] });
+    const members = (state.models ?? []).filter(model => unitOf(model) === unit && onField(model));
+    for (const { model, revive } of reanimationTargets(state, unit).values()) {
+      if (!revive || recovery.offboard) return admin({ type: 'resolveReanimation', unit, target: model.id });
+      for (const member of members) {
+        const point = sampleDestinations(member.position!, 3, undefined, 16)
+          .find(destination => !revivalPlacementIssue(state, model, destination));
+        if (point) return admin({ type: 'resolveReanimation', unit, target: model.id, position: point });
+      }
+    }
+    return admin({ type: 'resolveReanimation', unit });
+  }
+}
+
 export function candidates(frame: DecisionFrame): Decision[] {
   const { state, actor } = frame;
   if (state.finished) return [];
@@ -4768,7 +4791,12 @@ export function candidates(frame: DecisionFrame): Decision[] {
       describe({ type: 'useRosterStratagem', rule, units: [target.unit], discount: payment.discount }, rule + ' · ' + target.name)),
     describe({ type: 'declineDisembarkStratagem' }, 'Высадка без стратагемы')];
   }
+  // A suspended charge can still have its own mandatory decision.
   if (state.pendingChargeDeclaration && !state.stratagemTaxWindow) {
+    if (state.reanimation?.queue[0]?.rule === 'Suboptimal Facade') {
+      return reanimationChoices(state, actor) ?? rankedCandidates(frame);
+    }
+    if (state.forcedMoraleWindow) return rankedCandidates(frame);
     const defender = enemySeat(state.active);
     const hostile = chargeDeclarationStratagemOptions(state, defender);
     if ((hostile.length ? defender : state.active) !== actor) return [];
@@ -5191,24 +5219,8 @@ function rankedCandidates(frame: DecisionFrame): Decision[] {
       .sort((a, b) => Math.min(3, b.maxWounds - b.wounds) - Math.min(3, a.maxWounds - a.wounds))[0];
     return wounded ? admin({ type: 'chooseRegeneration', id: wounded.id }) : [];
   }
-  const reanimation = state.reanimation;
-  const recovery = reanimation?.queue[0];
-  if (recovery && !state.floatingDeath?.length && !state.deadlyDemise?.length &&
-      !state.deadlyDemiseDamage?.length && !state.burningSpray && !state.cystMines && !state.cystDamage) {
-    if (reanimation.owner !== actor) return [];
-    const { unit } = recovery;
-    if (recovery.projectors?.length) return admin({ type: 'useNanoscarabProjector', unit, id: recovery.projectors[0] });
-    const members = models.filter(model => unitOf(model) === unit && onField(model));
-    for (const { model, revive } of reanimationTargets(state, unit).values()) {
-      if (!revive || recovery.offboard) return admin({ type: 'resolveReanimation', unit, target: model.id });
-      for (const member of members) {
-        const point = sampleDestinations(member.position!, 3, undefined, 16)
-          .find(destination => !revivalPlacementIssue(state, model, destination));
-        if (point) return admin({ type: 'resolveReanimation', unit, target: model.id, position: point });
-      }
-    }
-    return admin({ type: 'resolveReanimation', unit });
-  }
+  const recovery = reanimationChoices(state, actor);
+  if (recovery) return recovery;
   const warlord = coteriePledgeOptions(state, actor).sort((a, b) => b.maxWounds - a.maxWounds)[0];
   if (warlord) return admin({ type: 'pledgeToDarkPrince', pledge: warlord.position ? 1 : 0, warlord: warlord.id });
   const leech = spiritLeechChoice(state);
@@ -5763,6 +5775,13 @@ function rankedCandidates(frame: DecisionFrame): Decision[] {
       visible: target && visible ? true : undefined,
       sacrifice: target ? timedMark.sacrifices.get(target)?.keys().next().value : undefined });
   }
+  // Countercharges keep their transition open while the charging unit chooses a target.
+  const shockChoice = state.chargeBattleShock;
+  if (shockChoice && pending?.type !== 'rollback' &&
+      (!state.drakolithe?.length || shockChoice.owner === state.active)) {
+    const target = shockChoice.targets.find(unit => models.some(model => unitOf(model) === unit));
+    if (target) return shockChoice.owner === actor ? admin({ type: 'resolveChargeBattleShock', target }) : [];
+  }
   if (pending) {
     const disciplined = policy.aggressiveTrade === true;
     if (pending.type === 'shot') {
@@ -6150,8 +6169,6 @@ function rankedCandidates(frame: DecisionFrame): Decision[] {
     }
     return frame.autoFinish && actor === state.active ? admin({ type: 'endMatch', reason: 'Завершены пять боевых раундов' }) : [];
   }
-  const shockChoice = state.chargeBattleShock;
-  if (shockChoice) return shockChoice.owner === actor ? admin({ type: 'resolveChargeBattleShock', target: shockChoice.targets[0] }) : [];
   const inevitable = inevitableDeathOption(state);
   if (inevitable) return inevitable.model.owner === actor ? admin({ type: 'resolveInevitableDeath', id: inevitable.model.id }) : [];
   const chargeImpact = state.chargeImpacts?.[0];

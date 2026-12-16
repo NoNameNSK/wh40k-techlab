@@ -3,13 +3,13 @@ import { z } from 'zod';
 import { command, initial, normalizeKeyword, officialDisposition, rosterFactionOptions, weaponProfileGroup } from '@techlab/protocol';
 import { detachmentSelection } from './army-reference.ts';
 import { gdcFaction, gdcManifest } from './gdc-files.ts';
-import { applyAction } from './match.ts';
+import { applyAction, MatchError } from './match.ts';
 import { compositionModelKey, declaredCompositionModels, prepareRoster, weaponFromStats } from './roster.ts';
 
 const origin = 'https://listhammer.info/';
 const strikeForceLimit = 2000;
 const practiceMinimum = 1900;
-const listFactions = [
+export const listFactions = [
   'Adepta Sororitas', 'Adeptus Custodes', 'Adeptus Mechanicus', 'Aeldari', 'Astra Militarum', 'Black Templars', 'Blood Angels',
   'Chaos Daemons', 'Chaos Knights', 'Chaos Space Marines', 'Dark Angels', 'Death Guard', 'Deathwatch', 'Drukhari',
   "Emperor's Children", 'Genestealer Cult', 'Grey Knights', 'Imperial Agents', 'Imperial Knights', 'Leagues of Votann',
@@ -35,13 +35,32 @@ export async function listhammerRows(faction?: string, includeRtt = false, signa
   });
 }
 
-export async function randomRecentListhammerRoster(now = new Date(), recentIds: readonly string[] = [], lastFaction?: string,
-    excludedFactions: readonly string[] = [], maxAgeDays?: number) {
+export function rosterDateWindow(now: Date, maxAgeDays?: number) {
   const today = now.toISOString().slice(0, 10);
   const cutoff = new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth() - 1, 1));
   const lastDay = new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), 0)).getUTCDate();
   cutoff.setUTCDate(Math.min(lastDay, now.getUTCDate()));
   const earliest = (maxAgeDays === undefined ? cutoff : new Date(now.getTime() - maxAgeDays * 86_400_000)).toISOString().slice(0, 10);
+  return { today, earliest };
+}
+
+export const validTrainingPoints = (points: number) =>
+  Number.isInteger(points) && points >= practiceMinimum && points <= strikeForceLimit;
+
+export async function practiceList(ids: readonly string[], lastFaction?: string, warn?: (error:unknown)=>void) {
+  try {
+    const result=await randomRecentListhammerRoster(new Date(),ids,lastFaction);
+    if(result) return result;
+  } catch (error) {
+    warn?.(error);
+    throw new MatchError('Не удалось загрузить свежие ростеры с Listhammer. Попробуйте ещё раз.',503);
+  }
+  throw new MatchError('Среди свежих ростеров Listhammer не нашлось списка, который удалось сверить с GDC.',503);
+}
+
+export async function randomRecentListhammerRoster(now = new Date(), recentIds: readonly string[] = [], lastFaction?: string,
+    excludedFactions: readonly string[] = [], maxAgeDays?: number) {
+  const { earliest, today } = rosterDateWindow(now, maxAgeDays);
   const seen = new Set<string>();
   const excluded = new Set(recentIds);
   const repeats: List[] = [];
@@ -57,7 +76,7 @@ export async function randomRecentListhammerRoster(now = new Date(), recentIds: 
     try {
       const imported = await importListhammerList(entry, practiceMinimum);
       if (imported.action.armyFaction && allowed(imported.action.armyFaction) && allowed(imported.source.faction) && imported.action.detachments?.length &&
-          imported.source.points >= practiceMinimum && imported.source.points <= strikeForceLimit) {
+          validTrainingPoints(imported.source.points)) {
         applyAction(initial, [], 2, imported.action);
         return imported;
       }
