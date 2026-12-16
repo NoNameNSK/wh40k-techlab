@@ -233,7 +233,8 @@ export function Scoreboard({ snapshot, controls, events, compact = false }: {
   const idle = !!controls?.connected && !snapshot.finished;
   const canChangeCp = !!controls?.connected && !snapshot.finished;
   const pair = primaryPair(snapshot.missions);
-  return <div className={compact ? "scoreboard table-scoreboard compact-scoreboard" : "scoreboard table-scoreboard"} aria-label="Счёт на столе">{deploymentOrder(deploymentEdges(snapshot)).map(player => {
+  const players = controls ? deploymentOrder(deploymentEdges(snapshot)) : [1, 2] as const;
+  return <div className={compact ? "scoreboard table-scoreboard compact-scoreboard" : "scoreboard table-scoreboard"} aria-label="Счёт на столе">{players.map(player => {
     const score = snapshot.scores?.[player];
     const own = controls?.me === player ? controls : undefined;
     const primary = pair?.[player - 1];

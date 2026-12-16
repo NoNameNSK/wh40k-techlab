@@ -59,3 +59,27 @@ test('YellowScribe assigns leaders on import and honours manual changes on both 
   expect(rosters[0].roster[2].attachedTo).toBe(1);
   expect(rosters[1].roster[2].attachedTo).toBe(0);
 });
+
+test('spectator keeps the board on a failed poll, recovers and still reports an engine stop', async ({ page }) => {
+  const code = 'C5EA8BBF4A';
+  let step = 0;
+  await page.route('**/api/self-play/' + code, route => {
+    step++;
+    if (step === 2) return route.abort('failed');
+    if (step === 3) return route.fulfill({ status: 503 });
+    return route.fulfill({ json: { code, version: 195 + step, seats: 2, events: [],
+      status: step >= 5 ? 'error' : 'running', snapshot: initial } });
+  });
+  await page.goto('/#watch=' + code);
+  const modal = page.getByRole('dialog', { name: 'Ошибка игры' });
+  const previous = page.getByText('Матч ' + code + ' · событие 196');
+  await expect(previous).toBeVisible();
+  await expect.poll(() => step).toBeGreaterThanOrEqual(2);
+  await expect(page.getByRole('status')).toContainText('Восстанавливаем связь');
+  await expect(previous).toBeVisible();
+  await expect(modal).toHaveCount(0);
+  await expect(page.getByText('Матч ' + code + ' · событие 199')).toBeVisible({ timeout: 8000 });
+  await expect(page.getByText(/Восстанавливаем связь/)).toHaveCount(0);
+  await expect(modal).toHaveCount(0);
+  await expect(modal).toContainText('Движок остановил матч на событии 200');
+});

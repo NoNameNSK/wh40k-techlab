@@ -9029,3 +9029,27 @@ for (const rule of ['Emissaries of Ynnead', 'Prioritised Victim', 'Crucible of B
     assert.deepEqual(result.lastShot?.woundRerolls, [{ index: 0, value: 6, source: rule }]);
   }
 });
+
+for (const count of [2, 4]) test('bot assigns ' + count + ' automatic wounds for Lethal Hits at the roll window', () => {
+  const state = lethalFixture('Test', ['INFANTRY']);
+  const weapon = state.armies![1]![0].models[0].weapons![0];
+  weapon.keywords = ['Lethal Hits'];
+  weapon.attacks = count;
+  state.scores = {};
+  const pending = applyAction(state, [], 1, { type: 'proposeShot', attacker: state.models![0].id,
+    target: state.models![1].id, weapon: 0 }).state;
+  const decide = (s: Snapshot, seat: Seat, action: Command['action']) =>
+    applyAction(s, [], seat, action, [], undefined, false, false, false, undefined, undefined, undefined, [1, 2]);
+  const paused = withEvaluationSeed(1573, () => decide(pending, 2, { type: 'approve' })).state;
+  assert.equal(paused.attackRollWindow?.stage, 'lethalHits');
+  assert.equal(paused.attackRollWindow.lethalCriticalHits, count);
+  const choices = (actor: Seat) => candidates({ state: paused, turnStart: state, actor, layouts: [] });
+  assert.deepEqual(choices(2), []);
+  assert.throws(() => decide(paused, 1, { type: 'resolveAttackRoll', choice: 'change' }), /Lethal Hits/);
+  const [option] = choices(1);
+  assert.deepEqual(option.action, { type: 'resolveAttackRoll', choice: { lethalAutoWounds: count } });
+  const done = withEvaluationSeed(42, () => decide(paused, 1, option.action)).state;
+  assert.equal(done.attackRollWindow, undefined);
+  assert.equal(done.lastShot?.dicePools?.[0].automaticWounds, count);
+  assert.equal(done.lastShot?.dicePools?.[0].wound.rolls.length, 0);
+});

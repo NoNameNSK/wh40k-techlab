@@ -127,7 +127,7 @@ export function SelfPlaySetup() {
 
 export function SelfPlaySpectator({ code }: { code: string }) {
   const [room, setRoom] = useState<Room & { status?: string }>();
-  const [error, setError] = useGameError();
+  const [connectionNotice, setConnectionNotice] = useState('');
   const reportError = useReportGameError();
   const stoppedVersion = room?.status === 'error' ? room.version : undefined;
   useEffect(() => {
@@ -136,34 +136,41 @@ export function SelfPlaySpectator({ code }: { code: string }) {
   const [zoom, setZoom] = useState(100);
   const [territory, setTerritory] = useState<TerritorySelection>();
   useEffect(() => {
-    const controller = new AbortController();
+    let stopped = false;
+    let request: AbortController;
     let timer: ReturnType<typeof setTimeout>;
-    let reportedFailure = false;
     async function poll() {
+      request = new AbortController();
+      const timeout = setTimeout(() => request.abort(), 15000);
       try {
-        const response = await fetch('/api/self-play/' + encodeURIComponent(code), { signal: controller.signal });
-        if (!response.ok) throw Error('Не удалось получить состояние матча.');
-        const current = await response.json() as Room & { status?: string };
-        setRoom(current);
-        reportedFailure = false;
-        setError('');
-        if (current.snapshot.finished || current.status === 'error' || current.status === 'offline') return;
-      } catch (failure) {
-        if (!controller.signal.aborted && !reportedFailure) {
-          reportedFailure = true;
-          setError(failure instanceof Error ? failure.message : String(failure));
+        const response = await fetch('/api/self-play/' + encodeURIComponent(code), { signal: request.signal });
+        if (stopped) return;
+        if (!response.ok) {
+          setConnectionNotice(response.status === 404 ? 'Матч не найден. Проверьте ссылку.' :
+            response.status === 401 || response.status === 403 ? 'Нет доступа к матчу. Проверьте авторизацию.' :
+            'Восстанавливаем связь с матчем…');
+        } else {
+          const current = await response.json() as Room & { status?: string };
+          if (stopped) return;
+          setRoom(current);
+          setConnectionNotice('');
+          if (current.snapshot.finished || current.status === 'error' || current.status === 'offline') return;
         }
+      } catch {
+        if (!stopped) setConnectionNotice('Восстанавливаем связь с матчем…');
+      } finally {
+        clearTimeout(timeout);
       }
-      if (!controller.signal.aborted) timer = setTimeout(() => void poll(), 2000);
+      if (!stopped) timer = setTimeout(() => void poll(), 2000);
     }
     void poll();
-    return () => { controller.abort(); clearTimeout(timer); };
+    return () => { stopped = true; request.abort(); clearTimeout(timer); };
   }, [code]);
   const snapshot = room?.snapshot;
   const factions = snapshot?.armyFactions;
   return <main className="replay-shell">
     <header><Brand /><GameGuide /></header>
-    {error && <p role="alert">{error}</p>}
+    {connectionNotice && <p role="status">{connectionNotice}</p>}
     {room?.status === 'error' && <p role="alert">Движок остановил матч на событии {room.version}.</p>}
     {room?.status === 'offline' && !snapshot?.finished && <p role="status">Показано последнее сохранённое состояние.</p>}
     {!room || !snapshot ? <p>Подключение к матчу {code}…</p> : <section className="replay-workspace">

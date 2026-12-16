@@ -3,24 +3,23 @@ import { GameGuide } from './game-guide';
 import { CyberFly } from './cyber-fly';
 import { LobbyIcon } from './lobby-icon';
 import { LocalCodexSetup } from './local-codex-setup';
-import { replayPointSwings } from './battle-hud';
-import { MissionName } from './mission-name';
+import { ReplayLibrary } from './replay-library';
+import { ReplayViewer } from './replay-viewer';
 import { factionWarlordOptions, officialPhaseNames, roundCpWarlordRule } from '@techlab/protocol';
 import type { AttackPair } from './attack-arrows';
 import { isRedoEvent, isRollbackEvent } from '@techlab/protocol';
-import { ReplayFormations } from './replay-formations';
 import type { MovementPreview, TemplateAction, TemplateToken } from '@techlab/protocol';
 import { useEffect, useMemo, useRef, useState, type FormEvent } from 'react';
 import { createPortal } from 'react-dom';
 import { createRoot } from 'react-dom/client';
-import { bloodTitheBlessings, bloodTitheOptions, bloodTitheStratagemOptions, canWarCry, combatDoctrineOptions, doctrinaImperatives, imperativeWindow, kindredSorceryOptions, khorneBlessingOptions, khorneBlessingWindow, khorneIdolOptions, matchesMissionPair, phases, primaryPair, rebornInBloodOptions, replay, resultLabel, rosterStratagemPayments, type Command, type Layout, type MissionPack, type Room, type Seat, type Snapshot } from '@techlab/protocol';
+import { bloodTitheBlessings, bloodTitheOptions, bloodTitheStratagemOptions, canWarCry, combatDoctrineOptions, doctrinaImperatives, imperativeWindow, kindredSorceryOptions, khorneBlessingOptions, khorneBlessingWindow, khorneIdolOptions, matchesMissionPair, phases, primaryPair, rebornInBloodOptions, replay, rosterStratagemPayments, type Command, type Layout, type MissionPack, type Room, type Seat, type Snapshot } from '@techlab/protocol';
 import { dreadAbilities, dreadChoiceWindow, forcedMoraleDecision, miracleOptions, moraleAbilityOptions, unitInSynapseRange } from '@techlab/protocol';
 import { adamantineAvalancheWindow, worldEatersEnhancementOptions } from '@techlab/protocol';
 import { coherenceCasualtyUnits, commanderModeOptions, currentFightMovement, fightOrder, khorneBlessingRerollOptions, minimumCoherenceLosses, smokescreenOptions, temptingTargetChoices } from '@techlab/protocol';
 import { z } from 'zod';
 import './style.css';
 import './lobby.css';
-import { Battlefield, Board, ObjectiveStatus } from './battlefield';
+import { Battlefield } from './battlefield';
 import { MatchFinishControls, Scoreboard } from './scoring';
 import { MatchJournal } from './match-journal';
 import { ArmyAbilitySetup, ArmyPanel } from './army-panel';
@@ -31,7 +30,7 @@ import { Missions } from './missions';
 import { type SecondaryAreaSelection } from './secondary-areas';
 import { Deployment } from './deployment';
 import { Simulator } from './simulator';
-import { CombatCalculator, Shooting, ShotResult } from './combat';
+import { CombatCalculator, Shooting } from './combat';
 import { LatestAttackReport } from './attack-dice';
 import { BattleShockStep } from './battle-shock';
 import { mortalWoundTargets, scoutRange, scoutReserveOption } from '@techlab/protocol';
@@ -84,61 +83,6 @@ function OpponentThinking({ waiting, provider }: { waiting: boolean; provider: s
     </div>}
   </>, document.body);
 }
-
-function ReplayTurningPoints({ record, onJump }: { record: Replay; onJump: (frame: number) => void }) {
-  const swings = useMemo(() => replayPointSwings(record.initial, record.events), [record]);
-  if (!swings.length) return null;
-  return <details className="replay-board-details">
-    <summary>Ключевые начисления VP</summary>
-    <p>До трёх событий, сильнее всего изменивших разницу в счёте. Только фактические очки.</p>
-    <ol>{swings.map(point => <li key={point.version}>
-      <button type="button" onClick={() => onJump(point.frame)}>К событию №{point.version}</button>
-      <span> · Игрок 1 +{point.deltas[0]} · Игрок 2 +{point.deltas[1]} · {point.label}</span>
-    </li>)}</ol>
-  </details>;
-}
-
-function ReplayScoring({ snapshot, record, frame, onJump }: {
-  snapshot: Snapshot; record: Replay; frame: number; onJump: (frame: number) => void;
-}) {
-  const missions = snapshot.missions;
-  const categories = ['primary', 'secondary', 'battleReady'] as const;
-  const scores = record.events.slice(0, frame).flatMap((entry, index) => {
-    if (entry.voided) return [];
-    const previous = index ? record.events[index - 1].after : record.initial;
-    const changed = categories.some(category => ([1, 2] as const).some(player =>
-      (entry.after.scores?.[player]?.[category] ?? 0) !== (previous.scores?.[player]?.[category] ?? 0)));
-    return changed ? [{ entry, index }] : [];
-  }).reverse();
-
-  return <div className="replay-scoring" aria-label="Миссии и VP в повторе">
-    <Scoreboard snapshot={snapshot} />
-    {snapshot.finished && <p className="replay-result">{resultLabel(snapshot)}</p>}
-    <div className="replay-details">{missions?.players && <div className="replay-missions">{([1, 2] as const).map(player => {
-      const mission = missions.players?.[player];
-      if (!mission) return null;
-      const cards = [...new Set([...mission.active, ...mission.spent, ...Object.keys(mission.earned)])];
-      return <div key={player}>
-        <h3>Игрок {player} · <MissionName name={mission.primary} kind="primary" version={missions.pack.source?.version} /></h3>
-        {snapshot.firstPlayer && !snapshot.finished && <small>{snapshot.active === player ? 'Текущий ход' : 'Ход соперника'}</small>}
-        <p>Вторичные · {mission.mode === 'fixed' ? 'Fixed' : 'Tactical'}</p>
-        {cards.length ? <ul>{cards.map(id => {
-          const card = missions.pack.secondary.find(entry => entry.id === id);
-          const name = card?.name ?? id;
-          return <li key={id}><MissionName name={name} url={card?.url} kind="secondary" version={missions.pack.source?.version} />
-            {' · '}{mission.active.includes(id) ? 'активна' : 'выбыла'} · {mission.earned[id] ?? 0} VP</li>;
-        })}</ul> : <p>{mission.mode === 'tactical' ? 'Активных карт пока нет' : 'Карты ещё не выбраны'}</p>}
-      </div>;
-    })}</div>}
-    {!!scores.length && <details><summary>Начисления VP ({scores.length})</summary>
-      <ol>{scores.map(({ entry, index }) => <li key={entry.version}>
-        <button onClick={() => onJump(index + 1)}>Раунд {entry.after.round} · событие {index + 1}</button>
-        {' '}{entry.label}
-      </li>)}</ol>
-    </details>}</div>
-  </div>;
-}
-
 
 function KhorneRerollButtons({ snapshot, me, connected, act, dice }: {
   snapshot: Snapshot; me: Seat; connected: boolean; act: (action: Command['action']) => void; dice: number[];
@@ -316,21 +260,6 @@ function App() {
   const [connected, setConnected] = useState(false);
   const [record, setRecord] = useState<Replay>();
   const [secondaryArea, setSecondaryArea] = useState<SecondaryAreaSelection & { code: string }>();
-  const [replayZoom, setReplayZoom] = useState(100);
-  const [frame, setFrame] = useState(0);
-  useEffect(() => {
-    if (!record) return;
-    function stepReplay(event: KeyboardEvent) {
-      if (event.defaultPrevented || event.altKey || event.ctrlKey || event.metaKey ||
-          event.target instanceof HTMLElement && event.target.closest('textarea,select,[contenteditable=true],input:not([type=range])')) return;
-      const direction = event.key === 'ArrowLeft' ? -1 : event.key === 'ArrowRight' ? 1 : 0;
-      if (!direction) return;
-      event.preventDefault();
-      setFrame(current => Math.max(0, Math.min(record!.events.length, current + direction)));
-    }
-    window.addEventListener('keydown', stepReplay);
-    return () => window.removeEventListener('keydown', stepReplay);
-  }, [record]);
   const [hash, setHash] = useState(location.hash);
   const socket = useRef<WebSocket | null>(null);
 
@@ -611,11 +540,8 @@ function App() {
       return;
     }
     setRecord(parsed.data);
-    setFrame(0);
-    setReplayZoom(100);
   }
 
-  const current = record && (frame ? record.events[frame - 1].after : record.initial);
   const pending = room?.snapshot.pending;
   const patronDraftKey = room && [room.code, room.snapshot.round, room.snapshot.active, room.snapshot.phase].join(':');
   const plannedOverwatch = overwatchRequest?.scope === patronDraftKey ? overwatchRequest : undefined;
@@ -729,37 +655,7 @@ function App() {
         Показать модель на поле
       </button>
     </div>}
-    {record && current ? <section className="replay-workspace">
-      <div className="replay-layout">
-        <div className="replay-map">
-          {!!current.models?.length && <div className={replayZoom > 100 ? 'board-scroll is-zoomed' : 'board-scroll'}
-            role="region" aria-label="Область стола" tabIndex={replayZoom > 100 ? 0 : undefined}>
-            <Board snapshot={current} models={current.models} layout={current.layout} zoom={replayZoom} onZoom={setReplayZoom} />
-          </div>}
-        </div>
-        <aside className="replay-sidebar" aria-label="Управление повтором">
-          <div className="replay-controls">
-            <h1>Повтор партии</h1>
-            <p>{frame} / {record.events.length} · Раунд {current.round}{roundHalfLabel(current)} · <span title={officialPhaseNames[current.phase]}>{phases[current.phase]}</span></p>
-            <p className="replay-event">{frame ? record.events[frame - 1].label + (record.events[frame - 1].voided ? ' · отменено' : '') : 'Начало партии'}</p>
-            <label>Событие повтора <input type="range" min="0" max={record.events.length} value={frame}
-              onChange={event => setFrame(Number(event.target.value))} /></label>
-            <div className="actions">
-              <button disabled={!frame} onClick={() => setFrame(frame - 1)}>Назад</button>
-              <button disabled={frame === record.events.length} onClick={() => setFrame(frame + 1)}>Далее</button>
-              <button onClick={() => setRecord(undefined)}>Закрыть повтор</button>
-            </div>
-          </div>
-          <ReplayFormations snapshot={current} />
-          <ReplayScoring snapshot={current} record={record} frame={frame} onJump={setFrame} />
-          <ReplayTurningPoints record={record} onJump={setFrame} />
-          <details className="replay-board-details"><summary>Цели и последний выстрел</summary>
-            <ObjectiveStatus snapshot={current} />
-            {current.lastShot && <ShotResult shot={current.lastShot} />}
-          </details>
-        </aside>
-      </div>
-    </section> : recovery ? <section>
+    {record ? <ReplayViewer local={record} close={()=>setRecord(undefined)} /> : recovery ? <section>
       <h1>Возврат в партию</h1>
       <button onClick={() => void enter('recover', { recovery })}>Восстановить место</button>
     </section> : !session || lobby ? <section className="lobby-menu">
@@ -773,7 +669,9 @@ function App() {
         <button onClick={() => void enter('create', {})}><LobbyIcon icon="duel" />Играть против человека</button>
         <LocalCodexSetup create={body => enter('create', body)} />
         <button type="button" onClick={() => { location.hash = 'watch=new'; }}><LobbyIcon icon="watch" />Смотреть матч двух ботов</button>
+        <button type="button" onClick={()=>{location.hash='replays'}}><LobbyIcon icon="replay" />Повторы сражений</button>
       </div>
+      <p className="lobby-visibility">Записи партий открыты для просмотра всем посетителям сервиса.</p>
       <form className="lobby-join" onSubmit={join}><label htmlFor="join-code">Код комнаты</label>
         <input id="join-code" value={code} onChange={event => setCode(event.target.value)} required />
         <button>Присоединиться</button></form>
@@ -1218,13 +1116,15 @@ function App() {
 }
 
 function Root() {
-  const readWatchedGame = () => new URLSearchParams(location.hash.slice(1)).get('watch');
-  const [watchedGame, setWatchedGame] = useState(readWatchedGame);
-  useEffect(() => {
-    const update = () => setWatchedGame(readWatchedGame());
-    window.addEventListener('hashchange', update);
-    return () => window.removeEventListener('hashchange', update);
-  }, []);
+  const [hash,setHash]=useState(location.hash);
+  useEffect(()=>{
+    const update=()=>setHash(location.hash);
+    window.addEventListener('hashchange',update);
+    return ()=>window.removeEventListener('hashchange',update);
+  },[]);
+  const params=new URLSearchParams(hash.slice(1));
+  if(params.has('replays') || params.has('replay')) return <ReplayLibrary params={params}/>;
+  const watchedGame=params.get('watch');
   if (watchedGame === 'new') return <SelfPlaySetup />;
   return watchedGame ? <SelfPlaySpectator key={watchedGame} code={watchedGame} /> : <App />;
 }

@@ -5170,6 +5170,10 @@ function rankedCandidates(frame: DecisionFrame): Decision[] {
     return admin({ type: 'resolveForcedMorale', miracle: best?.id });
   }
   const attackRoll = state.attackRollWindow;
+  if (attackRoll?.stage === 'lethalHits') {
+    if (attackRoll.owner !== actor) return [];
+    return admin({ type: 'resolveAttackRoll', choice: { lethalAutoWounds: attackRoll.lethalCriticalHits ?? 0 } });
+  }
   if (attackRoll?.rule === 'Shield of Faith' && attackRoll.owner === actor) {
     const offer = attackRoll.saveDamageDiscounts?.at(-1);
     return admin({ type: 'resolveAttackRoll', choice: offer ? { saveDamageDiscount: offer.source } : 'pass' });

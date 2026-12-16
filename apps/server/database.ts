@@ -1,4 +1,6 @@
 import pg from 'pg';
+import { indexRoom, replayMigration } from './replay-index.ts';
+import { publicStep } from './replay-view.ts';
 import { AiRegistry } from './ai-registry.ts';
 import { createHash, randomBytes } from 'node:crypto';
 import { initial, manualStratagemAllowsOffBoard, manualStratagemCards, manualStratagemTargets, manualStratagemUsageIssue, phases, type Command, type Layout, type MatchEvent, type MissionPack, type PracticeRosterKey,
@@ -78,6 +80,7 @@ export class Database {
       ALTER TABLE rooms ADD COLUMN IF NOT EXISTS codex_tactics text;
       ALTER TABLE rooms ADD COLUMN IF NOT EXISTS codex_plan text;
     `);
+    await this.pool.query(replayMigration);
     await this.registry.migrate(rules);
   }
 
@@ -120,6 +123,7 @@ export class Database {
       if (roster) await client.query(
         'INSERT INTO match_events(code,version,actor,label,after,before_state,action_type) VALUES ($1,1,2,$2,$3,$4,$5)',
         [code, imported?.source ? 'ИИ · ростер с Listhammer · ' + imported.source.faction + ' · ' + imported.source.date : 'Codex · выбранный ростер', state, initial, 'setRoster']);
+      if (roster) await indexRoom(client, { code, version:1, snapshot:state, practice_preset:practicePreset, codex_opponent:codexOpponent });
       if (practicePreset || codexOpponent) await client.query('INSERT INTO seats VALUES ($1,2,$2)', [code, digest(secret())]);
       return this.addSeat(client, code, 1);
     });
@@ -371,8 +375,9 @@ export class Database {
         await client.query('UPDATE match_events SET voided=(version >= $2 OR version=ANY($3::int[])) WHERE code=$1',
           [code, voidFrom, firstRollback?.prior_voided ?? priorVoided]);
       }
-      await client.query('INSERT INTO match_events(code,version,actor,label,after,before_state,prior_voided,action_type,mission_awards) VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9)',
-        [code, version, actor, label, state, current, priorVoided, command.action.type, awards.length ? JSON.stringify(awards) : null]);
+      await client.query('INSERT INTO match_events(code,version,actor,label,after,before_state,prior_voided,action_type,mission_awards,replay_step) VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10)',
+        [code, version, actor, label, state, current, priorVoided, command.action.type, awards.length ? JSON.stringify(awards) : null,
+          publicStep({ version, actor, label, after:state, voided:false })]);
       const newReport = row.practice_preset && state.lastShot?.dicePools?.length &&
         state.lastShot.sequence !== current.lastShot?.sequence;
       const attackReview = (!redo && voidFrom !== undefined) || state.finished ? null : newReport ? version : row.attack_review;
@@ -380,6 +385,7 @@ export class Database {
       await client.query('UPDATE rooms SET version=$2,snapshot=$3,attack_review=$4,codex_plan=$5 WHERE code=$1', [code, version, state, attackReview, codexPlan]);
       await client.query('INSERT INTO match_commands VALUES ($1,$2,$3,$4)', [code, actor, command.id, { version }]);
       const next = { ...row, version, snapshot: state, attack_review: attackReview, codex_plan: codexPlan };
+      await indexRoom(client, next);
       const published = voidFrom === undefined
         ? { code, version, snapshot: state, seats: room.seats, practice: room.practice, codexOpponent: room.codexOpponent, modelProvider: room.modelProvider,
           attackReview: attackReview ?? undefined, codexTactics: room.codexTactics, codexPlan: codexPlan ?? undefined, deepSeek: room.deepSeek,
