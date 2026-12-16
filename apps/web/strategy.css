@@ -59,6 +59,10 @@ main.match-shell:has(.strategy-stage) { padding: .4rem .75rem; }
   padding: .45rem .65rem;
 }
 .strategy-stage > .map-toolbar { order: 1; font-size: .82rem; }
+.strategy-stage .map-history-button span { font-size: .8rem; vertical-align: .1rem; }
+@container (max-width: 960px) {
+  .strategy-stage .map-history-button span { display: none; }
+}
 .strategy-stage .map-title { margin-right: auto; }
 .strategy-stage :is(.map-toolbar, .strategy-selection) > button:not([data-drawer-edge]),
 .strategy-roster select, .strategy-journal > button, .strategy-dice > button {

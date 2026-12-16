@@ -37,9 +37,17 @@ app.get('/api/rooms/HUDTEST/army-reference/*', async () =>
 app.get('/api/rooms/HUDTEST/live', { websocket: true }, socket => {
   const start = { ...initial, layout: field, models: structuredClone(models), firstPlayer: 1, active: 1, round: 2, phase: 1 };
   let baseline = start;
+  const undone = [];
   const room = { code: 'HUDTEST', version: 1, seats: 2, events: [], snapshot: start };
   const send = message => socket.send(JSON.stringify(message));
-  const refresh = () => send({ type: 'state', room });
+  const refresh = () => {
+    // Show the next undo target in the journal without sending private snapshots.
+    const events = room.events.map(({ after, ...event }) => event);
+    const next = undone.at(-1);
+    if (next) events.push({ version: room.version, actor: 1, voided: false,
+      label: 'Игрок 1 · откат к событию ' + next[0].version + ' · ' + next[0].label });
+    send({ type: 'state', room: { ...room, events } });
+  };
   socket.on('message', data => {
     let raw;
     try { raw = JSON.parse(data.toString()); } catch { return; }
@@ -47,13 +55,21 @@ app.get('/api/rooms/HUDTEST/live', { websocket: true }, socket => {
     try {
       const { action, id, version } = command.parse(raw);
       if (version !== room.version) throw Error('Состояние поля изменилось. Повторите действие.');
-      if (action.type === 'rollback' && room.events.at(-1)?.version === action.target) {
-        room.events.pop();
+      if (action.type === 'rollback') {
+        const index = room.events.findIndex(event => event.version === action.target);
+        if (index < 0) throw Error('Действие уже недоступно для отмены.');
+        undone.push(room.events.splice(index));
         room.snapshot = room.events.at(-1)?.after ?? baseline;
+        room.version++;
+      } else if (action.type === 'redoRollback') {
+        const batch = undone.pop();
+        if (!batch) throw Error('Нет отменённых действий.');
+        room.events.push(...batch);
+        room.snapshot = batch.at(-1).after;
         room.version++;
       } else {
         if (!['placeModel', 'moveUnit', 'setWounds'].includes(action.type)) {
-          throw Error('В демо доступны перемещение, изменение ран и отмена последнего действия.');
+          throw Error('В демо доступны перемещение, изменение ран, отмена и повтор действий.');
         }
         const { state, label } = applyAction(structuredClone(room.snapshot), room.events, 1, action);
         // This sandbox resolves each drop immediately, without an end-of-phase check.
@@ -67,6 +83,7 @@ app.get('/api/rooms/HUDTEST/live', { websocket: true }, socket => {
             if (overlap) throw Error('Позиция занята. Выберите место без пересечения с другой моделью.');
           }
         }
+        undone.length = 0;
         room.snapshot = state;
         room.events.push({ version: ++room.version, actor: 1, label, after: state, voided: false });
         if (room.events.length > 40) baseline = room.events.shift().after;

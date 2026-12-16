@@ -5522,11 +5522,11 @@ export function Battlefield({ room, me, strategy, templates = noTemplates, actOn
           {activeLayout.name} · {activeLayout.source.version}</a> :
           activeLayout && <span className="board-layout-name">{activeLayout.name}</span>}
       </div>
-      <button type="button" disabled={!undoAction?.enabled} title={undoAction?.label ? undoAction.label + ' · Ctrl+Z' : undefined}
+      <button type="button" disabled={!undoAction?.enabled} title={undoAction?.label ? 'Отменить · ' + undoAction.label + ' · Ctrl+Z' : 'Нет действий для отмены'}
         className="map-history-button" aria-label="Откатить последнее действие" aria-keyshortcuts="Control+Z"
-        onClick={undoAction?.run}>↶</button>
-      {redoLast && <button type="button" title="Ctrl+Shift+Z" aria-keyshortcuts="Control+Shift+Z"
-        className="map-history-button" aria-label="Вернуть отменённое действие" onClick={redoLast}>↷</button>}
+        onClick={undoAction?.run}>↶{strategy && <span> Отменить</span>}</button>
+      {redoLast && <button type="button" title="Вернуть отменённое действие · Ctrl+Shift+Z" aria-keyshortcuts="Control+Shift+Z"
+        className="map-history-button" aria-label="Вернуть отменённое действие" onClick={redoLast}>↷{strategy && <span> Вернуть</span>}</button>}
       {!damagePending && retreatCards.filter(({ rule }) => !reserveExitCard(rule)?.window && rule !== 'Clandestine Reposition').map(({ rule, limit, cost }) => <div className="actions" key={rule} aria-label={rule}>
         {!retreatSelecting || retreatRule !== rule ? <button type="button" disabled={!connected}
           onClick={() => setRetreatDraft({ window: retreatWindow, units: [], rule })}>{rule}{limit ? ' · ' + limit : ' · ' + cost + ' CP'}</button> : <>
