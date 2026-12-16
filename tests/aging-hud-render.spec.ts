@@ -34,6 +34,7 @@ test('панель атаки, раздельные OC и закрепление
 
 async function openStrategy(page: Page, seed: Snapshot, attackReview?: number) {
   const acknowledgements: number[] = [];
+  let update: (snapshot: Snapshot) => void;
   await page.addInitScript(() => localStorage.setItem('techlab-session', JSON.stringify({ code: 'HUDTEST', seat: 1 })));
   await page.route('**/api/rooms/HUDTEST/layouts', route => route.fulfill({ json: [] }));
   await page.route('**/api/rooms/HUDTEST/mission-pack', route => route.fulfill({ json: {} }));
@@ -44,15 +45,19 @@ async function openStrategy(page: Page, seed: Snapshot, attackReview?: number) {
       const message = JSON.parse(raw.toString());
       if (message.type === 'acknowledgeAttackReview') acknowledgements.push(message.review);
     });
-    ws.send(JSON.stringify({ type: 'state', room: { code: 'HUDTEST', version: 1, seats: 2, events: [], snapshot: seed, attackReview } }));
+    let version = 0;
+    update = snapshot => ws.send(JSON.stringify({ type: 'state', room: {
+      code: 'HUDTEST', version: ++version, seats: 2, events: [], snapshot, attackReview
+    } }));
+    update(seed);
   });
   await page.goto('/');
-  return acknowledgements;
+  return { acknowledgements, send: (snapshot: Snapshot) => update(snapshot) };
 }
 
 test('Strategy · бот ждёт подтверждения итогов атаки', async ({ page }) => {
   const seed: Snapshot = JSON.parse(gunzipSync(readFileSync('tests/fixtures/ai-gather-intel-noncontributor.json.gz')).toString()).state;
-  const acknowledgements = await openStrategy(page, seed, 7);
+  const { acknowledgements } = await openStrategy(page, seed, 7);
   const report = page.getByRole('dialog', { name: 'Результат атаки' });
   await expect(report.locator('.attack-report')).toBeVisible();
   expect(await report.evaluate(el => el.matches(':modal'))).toBe(true);
@@ -123,7 +128,7 @@ test('Strategy · состав, выбор и панели рядом со ст�
   }
   models[3].position = { x: 8, y: 9 };
   const seed: Snapshot = { ...initial, layout: field, models, firstPlayer: 1, active: 1, round: 2, phase: 2 };
-  await openStrategy(page, seed);
+  const { send } = await openStrategy(page, seed);
   await expect(page.locator('.strategy-phases [aria-current]')).toHaveText('Фаза стрельбы');
   const roster = page.getByRole('complementary', { name: 'Моя армия' });
   const summary = page.getByLabel('Сводка выбора');
@@ -186,6 +191,19 @@ test('Strategy · состав, выбор и панели рядом со ст�
   await page.getByRole('button', { name: 'Вернуть панели' }).click();
   await roster.locator('[data-side]').first().click();
   await expect(summary).toContainText('Гвардеец');
+  const phase = summary.getByRole('group', { name: 'Действия фазы' });
+  await expect(phase.getByRole('button', { name: 'Экшен' })).toBeVisible();
+  await expect(summary.getByRole('group', { name: 'Изменить раны' })).toContainText('−1 рана');
+  const measures = summary.getByRole('group', { name: 'Профиль и измерения' });
+  await measures.getByRole('button', { name: 'Аура +' }).click();
+  await measures.getByRole('button', { name: 'Убрать ауры' }).click();
+  await expect(measures.getByRole('button', { name: 'Аура −' })).toHaveCount(0);
+  send({ ...seed, phase: 0 });
+  await expect(phase.getByRole('button', { name: 'Батлшок', exact: true })).toBeVisible();
+  await expect(phase.getByRole('button', { name: 'Экшен' })).toHaveCount(0);
+  send(seed);
+  await expect(phase.getByRole('button', { name: 'Экшен' })).toBeVisible();
+  await expect(phase.getByRole('button', { name: 'Батлшок', exact: true })).toHaveCount(0);
   const profile = summary.getByRole('button', { name: 'Профиль', exact: true });
   await profile.click();
   const ownSheet = page.locator('.strategy-profiles .model-datasheet.side-1');

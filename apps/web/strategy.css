@@ -156,7 +156,23 @@ main.match-shell:has(.strategy-stage) { padding: .4rem .75rem; }
 .strategy-roster button[aria-pressed=true] { background: #283947; border-color: #65869e; }
 .strategy-roster button span { overflow-wrap: anywhere; }
 .strategy-command-slot { flex: 1 1 24rem; min-width: 0; }
-.strategy-commands { display: flex; flex-wrap: wrap; gap: .3rem; }
+.strategy-commands { display: flex; flex-wrap: wrap; gap: .55rem .9rem; align-items: start; }
+.strategy-action-group { min-width: 0; max-width: 100%; }
+.strategy-action-group > div { display: flex; flex-wrap: wrap; gap: .25rem; }
+.strategy-action-group > small { margin: 0 0 .25rem; }
+@container (max-width: 1190px) {
+  .strategy-selection:has(.strategy-action-group) .strategy-command-slot { order: 1; flex-basis: 100%; }
+  .strategy-selection:has(.strategy-action-group) { gap: .45rem 1rem; }
+}
+.strategy-action-group[data-section="phase"] { max-height: 10rem; overflow-y: auto; scrollbar-width: thin; }
+.strategy-action-group[data-section="phase"] > small { color: #b3d5e9; }
+.strategy-commands > small { flex-basis: 100%; }
+.strategy-command-slot:has(.strategy-action-group) > small { margin-bottom: .35rem; color: #d2dee8; }
+.strategy-commands .strategy-action-group[data-section="phase"] button:enabled:not([aria-pressed=true]) {
+  background: #283d4b; border-color: #557588;
+}
+.strategy-commands .strategy-action-group button:enabled:hover { border-color: #afc9d8; }
+.strategy-commands .strategy-action-group button[aria-pressed=true] { box-shadow: inset 0 -2px #90c9e4; }
 .strategy-commands button { padding: .3rem .45rem; font-size: .8rem; background: #252e37; border-color: #404e59; }
 .strategy-commands button[aria-pressed=true] { background: #294256; border-color: #83b6d8; }
 .strategy-roster small, .strategy-selection small { color: var(--quiet); font-size: .76rem; }

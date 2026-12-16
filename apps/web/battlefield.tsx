@@ -180,7 +180,7 @@ const rotationStep = 3;
 
 type ModelAuras = Record<string, number>;
 
-type RadialAction = { label: string; run: () => void; pressed?: boolean; disabled?: boolean; title?: string };
+type RadialAction = { section?: 'tools' | 'wounds'; label: string; run: () => void; pressed?: boolean; disabled?: boolean; title?: string };
 
 const noTemplates: TemplateToken[] = [];
 const boardZoomMin = 100;
@@ -764,14 +764,24 @@ export function Board({ models = [], templates = noTemplates, onPasteTemplates, 
     model.id === radial.id && model.position && (model.wounds > 0 || snapshot && canActAsFighter(snapshot, model) ||
       snapshot?.officersAwaitingDemise?.includes(model.id)) &&
     (level === undefined || (model.position.z ?? 0) === level));
+  const renderCommand = ({ label, run, pressed, disabled, title }: RadialAction, index: number) =>
+    <button key={label + ':' + index} type="button" aria-pressed={pressed}
+      disabled={disabled} title={disabled ? radial?.unavailable ?? title ?? 'Завершите текущее действие отряда' : title}
+      onPointerDown={event => event.stopPropagation()} onPointerUp={event => event.stopPropagation()}
+      onDoubleClick={event => event.stopPropagation()} onClick={event => { event.stopPropagation(); run(); }}>{label}</button>;
   const commands = radial && radialModel && radialModel.position && <div className={radial.dock ? 'strategy-commands' : 'unit-radial'} role="group"
       aria-label={'Действия · ' + radialModel.name}
       style={radial.dock ? undefined : { left: `clamp(var(--radial-half), ${radialModel.position.x / 60 * 100}%, 100% - var(--radial-half))`,
         top: `clamp(4rem, ${radialModel.position.y / 44 * 100}%, 100% - 4rem)` }}>
-      {radial.actions.map(({ label, run, pressed, disabled, title }) => <button key={label} type="button" aria-pressed={pressed}
-        disabled={disabled} title={disabled ? radial.unavailable ?? title ?? 'Завершите текущее действие отряда' : title}
-        onPointerDown={event => event.stopPropagation()} onPointerUp={event => event.stopPropagation()}
-        onDoubleClick={event => event.stopPropagation()} onClick={event => { event.stopPropagation(); run(); }}>{label}</button>)}
+      {radial.dock ? (['phase', 'tools', 'wounds'] as const).map(section => {
+        const actions = radial.actions.filter(action => (action.section ?? 'phase') === section);
+        if (!actions.length) return null;
+        const heading = { phase: 'Действия фазы', tools: 'Профиль и измерения', wounds: 'Изменить раны' }[section];
+        return <div key={section} className="strategy-action-group" data-section={section} role="group" aria-label={heading}>
+          <small>{heading}</small>
+          <div>{actions.map(renderCommand)}</div>
+        </div>;
+      }) : radial.actions.map(renderCommand)}
       {radial.dock && radial.actions.some(action => action.disabled) && radial.unavailable &&
         <small role="status">{radial.unavailable}</small>}
     </div>;
@@ -3318,7 +3328,7 @@ export function Battlefield({ room, me, strategy, templates = noTemplates, actOn
   if (radialTarget?.position && !destination && !gridDeployment && !reforming && !placingMines && !placingRippers &&
       !choosingChargeTarget && !choosingCounterchargeMode && !pileSelecting) {
     if (!template && onToggleProfile) radialActions.push({
-      label: 'Профиль', run: () => onToggleProfile(radialTarget.id),
+      section: 'tools', label: 'Профиль', run: () => onToggleProfile(radialTarget.id),
     });
     if (!template && !damagePending && radialTarget.owner === me && room.snapshot.phase === 4 &&
         !room.snapshot.pending && !fightMovement) {
@@ -3614,9 +3624,9 @@ export function Battlefield({ room, me, strategy, templates = noTemplates, actOn
       if (moveImpact.rule !== 'Flying Horror') radialActions.push({ label: 'Пропустить · ' + moveImpact.rule, run: () => act({ type: 'resolveMoveImpact' }) });
     }
     const threatEnabled = ids.every(id => threatIds.includes(id));
-    radialActions.push({ label: 'Threat Range', pressed: threatEnabled,
+    radialActions.push({ section: 'tools', label: 'Threat Range', pressed: threatEnabled,
       run: () => setThreatIds(previous => threatEnabled ? previous.filter(id => !ids.includes(id)) : [...new Set([...previous, ...ids])]) });
-    if (radialTarget.position) radialActions.push({ label: 'Видимость', pressed: sightId === radialTarget.id,
+    if (radialTarget.position) radialActions.push({ section: 'tools', label: 'Видимость', pressed: sightId === radialTarget.id,
       run: () => setSightId(previous => previous === radialTarget.id ? undefined : radialTarget.id) });
     const hasAura = ids.some(id => !!auras[id]);
     const changeAura = (delta?: 1 | -1) => setAuras(previous => {
@@ -3629,11 +3639,11 @@ export function Battlefield({ room, me, strategy, templates = noTemplates, actOn
       return next;
     });
     radialActions.push(
-      { label: 'Аура +', title: 'Увеличить радиус на 1″', run: () => changeAura(1) },
+      { section: 'tools', label: 'Аура +', title: 'Увеличить радиус на 1″', run: () => changeAura(1) },
     );
     if (hasAura) radialActions.push(
-      { label: 'Аура −', title: 'Уменьшить радиус на 1″', run: () => changeAura(-1) },
-      { label: 'Убрать ауры', run: () => changeAura() },
+      { section: 'tools', label: 'Аура −', title: 'Уменьшить радиус на 1″', run: () => changeAura(-1) },
+      { section: 'tools', label: 'Убрать ауры', run: () => changeAura() },
     );
     const statusUnit = radialTarget.id.split('-').slice(0, 2).join('-');
     const hunted = radialTarget.owner === me && huntedUnitOptions(room.snapshot, me, radialTarget.id);
@@ -4678,10 +4688,10 @@ export function Battlefield({ room, me, strategy, templates = noTemplates, actOn
         run: startPileIn,
       });
       if (current.wounds > 0) radialActions.push({
-        label: '−1 рана', run: () => act({ type: freeEdit ? 'editModelFreely' : 'setWounds', id: current.id, wounds: current.wounds - 1 }),
+        section: 'wounds', label: '−1 рана', run: () => act({ type: freeEdit ? 'editModelFreely' : 'setWounds', id: current.id, wounds: current.wounds - 1 }),
       });
       if (current.wounds < current.maxWounds) radialActions.push({
-        label: '+1 рана', run: () => act({ type: freeEdit ? 'editModelFreely' : 'setWounds', id: current.id, wounds: current.wounds + 1 }),
+        section: 'wounds', label: '+1 рана', run: () => act({ type: freeEdit ? 'editModelFreely' : 'setWounds', id: current.id, wounds: current.wounds + 1 }),
       });
     }
   }
