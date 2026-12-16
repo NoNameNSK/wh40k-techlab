@@ -69,7 +69,7 @@ function RolledCharacteristic({ entries }: { entries: Pool['attackDice'] }) {
   </div>);
 }
 
-function PoolReport({ pool, attackers, names }: { pool: Pool; attackers: string[]; names: ModelNames }) {
+function PoolReport({ pool, attackers, names, single }: { single?: boolean; pool: Pool; attackers: string[]; names: ModelNames }) {
   const saveGroups = new Map<string, Pool['saves']>();
   for (const save of pool.saves) {
     const key = `${save.id}:${save.threshold}:${save.ap}`;
@@ -78,7 +78,7 @@ function PoolReport({ pool, attackers, names }: { pool: Pool; attackers: string[
     saveGroups.set(key, group);
   }
   return <section className="attack-dice-pool">
-    <h3>{pool.weapon} · {pool.attacker} → {pool.target} · потеряно ран {woundsLost(pool)}</h3>
+    {single ? <h3>Броски по этапам</h3> : <h3>{pool.weapon} · {pool.attacker} → {pool.target} · потеряно ран {woundsLost(pool)}</h3>}
     {!!attackers.length && <small>Атаковали {attackers.join(', ')}</small>}
     <div className="attack-stage">
       <strong>Число атак · {pool.attackCounts.reduce((sum, count) => sum + count, 0)}</strong>
@@ -135,7 +135,7 @@ function PoolReport({ pool, attackers, names }: { pool: Pool; attackers: string[
   </section>;
 }
 
-export function AttackReport({ shot, models }: { shot: Shot; models?: Snapshot['models'] }) {
+export function AttackReport({ shot, models, popup }: { popup?: boolean; shot: Shot; models?: Snapshot['models'] }) {
   const names = new Map(models?.map(model => [model.id, model.name + ' · ' + model.id]));
   const pools = shot.dicePools ?? [];
   const declarations = shot.declarations ?? [];
@@ -155,11 +155,19 @@ export function AttackReport({ shot, models }: { shot: Shot; models?: Snapshot['
     if (target) target.wounds += loss.wounds;
   }
   return <div className="attack-report">
+    {popup ? <div className="attack-overview">
+      <div><strong>{shot.attacker} → {shot.target}</strong>
+        {shot.weapon && <small>{shot.weapon}</small>}</div>
+      <div><small>Потеряно ран</small><b>{shot.losses.reduce((sum, loss) => sum + loss.wounds, 0)}</b></div>
+      <div><small>Уничтожено моделей</small><b>{destroyed.length}</b></div>
+    </div> : <>
     <p>{shot.attacker} → {shot.target} · потеряно ран {shot.losses.reduce((sum, loss) => sum + loss.wounds, 0)}</p>
     <p><strong>Уничтожено моделей: {destroyed.length}</strong>
       {lossesByModel.size > 0 && ' · ' + [...lossesByModel].map(([name, count]) => name + ' × ' + count).join(', ')}
     </p>
-    {!!targets.size && <ul className="attack-target-totals" aria-label="Потери по целям">
+    </>}
+    {popup && lossesByModel.size > 0 && <p className="attack-losses">Потери · {[...lossesByModel].map(([name, count]) => name + ' × ' + count).join(', ')}</p>}
+    {targets.size > (popup ? 1 : 0) && <ul className="attack-target-totals" aria-label="Потери по целям">
       {[...targets].map(([id, { name, wounds }]) => <li key={id}>{name} · {id} · потеряно ран {wounds}</li>)}
     </ul>}
     {pools.map((pool, index) => {
@@ -169,7 +177,7 @@ export function AttackReport({ shot, models }: { shot: Shot; models?: Snapshot['
         matching.reduce((sum, entry) => sum + (entry.copies ?? 1), 0) === pool.attackCounts.length;
       const attackers = unambiguous ? matching.map(entry =>
         names.get(entry.passenger ?? entry.attacker) ?? (entry.passenger ?? entry.attacker)) : [];
-      return <PoolReport key={index} pool={pool} attackers={[...new Set(attackers)]} names={names} />;
+      return <PoolReport key={index} single={popup && pools.length === 1 && pool.weapon === shot.weapon} pool={pool} attackers={[...new Set(attackers)]} names={names} />;
     })}
     {!!shot.hazardRolls?.length && <div className="attack-stage">
       <strong>Hazardous</strong>
@@ -182,8 +190,8 @@ export function AttackReport({ shot, models }: { shot: Shot; models?: Snapshot['
   </div>;
 }
 
-export function LatestAttackReport({ compact, shot, roomCode, models, rollback, review, connected, onContinue, choosingModel }: {
-  compact?: boolean; shot?: Shot; roomCode: string; models?: Snapshot['models']; rollback?: number;
+export function LatestAttackReport({ shot, roomCode, models, rollback, review, connected, onContinue, choosingModel }: {
+  shot?: Shot; roomCode: string; models?: Snapshot['models']; rollback?: number;
   review?: number; connected?: boolean; onContinue?: (review: number) => void; choosingModel?: boolean;
 }) {
   const report = shot?.dicePools?.length ? shot : undefined;
@@ -201,7 +209,6 @@ export function LatestAttackReport({ compact, shot, roomCode, models, rollback, 
   const acknowledgedReview = useRef<number>(undefined);
   const [history, setHistory] = useState<{ stamp: string; report: Shot }[]>([]);
   const [open, setOpen] = useState<string>();
-  const [expanded, setExpanded] = useState(false);
   const storageKey = 'techlab-dismissed-attack-' + roomCode + ':' + (rollback ?? '');
   useEffect(() => {
     if (previousRollback.current !== rollback) {
@@ -216,33 +223,26 @@ export function LatestAttackReport({ compact, shot, roomCode, models, rollback, 
       setOpen(stamp);
     }
     if (stamp === previous.current) return;
-    setExpanded(false);
     previous.current = stamp;
     if (!stamp || !report) return;
     setHistory(entries => [{ stamp, report }, ...entries.filter(entry => entry.stamp !== stamp)].slice(0, 8));
-    if (sessionStorage.getItem(storageKey) !== stamp) setOpen(current => compact ? stamp : current ?? stamp);
-  }, [stamp, report, storageKey, rollback, review, compact]);
+    if (sessionStorage.getItem(storageKey) !== stamp) setOpen(current => current ?? stamp);
+  }, [stamp, report, storageKey, rollback, review]);
   const shown = history.find(entry => entry.stamp === open);
   const waitingForReview = review !== undefined && shown?.stamp === stamp;
-  const brief = compact && review === undefined && !expanded;
   if (!history.length) return null;
   return <>
-    <button type="button" disabled={choosingModel} onClick={() => { setExpanded(true); setOpen(history[0].stamp); }}>Броски последней атаки</button>
-    {shown && !choosingModel && <DecisionPrompt key={shown.stamp + (brief ? "brief" : "full")} inFlow={brief} title="Результат атаки" priority={brief ? -1 : 3} collapsedPriority={-1}
+    <button type="button" disabled={choosingModel} onClick={() => setOpen(history[0].stamp)}>Броски последней атаки</button>
+    {shown && !choosingModel && <DecisionPrompt key={shown.stamp} title="Результат атаки" priority={3} collapsedPriority={-1}
       detail={waitingForReview ? 'Бот продолжит после просмотра результата.' : undefined}>
-      {brief ? <>
-        <span role="status">{shown.report.attacker} → {shown.report.target} · потеряно ран {shown.report.losses.reduce((sum, loss) => sum + loss.wounds, 0)} · уничтожено моделей {new Set(shown.report.destroyed).size}</span>
-        <button type="button" onClick={() => setExpanded(true)}>Подробнее</button>
-      </> : <>
       {history.length > 1 && <label>Атака <select value={history.indexOf(shown)} onChange={event =>
         setOpen(history[Number(event.target.value)]?.stamp)}>
         {history.map(({ stamp, report }, index) => <option key={stamp} value={index}>
           {report.attacker} → {report.target} · {report.weapon}
         </option>)}
       </select></label>}
-      <AttackReport shot={shown.report} models={models} />
-      </>}
-      <button type="button" disabled={waitingForReview && !connected} onClick={() => {
+      <AttackReport popup shot={shown.report} models={models} />
+      <button className="attack-done" type="button" disabled={waitingForReview && !connected} onClick={() => {
         if (waitingForReview) {
           acknowledgedReview.current = review;
           onContinue?.(review);

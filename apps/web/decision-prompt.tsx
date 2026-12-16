@@ -21,9 +21,9 @@ export function useDecisionTurn(id: string, active: boolean, priority = 1) {
   return active && (!queue || queue.first === id);
 }
 
-export function DecisionPrompt({ title, detail, active = true, priority = 1, collapsedPriority = priority, portal, inFlow = false, onDismiss, children }: {
+export function DecisionPrompt({ title, detail, active = true, priority = 1, collapsedPriority = priority, portal, onDismiss, children }: {
   title: string; detail?: string; active?: boolean; priority?: number; collapsedPriority?: number;
-  portal?: boolean; inFlow?: boolean;
+  portal?: boolean;
   onDismiss?: () => void;
   children?: ReactNode | ((viewMap: () => void) => ReactNode);
 }) {
@@ -42,15 +42,14 @@ export function DecisionPrompt({ title, detail, active = true, priority = 1, col
     }
     const element = dialog.current;
     if (!element) return;
-    if (inFlow) return;
     if (element.open) element.close();
     if (first) {
       if (collapsed) element.show();
       else element.showModal();
     }
-  }, [active, collapsed, first, inFlow]);
+  }, [active, collapsed, first]);
   if (!active) return content;
-  const prompt = <dialog ref={dialog} open={inFlow ? first : undefined} className={'approval-dialog decision-dialog' + (inFlow ? ' in-flow' : '') + (collapsed ? ' is-inline' : '')}
+  const prompt = <dialog ref={dialog} className={'approval-dialog decision-dialog' + (collapsed ? ' is-inline' : '')}
     role={collapsed ? 'region' : undefined} aria-labelledby={titleId}
     aria-describedby={detail && !collapsed ? detailId : undefined}
     onCancel={event => { event.preventDefault(); if (onDismiss) onDismiss(); else setCollapsed(true); }}>

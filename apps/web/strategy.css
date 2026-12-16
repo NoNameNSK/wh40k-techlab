@@ -59,18 +59,6 @@ main.match-shell:has(.strategy-stage) { padding: .4rem .75rem; }
   padding: .45rem .65rem;
 }
 .strategy-stage > .map-toolbar { order: 1; font-size: .82rem; }
-.strategy-stage .decision-dialog.in-flow {
-  position: static; order: 8; flex: 1 0 100%; width: 100%; min-width: 0; max-width: 100%;
-  margin: 0; padding: .35rem .55rem; box-shadow: none; border-color: var(--line);
-  font-size: .85rem; overflow-wrap: anywhere;
-}
-.strategy-stage .decision-dialog.in-flow[open],
-.strategy-stage .decision-dialog.in-flow :is(header, div:not([hidden])) {
-  display: flex; flex-wrap: wrap; align-items: center; gap: .45rem;
-}
-.strategy-stage .decision-dialog.in-flow h2 { font-size: .88rem; }
-.strategy-stage .decision-dialog.in-flow > div:not([hidden]) { flex: 1 1 24rem; }
-.strategy-stage .decision-dialog.in-flow [role=status] { flex: 1 1 16rem; }
 .strategy-stage .map-title { margin-right: auto; }
 .strategy-stage :is(.map-toolbar, .strategy-selection) > button:not([data-drawer-edge]),
 .strategy-roster select, .strategy-journal > button, .strategy-dice > button {
@@ -443,6 +431,54 @@ body { background: #111519; color: #e2e8ef; font-family: "Segoe UI", system-ui, 
 }
 .approval-dialog .approval-primary:enabled,
 .match-room .room-turn-panel > .actions > button:enabled { color: #102132; background: var(--accent); border-color: var(--accent); }
+/* Attack review: only the roll history scrolls. */
+.decision-dialog:modal:has(.attack-overview) {
+  width: min(51rem, calc(100vw - 1.5rem)); max-height: calc(100dvh - 2rem);
+  display: flex; flex-direction: column; gap: .65rem; overflow: hidden;
+  background: #161e26; color: #e4ebf1; border: 1px solid #4c5e6d;
+  font-size: .94rem; line-height: 1.4; overflow-wrap: anywhere;
+}
+.decision-dialog:has(.attack-overview) > header {
+  display: flex; justify-content: space-between; align-items: center; gap: .5rem;
+  margin: 0; padding: 0; border: 0;
+}
+.decision-dialog:has(.attack-overview) > header h2 { font-size: 1.18rem; }
+.decision-dialog:has(.attack-overview) > p { margin: 0; }
+.decision-dialog:has(.attack-overview) > div:not([hidden]):has(.attack-done) {
+  display: flex; flex-direction: column; min-height: 0; gap: .65rem;
+}
+.decision-dialog:has(.attack-overview) select { max-width: 100%; }
+.attack-done { align-self: flex-end; min-width: 8rem; }
+.attack-report:has(.attack-overview) {
+  display: block; overflow: auto; overscroll-behavior: contain; scrollbar-width: thin;
+  font-variant-numeric: tabular-nums;
+}
+.attack-overview {
+  display: grid; grid-template-columns: minmax(0,1fr) auto auto;
+  align-items: center; gap: .8rem; padding: .75rem; background: #23313e;
+}
+.attack-overview small { display: block; color: #bdcdd9; font-size: .82rem; }
+.attack-overview b { font-size: 1.36rem; color: #f0cf99; }
+.attack-overview ~ .attack-losses, .attack-overview ~ .attack-target-totals {
+  margin: .45rem 0; padding: 0 .75rem; list-style: none; color: #c6d2db;
+}
+.attack-overview ~ .attack-dice-pool {
+  margin: .75rem 0 0; padding: .75rem; background: #1b252e; border-color: #354551;
+  gap: .45rem; grid-template-columns: minmax(0,1fr);
+}
+.attack-overview ~ .attack-dice-pool h3 { font-size: .98rem; color: #c2dbee; }
+.attack-overview ~ .attack-dice-pool > .attack-stage {
+  grid-template-columns: 13rem minmax(0,1fr); align-items: start; gap: .35rem .75rem;
+  border-top: 1px solid #354551; padding-top: .55rem;
+}
+.attack-overview ~ .attack-dice-pool > .attack-stage > :not(strong) { grid-column: 2; }
+.attack-overview ~ .attack-dice-pool .attack-stage strong { font-weight: 600; }
+.attack-overview ~ .attack-dice-pool ul { padding-left: 1.1rem; }
+@media (max-width: 620px) {
+  .attack-overview { grid-template-columns: 1fr 1fr; gap: .45rem; }
+  .attack-overview > :first-child { grid-column: 1 / -1; }
+  .attack-overview ~ .attack-dice-pool > .attack-stage { display: flex; flex-direction: column; align-items: stretch; }
+}
 .approval-dialog { padding: clamp(.75rem, 2vw, 1.3rem); scrollbar-width: thin; }
 .approval-dialog .roster-form fieldset { background: #141b22; border-color: var(--outline); border-radius: 4px; }
 .approval-dialog :is(.roster-form,.profile) label { min-width: 0; font-size: .88rem; color: #c4d2de; }

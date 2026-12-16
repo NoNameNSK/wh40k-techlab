@@ -68,12 +68,17 @@ test('Strategy · выбор модели в длинном составе', asy
   await openStrategy(page, seed);
   const roster = page.getByRole('complementary', { name: 'Моя армия' });
   const report = page.getByRole('dialog', { name: 'Результат атаки' });
-  await expect(report.getByRole('status')).toContainText('потеряно ран 5');
-  await expect(report).toHaveCSS('position', 'static');
-  expect(await report.evaluate(el => el.matches(':modal'))).toBe(false);
-  await report.scrollIntoViewIfNeeded();
+  await expect(report.locator('.attack-overview b')).toHaveText(['5', '3']);
+  expect(await report.evaluate(el => el.matches(':modal'))).toBe(true);
+  for (const width of [390, 1366]) {
+    await page.setViewportSize({ width, height: 768 });
+    const rolls = report.locator('.attack-report');
+    expect(await rolls.evaluate(el => el.scrollWidth <= el.clientWidth + 1)).toBe(true);
+    await rolls.evaluate(el => { el.scrollTop = el.scrollHeight; });
+    await expect(report.getByRole('button', { name: 'Закрыть', exact: true })).toBeInViewport();
+    await rolls.evaluate(el => { el.scrollTop = 0; });
+  }
   await page.screenshot({ path: 'test-results/strategy-result.png' });
-  await report.getByRole('button', { name: 'Подробнее' }).click();
   await expect(report.locator('.attack-report')).toBeVisible();
   await report.getByRole('button', { name: 'Закрыть', exact: true }).click();
   const search = roster.getByLabel('Поиск в составе');
