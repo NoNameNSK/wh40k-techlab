@@ -300,6 +300,40 @@ function YieldChoices({ snapshot, me, connected, act }: {
   </div>;
 }
 
+function parseRoomCode(value: string) {
+  const trimmed = value.trim();
+  if (/^[a-f0-9]*$/i.test(trimmed)) return trimmed.toUpperCase();
+  try {
+    const url = new URL(trimmed);
+    const join = new URLSearchParams(url.hash.slice(1)).get('join');
+    if (/^https?:$/.test(url.protocol) && join && /^[a-f0-9]{10}$/i.test(join)) return join.toUpperCase();
+  } catch { /* Incomplete input */ }
+  return trimmed;
+}
+
+function InvitePanel({ code }: { code: string }) {
+  const [status, setStatus] = useState('');
+  const link = new URL('/#join=' + code, location.origin).href;
+  async function copy() {
+    try {
+      await navigator.clipboard.writeText(link);
+      setStatus('Ссылка скопирована');
+    } catch {
+      (document.getElementById('invite-link') as HTMLInputElement)?.select();
+      setStatus('Скопируйте выделенную ссылку вручную');
+    }
+  }
+  return <div className="invite-panel">
+    <strong>Ожидаем второго игрока</strong>
+    <label htmlFor="invite-link">Ссылка для второго игрока</label>
+    <div><input id="invite-link" className="room-invite" readOnly value={link}
+      onFocus={event => event.target.select()} />
+      <button type="button" onClick={copy}>Копировать ссылку</button>
+    </div>
+    <small role="status">{status || 'Отправьте приглашение сопернику. Ссылку восстановления оставьте себе.'}</small>
+  </div>;
+}
+
 function App() {
   const [session, setSession] = useState(savedSession);
   const [room, setRoom] = useState<Room>();
@@ -808,8 +842,8 @@ function App() {
         <button type="button" onClick={() => { location.hash = 'watch=new'; }}><LobbyIcon icon="watch" />Смотреть матч двух ботов</button>
       </div>
       <form className="lobby-join" onSubmit={join}><label htmlFor="join-code">Код комнаты</label>
-        <input id="join-code" value={code} onChange={event => setCode(event.target.value)} required />
-        <button>Присоединиться</button></form>
+        <input id="join-code" placeholder="Код или ссылка" value={code} onChange={event => setCode(parseRoomCode(event.target.value))} required pattern="[a-fA-F0-9]{10}" title="Введите 10 символов кода или вставьте приглашение" />
+        <button disabled={!code}>Присоединиться</button></form>
       {replayPicker}
     </section> : <section className="match-room">
       {!compactHeader && identity}
@@ -825,13 +859,9 @@ function App() {
       </p>}
       {room?.practice && room.practice !== 'listhammer' && <p>Противник под управлением ИИ · {{ tyranids: 'Tyranids', knights: 'Imperial Knights',
         'tyranids-incursion': 'Tyranids · Incursion', 'emperors-children': 'Emperor’s Children · Incursion' }[room.practice]}</p>}
-      {room && room.seats < 2 && <label>Ссылка для второго игрока
-        <input className="room-invite" readOnly value={new URL('/#join=' + session.code, location.origin).href}
-          onFocus={event => event.target.select()} />
-      </label>}
+      {room && room.seats < 2 && <InvitePanel key={session.code} code={session.code} />}
       {room && <>
         <PhaseAnnouncement key={room.code} snapshot={room.snapshot} me={me} />
-        {room.seats < 2 && <p>Ожидаем второго игрока</p>}
         {room.snapshot.preBattle && <div>
           <p>Предбоевые действия · очередь — {playerLabel(room.snapshot.preBattle.next, me)}</p>
           {room.snapshot.preBattle.next === me && <DecisionPrompt title="Предбоевые действия" active={connected && !pending}>{viewMap => <>

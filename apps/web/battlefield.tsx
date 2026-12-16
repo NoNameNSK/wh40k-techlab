@@ -5498,7 +5498,7 @@ export function Battlefield({ room, me, strategy, templates = noTemplates, actOn
     </DecisionPrompt>
     {editable && <DecisionPrompt title={draft ? 'Настройте ростер' : 'Загрузите свой ростер'}
       active={connected && !room.snapshot.pending && (!ownArmy || !!draft)}>
-      <details open={!own.length}><summary>Импорт ростера</summary>
+      <details className="army-import" open={!own.length}><summary>Импорт ростера</summary>
       <form onSubmit={event => { event.preventDefault(); void lookup(); }}>
         <label>Код YellowScribe <input value={code} onChange={event => setCode(event.target.value)}
           pattern="[0-9a-fA-F]{8}" required /></label>
@@ -5522,6 +5522,11 @@ export function Battlefield({ room, me, strategy, templates = noTemplates, actOn
         }} /></label>
       {!waiting && error && <p role="alert">{error}</p>}
       {draft && <form className="roster-form" onSubmit={save}>
+        <div className="army-totals" aria-live="polite">
+          <span>Отряды <b>{draft.length}</b></span>
+          <span>Модели <b>{draft.reduce((sum, unit) => unit.models.reduce((n, model) => n + model.count, sum), 0)}</b></span>
+          <span>Очки <b>{draft.some(unit => unit.points == null) ? '—' : draft.reduce((sum, unit) => sum + (unit.points ?? 0), 0)}</b></span>
+        </div>
         <label>Army Faction <select value={draftArmyFaction} required={mustChooseArmyFaction}
           onChange={event => setDraftArmyFaction(event.target.value)}>
           <option value="">{draftFactions.length === 1 ? 'Автоматически · ' + draftFactions[0] : 'Выберите фракцию'}</option>

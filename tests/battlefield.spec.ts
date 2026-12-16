@@ -452,7 +452,11 @@ test('Strategy · два игрока проходят пять раундов �
     await click(a, 'Играть против человека');
     const code = (await a.getByRole('heading', { name: /^Комната [A-F0-9]{10}$/ }).innerText()).split(' ')[1];
     await b.goto('/');
-    await b.getByLabel('Код комнаты').fill(code);
+    const invite = await a.locator('.room-invite').inputValue();
+    expect(new URL(invite).hash).toBe('#join=' + code);
+    const field = b.getByLabel('Код комнаты');
+    await field.fill(invite);
+    await expect(field).toHaveValue(code);
     await click(b, 'Присоединиться');
     await enterRoster(a, 'Разведчик', 'TYRANIDS');
     await enterRoster(b, 'Страж', 'TYRANIDS');

@@ -196,7 +196,25 @@ header nav a[aria-current=page] { color: #e7eceb; text-underline-offset: .4rem; 
 .ruler-help { color: #c2d0cf; font-size: .85rem; margin: .25rem 0 .6rem; }
 .board-layout-name { color: #b9c7c7; font-size: .85rem; margin: -.6rem 0 .7rem; }
 .ruler-point { border: 1px solid #e9bb66; }
-.room-invite { display: block; width: min(100%, 28rem); margin-top: .35rem; }
+.invite-panel, .army-totals {
+  background: #1a242b;
+  border: 1px solid #394951;
+  border-inline-start: 3px solid #a79770;
+  padding: .9rem 1rem;
+  margin-block: 1rem;
+}
+.invite-panel { display: grid; gap: .55rem; }
+.invite-panel > div, .army-import > form:first-of-type, .army-totals {
+  display: flex; flex-wrap: wrap; gap: .65rem; align-items: center;
+}
+.invite-panel .room-invite { flex: 1 1 19rem; min-width: 0; max-width: 100%; }
+.invite-panel small, .army-totals span { color: #b4c5cf; }
+.army-import > form:first-of-type { margin-block: .8rem; align-items: end; }
+.army-import > form:first-of-type label { display: grid; gap: .35rem; flex: 1 1 12rem; }
+.army-import > label { display: block; padding-block: .8rem; border-top: 1px solid #394951; }
+.army-import input { min-width: 0; max-width: 100%; }
+.army-totals { grid-column: 1 / -1; gap: .5rem 1.5rem; width: 100%; font-variant-numeric: tabular-nums; }
+.army-totals b { color: #eee8d6; margin-inline-start: .4rem; }
 .board-zoom button { min-width: 2.1rem; }
 .board-scroll.is-zoomed { max-height: 75dvh; overflow: auto; overscroll-behavior: contain; overflow-anchor: none; }
 .model-token:has(.token-mark) { container-type: inline-size; display: grid; place-items: center; }
