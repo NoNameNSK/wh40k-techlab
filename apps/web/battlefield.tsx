@@ -386,7 +386,22 @@ export function Board({ models = [], templates = noTemplates, onPasteTemplates, 
     return () => board.removeEventListener('wheel', zoomWithWheel);
   }, [zoom, onZoom]);
   const gesture = useRef<{ id: string; startX: number; startY: number; x: number; y: number; degrees: number; moved: boolean; attack?: boolean } | null>(null);
-  const [attackLine, setAttackLine] = useState<{ start: BoardPoint; end: BoardPoint }>();
+  const [attackLine, setAttackLine] = useState<{ start: BoardPoint; end: BoardPoint; source: string; target?: string }>();
+  function attackTargetAt(x: number, y: number, owner: Seat) {
+    const id = document.elementFromPoint(x, y)?.closest<HTMLElement>('[data-board-model]')?.dataset.boardModel;
+    if (!id || id.startsWith('template-')) return;
+    return models.find(candidate => candidate.id === id && candidate.owner !== owner && candidate.wounds > 0 && candidate.position);
+  }
+  const sourceId = attackLine?.source;
+  const targetId = attackLine?.target;
+  const aim = useMemo(() => {
+    if (!strategyView || !targetId || !snapshot || snapshot.phase !== 2) return;
+    const source = models.find(m => m.id === sourceId);
+    const target = models.find(m => m.id === targetId);
+    if (!source?.position || !target?.position) return;
+    return { ...nearestFootprintSegment(source, source.position, target, target.position),
+      target, distance: baseDistance(source, target), visible: visibleToShooter(snapshot, source, target) };
+  }, [strategyView, sourceId, targetId, models, snapshot]);
   const [holdingToken, setHoldingToken] = useState(false);
   const [draggingToken, setDraggingToken] = useState(false);
   const pointer = useRef<{ x: number; y: number }>(undefined);
@@ -471,6 +486,7 @@ export function Board({ models = [], templates = noTemplates, onPasteTemplates, 
         setHoldingToken(false);
         setDraggingToken(false);
         setPreview(undefined);
+        setAttackLine(undefined);
         if (clear) {
           setMapDots([]);
           setMapLines([]);
@@ -1186,14 +1202,25 @@ export function Board({ models = [], templates = noTemplates, onPasteTemplates, 
           rotate: (piece.angle ?? 0) + 'deg',
         }} />) : [])}
     {snapshot && <AttackArrows snapshot={snapshot} models={shownModels} level={level} showLastSight={showLastSight} draft={attackDraft} />}
-    {attackLine && <svg className="attack-drag-line" viewBox="0 0 60 44" preserveAspectRatio="none" aria-hidden="true">
-      <line x1={attackLine.start.x} y1={attackLine.start.y} x2={attackLine.end.x} y2={attackLine.end.y} />
+    {attackLine && <svg className="attack-drag-line" data-visible={aim?.visible}
+      viewBox="0 0 60 44" preserveAspectRatio="none" aria-hidden="true">
+      <line x1={(aim ?? attackLine).start.x} y1={(aim ?? attackLine).start.y}
+        x2={(aim ?? attackLine).end.x} y2={(aim ?? attackLine).end.y} />
     </svg>}
+    {aim && <div className="strategy-aim" role="status" data-visible={aim.visible} style={{
+      left: 'clamp(7rem, ' + (aim.start.x + aim.end.x) / 120 * 100 + '%, 100% - 7rem)',
+      top: (aim.start.y + aim.end.y) / 88 * 100 + '%',
+      translate: aim.start.y + aim.end.y < 18 ? '-50% 1.25rem' : '-50% calc(-100% - 1.25rem)',
+    }}>
+      <strong>{aim.target.name}</strong>
+      <span>{aim.distance.toFixed(1)}″ · {aim.visible ? 'Цель видна' : 'Цель не видна'}</span>
+    </div>}
     {shownModels.map(model => model.position && (model.wounds > 0 || snapshot && canActAsFighter(snapshot, model) ||
       snapshot?.fightOnDeath?.includes(model.id) ||
       snapshot?.officersAwaitingDemise?.includes(model.id)) &&
       (level === undefined || (model.position.z ?? 0) === level) && <button key={model.id} type="button"
       data-board-model={model.id}
+      data-aim={aim?.target.id === model.id ? (aim.visible ? "visible" : "blocked") : undefined}
       data-attack-participant={attackRoles?.attackers.includes(hudUnit(model.id)) ? 'attacker' :
         attackRoles?.targets.includes(hudUnit(model.id)) ? 'target' : undefined}
       data-wound-target={woundAllocation?.eligible.has(model.id) || undefined}
@@ -1260,7 +1287,8 @@ export function Board({ models = [], templates = noTemplates, onPasteTemplates, 
         }
         if (entry.attack) {
           const end = boardPoint(event.clientX, event.clientY);
-          if (model.position && end) setAttackLine({ start: model.position, end });
+          if (model.position && end) setAttackLine({ start: model.position, end, source: model.id,
+            target: strategyView && snapshot?.phase === 2 ? attackTargetAt(event.clientX, event.clientY, model.owner)?.id : undefined });
         } else paintDrag();
       }}
       onPointerUp={event => {
@@ -1275,9 +1303,8 @@ export function Board({ models = [], templates = noTemplates, onPasteTemplates, 
         if (!entry.moved || !position) return;
         ignoreClick.current = true;
         if (entry.attack) {
-          const id = document.elementFromPoint(event.clientX, event.clientY)?.closest<HTMLElement>('[data-board-model]')?.dataset.boardModel;
-          const target = models.find(candidate => candidate.id === id && candidate.owner !== model.owner && candidate.wounds > 0);
-          if (target && !target.id.startsWith('template-')) onAttackDrop?.(model.id, target.id);
+          const target = attackTargetAt(event.clientX, event.clientY, model.owner);
+          if (target) onAttackDrop?.(model.id, target.id);
           return;
         }
         const endpoint = limitDrag?.(model.id, position, entry.degrees) ?? position;
