@@ -71,6 +71,14 @@ main.match-shell:has(.strategy-stage) { padding: .4rem .75rem; }
 .strategy-stage button:not(:disabled):hover { border-color: #8da8ba; }
 .strategy-stage button:focus-visible { outline: 2px solid #aad5ef; outline-offset: 1px; }
 .strategy-stage > .map-toolbar button[aria-expanded=true] { color: #abd5f2; border-color: #57758b; }
+.board-column { min-width: 0; }
+.board-tools, .board-tools .territory-controls, .board-tools .hud-zoom {
+  display: flex; align-items: center; flex-wrap: wrap; gap: .25rem;
+}
+.board-tools { margin-bottom: .35rem; gap: .35rem; }
+.board-tools .hud-zoom { margin-left: auto; flex-wrap: nowrap; }
+.board-tools button { padding: .25rem .45rem; font-size: .78rem; }
+.board-tools .secondary-area-toggle[aria-pressed=true] { background: #263f45; border-color: #82b7b4; color: #e2f7f4; }
 .strategy-table { display: flex; gap: 0; align-items: flex-start; min-width: 0; }
 .strategy-table > div { flex: 1; padding-inline: .25rem; min-width: 0; }
 .strategy-table .board-scroll {
@@ -131,8 +139,10 @@ main.match-shell:has(.strategy-stage) { padding: .4rem .75rem; }
   overflow-wrap: anywhere;
 }
 
-.strategy-table > .strategy-notes {
-  flex-basis: min(var(--notes-width), 25%);
+.strategy-notes:has(.strategy-note-list:empty) { display: none; }
+.strategy-notes {
+  order: 11;
+  overflow-wrap: anywhere;
   min-width: 0;
   container-type: inline-size;
   padding: .65rem;
@@ -170,10 +180,7 @@ main.match-shell:has(.strategy-stage) { padding: .4rem .75rem; }
   overflow-wrap: anywhere;
   font: inherit;
 }
-.strategy-note :is(.objective-hud, .board-readout) { display: flex; flex-wrap: wrap; align-items: center; gap: .35rem; }
-.strategy-note .objective-hud { border-inline-end: 3px solid #798692; padding-inline-end: .4rem; }
-.strategy-note .objective-hud[data-control="1"] { border-color: var(--one); }
-.strategy-note .objective-hud[data-control="2"] { border-color: var(--two); }
+.strategy-note .board-readout { display: flex; flex-wrap: wrap; align-items: center; gap: .35rem; }
 .strategy-note :is(.model-nameplate span, .board-model, .weapon-range-legend span, .route-distance) {
   min-width: 0;
   max-width: 100%;
@@ -196,20 +203,12 @@ main.match-shell:has(.strategy-stage) { padding: .4rem .75rem; }
 
 @container (960px < width <= 1300px) {
   .strategy-table:has(.strategy-journal, .strategy-dice:not([hidden])) { flex-wrap: wrap; gap: .25rem; }
-  .strategy-table:has(.strategy-journal, .strategy-dice:not([hidden])) .strategy-divider:has(+ .strategy-notes) { display: none; }
-  .strategy-table:has(.strategy-journal, .strategy-dice:not([hidden])) > .strategy-notes {
-    flex: 1 0 100%;
-    order: 2;
-    height: auto;
-    max-height: none;
-  }
 }
 @container (max-width: 960px) {
   .strategy-table { flex-wrap: wrap; gap: .45rem; }
   .strategy-divider { display: none; }
   .strategy-table > div { order: -2; flex-basis: 100%; }
   .strategy-table > aside { flex: 1 1 16rem; height: auto; max-height: 15rem; }
-  .strategy-table > .strategy-notes { flex: 1 0 100%; order: -1; height: auto; max-height: none; }
 }
 .strategy-stage .map-toolbar > .table-drawer {
   position: static;
@@ -249,13 +248,13 @@ main.match-shell:has(.strategy-stage) { padding: .4rem .75rem; }
   max-width: 100%;
   overflow-wrap: anywhere;
 }
-.strategy-stage .strategy-note > .objective-hud { translate: none; }
 .strategy-stage .strategy-note > .model-nameplate { translate: none !important; }
 .strategy-stage .strategy-note > .fight-issue-label { translate: none !important; }
 
 @container (min-width: 310px) {
   .strategy-note-list { display: grid; grid-template-columns: repeat(auto-fit, minmax(14rem, 1fr)); }
 }
+.strategy-stage:not(:has(.strategy-options[open])) > .map-action-panel { display: none; }
 .strategy-stage > .map-action-panel { order: 2; margin: 0; }
 @media (max-width: 960px) {
   .strategy-selection { gap: .5rem; }
@@ -299,22 +298,29 @@ main.match-shell:has(.strategy-stage) { padding: .4rem .75rem; }
 .strategy-table .terrain-dense { background: #717e76; }
 .strategy-table .terrain-exposed { background: #b39e8361; }
 .strategy-table .objective-marker {
+  pointer-events: auto;
   color: #e2eaf2; background: #161e26; border: 1px solid #98adbe;
   font-weight: 600; font-size: .75rem; line-height: 1.4; font-variant-numeric: tabular-nums;
 }
 .strategy-table .model-token.is-unit-hovered:not([aria-pressed=true]) { outline: 1px dashed #d2e7f5; outline-offset: 2px; }
 .strategy-table .model-token[aria-pressed=true] { outline: 2px solid #f1f6fc; outline-offset: 2px; }
-.token-health { position: absolute; inset: 0; width: 100%; height: 100%; fill: none; pointer-events: none; }
-.token-health rect { stroke: #24313a; stroke-width: 9; }
-.token-health rect + rect { stroke: #f6f8e9; }
 .strategy-table .token-wounds {
   z-index: 1; background: transparent; color: #18232c; font-weight: 750;
-  font-size: clamp(9px, 39cqw, 16px); line-height: 1;
+  font-size: clamp(9px, 39cqw, 16px); line-height: 1; white-space: nowrap;
+}
+.wound-limit { display: none; }
+@container (min-width: 19px) {
+  .strategy-table .token-wounds:has(.wound-limit:not(.wide)) { font-size: clamp(9px, 32cqw, 16px); }
+  .wound-limit:not(.wide) { display: inline; }
+}
+@container (min-width: 40px) {
+  .strategy-table .token-wounds:has(.wound-limit.wide) { font-size: clamp(9px, 21cqw, 16px); }
+  .wound-limit.wide { display: inline; }
 }
 .strategy-table .battle-shocked .token-wounds { color: white; text-shadow: 0 1px 3px black; }
 .strategy-table .objective-area { background: #aba4cb4d; }
-.strategy-table .strategy-notes[data-compact] .strategy-note:not(:has(.charge-map-notice, .mission-map-prompt, .placement-warning, .fight-issue-label, .movement-issue)) { display: none; }
-.strategy-table .strategy-notes[data-compact]:not(:has(.charge-map-notice, .mission-map-prompt, .placement-warning, .fight-issue-label, .movement-issue)) { display: none; }
+.strategy-notes[data-compact] .strategy-note:not(:has(.charge-map-notice, .mission-map-prompt, .placement-warning, .fight-issue-label, .movement-issue)) { display: none; }
+.strategy-notes[data-compact]:not(:has(.charge-map-notice, .mission-map-prompt, .placement-warning, .fight-issue-label, .movement-issue)) { display: none; }
 @container (min-width: 16px) {
   .strategy-table .token-mark { display: block; color: #152526; font-size: clamp(9px, 33cqw, 17px); font-weight: 700; }
   .strategy-table .battle-shocked .token-mark { color: white; }

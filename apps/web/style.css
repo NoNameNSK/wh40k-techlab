@@ -853,8 +853,7 @@ button[data-drawer-edge="bottom"] { top: auto; bottom: .2rem; }
 
 .score-cp { display: flex; align-items: center; flex-wrap: wrap; gap: .3rem; }
 .score-cp button { padding: .15rem .35rem; font-size: .75rem; }
-.primary-vp-note { grid-column: 1 / -1; }
-.primary-vp-note, .secondary-vp-note { font-size: .78rem; }
+.secondary-vp-note { font-size: .78rem; }
 .secondary-pool { position: relative; width: fit-content; font-size: .82rem; }
 .secondary-pool-label { text-decoration: underline dotted; text-underline-offset: .17em; }
 .secondary-pool > ul { display: none; position: absolute; z-index: 18; inset: 100% auto auto 0; margin: 0;

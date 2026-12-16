@@ -104,7 +104,7 @@ import { ModelDice, SharedDice } from './model-dice';
 import { FloatingDice } from './floating-dice';
 import { TerrainMeasurements } from './terrain-measurements';
 import { MatchJournal } from './match-journal';
-import { TableDrawer, TableDrawers } from './table-drawer';
+import { TableDrawers } from './table-drawer';
 import { ReserveTransfer } from './reserve-transfer';
 import { unitActionMarkers } from './unit-action-markers';
 import { formationPose, rotateAngle, type FormationMove } from './formation-pose';
@@ -510,7 +510,8 @@ export function Board({ models = [], templates = noTemplates, onPasteTemplates, 
   const [placementPoint, setPlacementPoint] = useState<BoardPoint>();
   const hovered = useRef<string>(undefined);
   const [namedModel, setNamedModel] = useState<string>();
-  const nameplate = models.find(model => model.id === namedModel && model.wounds > 0 &&
+  const nameplateId = namedModel ?? (strategyView ? inspected ?? selected : undefined);
+  const nameplate = models.find(model => model.id === nameplateId && model.wounds > 0 &&
     model.position && (level === undefined || (model.position.z ?? 0) === level));
   const nameplatePassengers = snapshot && nameplate ? proximityPassengers(snapshot, nameplate.owner, nameplate.id)
     .flatMap(unit => {
@@ -1084,7 +1085,7 @@ export function Board({ models = [], templates = noTemplates, onPasteTemplates, 
         style={{ left: objective.marker.x / 60 * 100 + '%', top: objective.marker.y / 44 * 100 + '%' }}>
         {index + 1}{status?.snaredBy && ' ⚠'}
         {securedLabel && <span className="objective-secured-icon" aria-hidden="true">🔒</span>}
-        {badge && <BoardNote label={'Цель ' + (index + 1)} order={100 + index}>
+        {badge && !strategyView && <BoardNote label={'Цель ' + (index + 1)} order={100 + index}>
           <span aria-hidden="true" className="objective-hud" data-control={entry.controller ?? 'none'}
             data-edge={objective.marker.x < 5 ? 'left' : objective.marker.x > 55 ? 'right' : undefined}
             data-above={objective.marker.y > 41.5 || undefined}><b>{badge.oc}</b><small>{badge.control}{status?.override ? ' · ✎' : ''}</small></span>
@@ -1255,15 +1256,11 @@ export function Board({ models = [], templates = noTemplates, onPasteTemplates, 
           if (position) onPlace?.(position);
         } else onSelect?.(model.id);
       }}>
-      {strategyView && model.wounds > 0 && model.wounds < model.maxWounds &&
-        <svg className="token-health" viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true">
-          <rect x="5" y="5" width="90" height="90" rx={model.shape === 'hull' ? 5 : 45} />
-          <rect x="5" y="5" width="90" height="90" rx={model.shape === 'hull' ? 5 : 45} pathLength="100"
-            strokeDasharray={100 * model.wounds / model.maxWounds + ' 100'} />
-        </svg>}
       <span className={model.maxWounds > model.wounds ? 'token-wounds' : 'token-mark'} aria-hidden="true"
         style={{ rotate: `${-(model.angle ?? 0)}deg` }}>
-        {model.maxWounds > model.wounds ? (strategyView ? model.wounds : model.maxWounds - model.wounds) :
+        {model.maxWounds > model.wounds ? (strategyView ? <>
+          {model.maxWounds - model.wounds}<span className={model.maxWounds >= 10 ? 'wound-limit wide' : 'wound-limit'}>/{model.maxWounds}</span>
+        </> : model.maxWounds - model.wounds) :
           model.name.split(/[\s-]+/).slice(0, 2).map(word => word[0]).join('').toUpperCase()}
       </span></button>)}
     {radial?.dock ? createPortal(commands, radial.dock) : commands}
@@ -5449,23 +5446,6 @@ export function Battlefield({ room, me, strategy, templates = noTemplates, actOn
           {activeLayout.name} · {activeLayout.source.version}</a> :
           activeLayout && <span className="board-layout-name">{activeLayout.name}</span>}
       </div>
-      <div className="hud-zoom" role="group" aria-label="Масштаб карты">
-        <button type="button" aria-label="Уменьшить масштаб" disabled={zoom <= boardZoomMin}
-          onClick={() => setZoom(value => Math.max(boardZoomMin, value - boardZoomStep))}>−</button>
-        <button type="button" aria-label="Сбросить масштаб" onClick={() => setZoom(boardZoomMin)}>{zoom}%</button>
-        <button type="button" aria-label="Увеличить масштаб" disabled={zoom >= boardZoomMax}
-          onClick={() => setZoom(value => Math.min(boardZoomMax, value + boardZoomStep))}>+</button>
-      </div>
-      <TableDrawer label="Слои карты" closeLabel="Закрыть слои">
-        <div className="actions" role="group" aria-label="Вид поля">
-          {(Object.keys(hudPresets) as HudPreset[]).map(id => <button type="button" key={id} aria-pressed={hud === id}
-            onClick={() => setHud(id)}>{hudPresets[id].label}</button>)}
-        </div>
-        <label><input type="checkbox" checked={painted} onChange={event => setPainted(event.target.checked)} /> Фактура стола</label>
-        <p className="map-terrain-legend">Контуры террейна и отметки высоты показывают игровые границы. Фактура на правила не влияет.</p>
-        <TerritoryControls snapshot={room.snapshot} seat={me} selected={territory} onSelect={setTerritory} />
-        <MissionObjectiveTokenToolbar snapshot={room.snapshot} seat={me} connected={connected} act={act} />
-      </TableDrawer>
       <button type="button" disabled={!undoAction?.enabled} title={undoAction?.label ? undoAction.label + ' · Ctrl+Z' : undefined}
         className="map-history-button" aria-label="Откатить последнее действие" aria-keyshortcuts="Control+Z"
         onClick={undoAction?.run}>↶</button>
@@ -7850,9 +7830,21 @@ export function Battlefield({ room, me, strategy, templates = noTemplates, actOn
       <div className={strategy ? 'strategy-table' : 'classic-table'}>
       {strategy && workspace.army && <>
         <StrategyRoster snapshot={room.snapshot} me={me} selected={selection} select={strategy.select} highlight={highlightSquad} />
-        {workspace.divider('left')}
+        {workspace.divider()}
       </>}
       <BoardNotes.Provider value={strategy ? notes : null}>
+      <div className="board-column">
+      <div className="board-tools">
+        <TerritoryControls snapshot={room.snapshot} seat={me} selected={territory} onSelect={setTerritory} />
+        <MissionObjectiveTokenToolbar snapshot={room.snapshot} seat={me} connected={connected} act={act} />
+      <div className="hud-zoom" role="group" aria-label="Масштаб карты">
+        <button type="button" aria-label="Уменьшить масштаб" disabled={zoom <= boardZoomMin}
+          onClick={() => setZoom(value => Math.max(boardZoomMin, value - boardZoomStep))}>−</button>
+        <button type="button" aria-label="Сбросить масштаб" onClick={() => setZoom(boardZoomMin)}>{zoom}%</button>
+        <button type="button" aria-label="Увеличить масштаб" disabled={zoom >= boardZoomMax}
+          onClick={() => setZoom(value => Math.min(boardZoomMax, value + boardZoomStep))}>+</button>
+      </div>
+      </div>
       <div className={showDeploymentCards ? 'deployment-map-layout' + (verticalDeployment ? ' is-vertical' : '') : undefined}>
       {showDeploymentCards && deploymentCards(nearSeat)}
       <div className={zoom > 100 ? 'board-scroll is-zoomed' : 'board-scroll'} tabIndex={zoom > 100 ? 0 : undefined}
@@ -8427,11 +8419,8 @@ export function Battlefield({ room, me, strategy, templates = noTemplates, actOn
       </div>
       {showDeploymentCards && deploymentCards(farSeat)}
       </div>
+      </div>
       </BoardNotes.Provider>
-      {strategy && workspace.notes && workspace.divider('right')}
-      {strategy && <aside data-compact={!workspace.notes || undefined} className="strategy-notes" aria-label="Подсказки и контроль целей">
-        <div ref={setNotes} className="strategy-note-list" />
-      </aside>}
       {strategy && dock === 'journal' && <aside className="strategy-journal">
         <button type="button" onClick={() => setDock(undefined)}>Закрыть журнал</button>
         <MatchJournal room={room} connected={connected} act={act} inline />
@@ -8441,6 +8430,9 @@ export function Battlefield({ room, me, strategy, templates = noTemplates, actOn
         <SharedDice snapshot={room.snapshot} player={me === 1 ? 2 : 1} />
       </FloatingDice>
       </div>
+      {strategy && <div data-compact={!workspace.notes || undefined} className="strategy-notes" role="group" aria-label="Подсказки поля">
+        <div ref={setNotes} className="strategy-note-list" />
+      </div>}
       {strategy && <div className="strategy-selection" aria-label="Сводка выбора">
         <div><small>{selection.length > 1 ? 'Группа' : focused?.unit ?? 'Стол'}</small>
           <strong>{selection.length > 1 ? 'Моделей · ' + selection.length : focused?.name ?? 'Выберите модель'}</strong></div>
@@ -8459,6 +8451,12 @@ export function Battlefield({ room, me, strategy, templates = noTemplates, actOn
       </div>}
       <details className="map-action-panel">
       <summary>Прочие настройки</summary>
+        <div className="actions" role="group" aria-label="Вид поля">
+          {(Object.keys(hudPresets) as HudPreset[]).map(id => <button type="button" key={id} aria-pressed={hud === id}
+            onClick={() => setHud(id)}>{hudPresets[id].label}</button>)}
+        </div>
+        <label><input type="checkbox" checked={painted} onChange={event => setPainted(event.target.checked)} /> Фактура стола</label>
+        <p className="map-terrain-legend">Контуры террейна и отметки высоты показывают игровые границы. Фактура на правила не влияет.</p>
       {current?.position && current.wounds > 0 && room.snapshot.firstPlayer && room.snapshot.setup &&
         !room.snapshot.finished && !room.snapshot.finalScoring && !room.snapshot.preBattle &&
         (!room.snapshot.pending || room.snapshot.pending.type === 'transition') &&

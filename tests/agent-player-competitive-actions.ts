@@ -215,20 +215,13 @@ async function pass(read: Read, pages: [Page,Page], s: Snapshot) {
   }).toBeTruthy();
 }
 
-async function primary(read: Read, pages: [Page,Page], state: Snapshot, points: number, reason?: string) {
+async function primary(read: Read, pages: [Page,Page], state: Snapshot, points: number) {
   if (!points) return 0;
   const me=state.active, p=pages[me-1];
   const base=state.scores?.[me]?.primary??0;
   const increment=Math.min(points,45-base,15-(state.scoringByRound?.[me]?.[String(state.round)]?.primary??0));
   if (increment<=0) return 0;
   const card = p.locator('.score-card.side-' + me);
-  if (reason) {
-    const note = card.locator('.primary-vp-note');
-    if (!await note.getAttribute('open') && !await note.evaluate(element => (element as HTMLDetailsElement).open)) {
-      await note.locator('summary').click();
-    }
-    await note.getByLabel('За что VP (основная миссия)', { exact: true }).fill(reason);
-  }
   const name = card.locator('.mission-name');
   for (let i = 0; i < increment; i++) await name.press('Enter');
   await expect.poll(async () => (await latest(read)).scores?.[me]?.primary).toBe(base + increment);
@@ -369,7 +362,7 @@ export async function playCompetitive(pages: [Page,Page], read: Read, output: st
           : own*3+(m[ownHome].controller===seat?(own-1)*2:0);
         const mission=state.missions!.players![seat].primary;
         const reason=mission+' · конец командной фазы. Контроль: '+(names(state,seat).join(', ')||'нет')+'; у соперника '+opponent+'.';
-        const value=await primary(read,pages,state,raw,league?reason:undefined);
+        const value=await primary(read,pages,state,raw);
         await log('Command: '+value+' VP. '+reason);
       }
     }
@@ -619,7 +612,8 @@ export async function playCompetitive(pages: [Page,Page], read: Read, output: st
       const primaryName=state.missions!.players![seat].primary;
       const reason=primaryName+' · конец хода. Контроль: '+(names(state,seat).join(', ')||'нет')+
         (assetCompleted?' · Secure Asset завершена на №'+(asset!.index+1):'')+(centralKills?' · уничтожен отряд с центральной цели.':'.');
-      const pv=alreadyScored ?? await primary(read,pages,state,raw,league?reason:undefined);
+      const pv=alreadyScored ?? await primary(read,pages,state,raw);
+      if (alreadyScored == null && pv) await log('Primary: '+pv+' VP. '+reason);
       const q=coverage(state.models!,seat);
       const engage=await secondary(read,pages,await latest(read),seat,'Engage on All Fronts',q.size===4?4:q.size===3?2:0,
         league?'Присутствие в '+q.size+' четвертях: '+[...q].sort().map(x=>x+1).join(', ')+'.':undefined);

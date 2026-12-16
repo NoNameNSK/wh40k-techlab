@@ -252,13 +252,15 @@ test('синхронизирует ростеры, развёртывание, �
     await expect(a.getByRole('button', { name: 'Сбросить масштаб' })).toHaveText('125%');
     await expect(b.getByRole('button', { name: 'Сбросить масштаб' })).toHaveText('100%');
     await a.getByRole('button', { name: 'Сбросить масштаб' }).click();
-    await a.getByRole('button', { name: 'Слои карты' }).click();
+    if (await a.locator('.strategy-options').count()) await a.locator('.strategy-options summary').click();
+    await a.locator('.map-action-panel summary').first().click();
     await a.getByRole('button', { name: 'Измерения', exact: true }).click();
     await expect(a.getByRole('button', { name: 'Измерения', exact: true })).toHaveAttribute('aria-pressed', 'true');
     await a.getByLabel('Фактура стола').check();
     await expect(a.getByLabel('Игровое поле')).toHaveClass(/hud-measure.*board-painted/);
     await expect(b.getByLabel('Игровое поле')).not.toHaveClass(/board-painted/);
-    await a.getByRole('button', { name: 'Закрыть слои' }).click();
+    await a.locator('.map-action-panel summary').first().click();
+    if (await a.locator('.strategy-options').count()) await a.locator('.strategy-options summary').click();
     if (configured) {
       for (const page of [a, b]) {
         const level = page.getByLabel('Уровень поля');

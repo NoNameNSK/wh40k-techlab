@@ -2,7 +2,7 @@
 import type { Seat, Snapshot } from '@techlab/protocol';
 import { unitActionMarkers } from './unit-action-markers';
 
-const defaults = { army: true, notes: true, left: 232, right: 248, scale: 100 };
+const defaults = { army: true, notes: true, left: 232, scale: 100 };
 type Layout = typeof defaults;
 const key = 'techlab.strategy.layout.v1';
 const clamp = (value: number, min: number, max: number) => Math.min(max, Math.max(min, value));
@@ -10,10 +10,10 @@ const clamp = (value: number, min: number, max: number) => Math.min(max, Math.ma
 function readLayout(): Layout {
   try {
     const data = JSON.parse(localStorage.getItem(key) ?? '{}');
-    const size = (name: 'left' | 'right' | 'scale', min: number, max: number) =>
+    const size = (name: 'left' | 'scale', min: number, max: number) =>
       Number.isFinite(data[name]) ? clamp(data[name], min, max) : defaults[name];
     return { army: data.army !== false, notes: data.notes !== false, left: size('left', 190, 420),
-      right: size('right', 210, 420), scale: size('scale', 90, 130) };
+      scale: size('scale', 90, 130) };
   } catch { return defaults; }
 }
 
@@ -45,31 +45,30 @@ export function useStrategyLayout(active: boolean) {
       if (document.fullscreenEnabled) void document.documentElement.requestFullscreen().catch(() => {});
     }
   }
-  const style = { '--army-width': layout.left + 'px', '--notes-width': layout.right + 'px',
+  const style = { '--army-width': layout.left + 'px',
     '--interface-scale': layout.scale / 100 } as CSSProperties;
-  function divider(side: 'left' | 'right') {
-    const min = side === 'left' ? 190 : 210;
-    const sign = side === 'left' ? 1 : -1;
+  function divider() {
+    const min = 190;
     function resize(width: number) {
-      update(old => ({ ...old, [side]: clamp(Math.round(width), min, 420) }));
+      update(old => ({ ...old, left: clamp(Math.round(width), min, 420) }));
     }
     return <span role="separator" aria-orientation="vertical" tabIndex={0} className="strategy-divider"
-      aria-label={side === 'left' ? 'Ширина состава' : 'Ширина подсказок'}
-      aria-valuenow={layout[side]} aria-valuemin={min} aria-valuemax={420}
+      aria-label="Ширина состава"
+      aria-valuenow={layout.left} aria-valuemin={min} aria-valuemax={420}
       onPointerDown={event => {
         event.currentTarget.setPointerCapture(event.pointerId);
-        drag.current = { x: event.clientX, width: layout[side] };
+        drag.current = { x: event.clientX, width: layout.left };
       }}
       onPointerMove={event => {
         if (drag.current && event.currentTarget.hasPointerCapture(event.pointerId))
-          resize(drag.current.width + sign * (event.clientX - drag.current.x));
+          resize(drag.current.width + (event.clientX - drag.current.x));
       }}
       onLostPointerCapture={() => { drag.current = null; }}
-      onDoubleClick={() => resize(defaults[side])}
+      onDoubleClick={() => resize(defaults.left)}
       onKeyDown={event => {
         if (event.key !== 'ArrowLeft' && event.key !== 'ArrowRight') return;
         event.preventDefault();
-        resize(layout[side] + sign * (event.key === 'ArrowLeft' ? -12 : 12));
+        resize(layout.left + (event.key === 'ArrowLeft' ? -12 : 12));
       }} />;
   }
   const controls = <>
