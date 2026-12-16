@@ -14,9 +14,9 @@ export type MovementGuide = {
   temporary?: boolean;
 };
 
-export function MovementGuides({ guide, boardModels, layout, candidate, level, committed, transforms }: {
+export function MovementGuides({ guide, boardModels, layout, candidate, level, committed, transforms, showDistance }: {
   guide: MovementGuide; boardModels: Model[]; layout?: Layout; candidate?: Point; level?: number; committed: boolean;
-  transforms?: FormationMove[];
+  transforms?: FormationMove[]; showDistance?: boolean;
 }) {
   const anchor = guide.entries.find(entry => entry.model.id === guide.anchorId)?.model.position;
   if (!anchor) return null;
@@ -66,6 +66,9 @@ export function MovementGuides({ guide, boardModels, layout, candidate, level, c
     return [{ model, position, path: [model.position, ...path, position], angle, distance, remaining, overLimit, issues }];
   }) : [];
   const issues = [...new Set(projected.flatMap(entry => entry.issues))];
+  const remainingAfter = Math.min(...projected.map(entry => entry.remaining - entry.distance));
+  const moving = showDistance && projected.find(entry => entry.model.id === guide.anchorId);
+  const lastStart = moving && moving.path.at(-2);
   const targets = new Map(projected.map(entry => [entry.model.id, entry]));
   const unit = (id: string) => id.split('-').slice(0, 2).join('-');
   if ([...new Set(projected.map(entry => unit(entry.model.id)))].some(key => {
@@ -80,6 +83,17 @@ export function MovementGuides({ guide, boardModels, layout, candidate, level, c
       width: width / 60 * 100 + '%', height: length / 44 * 100 + '%' };
   }
   return <div className="movement-overlay" aria-label="Зона максимального движения">
+    {moving && lastStart && moving.distance > 0 && <span className="strategy-move-distance"
+      data-invalid={issues.length > 0 || undefined}
+      style={{
+        left: 'clamp(5.5rem, ' + (lastStart.x + moving.position.x) / 120 * 100 + '%, 100% - 5.5rem)',
+        top: (lastStart.y + moving.position.y) / 88 * 100 + '%',
+        translate: lastStart.y + moving.position.y < 10 ? '-50% 1.5rem' : '-50% calc(-100% - 1.5rem)',
+      }}>
+      <b>{moving.distance.toFixed(1)}″</b>
+      {Number.isFinite(remainingAfter) && <span>{remainingAfter < -0.00001 ? 'сверх лимита ' : 'осталось '}
+        {Math.abs(remainingAfter).toFixed(1)}″</span>}
+    </span>}
     <div className="movement-zones" aria-hidden="true">
       {anchors.filter(entry => entry.distance > 0 && Number.isFinite(entry.distance)).map(({ model, end, distance }) => <div key={model.id}
         className={'movement-area' + (model.id === guide.anchorId ? ' movement-area-anchor' : '')}
@@ -131,7 +145,7 @@ export function MovementGuides({ guide, boardModels, layout, candidate, level, c
         {active.some(entry => entry.model.id === guide.anchorId && entry.scuttling) && <span> · Scuttling Walker</span>}
         {projected.length > 0 && <span> · путь {Math.max(...projected.map(entry => entry.distance)).toFixed(1)}″
           {projected.every(entry => Number.isFinite(entry.remaining)) &&
-            ' · остаток ' + Math.max(0, Math.min(...projected.map(entry => entry.remaining - entry.distance))).toFixed(1) + '″'}</span>}
+            ' · остаток ' + Math.max(0, remainingAfter).toFixed(1) + '″'}</span>}
         {issues.length > 0 && <span className="movement-issue"> · {issues[0]}</span>}
       </div>
     </BoardNote>

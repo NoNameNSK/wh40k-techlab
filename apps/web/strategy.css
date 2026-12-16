@@ -399,6 +399,15 @@ main.match-shell:has(.strategy-stage) { padding: .4rem .75rem; }
   .strategy-table .token-mark { display: none; }
   .strategy-table .token-wounds { font-size: 9px; }
 }
+.strategy-move-distance {
+  position: absolute; z-index: 8; display: flex; align-items: center; gap: .45rem;
+  pointer-events: none; padding: .2rem .45rem; border-radius: 4px;
+  border: 1px solid #689991; color: #e6efef; background: #132126;
+  font: 500 12px/1.4 system-ui, sans-serif; font-variant-numeric: tabular-nums; white-space: nowrap;
+}
+.strategy-move-distance b { font-size: 14px; color: #a4f0db; }
+.strategy-move-distance[data-invalid] { border-color: #d08274; background: #301e21; }
+.strategy-move-distance[data-invalid] b { color: #ffb0a1; }
 .strategy-table .route-segment { background-color: #b3d7e6; }
 .strategy-table .map-tab-ruler span {
   transform: translate(-50%, -50%); color: #fff0c9; background: #182128;

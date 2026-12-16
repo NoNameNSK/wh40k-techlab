@@ -55,8 +55,19 @@ function PhaseAnnouncement({ snapshot, me }: { snapshot: Snapshot; me?: Seat }) 
     previous.current = phaseKey;
     if (last === undefined || last === phaseKey || !phaseKey) return;
     setAnnounced(phaseKey);
-    const timer = window.setTimeout(() => setAnnounced(''), 2800);
-    return () => window.clearTimeout(timer);
+    const dismiss = () => {
+      setAnnounced('');
+      window.removeEventListener('pointerdown', onBoardPress, true);
+    };
+    const onBoardPress = (event: PointerEvent) => {
+      if (event.target instanceof Element && event.target.closest('.strategy-table .battlefield')) dismiss();
+    };
+    const timer = window.setTimeout(dismiss, 2800);
+    window.addEventListener('pointerdown', onBoardPress, true);
+    return () => {
+      window.clearTimeout(timer);
+      window.removeEventListener('pointerdown', onBoardPress, true);
+    };
   }, [phaseKey]);
   if (!phaseKey || announced !== phaseKey) return null;
   return createPortal(<div className="phase-announcement" role="status">

@@ -962,7 +962,7 @@ export function Board({ models = [], templates = noTemplates, onPasteTemplates, 
       </div>
     </BoardNote>}
     {activeGuide && <MovementGuides guide={activeGuide} boardModels={models} layout={layout} level={level} transforms={liveFormation}
-      candidate={guideCandidate}
+      candidate={guideCandidate} showDistance={!!strategyView && !!pointerPose}
       committed={!!destination && !pointerPose} />}
     {rejectedModel?.position && <span className={'movement-limit-ring movement-limit-rejected ' + rejectedModel.shape}
       data-rejected-movement-model={rejectedModel.id}
