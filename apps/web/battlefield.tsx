@@ -127,7 +127,7 @@ type Props = { strategy?: { mission?: string; select: (id: string) => void }; ro
   templates?: TemplateToken[]; actOnTemplates?: (action: TemplateAction) => void;
   shareMovement?: (moves: MovementPreview['moves']) => void; remoteMovement?: MovementPreview;
   layouts?: Pick<Layout, 'id' | 'name' | 'missionPair' | 'variant'>[]; stagedSelection?: boolean;
-  unitRequest?: { id: string; locate?: boolean }; onFocusUnit?: (id: string) => void; onToggleProfile?: (id: string) => void; referenceControls?: ReactNode;
+  unitRequest?: { id: string; locate?: boolean }; onFocusUnit?: (id: string) => void; onToggleProfile?: (id: string) => void; referenceControls?: ReactNode; profileControls?: ReactNode;
   otherSettings?: ReactNode;
   undoLast?: { label: string; enabled: boolean; run: () => void };
   redoLast?: () => void;
@@ -1427,7 +1427,7 @@ function ThreeUnitSelectionPrompt({ title, confirm, options, select, allowSkip }
 
 export function Battlefield({ room, me, strategy, templates = noTemplates, actOnTemplates, shareMovement, remoteMovement, onPlanAttack, onPlanOverwatch, movementError,
   connected: online, act, layouts: available, stagedSelection, unitRequest, onFocusUnit, onToggleProfile,
-  referenceControls, otherSettings, undoLast, redoLast, secondaryArea, onClearSecondaryArea, patronSelection, onPatronSelection, coherenceRemoval, attackDraft }: Props) {
+  referenceControls, profileControls, otherSettings, undoLast, redoLast, secondaryArea, onClearSecondaryArea, patronSelection, onPatronSelection, coherenceRemoval, attackDraft }: Props) {
   const rollWindow = room.snapshot.attackRollWindow;
   const allocation = rollWindow?.stage === 'casualty' ? rollWindow : undefined;
   const woundAllocation = allocation?.owner === me ? {
@@ -1566,6 +1566,7 @@ export function Battlefield({ room, me, strategy, templates = noTemplates, actOn
   const [loading, setLoading] = useState(false);
   const [selected, setSelected] = useState('');
   const [dock, setDock] = useState<'journal' | 'dice'>();
+  const [profiles, setProfiles] = useState<HTMLDivElement | null>(null);
   const [notes, setNotes] = useState<HTMLDivElement | null>(null);
   const [commandDock, setCommandDock] = useState<HTMLDivElement | null>(null);
   const workspace = useStrategyLayout(!!strategy);
@@ -6062,6 +6063,7 @@ export function Battlefield({ room, me, strategy, templates = noTemplates, actOn
       <TableDrawers key={room.code}>
         {!strategy && <MatchJournal room={room} connected={connected} act={act} />}
         {referenceControls}
+        {strategy ? profiles && createPortal(profileControls, profiles) : profileControls}
       </TableDrawers>
       {advancePhase && current && activePostShotEffects(room.snapshot, current.id).some(effect => effect.rule === 'Monofilament Snare') &&
         <span role="status">Monofilament Snare · D6 за каждую модель при перемещении</span>}
@@ -8479,6 +8481,7 @@ export function Battlefield({ room, me, strategy, templates = noTemplates, actOn
       </BoardNotes.Provider>
       {strategy && workspace.army && <StrategyRoster enemy snapshot={room.snapshot} me={me} selected={selection}
         select={strategy.select} highlight={highlightSquad} />}
+      {strategy && <div ref={setProfiles} className="strategy-profiles" />}
       {strategy && dock === 'journal' && <aside className="strategy-journal">
         <button type="button" onClick={() => setDock(undefined)}>Закрыть журнал</button>
         <MatchJournal room={room} connected={connected} act={act} inline />

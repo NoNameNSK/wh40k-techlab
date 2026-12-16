@@ -81,6 +81,33 @@ main.match-shell:has(.strategy-stage) { padding: .4rem .75rem; }
 .board-tools .secondary-area-toggle[aria-pressed=true] { background: #263f45; border-color: #82b7b4; color: #e2f7f4; }
 .strategy-table { display: flex; gap: 0; align-items: flex-start; min-width: 0; }
 .strategy-table > div { flex: 1; padding-inline: .25rem; min-width: 0; }
+.strategy-profiles { display: contents; }
+.strategy-profiles > .table-drawer:not([hidden]) {
+  position: static; flex: 0 0 clamp(16rem, 23%, 23rem);
+  min-width: 0; width: auto; height: var(--table-height); max-height: none;
+  padding: 0; border: 0; box-shadow: none; background: transparent;
+}
+.strategy-profiles .model-datasheet { height: 100%; max-height: none; box-sizing: border-box; }
+.strategy-profiles .table-drawer[data-drawer-edge="left"] { order: -1; }
+.strategy-table:has(.strategy-profiles [data-drawer-edge="left"]:not([hidden])) > :is(.strategy-roster:first-child, .strategy-divider),
+.strategy-table:has(.strategy-profiles [data-drawer-edge="right"]:not([hidden])) > .board-column + .strategy-roster {
+  display: none;
+}
+.strategy-table:has(.strategy-profiles .table-drawer:not([hidden])) { flex-wrap: wrap; }
+.strategy-table:has(.strategy-profiles .table-drawer:not([hidden])) > :is(.strategy-dice, .strategy-journal) {
+  order: 1; flex-basis: 100%; height: auto; max-height: 18rem;
+}
+@container (max-width: 960px) {
+  .strategy-table:has(.strategy-profiles .table-drawer:not([hidden])) {
+    display: grid; grid-template-columns: auto minmax(20rem, 1fr) auto;
+    overflow-x: auto; column-gap: 0;
+  }
+  .strategy-table > .board-column { grid-area: 1 / 2; }
+  .strategy-profiles > .table-drawer:not([hidden]) { width: 16rem; height: 22rem; grid-area: 1 / 3; }
+  .strategy-profiles > .table-drawer[data-drawer-edge="left"]:not([hidden]) { grid-column: 1; }
+  .strategy-table > aside { grid-column: 1 / -1; }
+  .strategy-profiles .table-drawer .model-datasheet { max-height: 100%; }
+}
 .strategy-table .board-scroll {
   width: 100%;
   max-width: calc(var(--table-height) * 60 / 44);

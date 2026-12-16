@@ -39,6 +39,10 @@ export function TableDrawer({ label, triggerLabel, hideTrigger, closeLabel, disa
   const visible = open || persistent;
   useLayoutEffect(() => {
     const drawer = panel.current;
+    if (open && drawer?.closest('.strategy-profiles')) {
+      drawer.scrollIntoView({ block: 'nearest', inline: 'nearest' });
+      return;
+    }
     const toolbar = drawer?.closest('.map-toolbar');
     if (!open || persistent || !toolbar || !drawer || panelEdge === 'top' || panelEdge === 'bottom') return;
     if (toolbar.closest('.strategy-stage')) {

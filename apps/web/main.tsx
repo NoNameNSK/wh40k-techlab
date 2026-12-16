@@ -1208,7 +1208,8 @@ function App() {
                       close();
                     }} />}
                 </TableDrawer>)}
-                {([me, me === 1 ? 2 : 1] as Seat[]).map(player => {
+              </>}
+              profileControls={([me, me === 1 ? 2 : 1] as Seat[]).map(player => {
                   const target = profileTargets[player];
                   const model = target?.code === room.code ? room.snapshot.models?.find(entry => entry.id === target.id) : undefined;
                   return <TableDrawer key={'profile-' + player + '-' + (model?.id ?? '')}
@@ -1219,7 +1220,6 @@ function App() {
                       id={model.id} me={me} onClose={close} />}
                   </TableDrawer>;
                 })}
-              </>}
               otherSettings={<>
               {battleStarted && !room.snapshot.finished && <details>
                 <summary>Кубы Battle-shock</summary>

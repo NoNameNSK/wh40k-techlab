@@ -155,17 +155,56 @@ test('Strategy · состав, выбор и панели рядом со ст�
   await page.getByRole('button', { name: 'Вернуть панели' }).click();
   await roster.locator('[data-side]').first().click();
   await expect(summary).toContainText('Гвардеец');
+  const profile = summary.getByRole('button', { name: 'Профиль', exact: true });
+  await profile.click();
+  const ownSheet = page.locator('.strategy-profiles .model-datasheet.side-1');
+  const otherSheet = page.locator('.strategy-profiles .model-datasheet.side-2');
+  await expect(ownSheet).toBeVisible();
+  await expect(roster).toBeHidden();
+  await opponent.locator('[data-side]').first().click();
+  await profile.click();
+  await expect(otherSheet).toBeVisible();
+  await expect(opponent).toBeHidden();
+  const map = (await page.locator('.board-scroll').boundingBox())!;
+  const ownBox = (await ownSheet.boundingBox())!;
+  const otherBox = (await otherSheet.boundingBox())!;
+  expect(ownBox.x + ownBox.width).toBeLessThanOrEqual(map.x + 1);
+  expect(otherBox.x).toBeGreaterThanOrEqual(map.x + map.width - 1);
+  expect(Math.abs(ownBox.y - otherBox.y)).toBeLessThan(2);
+  await page.screenshot({ path: 'test-results/strategy-profiles.png', fullPage: true });
+  for (const width of [800, 390]) {
+    await page.setViewportSize({ width, height: 768 });
+    const table = (await page.locator('.board-column').boundingBox())!;
+    const a = (await ownSheet.boundingBox())!;
+    const b = (await otherSheet.boundingBox())!;
+    expect(a.x + a.width).toBeLessThanOrEqual(table.x + 1);
+    expect(b.x).toBeGreaterThanOrEqual(table.x + table.width - 1);
+    expect(Math.abs(table.y - a.y)).toBeLessThan(2);
+    expect(Math.abs(table.y - b.y)).toBeLessThan(2);
+  }
+  await page.setViewportSize({ width: 1366, height: 768 });
+  await otherSheet.getByLabel('Закрыть профиль').click();
+  await ownSheet.getByLabel('Закрыть профиль').click();
+  await expect(roster).toBeVisible();
+  await expect(opponent).toBeVisible();
+  await page.getByRole('button', { name: '☰ Состав' }).click();
+  await profile.click();
+  await expect(otherSheet).toBeVisible();
+  await otherSheet.getByLabel('Закрыть профиль').click();
+  await page.getByRole('button', { name: '☰ Состав' }).click();
+  await roster.locator('[data-side]').first().click();
+  await expect(summary).toContainText('Гвардеец');
   const activeToken = page.locator('.model-token[aria-pressed=true]').first();
   await expect(activeToken).toBeVisible();
   // Exercise overlapping presentation states without changing the game snapshot.
   const styles = await activeToken.evaluate(el => {
-    const before = el.className;
+    const before = el.getAttribute('class') ?? '';
     try {
       el.classList.add('is-unit-hovered', 'is-charge-target');
       const target = getComputedStyle(el).outlineStyle;
       el.classList.add('is-charge-invalid');
       return { target, invalid: getComputedStyle(el).outlineColor, corners: getComputedStyle(el, '::after').borderTopWidth };
-    } finally { el.className = before; }
+    } finally { el.setAttribute('class', before); }
   });
   expect(styles).toEqual({ target: 'dashed', invalid: 'rgb(255, 84, 95)', corners: '2px' });
   await expect(summary.getByRole('button', { name: 'Профиль', exact: true })).toBeVisible();
