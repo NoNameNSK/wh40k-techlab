@@ -36,6 +36,8 @@ async function openStrategy(page: Page, seed: Snapshot, attackReview?: number) {
   const acknowledgements: number[] = [];
   let update: (snapshot: Snapshot) => void;
   await page.addInitScript(() => localStorage.setItem('techlab-session', JSON.stringify({ code: 'HUDTEST', seat: 1 })));
+  const catalogue = { options: [], selected: [], invalid: [], ready: true };
+  await page.route('**/api/rooms/HUDTEST/detachments', route => route.fulfill({ json: { 1: catalogue, 2: catalogue } }));
   await page.route('**/api/rooms/HUDTEST/layouts', route => route.fulfill({ json: [] }));
   await page.route('**/api/rooms/HUDTEST/mission-pack', route => route.fulfill({ json: {} }));
   await page.route('**/api/rooms/HUDTEST/army-reference/*', route =>
@@ -108,6 +110,34 @@ test('Strategy · выбор модели в длинном составе', asy
   await search.fill('Noise Marines');
   await expect(roster.locator('.strategy-group')).toHaveCount(2);
   await expect(roster.locator('.strategy-group').last()).toContainText('№2');
+});
+
+test('Развёртывание · счётчик, очередь и подтверждение отряда', async ({ page }) => {
+  const field = layout.parse(JSON.parse(readFileSync('data/armageddon-layout-v1.4.json', 'utf8'))[0]);
+  const unit = { name: 'Гвардия', models: [{ name: 'Модель', count: 2, movement: 6, wounds: 4,
+    oc: 2, keywords: [], footprint: null }] };
+  const models: NonNullable<Snapshot['models']> = ([1, 2] as const).flatMap(owner =>
+    [0, 1, 2, 3].map(i => ({ id: [owner, Math.floor(i / 2), 0, i % 2].join('-'), owner,
+      unit: unit.name, name: 'Модель', position: null, movement: 6, diameter: 60, width: 60,
+      length: 60, shape: 'round' as const, wounds: 4, maxWounds: 4, oc: 2, keywords: [] })));
+  const formation = { reserves: [1], passengers: [] };
+  const setup: NonNullable<Snapshot['setup']> = { sideWinner: 1, defender: 2, ready: [1, 2], declared: [1, 2],
+    formations: { 1: formation, 2: formation }, deployment: { next: 1, completed: [], skip: [] } };
+  const seed: Snapshot = { ...initial, layout: field, armies: { 1: [unit, unit], 2: [unit, unit] }, models, setup };
+  const { send } = await openStrategy(page, seed);
+  const own = page.getByLabel('Модели вне поля');
+  await expect(own).toContainText('На поле · 0/2');
+  await expect(page.locator('.zone.attacker')).toHaveAttribute('data-deployment-active', 'true');
+  const placed = (count: number) => models.map((m,i) => i < count ? { ...m, position: { x: 5 + i * 3, y: 8 } } : m);
+  const drafting = { ...setup, deployment: { ...setup.deployment!, drafting: '1-0' } };
+  send({ ...seed, models: placed(1), setup: drafting });
+  await expect(own).toContainText('Осталось выставить · 1');
+  send({ ...seed, models: placed(2), setup: drafting });
+  await expect(own.getByRole('button', { name: 'Завершить выставление отряда' })).toBeEnabled();
+  send({ ...seed, models: placed(2), setup: { ...setup, deployment: { next: 2, completed: ['1-0'], skip: [] } } });
+  await expect(own).toContainText('Развёрнут');
+  await expect(page.locator('.zone.defender')).toHaveAttribute('data-deployment-active', 'true');
+  await expect(page.getByLabel('Развёртывание соперника')).toContainText('Ход соперника');
 });
 
 test('Strategy · выбор цели чарджа и готовность к ближнему бою', async ({ page }) => {

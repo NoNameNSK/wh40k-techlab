@@ -1187,7 +1187,10 @@ export function Board({ models = [], templates = noTemplates, onPasteTemplates, 
       height: Math.abs(rectangle.start.y - rectangle.end.y) / 44 * 100 + '%',
     }} />}
     {(hud !== 'field' || !snapshot?.firstPlayer) && layout?.zones && Object.entries(layout.zones).map(([role, points]) =>
-      <div key={role} className={'map-area zone ' + role} style={{ clipPath: polygon(points) }} />)}
+      <div key={role} className={'map-area zone ' + role}
+        data-deployment-active={!snapshot?.firstPlayer && snapshot?.setup?.deployment?.next && snapshot.setup.defender ?
+          (snapshot.setup.deployment.next === snapshot.setup.defender ? role === 'defender' : role === 'attacker') : undefined}
+        style={{ clipPath: polygon(points) }} />)}
     {layout?.terrainAreas?.map((area, index) => <div key={index} className="map-area terrain-area"
       style={{ clipPath: polygon(area) }} aria-hidden="true" />)}
     {snapshot && ([1, 2] as const).map(owner => {
@@ -2948,21 +2951,34 @@ export function Battlefield({ room, me, strategy, templates = noTemplates, actOn
   const selectionAvailable = movementOpen && !reforming && !waiting && !markRoute &&
     (!!room.snapshot.firstPlayer || room.snapshot.setup?.deployment?.next === me || room.snapshot.setup?.redeployment?.next === me);
   const showDeploymentCards = !room.snapshot.firstPlayer && !!deployment?.next && !!room.snapshot.setup?.formations;
+  const confirmInCard = showDeploymentCards && deployingModel && !own.some(model =>
+    model.id.startsWith(deployment?.drafting + '-') && model.wounds > 0 && !model.position);
+  const confirmDeployment = <button type="button" className="deployment-confirm" disabled={!connected || !deployingModel} onClick={() => {
+    if (deployingModel) act({ type: 'completeDeployment', id: deployingModel.id, override: override.trim() || undefined });
+  }}>Завершить выставление отряда</button>;
   function deploymentCards(seat: Seat) {
     const plans = room.snapshot.setup?.formations?.[seat];
-    return <aside className={'deployment-card-rail side-' + seat} data-deployment-edge={edges[seat]} aria-label={seat === me ? 'Модели вне поля' : 'Развёртывание соперника'}>
-      <h3>{playerLabel(seat, me)} <ArmySubtitle snapshot={room.snapshot} player={seat} /></h3>
-      {(room.snapshot.armies?.[seat] ?? []).map((unit, index) => {
-        if (plans?.reserves.includes(index) || plans?.passengers.some(entry => entry.unit === index)) return null;
-        const key = seat + '-' + index;
-        const members = models.filter(model => model.id.startsWith(key + '-') && model.wounds > 0);
-        if (!members.length) return null;
-        const placed = members.filter(model => model.position).length;
+    const units = (room.snapshot.armies?.[seat] ?? []).flatMap((unit, index) => {
+      if (plans?.reserves.includes(index) || plans?.passengers.some(entry => entry.unit === index)) return [];
+      const key = seat + '-' + index;
+      const members = models.filter(model => model.id.startsWith(key + '-') && model.wounds > 0);
+      return members.length ? [{ key, unit, members, placed: members.filter(model => model.position).length }] : [];
+    });
+    const total = units.reduce((n, unit) => n + unit.members.length, 0);
+    const onTable = units.reduce((n, unit) => n + unit.placed, 0);
+    return <aside data-turn={deployment?.next === seat || undefined} className={'deployment-card-rail side-' + seat} data-deployment-edge={edges[seat]} aria-label={seat === me ? 'Модели вне поля' : 'Развёртывание соперника'}>
+      <h3>{playerLabel(seat, me)} <ArmySubtitle snapshot={room.snapshot} player={seat} />
+        <small>{deployment?.next === seat ? seat === me ? 'Ваш ход' : 'Ход соперника' : 'Ожидание'}</small>
+        <small>На поле · {onTable}/{total}</small>
+        {total > 0 && <progress aria-label="Выставлено моделей" max={total} value={onTable} />}
+      </h3>
+      {units.map(({ key, unit, members, placed }) => {
         const finished = deployment?.completed.includes(key);
         const available = seat === me && movementOpen && !finished &&
           (!deployment?.drafting || deployment.drafting === key);
         const anchor = members.find(model => !model.position);
-        return <article key={key} className={'deployment-unit-card' + (currentUnit === key ? ' is-selected' : '')}>
+        return <article key={key} data-complete={finished || undefined} data-drafting={deployment?.drafting === key || undefined}
+          className={'deployment-unit-card' + (currentUnit === key ? ' is-selected' : '')}>
           <div className="deployment-unit-title"><strong>{unitTitle(unit)}</strong><span title="Моделей на поле">{placed}/{members.length}</span></div>
           {seat === me && !finished && <div className="deployment-models">
             {members.map((model, order) => <button key={model.id} type="button"
@@ -2978,7 +2994,10 @@ export function Battlefield({ room, me, strategy, templates = noTemplates, actOn
               aria-pressed={currentUnit === key && gridDeployment} disabled={!available} draggable={available}
               onDragStart={event => event.dataTransfer.setData('application/techlab-unit-deploy', anchor.id)}
               onClick={() => { selectModel(anchor.id); setGridDeployment(true); }}>Выставить сеткой</button>}
-          {finished && <small>Развёрнут</small>}
+          {finished ? <small>Развёрнут</small> : deployment?.drafting === key &&
+            (seat === me && confirmInCard ? confirmDeployment :
+              <small className="deployment-remaining">{anchor ? 'Осталось выставить · ' + (members.length - placed) :
+                'Ожидается подтверждение'}</small>)}
         </article>;
       })}
     </aside>;
@@ -6197,8 +6216,9 @@ export function Battlefield({ room, me, strategy, templates = noTemplates, actOn
         {fightMovement.next === me && <button type="button" disabled={!connected || !!room.snapshot.pending || pileStaging || pileSelecting}
           onClick={() => act({ type: 'passFightMovement', step: fightMovement.step })}>Завершить шаг</button>}
       </>}
+      {(strategy || showDeploymentCards) &&
+        <button type="button" aria-expanded={dock === 'dice'} onClick={() => setDock(dock === 'dice' ? undefined : 'dice')}>Кубики</button>}
       {strategy && <>
-        <button type="button" aria-expanded={dock === 'dice'} onClick={() => setDock(dock === 'dice' ? undefined : 'dice')}>Кубики</button>
         <button type="button" aria-expanded={dock === 'journal'} onClick={() => setDock(dock === 'journal' ? undefined : 'journal')}>Журнал партии</button>
       </>}
       <TableDrawers key={room.code}>
@@ -6217,9 +6237,7 @@ export function Battlefield({ room, me, strategy, templates = noTemplates, actOn
           onClick={() => setGridDeployment(!gridDeployment)}>Расставить отряд сеткой</button>
         <label>Моделей в ряду <input type="number" min="1" max="600" placeholder="Авто" value={rowCount}
           onChange={event => setRowCount(event.target.value)} /></label>
-        <button disabled={!connected || !deployingModel} onClick={() => {
-          if (deployingModel) act({ type: 'completeDeployment', id: deployingModel.id, override: override.trim() || undefined });
-        }}>Завершить выставление отряда</button>
+        {!confirmInCard && confirmDeployment}
       </div>}
       {watcher && <DecisionPrompt title="Watcher in the Dark" active={connected && watcher.source.owner === me}><div className="actions deployment-toolbar" role="status">
         <span>Watcher in the Dark · {playerLabel(watcher.source.owner, me)}</span>
@@ -8627,7 +8645,7 @@ export function Battlefield({ room, me, strategy, templates = noTemplates, actOn
         <button type="button" onClick={() => setDock(undefined)}>Закрыть журнал</button>
         <MatchJournal room={room} connected={connected} act={act} inline />
       </aside>}
-      <FloatingDice dock={strategy ? { visible: dock === 'dice', set: setDock } : undefined} key={room.code} openFor={overwatchActive ? cpTurn(room.snapshot) : undefined}>
+      <FloatingDice dock={strategy || showDeploymentCards ? { visible: dock === 'dice', set: setDock } : undefined} key={room.code} openFor={overwatchActive ? cpTurn(room.snapshot) : undefined}>
         <ModelDice model={diceModel} snapshot={room.snapshot} me={me} connected={online} act={act} />
         <SharedDice snapshot={room.snapshot} player={me === 1 ? 2 : 1} />
       </FloatingDice>

@@ -75,6 +75,32 @@ main.match-shell:has(.strategy-stage) { padding: .4rem .75rem; }
 .strategy-stage button:not(:disabled):hover { border-color: #8da8ba; }
 .strategy-stage button:focus-visible { outline: 2px solid #aad5ef; outline-offset: 1px; }
 .strategy-stage > .map-toolbar button[aria-expanded=true] { color: #abd5f2; border-color: #57758b; }
+.deployment-phase.board-decision {
+  position: static; transform: none; display: flex; flex-wrap: wrap; align-items: center;
+  gap: .35rem .8rem; width: 100%; max-width: none; text-align: left; box-shadow: none;
+}
+.deployment-phase.board-decision p { margin: 0; }
+.deployment-card-rail { background: #171f27; border: 1px solid #364552; }
+.deployment-card-rail.side-1 { --rail-color: #e1b576; }
+.deployment-card-rail.side-2 { --rail-color: #81c9de; }
+.deployment-card-rail[data-turn] { border-color: var(--rail-color); }
+.deployment-card-rail h3 { background: #1e2932; padding: .45rem; overflow-wrap: anywhere; }
+.deployment-card-rail[data-turn] h3 small { color: var(--rail-color); }
+.deployment-card-rail progress { display: block; margin-top: .4rem; width: 100%; height: .35rem; accent-color: var(--rail-color); }
+.deployment-unit-card[data-complete] { background: #182127; color: #acbbc4; }
+.deployment-unit-card[data-drafting] { border-color: var(--rail-color); }
+.deployment-unit-card .deployment-confirm {
+  padding: .35rem; background: #254138; border-color: #679787;
+  color: #e1f7ee; font-size: .8rem; white-space: normal; overflow-wrap: anywhere;
+}
+.classic-table > .strategy-dice { padding: .65rem; background: #18232b; }
+.deployment-remaining { color: #ffe0a6; }
+.deployment-map-layout.is-vertical .deployment-card-rail { max-height: 13rem; }
+.deployment-map-layout.is-vertical .deployment-card-rail > * { flex-basis: 11rem; }
+.deployment-map-layout .zone[data-deployment-active=false] { opacity: .42; }
+.deployment-map-layout .zone[data-deployment-active=true] {
+  background-image: repeating-linear-gradient(135deg, #ffffff0b 0 2px, transparent 2px 10px);
+}
 .board-column { position: relative; min-width: 0; }
 .board-tools, .board-tools .territory-controls, .board-tools .hud-zoom {
   display: flex; align-items: center; flex-wrap: wrap; gap: .25rem;

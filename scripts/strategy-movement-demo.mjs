@@ -7,7 +7,8 @@ import websocket from '@fastify/websocket';
 import { command, initial, layout, overlapsAt, movementPhaseKey } from '../packages/protocol/index.ts';
 import { applyAction } from '../apps/server/match.ts';
 
-// Default: movement. Other previews: --shooting, --charge, --fight.
+// Default: movement. Other previews: --shooting, --charge, --fight, --deploy.
+const deploying = process.argv.includes('--deploy');
 const phase = process.argv.includes('--fight') ? 4 : process.argv.includes('--charge') ? 3 :
   process.argv.includes('--shooting') ? 2 : 1;
 const shooting = phase === 2;
@@ -33,6 +34,10 @@ await app.register(websocket);
 await app.register(files, { root, index: false });
 app.get('/', (_, reply) => reply.type('text/html').send(readFileSync(root + '/index.html', 'utf8')
   .replace('<head>', `<head><script>localStorage.setItem('techlab-session',JSON.stringify({code:'HUDTEST',seat:1}))</script>`)));
+app.get('/api/rooms/HUDTEST/detachments', async () => {
+  const ready = { options: [], selected: [], invalid: [], ready: true };
+  return { 1: ready, 2: ready };
+});
 app.get('/api/rooms/HUDTEST/layouts', async () => []);
 app.get('/api/rooms/HUDTEST/mission-pack', async () => ({}));
 app.get('/api/rooms/HUDTEST/army-reference/*', async () =>
@@ -47,6 +52,26 @@ app.get('/api/rooms/HUDTEST/live', { websocket: true }, socket => {
   const start = { ...initial, layout: phase >= 3 ? { ...field, terrain: [], terrainAreas: [] } : field,
     models: structuredClone(models), spawnedProfiles, firstPlayer: 1, active: 1, round: 2, phase };
   if (phase === 3) start.charges = { '1-0': { phase: movementPhaseKey(start), dice: [4, 5], moved: false } };
+  if (deploying) {
+    const army = owner => [0, 1].map(index => {
+      const members = start.models.filter(model => model.id.startsWith(owner + '-' + index + '-'));
+      return { name: members[0].unit + ' №' + (index + 1), models: members.map(model => ({
+        name: model.name, count: 1, movement: model.movement, wounds: model.maxWounds,
+        oc: model.oc, footprint: null, keywords: model.keywords,
+      })) };
+    });
+    start.armies = { 1: army(1), 2: army(2) };
+    for (const model of start.models) {
+      model.id = model.id.split('-').slice(0, 2).join('-') + '-' + model.id.split('-')[3] + '-0';
+      model.position = null;
+    }
+    delete start.firstPlayer;
+    start.round = 1;
+    start.phase = 0;
+    start.setup = { sideWinner: 1, defender: 2, ready: [1, 2], declared: [1, 2],
+      formations: { 1: { reserves: [], passengers: [] }, 2: { reserves: [], passengers: [] } },
+      deployment: { next: 1, completed: [], skip: [] } };
+  }
   let baseline = start;
   const undone = [];
   const room = { code: 'HUDTEST', version: 1, seats: 2, events: [], snapshot: start };
@@ -79,7 +104,7 @@ app.get('/api/rooms/HUDTEST/live', { websocket: true }, socket => {
         room.snapshot = batch.at(-1).after;
         room.version++;
       } else {
-        if (!['placeModel', 'moveUnit', 'setWounds', 'chooseChargeTargets', 'finishCharge', 'passFightMovement', 'rollCharge'].includes(action.type)) {
+        if (!['placeModel', 'moveUnit', 'setWounds', 'chooseChargeTargets', 'finishCharge', 'passFightMovement', 'rollCharge', 'completeDeployment', 'deployGrid'].includes(action.type)) {
           throw Error('Это действие недоступно в демонстрации фазы.');
         }
         const { state, label } = applyAction(structuredClone(room.snapshot), room.events, 1, action);
@@ -107,4 +132,4 @@ app.get('/api/rooms/HUDTEST/live', { websocket: true }, socket => {
   });
   refresh();
 });
-console.log(await app.listen({ host: '127.0.0.1', port: [0, 14391, 14390, 14392, 14393][phase] }));
+console.log(await app.listen({ host: '127.0.0.1', port: deploying ? 14394 : [0, 14391, 14390, 14392, 14393][phase] }));
