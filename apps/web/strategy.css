@@ -400,6 +400,13 @@ main.match-shell:has(.strategy-stage) { padding: .4rem .75rem; }
   .strategy-table .token-wounds { font-size: 9px; }
 }
 .strategy-table .route-segment { background-color: #b3d7e6; }
+.strategy-table .map-tab-ruler span {
+  transform: translate(-50%, -50%); color: #fff0c9; background: #182128;
+  border: 1px solid #8e8263; font-size: .8rem; white-space: nowrap;
+}
+.strategy-wounds { display: flex; align-items: center; gap: .4rem; font-variant-numeric: tabular-nums; }
+.strategy-wounds button { min-width: 2rem; padding: .24rem; background: #283b48; border: 1px solid #547181; font-size: 1rem; }
+.strategy-wounds button:disabled { opacity: .45; }
 .strategy-table .map-tab-ruler line { stroke: #e1d3a4; }
 .strategy-table .movement-limit-ring { border-color: #83b6d8; }
 .strategy-table .movement-limit-rejected { border-color: #ef9187; }

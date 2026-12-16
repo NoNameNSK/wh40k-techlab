@@ -180,7 +180,7 @@ const rotationStep = 3;
 
 type ModelAuras = Record<string, number>;
 
-type RadialAction = { section?: 'tools' | 'wounds'; label: string; run: () => void; pressed?: boolean; disabled?: boolean; title?: string };
+type RadialAction = { section?: 'tools'; label: string; run: () => void; pressed?: boolean; disabled?: boolean; title?: string };
 
 const noTemplates: TemplateToken[] = [];
 const boardZoomMin = 100;
@@ -773,10 +773,10 @@ export function Board({ models = [], templates = noTemplates, onPasteTemplates, 
       aria-label={'Действия · ' + radialModel.name}
       style={radial.dock ? undefined : { left: `clamp(var(--radial-half), ${radialModel.position.x / 60 * 100}%, 100% - var(--radial-half))`,
         top: `clamp(4rem, ${radialModel.position.y / 44 * 100}%, 100% - 4rem)` }}>
-      {radial.dock ? (['phase', 'tools', 'wounds'] as const).map(section => {
+      {radial.dock ? (['phase', 'tools'] as const).map(section => {
         const actions = radial.actions.filter(action => (action.section ?? 'phase') === section);
         if (!actions.length) return null;
-        const heading = { phase: 'Действия фазы', tools: 'Профиль и измерения', wounds: 'Изменить раны' }[section];
+        const heading = { phase: 'Действия фазы', tools: 'Профиль и измерения' }[section];
         return <div key={section} className="strategy-action-group" data-section={section} role="group" aria-label={heading}>
           <small>{heading}</small>
           <div>{actions.map(renderCommand)}</div>
@@ -875,11 +875,10 @@ export function Board({ models = [], templates = noTemplates, onPasteTemplates, 
       <svg viewBox="0 0 60 44" preserveAspectRatio="none" aria-hidden="true">
         {drawnLines.map(({ start, end }, index) => <line key={index} x1={start.x} y1={start.y} x2={end.x} y2={end.y} />)}
       </svg>
-      {drawnLines.map(({ start, end }, index) => <BoardNote key={index} label={'Линейка ' + (index + 1)}>
-        <span style={{
-          left: (start.x + end.x) / 120 * 100 + '%', top: (start.y + end.y) / 88 * 100 + '%',
-        }}>{Math.hypot(end.x - start.x, end.y - start.y).toFixed(1)}″</span>
-      </BoardNote>)}
+      {drawnLines.map(({ start, end }, index) => <span key={index} aria-label={'Линейка ' + (index + 1)} style={{
+        left: 'clamp(1.6rem, ' + (start.x + end.x) / 120 * 100 + '%, 100% - 1.6rem)',
+        top: 'clamp(.8rem, ' + (start.y + end.y) / 88 * 100 + '%, 100% - .8rem)',
+      }}>{Math.hypot(end.x - start.x, end.y - start.y).toFixed(1)}″</span>)}
     </div>}
     {!!invalidPositions.length && <svg className="coherence-warnings" viewBox="0 0 60 44"
       preserveAspectRatio="none" role="img" aria-label="Недопустимые конечные позиции">
@@ -3315,6 +3314,7 @@ export function Battlefield({ room, me, strategy, templates = noTemplates, actOn
     .find(option => option.rule === starshatterDraft.rule);
   const doctrineCopy = room.snapshot.doctrineCopy;
   const radialActions: RadialAction[] = [];
+  let woundControls: ReactNode;
   const airRaids = airRaidOptions(room.snapshot, room.snapshot.active === 1 ? 2 : 1);
   const groundMines = groundMineOptions(room.snapshot, me);
   const openingMines = groundMines.some(option => option.rule.opening);
@@ -4687,12 +4687,21 @@ export function Battlefield({ room, me, strategy, templates = noTemplates, actOn
         label: normalOverrun ? 'Движение Overrun' : fightMove === 'consolidate' ? 'Консолидация' : fightMove === 'overrun' ? 'Сближение Overrun' : 'Pile In',
         run: startPileIn,
       });
-      if (current.wounds > 0) radialActions.push({
-        section: 'wounds', label: '−1 рана', run: () => act({ type: freeEdit ? 'editModelFreely' : 'setWounds', id: current.id, wounds: current.wounds - 1 }),
+      const changeWounds = (delta: number) => act({
+        type: freeEdit ? 'editModelFreely' : 'setWounds', id: current.id, wounds: current.wounds + delta,
       });
-      if (current.wounds < current.maxWounds) radialActions.push({
-        section: 'wounds', label: '+1 рана', run: () => act({ type: freeEdit ? 'editModelFreely' : 'setWounds', id: current.id, wounds: current.wounds + 1 }),
-      });
+      if (strategy) {
+        woundControls = <div className="strategy-wounds" role="group" aria-label="Изменить раны">
+          <button type="button" aria-label="−1 рана" title="Снять одно очко здоровья" disabled={current.wounds <= 0}
+            onClick={() => changeWounds(-1)}>−</button>
+          <strong>{current.wounds} / {current.maxWounds}</strong>
+          <button type="button" aria-label="+1 рана" title="Восстановить одно очко здоровья" disabled={current.wounds >= current.maxWounds}
+            onClick={() => changeWounds(1)}>+</button>
+        </div>;
+      } else {
+        if (current.wounds > 0) radialActions.push({ label: '−1 рана', run: () => changeWounds(-1) });
+        if (current.wounds < current.maxWounds) radialActions.push({ label: '+1 рана', run: () => changeWounds(1) });
+      }
     }
   }
 
@@ -8508,7 +8517,7 @@ export function Battlefield({ room, me, strategy, templates = noTemplates, actOn
         <div><small>{selection.length > 1 ? 'Группа' : focused?.unit ?? 'Стол'}</small>
           <strong>{selection.length > 1 ? 'Моделей · ' + selection.length : focused?.name ?? 'Выберите модель'}</strong></div>
         {!!selection.length && <>
-          <div><small>Раны</small>{selection.reduce((n,m) => n + m.wounds, 0)} / {selection.reduce((n,m) => n + m.maxWounds, 0)}</div>
+          <div><small>Осталось ран</small>{woundControls ?? <span>{selection.reduce((n,m) => n + m.wounds, 0)} / {selection.reduce((n,m) => n + m.maxWounds, 0)}</span>}</div>
           <div><small>Движение</small>{Math.min(...selection.map(m => m.movement))}″</div>
           <div title="Базовая сумма без модификаторов"><small>Базовый OC</small>{selection.reduce((n,m) => n + m.oc, 0)}</div>
         </>}
