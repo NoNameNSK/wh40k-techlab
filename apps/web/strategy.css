@@ -318,8 +318,19 @@ main.match-shell:has(.strategy-stage) { padding: .4rem .75rem; }
   color: #e2eaf2; background: #161e26; border: 1px solid #98adbe;
   font-weight: 600; font-size: .75rem; line-height: 1.4; font-variant-numeric: tabular-nums;
 }
-.strategy-table .model-token.is-unit-hovered:not([aria-pressed=true]) { outline: 1px dashed #d2e7f5; outline-offset: 2px; }
-.strategy-table .model-token[aria-pressed=true] { outline: 2px solid #f1f6fc; outline-offset: 2px; }
+.strategy-table .model-token[aria-pressed=true]::after {
+  content: '';
+  position: absolute;
+  inset: -5px;
+  pointer-events: none;
+  border: 2px solid #f1f6fc;
+  mask: linear-gradient(to right, #000 22%, transparent 22% 78%, #000 78%),
+        linear-gradient(to bottom, #000 22%, transparent 22% 78%, #000 78%);
+  mask-composite: intersect;
+}
+.strategy-roster button[data-side][aria-pressed=true] {
+  box-shadow: inset 3px 0 #f1f6fc;
+}
 .strategy-table .token-wounds {
   z-index: 1; background: transparent; color: #18232c; font-weight: 750;
   font-size: clamp(9px, 39cqw, 16px); line-height: 1; white-space: nowrap;

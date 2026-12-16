@@ -236,7 +236,7 @@ function AegisSectionsEditor({ model, connected, act }: {
   </form>;
 }
 
-function ModelHoverName({ anchor, name }: { anchor: HTMLElement; name: string }) {
+function ModelHoverName({ anchor, name, status }: { anchor: HTMLElement; name: string; status?: string }) {
   const tip = useRef<HTMLSpanElement>(null);
   useLayoutEffect(() => {
     const node = tip.current!;
@@ -272,8 +272,8 @@ function ModelHoverName({ anchor, name }: { anchor: HTMLElement; name: string })
       window.removeEventListener('scroll', position, true);
       window.removeEventListener('resize', position);
     };
-  }, [anchor, name]);
-  return createPortal(<span ref={tip} className="model-hover-name" role="tooltip">{name}</span>, document.body);
+  }, [anchor, name, status]);
+  return createPortal(<span ref={tip} className="model-hover-name" role="tooltip">{name}{status && <small> · {status}</small>}</span>, document.body);
 }
 
 export function Board({ models = [], templates = noTemplates, onPasteTemplates, onDeleteModels, layout, level, selected, inspected, waypoints, onSelect, onToggleProfile, onPlace, pointPlacement, dragOwner, arrivalDraft, destination, onDrop, onAttackDrop, attackOwner, onTrayDrop, draftMoves, zoom = 100,
@@ -1321,7 +1321,12 @@ export function Board({ models = [], templates = noTemplates, onPasteTemplates, 
       {icons.map(({ symbol, label }) => <span key={label} role="img" aria-label={label}>{symbol}</span>)}
     </span>)}
     {strategyView && hoverAnchor && nameplate && nameplate.id === hovered.current && !holdingToken && !preview &&
-      <ModelHoverName anchor={hoverAnchor} name={nameplate.name} />}
+      <ModelHoverName anchor={hoverAnchor} name={nameplate.name} status={
+        movementError?.modelId === nameplate.id || chargeIssues?.has(nameplate.id) ? 'Недопустимое перемещение' :
+        woundAllocation?.eligible.has(nameplate.id) ? 'Можно назначить рану' :
+        selectedChargeTargets?.has(nameplate.id) ? 'Выбрано' :
+        chargeTargets?.has(nameplate.id) ? 'Доступно для выбора' : undefined
+      } />}
     {nameplate?.position && !preview && <BoardNote order={-2}>
       <span className="model-nameplate" aria-hidden="true" style={{
         left: 'clamp(4px, calc(' + nameplate.position.x / 60 * 100 + '% - 5rem), 100% - 10rem)',

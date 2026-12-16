@@ -155,6 +155,19 @@ test('Strategy · состав, выбор и панели рядом со ст�
   await page.getByRole('button', { name: 'Вернуть панели' }).click();
   await roster.locator('[data-side]').first().click();
   await expect(summary).toContainText('Гвардеец');
+  const activeToken = page.locator('.model-token[aria-pressed=true]').first();
+  await expect(activeToken).toBeVisible();
+  // Exercise overlapping presentation states without changing the game snapshot.
+  const styles = await activeToken.evaluate(el => {
+    const before = el.className;
+    try {
+      el.classList.add('is-unit-hovered', 'is-charge-target');
+      const target = getComputedStyle(el).outlineStyle;
+      el.classList.add('is-charge-invalid');
+      return { target, invalid: getComputedStyle(el).outlineColor, corners: getComputedStyle(el, '::after').borderTopWidth };
+    } finally { el.className = before; }
+  });
+  expect(styles).toEqual({ target: 'dashed', invalid: 'rgb(255, 84, 95)', corners: '2px' });
   await expect(summary.getByRole('button', { name: 'Профиль', exact: true })).toBeVisible();
   await expect(page.locator('.battlefield .unit-radial')).toHaveCount(0);
   const notes = page.getByLabel('Подсказки поля');
