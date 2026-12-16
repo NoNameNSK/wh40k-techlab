@@ -167,7 +167,8 @@ test(preparation ? 'Strategy · миссии, резервы и предбоев
     async function toMovement(round: number) {
       while (state().active !== 1 || state().phase !== 1 || state().round !== round) {
         const active = state().active;
-        await send(active, { type: 'request' });
+        // Settling missions can open the end-of-turn vote automatically.
+        if (!state().pending) await send(active, { type: 'request' });
         await send(active, { type: 'approve' });
         await send(active === 1 ? 2 : 1, { type: 'approve' });
       }
@@ -234,7 +235,7 @@ test(preparation ? 'Strategy · миссии, резервы и предбоев
         await expect(board.getByRole('img', { name: 'Высадился из транспорта' })).toBeVisible();
         await carrierToken.hover();
         const single = (await carrierToken.boundingBox())!;
-        const cursor = { x: Math.round(single.x + single.width / 2 + 22), y: Math.round(single.y + single.height / 2 + 17) };
+        const cursor = { x: Math.round(single.x + single.width / 2 - 22), y: Math.round(single.y + single.height / 2 + 17) };
         await page.mouse.down();
         await page.mouse.move(cursor.x, cursor.y);
         const movingCarrier = board.locator('[data-preview-model="1-0-0-0"]');
@@ -243,14 +244,27 @@ test(preparation ? 'Strategy · миссии, резервы и предбоев
         const singlePreview = (await movingCarrier.boundingBox())!;
         expect(singlePreview.x + singlePreview.width / 2).toBeCloseTo(cursor.x, 0);
         expect(singlePreview.y + singlePreview.height / 2).toBeCloseTo(cursor.y, 0);
+        const dragBox = (await board.boundingBox())!;
         await page.mouse.up();
         await page.mouse.move(cursor.x + 12, cursor.y + 8);
-        await expect.poll(async () => {
-          const next = (await movingCarrier.boundingBox())!;
-          return Math.hypot(next.x + next.width / 2 - cursor.x - 12, next.y + next.height / 2 - cursor.y - 8);
-        }).toBeLessThan(0.6);
-        await expect(movingCarrier).toHaveAttribute('style', /rotate\(357deg\)/);
+        await expect(movingCarrier).toHaveCount(0);
+        const remoteCarrier = () => players[1].current().snapshot.models!.find(model => model.id === carrierModel.id)!;
+        await expect.poll(() => remoteCarrier().angle).toBe(357);
+        const drop = remoteCarrier().position!;
+        expect(drop.x).toBeCloseTo((cursor.x - dragBox.x) * 60 / dragBox.width, 1);
+        expect(drop.y).toBeCloseTo((cursor.y - dragBox.y) * 44 / dragBox.height, 1);
+        await send(1, { type: 'rollback', target: players[0].current().version });
+        await expect.poll(() => carrier().angle).toBe(carrierModel.angle);
         await carrierToken.click({ modifiers: ['Shift'] });
+        const tops = await board.evaluate(async field => {
+          const samples: number[] = [];
+          for (let frame = 0; frame < 5; frame++) {
+            await new Promise(requestAnimationFrame);
+            samples.push(field.getBoundingClientRect().top);
+          }
+          return samples;
+        });
+        expect(Math.max(...tops) - Math.min(...tops)).toBeLessThan(1);
         await board.locator('[data-board-model="1-1-0-0"]').click({ modifiers: ['Shift'] });
         await expect(board.locator('.is-marked')).toHaveCount(2);
         await carrierToken.hover();
@@ -274,12 +288,10 @@ test(preparation ? 'Strategy · миссии, резервы и предбоев
         expect(await movingPassenger.getAttribute('style')).not.toBe(before);
         await page.mouse.up();
         await page.mouse.move(pivot.x + 10, pivot.y + 10);
-        await expect.poll(async () => {
-          const next = (await movingCarrier.boundingBox())!;
-          return Math.hypot(next.x + next.width / 2 - pivot.x - 10, next.y + next.height / 2 - pivot.y - 10);
-        }).toBeLessThan(1);
-        await page.mouse.move(1, 1);
-        await expect(board.locator('[data-draft-model]')).toHaveCount(2);
+        await expect(movingCarrier).toHaveCount(0);
+        await expect(movingPassenger).toHaveCount(0);
+        await expect.poll(() => remoteCarrier().angle).toBeGreaterThan(100);
+        expect(players[1].current().snapshot.models!.find(model => model.id === passenger)?.angle).toBe(remoteCarrier().angle);
       } finally {
         await context.close();
       }
@@ -353,7 +365,11 @@ test(preparation ? 'Strategy · миссии, резервы и предбоев
       const replayed = file.events.at(-1)?.after.models?.find(model => model.id === id)?.position;
       if (scenario === 'tactical') {
         expect(replayed).toEqual(remote.models?.find(model => model.id === id)?.position);
-        expect(Math.hypot(replayed!.x - position.x, replayed!.y - position.y)).toBeLessThan(0.15);
+        const landed = file.events.find(event => !event.voided && event.after.arrivals?.['1-1']?.method === 'transport')
+          ?.after.models?.find(model => model.id === id)?.position;
+        expect(landed).toBeTruthy();
+        expect(Math.hypot(landed!.x - position.x, landed!.y - position.y)).toBeLessThan(0.15);
+        expect(replayed).not.toEqual(landed);
       } else {
         expect(replayed).toEqual(position);
       }

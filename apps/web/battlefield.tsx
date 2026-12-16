@@ -643,7 +643,12 @@ export function Board({ models = [], templates = noTemplates, onPasteTemplates, 
   const hovered = useRef<string>(undefined);
   const [hoverAnchor, setHoverAnchor] = useState<HTMLElement>();
   const [namedModel, setNamedModel] = useState<string>();
-  const nameplateId = namedModel ?? (strategyView ? inspected ?? selected : undefined);
+  const hoverModel = strategyView && namedModel && namedModel === hovered.current
+    ? models.find(model => model.id === namedModel && model.wounds > 0 && model.position &&
+      (level === undefined || (model.position.z ?? 0) === level)) : undefined;
+  // A hover-only note would resize the page and move the token away from the pointer.
+  const nameplateId = strategyView && hoverModel && !chargeGuide && !chargeIssues?.has(hoverModel.id)
+    ? inspected ?? selected : namedModel ?? (strategyView ? inspected ?? selected : undefined);
   const nameplate = models.find(model => model.id === nameplateId && model.wounds > 0 &&
     model.position && (level === undefined || (model.position.z ?? 0) === level));
   const nameplatePassengers = snapshot && nameplate ? proximityPassengers(snapshot, nameplate.owner, nameplate.id)
@@ -669,7 +674,7 @@ export function Board({ models = [], templates = noTemplates, onPasteTemplates, 
       unit, `hsl(${(index * 137.508 + 265) % 360} 85% ${index % 2 === 0 ? 32 : 39}%)`,
     ]));
   }, [models]);
-  const hoveredUnit = rosterHover ?? nameplate?.id.split('-').slice(0, 2).join('-');
+  const hoveredUnit = rosterHover ?? (hoverModel ?? nameplate)?.id.split('-').slice(0, 2).join('-');
   const highlightedUnit = hoveredUnit && (rosterHover || unitBorders.has(hoveredUnit)) ? hoveredUnit + '-' : undefined;
   const markers = useMemo(() => snapshot ? unitActionMarkers(snapshot, level) : [], [snapshot, level]);
   const markerLabels = useMemo(() => new Map(markers.map(marker =>
@@ -1343,7 +1348,13 @@ export function Board({ models = [], templates = noTemplates, onPasteTemplates, 
       }}
       onPointerDown={event => {
         setHoverAnchor(undefined);
+        ignoreClick.current = false;
         if (woundAllocation) return;
+        if (event.button === 0 && event.isPrimary && event.shiftKey && onMark) {
+          event.stopPropagation();
+          event.currentTarget.setPointerCapture(event.pointerId);
+          return;
+        }
         const template = model.id.startsWith('template-');
         const moving = !!onDrop && (template || dragOwner === model.owner && (!arrivalDraft || !!arrivalDraft[model.id]) &&
           (!chargeMoveUnit || model.id.startsWith(chargeMoveUnit + '-')));
@@ -1351,7 +1362,6 @@ export function Board({ models = [], templates = noTemplates, onPasteTemplates, 
           (!snapshot?.fightOnDeath?.length || fightOnDeathParticipants(snapshot, model.owner).includes(model.id));
         if (event.button !== 0 || !event.isPrimary || event.shiftKey || event.altKey || !model.position || !moving && !attack) return;
         event.stopPropagation();
-        ignoreClick.current = false;
         gesture.current = { id: model.id, startX: event.clientX, startY: event.clientY,
           x: event.clientX, y: event.clientY, degrees: 0, moved: false, attack };
         event.currentTarget.setPointerCapture(event.pointerId);
@@ -1438,13 +1448,13 @@ export function Board({ models = [], templates = noTemplates, onPasteTemplates, 
         translate: anchor.y < 3 ? '-50% 3px' : '-50% calc(-100% - 3px)' }}>
       {icons.map(({ symbol, label }) => <span key={label} role="img" aria-label={label}>{symbol}</span>)}
     </span>)}
-    {strategyView && hoverAnchor && nameplate && nameplate.id === hovered.current && !holdingToken && !preview &&
-      <ModelHoverName anchor={hoverAnchor} name={nameplate.name} status={
-        movementError?.modelId === nameplate.id || chargeIssues?.has(nameplate.id) ? 'Недопустимое перемещение' :
-        woundAllocation?.eligible.has(nameplate.id) ? 'Можно назначить рану' :
-        readiness?.has(hudUnit(nameplate.id)) ? readiness.get(hudUnit(nameplate.id)) :
-        selectedChargeTargets?.has(nameplate.id) ? 'Выбрано' :
-        chargeTargets?.has(nameplate.id) ? 'Доступно для выбора' : undefined
+    {hoverAnchor && hoverModel && !holdingToken && !preview &&
+      <ModelHoverName anchor={hoverAnchor} name={hoverModel.name} status={
+        movementError?.modelId === hoverModel.id || chargeIssues?.has(hoverModel.id) ? 'Недопустимое перемещение' :
+        woundAllocation?.eligible.has(hoverModel.id) ? 'Можно назначить рану' :
+        readiness?.has(hudUnit(hoverModel.id)) ? readiness.get(hudUnit(hoverModel.id)) :
+        selectedChargeTargets?.has(hoverModel.id) ? 'Выбрано' :
+        chargeTargets?.has(hoverModel.id) ? 'Доступно для выбора' : undefined
       } />}
     {nameplate?.position && !preview && <BoardNote order={-2}>
       <span className="model-nameplate" aria-hidden="true" style={{

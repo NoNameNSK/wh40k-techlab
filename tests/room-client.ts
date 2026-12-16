@@ -24,7 +24,7 @@ export async function connect(api: APIRequestContext, origin: string, code: stri
       await expect.poll(() => inbox.slice(start).some(message => message.id === id || message.type === 'error'), { intervals: [10, 20, 50] }).toBeTruthy();
       const reply = inbox.slice(start).find(message => message.id === id || message.type === 'error');
       if (error) expect(reply?.error).toMatch(error);
-      else expect(reply?.type).toBe('ack');
+      else expect(reply?.type, action.type + ' · ' + (reply?.error ?? 'нет подтверждения')).toBe('ack');
     },
   };
 }
