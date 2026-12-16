@@ -1,0 +1,82 @@
+// Run from the repository root after npm run build:web.
+import { readFileSync } from 'node:fs';
+import { resolve } from 'node:path';
+import fastify from 'fastify';
+import files from '@fastify/static';
+import websocket from '@fastify/websocket';
+import { command, initial, layout, overlapsAt } from '../packages/protocol/index.ts';
+import { applyAction } from '../apps/server/match.ts';
+
+const app = fastify();
+const root = resolve('apps/web/dist');
+const field = layout.parse(JSON.parse(readFileSync('data/armageddon-layout-v1.4.json', 'utf8'))[0]);
+const models = [];
+for (const owner of [1, 2]) {
+  for (let i = 0; i < 8; i++) {
+    const x = 6 + i % 2 * 3;
+    models.push({
+      id: [owner, Math.floor(i / 4), 0, i % 4].join('-'), owner,
+      unit: owner === 1 ? 'Гвардия' : 'Дозор',
+      name: (owner === 1 ? 'Гвардеец ' : 'Дозорный ') + (i + 1),
+      position: { x: owner === 1 ? x : 60 - x, y: 6 + Math.floor(i / 2) * 3 + Math.floor(i / 4) * 12 },
+      movement: 6, diameter: 60, width: 60, length: 60, shape: 'round',
+      wounds: 4 - i % 3, maxWounds: 4, oc: 2, keywords: ['INFANTRY'],
+    });
+  }
+}
+
+await app.register(websocket);
+await app.register(files, { root, index: false });
+app.get('/', (_, reply) => reply.type('text/html').send(readFileSync(root + '/index.html', 'utf8')
+  .replace('<head>', `<head><script>localStorage.setItem('techlab-session',JSON.stringify({code:'HUDTEST',seat:1}))</script>`)));
+app.get('/api/rooms/HUDTEST/layouts', async () => []);
+app.get('/api/rooms/HUDTEST/mission-pack', async () => ({}));
+app.get('/api/rooms/HUDTEST/army-reference/*', async () =>
+  ({ profiles: [], core: [], factions: [], detachments: [], unmatchedDetachments: [] }));
+
+app.get('/api/rooms/HUDTEST/live', { websocket: true }, socket => {
+  const start = { ...initial, layout: field, models: structuredClone(models), firstPlayer: 1, active: 1, round: 2, phase: 1 };
+  let baseline = start;
+  const room = { code: 'HUDTEST', version: 1, seats: 2, events: [], snapshot: start };
+  const send = message => socket.send(JSON.stringify(message));
+  const refresh = () => send({ type: 'state', room });
+  socket.on('message', data => {
+    let raw;
+    try { raw = JSON.parse(data.toString()); } catch { return; }
+    if (!raw?.action) return;
+    try {
+      const { action, id, version } = command.parse(raw);
+      if (version !== room.version) throw Error('Состояние поля изменилось. Повторите действие.');
+      if (action.type === 'rollback' && room.events.at(-1)?.version === action.target) {
+        room.events.pop();
+        room.snapshot = room.events.at(-1)?.after ?? baseline;
+        room.version++;
+      } else {
+        if (!['placeModel', 'moveUnit', 'setWounds'].includes(action.type)) {
+          throw Error('В демо доступны перемещение, изменение ран и отмена последнего действия.');
+        }
+        const { state, label } = applyAction(structuredClone(room.snapshot), room.events, 1, action);
+        // This sandbox resolves each drop immediately, without an end-of-phase check.
+        if (action.type !== 'setWounds') {
+          const live = state.models.filter(model => model.position && model.wounds > 0);
+          for (const model of live) {
+            const before = room.snapshot.models.find(entry => entry.id === model.id);
+            if (before?.position?.x === model.position.x && before?.position?.y === model.position.y &&
+                before?.angle === model.angle) continue;
+            const overlap = overlapsAt(model, model.position, model.angle ?? 0, live.filter(other => other !== model));
+            if (overlap) throw Error('Позиция занята. Выберите место без пересечения с другой моделью.');
+          }
+        }
+        room.snapshot = state;
+        room.events.push({ version: ++room.version, actor: 1, label, after: state, voided: false });
+        if (room.events.length > 40) baseline = room.events.shift().after;
+      }
+      send({ type: 'ack', id });
+    } catch (error) {
+      send({ type: 'error', id: raw.id, error: error.message, modelId: ['placeModel', 'moveUnit'].includes(raw.action.type) ? raw.action.id : undefined });
+    }
+    refresh();
+  });
+  refresh();
+});
+console.log(await app.listen({ host: '127.0.0.1', port: 14391 }));
