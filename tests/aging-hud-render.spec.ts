@@ -1,5 +1,5 @@
 import { readFileSync } from 'node:fs';
-import { initial, layout, type Snapshot } from '../packages/protocol/index.ts';
+import { initial, layout, movementPhaseKey, type Snapshot } from '../packages/protocol/index.ts';
 import { gunzipSync } from 'node:zlib';
 import { expect, test, type Page } from '@playwright/test';
 
@@ -108,6 +108,41 @@ test('Strategy · выбор модели в длинном составе', asy
   await search.fill('Noise Marines');
   await expect(roster.locator('.strategy-group')).toHaveCount(2);
   await expect(roster.locator('.strategy-group').last()).toContainText('№2');
+});
+
+test('Strategy · выбор цели чарджа и готовность к ближнему бою', async ({ page }) => {
+  const field = layout.parse(JSON.parse(readFileSync('data/armageddon-layout-v1.4.json', 'utf8'))[0]);
+  const models: NonNullable<Snapshot['models']> = ([1, 2] as const).map(owner => ({
+    id: owner + '-0-0-0', name: 'Модель ' + owner, unit: 'Отряд ' + owner, owner,
+    position: { x: owner === 1 ? 20 : 28, y: 20 }, movement: 6, diameter: 60,
+    width: 60, length: 60, shape: 'round', wounds: 4, maxWounds: 4, oc: 2, keywords: ['INFANTRY'],
+  }));
+  const seed: Snapshot = { ...initial, layout: { ...field, terrainAreas: [], terrain: [] }, models,
+    firstPlayer: 1, active: 1, round: 2, phase: 3 };
+  const { send } = await openStrategy(page, seed);
+  const own = page.locator('[data-board-model="1-0-0-0"]');
+  const rival = page.locator('[data-board-model="2-0-0-0"]');
+  const badge = page.locator('.strategy-readiness');
+  await own.click();
+  await page.getByRole('button', { name: 'Чардж', exact: true }).click();
+  await expect(badge).toHaveCount(0);
+  await page.getByRole('button', { name: 'Бросить 2D6' }).click();
+  send({ ...seed, charges: { '1-0': { phase: movementPhaseKey(seed), dice: [4, 5], moved: false } } });
+  await expect(badge).toHaveText('Цель чарджа · 5.6″');
+  await rival.click();
+  await expect(badge).toContainText('Цель выбрана');
+  await expect(rival).toHaveClass(/is-charge-target-selected/);
+  const fight: Snapshot = { ...seed, phase: 4, models: [models[0], { ...models[1], position: { x: 23, y: 20 } }] };
+  send(fight);
+  await expect(badge).toHaveText('Сближение');
+  await expect(own).toHaveClass(/is-fight-move-ready/);
+  send({ ...fight, fightMovement: { phase: movementPhaseKey(fight),
+    pileIn: { passes: [1, 2], moved: [] }, consolidate: { passes: [], moved: [] } } });
+  await expect(badge).toHaveText('Может сражаться');
+  await expect(own).toHaveAttribute('data-fight-ready', 'true');
+  send({ ...fight, fightMovement: { phase: movementPhaseKey(fight),
+    pileIn: { passes: [1, 2], moved: [] }, consolidate: { passes: [2], moved: [] } } });
+  await expect(badge).toHaveText('Консолидация');
 });
 
 test('Strategy · состав, выбор и панели рядом со столом', async ({ page }) => {

@@ -4,23 +4,25 @@ import { resolve } from 'node:path';
 import fastify from 'fastify';
 import files from '@fastify/static';
 import websocket from '@fastify/websocket';
-import { command, initial, layout, overlapsAt } from '../packages/protocol/index.ts';
+import { command, initial, layout, overlapsAt, movementPhaseKey } from '../packages/protocol/index.ts';
 import { applyAction } from '../apps/server/match.ts';
 
-// Pass --shooting to preview aim and range instead of movement.
-const shooting = process.argv.includes('--shooting');
+// Default: movement. Other previews: --shooting, --charge, --fight.
+const phase = process.argv.includes('--fight') ? 4 : process.argv.includes('--charge') ? 3 :
+  process.argv.includes('--shooting') ? 2 : 1;
+const shooting = phase === 2;
 const app = fastify();
 const root = resolve('apps/web/dist');
 const field = layout.parse(JSON.parse(readFileSync('data/armageddon-layout-v1.4.json', 'utf8'))[0]);
 const models = [];
 for (const owner of [1, 2]) {
   for (let i = 0; i < 8; i++) {
-    const x = shooting ? 8 + i % 3 * 4 : 6 + i % 2 * 3;
+    const x = phase >= 3 ? (phase === 3 ? 26 : 28.5) - i % 2 * 3 : shooting ? 8 + i % 3 * 4 : 6 + i % 2 * 3;
     models.push({
       id: [owner, Math.floor(i / 4), 0, i % 4].join('-'), owner,
       unit: owner === 1 ? 'Гвардия' : 'Дозор',
       name: (owner === 1 ? 'Гвардеец ' : 'Дозорный ') + (i + 1),
-      position: { x: owner === 1 ? x : 60 - x, y: shooting ? 6 + i * 4 : 6 + Math.floor(i / 2) * 3 + Math.floor(i / 4) * 12 },
+      position: { x: owner === 1 ? x : 60 - x, y: phase >= 3 ? 12 + Math.floor(i / 2) * 3 + Math.floor(i / 4) * 10 : shooting ? 6 + i * 4 : 6 + Math.floor(i / 2) * 3 + Math.floor(i / 4) * 12 },
       movement: 6, diameter: 60, width: 60, length: 60, shape: 'round',
       wounds: 4 - i % 3, maxWounds: 4, oc: 2, keywords: ['INFANTRY'],
     });
@@ -42,8 +44,9 @@ app.get('/api/rooms/HUDTEST/live', { websocket: true }, socket => {
     footprint: null, keywords: model.keywords,
     rangedWeaponDistances: [{ name: 'Демо', range: model.id.split('-')[1] === '0' ? 24 : 48 }],
   }])) : undefined;
-  const start = { ...initial, layout: field, models: structuredClone(models), spawnedProfiles,
-    firstPlayer: 1, active: 1, round: 2, phase: shooting ? 2 : 1 };
+  const start = { ...initial, layout: phase >= 3 ? { ...field, terrain: [], terrainAreas: [] } : field,
+    models: structuredClone(models), spawnedProfiles, firstPlayer: 1, active: 1, round: 2, phase };
+  if (phase === 3) start.charges = { '1-0': { phase: movementPhaseKey(start), dice: [4, 5], moved: false } };
   let baseline = start;
   const undone = [];
   const room = { code: 'HUDTEST', version: 1, seats: 2, events: [], snapshot: start };
@@ -76,8 +79,8 @@ app.get('/api/rooms/HUDTEST/live', { websocket: true }, socket => {
         room.snapshot = batch.at(-1).after;
         room.version++;
       } else {
-        if (!['placeModel', 'moveUnit', 'setWounds'].includes(action.type)) {
-          throw Error('В демо доступны перемещение, изменение ран, отмена и повтор действий.');
+        if (!['placeModel', 'moveUnit', 'setWounds', 'chooseChargeTargets', 'finishCharge', 'passFightMovement', 'rollCharge'].includes(action.type)) {
+          throw Error('Это действие недоступно в демонстрации фазы.');
         }
         const { state, label } = applyAction(structuredClone(room.snapshot), room.events, 1, action);
         // This sandbox resolves each drop immediately, without an end-of-phase check.
@@ -104,4 +107,4 @@ app.get('/api/rooms/HUDTEST/live', { websocket: true }, socket => {
   });
   refresh();
 });
-console.log(await app.listen({ host: '127.0.0.1', port: shooting ? 14390 : 14391 }));
+console.log(await app.listen({ host: '127.0.0.1', port: [0, 14391, 14390, 14392, 14393][phase] }));

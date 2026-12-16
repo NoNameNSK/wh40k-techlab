@@ -354,7 +354,7 @@ export function Board({ models = [], templates = noTemplates, onPasteTemplates, 
   marked, onMark, onRotate, onRotateTemplate, placementPreview, disembarkGuide, movementAngle, movementGuide, movementGuideForDrag, markOwner, weaponRanges, chargeGuide, snapshot,
   rotationGroup, followPivot, deploymentIssue, rosterHover, strategyView, radial, onZoom, auras, onEscape, threatIds, sight,
   chargeTargets, selectedChargeTargets, chargeNotice, chargeMoveUnit, chargeControls, chargeDraft,
-  onMovementPreview, remoteMoves, chargeIssues, movementError, legalPilePositions, fightReadyModels, showFightIssues, showChargeRoute, missionOverlay, coherenceRemoval, woundAllocation, attackDraft,
+  onMovementPreview, remoteMoves, chargeIssues, movementError, legalPilePositions, fightReadyModels, readiness, showFightIssues, showChargeRoute, missionOverlay, coherenceRemoval, woundAllocation, attackDraft,
   placeOnSelectedToken, engagementGuide, showLastSight, viewer, hud = 'tactics', painted, limitDrag, previewFormation }: {
   viewer?: Seat;
   hud?: HudPreset;
@@ -388,6 +388,7 @@ export function Board({ models = [], templates = noTemplates, onPasteTemplates, 
   movementError?: Props['movementError'];
   legalPilePositions?: ReadonlySet<string>;
   fightReadyModels?: ReadonlySet<string>;
+  readiness?: ReadonlyMap<string, string>;
   showFightIssues?: boolean;
   models?: Snapshot['models']; selected?: string; onSelect?: (id: string) => void;
   snapshot?: Snapshot;
@@ -1291,6 +1292,7 @@ export function Board({ models = [], templates = noTemplates, onPasteTemplates, 
       snapshot?.officersAwaitingDemise?.includes(model.id)) &&
       (level === undefined || (model.position.z ?? 0) === level) && <button key={model.id} type="button"
       data-board-model={model.id}
+      data-fight-ready={snapshot?.phase === 4 && !fightReadyModels && readiness?.has(hudUnit(model.id)) || undefined}
       data-aim={aim?.target.id === model.id ? (aim.visible ? "visible" : "blocked") : undefined}
       data-attack-participant={attackRoles?.attackers.includes(hudUnit(model.id)) ? 'attacker' :
         attackRoles?.targets.includes(hudUnit(model.id)) ? 'target' : undefined}
@@ -1431,6 +1433,7 @@ export function Board({ models = [], templates = noTemplates, onPasteTemplates, 
       <ModelHoverName anchor={hoverAnchor} name={nameplate.name} status={
         movementError?.modelId === nameplate.id || chargeIssues?.has(nameplate.id) ? 'Недопустимое перемещение' :
         woundAllocation?.eligible.has(nameplate.id) ? 'Можно назначить рану' :
+        readiness?.has(hudUnit(nameplate.id)) ? readiness.get(hudUnit(nameplate.id)) :
         selectedChargeTargets?.has(nameplate.id) ? 'Выбрано' :
         chargeTargets?.has(nameplate.id) ? 'Доступно для выбора' : undefined
       } />}
@@ -2891,6 +2894,27 @@ export function Battlefield({ room, me, strategy, templates = noTemplates, actOn
     openChargeRoll ? confirmedChargeTargets : chargeSelection && charge?.failed ? chargeTargetUnits(charge) : []);
   const highlightedSelectedTargets = selectedTargetUnits.size ? new Set(models.filter(model =>
     selectedTargetUnits.has(model.id.split('-').slice(0, 2).join('-'))).map(model => model.id)) : undefined;
+  const readiness = new Map<string, string>();
+  const fightTurn = room.snapshot.phase === 4 && !fightMovement && !room.snapshot.fightOnDeath?.length &&
+    !room.snapshot.pending && !room.snapshot.finished && !room.snapshot.finalScoring ? fightOrder(room.snapshot) : undefined;
+  if (strategy && choosingChargeTarget && eligibleTargets) {
+    for (const [id, targets] of eligibleTargets) {
+      let distance = Infinity;
+      for (const source of chargeMembers) for (const target of targets) {
+        distance = Math.min(distance, baseDistance(source, target));
+      }
+      const status = selectedTargetUnits.has(id) ? 'Цель выбрана' : 'Цель чарджа';
+      readiness.set(id, Number.isFinite(distance) ? status + ' · ' + distance.toFixed(1) + '″' : status);
+    }
+  } else if (strategy && !room.snapshot.pending && !room.snapshot.finished && !room.snapshot.finalScoring) {
+    if (fightMovement && fightReadyModels) {
+      for (const id of fightReadyModels) readiness.set(hudUnit(id),
+        fightMovement.step === 'pileIn' ? 'Сближение' : 'Консолидация');
+    } else if (fightTurn) {
+      for (const option of fightTurn.selectable) readiness.set(option.id,
+        fightTurn.next === me ? 'Может сражаться' : 'Очередь соперника');
+    }
+  }
   const undoDraftStep = () => setChargeHistory(previous => previous.slice(0, -1));
   const undoAction = pileStaging
     ? { label: scoutStaging ? 'Последнее изменение позиции Scouts' : consolidating ? 'Последнее изменение позиции в консолидации' : 'Последнее изменение позиции в Pile In', enabled: formationHistory.length > 0,
@@ -8004,7 +8028,7 @@ export function Battlefield({ room, me, strategy, templates = noTemplates, actOn
       </div>}
       <div className={strategy ? 'strategy-table' : 'classic-table'}>
       {strategy && workspace.army && <>
-        <StrategyRoster snapshot={room.snapshot} me={me} selected={selection} select={strategy.select} highlight={highlightSquad} />
+        <StrategyRoster readiness={readiness} snapshot={room.snapshot} me={me} selected={selection} select={strategy.select} highlight={highlightSquad} />
         {workspace.divider()}
       </>}
       <BoardNotes.Provider value={strategy ? notes : null}>
@@ -8181,7 +8205,7 @@ export function Battlefield({ room, me, strategy, templates = noTemplates, actOn
         chargeIssues={chargeValidation?.issues ?? pileSpatial?.issues}
         movementError={movementError}
         legalPilePositions={legalPilePositions}
-        fightReadyModels={fightReadyModels}
+        readiness={readiness} fightReadyModels={fightReadyModels}
         showFightIssues={pileStaging}
         onMovementPreview={shareMovement}
         remoteMoves={remoteMovement?.version === room.version ? remoteMovement.moves : undefined}
@@ -8346,7 +8370,7 @@ export function Battlefield({ room, me, strategy, templates = noTemplates, actOn
         attackOwner={connected && room.snapshot.firstPlayer && !room.snapshot.finished && !room.snapshot.preBattle &&
           !room.snapshot.finalScoring && !room.snapshot.pending &&
           (room.snapshot.fightOnDeath?.length ? activeFightOnDeath(room.snapshot, me).length > 0 :
-            !fightMovement && (room.snapshot.phase === 2 && room.snapshot.active === me || room.snapshot.phase === 4 && fightOrder(room.snapshot).next === me))
+            !fightMovement && (room.snapshot.phase === 2 && room.snapshot.active === me || fightTurn?.next === me))
           ? me : undefined}
         onAttackDrop={onPlanAttack && ((attacker, target) => {
           setFiringDeckSource(undefined);
@@ -8596,7 +8620,7 @@ export function Battlefield({ room, me, strategy, templates = noTemplates, actOn
       </div>
       </div>
       </BoardNotes.Provider>
-      {strategy && workspace.army && <StrategyRoster enemy snapshot={room.snapshot} me={me} selected={selection}
+      {strategy && workspace.army && <StrategyRoster enemy readiness={readiness} snapshot={room.snapshot} me={me} selected={selection}
         select={strategy.select} highlight={highlightSquad} />}
       {strategy && <div ref={setProfiles} className="strategy-profiles" />}
       {strategy && dock === 'journal' && <aside className="strategy-journal">

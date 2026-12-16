@@ -90,9 +90,9 @@ export function useStrategyLayout(active: boolean) {
 type Model = NonNullable<Snapshot['models']>[number];
 const unitId = (m: Model) => m.id.split('-').slice(0, 2).join('-');
 
-export function StrategyRoster({ snapshot, me, enemy = false, selected, select, highlight }: {
+export function StrategyRoster({ snapshot, me, enemy = false, selected, select, highlight, readiness }: {
   snapshot: Snapshot; me: Seat; enemy?: boolean; selected: Model[]; select: (id: string) => void;
-  highlight: (id?: string) => void;
+  highlight: (id?: string) => void; readiness?: ReadonlyMap<string, string>;
 }) {
   const title = enemy ? 'Армия соперника' : 'Моя армия';
   const [query, setQuery] = useState('');
@@ -186,6 +186,7 @@ export function StrategyRoster({ snapshot, me, enemy = false, selected, select, 
     {visible.map(({ id, label, rows, live, members, state }) => {
       const open = !collapsed.has(id) || !!needle;
       const icons = markers.get(id);
+      const status = readiness?.get(id);
       const losses = members.length - live.length;
       return <div key={id} className="strategy-unit" onMouseEnter={() => highlight(id)} onMouseLeave={() => highlight()}>
         {members.length > 1 && <button type="button" className="strategy-group" aria-expanded={open}
@@ -195,6 +196,7 @@ export function StrategyRoster({ snapshot, me, enemy = false, selected, select, 
             if (open) next.add(id); else next.delete(id);
             return next;
           })}><span>{open ? '▾' : '▸'} {label}</span><small>{live.length}/{members.length}</small></button>}
+        {status && <small className="strategy-readiness">{status}</small>}
         {losses > 0 && members.length > 1 && <small className="strategy-status">Потери · {losses}</small>}
         {icons?.length ? <small className="strategy-status">{icons.map(i => i.label).join(' · ')}</small> : null}
         {open && rows.map(m => {
