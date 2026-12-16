@@ -27,9 +27,7 @@ export function expandedOutline(model: Model, position: Point, range: number) {
   return expandedOutlinePoints(model, position, range).map(({ x, y }) => x + ',' + y).join(' ');
 }
 
-export function WeaponRanges({ snapshot, models, level, roomCode }: {
-  snapshot: Snapshot; models: Model[]; level: number; roomCode: string;
-}) {
+function useRangeProfiles(snapshot: Snapshot, models: Model[], roomCode?: string) {
   const modelsWithEquipment = models.map(model => {
     const equipment = boardModelProfile(snapshot, model);
     const bonus = burningLanceActive(snapshot, model) ? 6 : 0;
@@ -42,7 +40,7 @@ export function WeaponRanges({ snapshot, models, level, roomCode }: {
   const [catalogue, setCatalogue] = useState<{ roomCode: string; owners: string;
     profiles: Partial<Record<Seat, ArmyReference['profiles']>> }>();
   useEffect(() => {
-    if (!owners) return;
+    if (!owners || !roomCode) return;
     const controller = new AbortController();
     Promise.all(owners.split(',').map(async owner => {
       try {
@@ -58,8 +56,8 @@ export function WeaponRanges({ snapshot, models, level, roomCode }: {
     });
     return () => controller.abort();
   }, [roomCode, owners]);
-  const cached = catalogue?.roomCode === roomCode && catalogue.owners === owners ? catalogue.profiles : undefined;
-  const profiles = modelsWithEquipment.flatMap(({ model, equipment, bonus, universalBonus, missing }) => {
+  const cached = catalogue && catalogue.roomCode === roomCode && catalogue.owners === owners ? catalogue.profiles : undefined;
+  return modelsWithEquipment.flatMap(({ model, equipment, bonus, universalBonus, missing }) => {
     const supplement = cached?.[model.owner]?.find(profile => profile.unit === model.unit && profile.model === model.name);
     const unavailable = new Set(missing.map(name => name.toLowerCase()));
     const distances = new Map((equipment?.rangedWeaponDistances ?? []).map(weapon => [weapon.name.toLowerCase(), weapon]));
@@ -70,6 +68,24 @@ export function WeaponRanges({ snapshot, models, level, roomCode }: {
     return [...(equipment?.weapons ?? []), ...distances.values()].flatMap(weapon => weapon.range === null ? [] :
       [{ model, name: weapon.name, range: weapon.range }]);
   });
+}
+
+export function AimRange({ snapshot, source, distance, roomCode }: {
+  snapshot: Snapshot; source: Model; distance: number; roomCode?: string;
+}) {
+  const profiles = useRangeProfiles(snapshot, [source], roomCode);
+  if (!profiles.length) return <small>Дальность неизвестна</small>;
+  const maximum = Math.max(...profiles.map(profile => profile.range));
+  const gap = distance - maximum;
+  return <small data-outside={gap > 1e-7 || undefined}>
+    До {maximum}″ · {gap > 1e-7 ? 'не хватает ' + (gap < .05 ? '<0.1' : gap.toFixed(1)) + '″' : 'в пределах дальности'}
+  </small>;
+}
+
+export function WeaponRanges({ snapshot, models, level, roomCode }: {
+  snapshot: Snapshot; models: Model[]; level: number; roomCode: string;
+}) {
+  const profiles = useRangeProfiles(snapshot, models, roomCode);
   const distances = [...new Set(profiles.map(profile => profile.range))].sort((a, b) => a - b);
   const rings = [...new Map(profiles.map(profile => [profile.model.id + ':' + profile.range, profile])).values()]
     .sort((a, b) => b.range - a.range);

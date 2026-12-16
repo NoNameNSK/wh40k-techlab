@@ -99,7 +99,7 @@ import { tauSupportOptions } from '@techlab/protocol';
 import { moraleAbilityOptions } from '@techlab/protocol';
 import { MovementGuides, type MovementGuide } from './movement-guides';
 import { limitMovement } from './movement-limit';
-import { expandedOutline, expandedOutlinePoints, WeaponRanges } from './weapon-ranges';
+import { AimRange, expandedOutline, expandedOutlinePoints, WeaponRanges } from './weapon-ranges';
 import { ModelDice, SharedDice } from './model-dice';
 import { FloatingDice } from './floating-dice';
 import { TerrainMeasurements } from './terrain-measurements';
@@ -400,7 +400,7 @@ export function Board({ models = [], templates = noTemplates, onPasteTemplates, 
     const target = models.find(m => m.id === targetId);
     if (!source?.position || !target?.position) return;
     return { ...nearestFootprintSegment(source, source.position, target, target.position),
-      target, distance: baseDistance(source, target), visible: visibleToShooter(snapshot, source, target) };
+      source, target, distance: baseDistance(source, target), visible: visibleToShooter(snapshot, source, target) };
   }, [strategyView, sourceId, targetId, models, snapshot]);
   const [holdingToken, setHoldingToken] = useState(false);
   const [draggingToken, setDraggingToken] = useState(false);
@@ -1207,13 +1207,14 @@ export function Board({ models = [], templates = noTemplates, onPasteTemplates, 
       <line x1={(aim ?? attackLine).start.x} y1={(aim ?? attackLine).start.y}
         x2={(aim ?? attackLine).end.x} y2={(aim ?? attackLine).end.y} />
     </svg>}
-    {aim && <div className="strategy-aim" role="status" data-visible={aim.visible} style={{
+    {aim && snapshot && <div className="strategy-aim" role="status" data-visible={aim.visible} style={{
       left: 'clamp(7rem, ' + (aim.start.x + aim.end.x) / 120 * 100 + '%, 100% - 7rem)',
       top: (aim.start.y + aim.end.y) / 88 * 100 + '%',
       translate: aim.start.y + aim.end.y < 18 ? '-50% 1.25rem' : '-50% calc(-100% - 1.25rem)',
     }}>
       <strong>{aim.target.name}</strong>
       <span>{aim.distance.toFixed(1)}″ · {aim.visible ? 'Цель видна' : 'Цель не видна'}</span>
+      <AimRange snapshot={snapshot} source={aim.source} distance={aim.distance} roomCode={weaponRanges?.roomCode} />
     </div>}
     {shownModels.map(model => model.position && (model.wounds > 0 || snapshot && canActAsFighter(snapshot, model) ||
       snapshot?.fightOnDeath?.includes(model.id) ||

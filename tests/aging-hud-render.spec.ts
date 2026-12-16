@@ -140,18 +140,27 @@ test('Strategy · состав, выбор и панели рядом со ст�
   const aim = page.locator('.strategy-aim');
   await expect(aim).toContainText('Дозорный 1');
   await expect(aim).toContainText('41.6″');
+  await expect(aim).toContainText('Дальность неизвестна');
   await expect(token).toHaveAttribute('data-aim', 'blocked');
   await page.locator('.battlefield').screenshot({ path: 'test-results/strategy-aim.png' });
   await page.keyboard.press('Escape');
   await page.mouse.up();
   await expect(aim).toHaveCount(0);
   await expect(page.locator('.attack-drag-line')).toHaveCount(0);
-  send({ ...seed, layout: { ...field, terrain: [], terrainAreas: [] } });
+  const clear = { ...seed, layout: { ...field, terrain: [], terrainAreas: [] } };
+  const withRange = (range: number): Snapshot => ({ ...clear, spawnedProfiles: { '1-0-0-0': {
+    name: 'Гвардеец', count: 1, movement: 6, oc: 2, wounds: 4, footprint: null, keywords: [],
+    rangedWeaponDistances: [{ name: 'Демо', range }],
+  } } });
+  send(withRange(24));
   await shooter.hover();
   await page.mouse.down();
   await token.hover();
   await expect(token).toHaveAttribute('data-aim', 'visible');
   await expect(aim).toContainText('Цель видна');
+  await expect(aim).toContainText('не хватает 17.6″');
+  send(withRange(48));
+  await expect(aim).toContainText('в пределах дальности');
   await page.keyboard.press('Escape');
   await page.mouse.up();
   send(seed);

@@ -7,18 +7,20 @@ import websocket from '@fastify/websocket';
 import { command, initial, layout, overlapsAt } from '../packages/protocol/index.ts';
 import { applyAction } from '../apps/server/match.ts';
 
+// Pass --shooting to preview aim and range instead of movement.
+const shooting = process.argv.includes('--shooting');
 const app = fastify();
 const root = resolve('apps/web/dist');
 const field = layout.parse(JSON.parse(readFileSync('data/armageddon-layout-v1.4.json', 'utf8'))[0]);
 const models = [];
 for (const owner of [1, 2]) {
   for (let i = 0; i < 8; i++) {
-    const x = 6 + i % 2 * 3;
+    const x = shooting ? 8 + i % 3 * 4 : 6 + i % 2 * 3;
     models.push({
       id: [owner, Math.floor(i / 4), 0, i % 4].join('-'), owner,
       unit: owner === 1 ? 'Гвардия' : 'Дозор',
       name: (owner === 1 ? 'Гвардеец ' : 'Дозорный ') + (i + 1),
-      position: { x: owner === 1 ? x : 60 - x, y: 6 + Math.floor(i / 2) * 3 + Math.floor(i / 4) * 12 },
+      position: { x: owner === 1 ? x : 60 - x, y: shooting ? 6 + i * 4 : 6 + Math.floor(i / 2) * 3 + Math.floor(i / 4) * 12 },
       movement: 6, diameter: 60, width: 60, length: 60, shape: 'round',
       wounds: 4 - i % 3, maxWounds: 4, oc: 2, keywords: ['INFANTRY'],
     });
@@ -35,7 +37,13 @@ app.get('/api/rooms/HUDTEST/army-reference/*', async () =>
   ({ profiles: [], core: [], factions: [], detachments: [], unmatchedDetachments: [] }));
 
 app.get('/api/rooms/HUDTEST/live', { websocket: true }, socket => {
-  const start = { ...initial, layout: field, models: structuredClone(models), firstPlayer: 1, active: 1, round: 2, phase: 1 };
+  const spawnedProfiles = shooting ? Object.fromEntries(models.map(model => [model.id, {
+    name: model.name, count: 1, movement: model.movement, wounds: model.maxWounds, oc: model.oc,
+    footprint: null, keywords: model.keywords,
+    rangedWeaponDistances: [{ name: 'Демо', range: model.id.split('-')[1] === '0' ? 24 : 48 }],
+  }])) : undefined;
+  const start = { ...initial, layout: field, models: structuredClone(models), spawnedProfiles,
+    firstPlayer: 1, active: 1, round: 2, phase: shooting ? 2 : 1 };
   let baseline = start;
   const undone = [];
   const room = { code: 'HUDTEST', version: 1, seats: 2, events: [], snapshot: start };
@@ -96,4 +104,4 @@ app.get('/api/rooms/HUDTEST/live', { websocket: true }, socket => {
   });
   refresh();
 });
-console.log(await app.listen({ host: '127.0.0.1', port: 14391 }));
+console.log(await app.listen({ host: '127.0.0.1', port: shooting ? 14390 : 14391 }));
