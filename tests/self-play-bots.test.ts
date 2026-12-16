@@ -2,6 +2,8 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import { initial, reservePointsStatus, type Roster, type Snapshot } from '@techlab/protocol';
 import { applyAction } from '../apps/server/match.ts';
+import { codexShouldDecide } from '../apps/server/codex-game.ts';
+import { canApproveEmptyAiPhase } from '../apps/server/empty-ai-phase.ts';
 import { candidates, playerView } from '../apps/server/ai-policy.ts';
 import { localBotChoices, otherBotIfIdle } from '../scripts/self-play-bots.ts';
 import { attachImportedLeaders } from '../apps/web/imported-leaders.ts';
@@ -65,4 +67,41 @@ test('bot spectator confirms only unknown points and preserves the reserve selec
     assert.equal(reservePointsStatus(known.formation, costed), points === 20 ? 'valid' : 'exceeded');
     assert.ok(!known.formation.acceptUnknownReservePoints && !known.formation.override);
   }
+});
+
+for (const owner of [1, 2] as const) test('Berzerker Frenzy lets seat ' + owner + ' place Khârn before either bot approves', () => {
+  const active = owner === 2 ? 1 : 2;
+  const unit = squad('Khârn the Betrayer', 1, ['Berzerker Frenzy']);
+  unit.models[0].wounds = 6;
+  const ready = applyAction(initial, [], owner, { type: 'setRoster', roster: [unit] }).state;
+  const origin = { x: 20, y: 20 };
+  const id = ready.models![0].id;
+  const state: Snapshot = { ...ready, round: 3, firstPlayer: 1, phase: 2, active,
+    models: ready.models!.map(model => ({ ...model, position: null, wounds: 0 })),
+    pending: { type: 'transition', reaction: null, approvals: [] },
+    willOfIron: [{ id, phase: '3:' + active + ':2', origin, rule: 'Berzerker Frenzy', roll: 6, nearest: origin }],
+  };
+  const seats = [1, 2] as const;
+  const eligible = (s: Snapshot) => seats.filter(actor => codexShouldDecide(s, undefined, actor));
+  const choices = (s: Snapshot, actor: 1 | 2) => localBotChoices({ state: playerView(s, actor), actor, turnStart: state, layouts: [] });
+  assert.throws(() => applyAction(state, [], active, { type: 'approve' }), /Сначала завершите возвращение модели/);
+  assert.deepEqual(eligible(state), [owner]);
+  assert.equal(canApproveEmptyAiPhase({ code: 'C5EA8BBF4A', version: 365, seats: 2, snapshot: state,
+    events: [{ version: 365, actor: active, label: 'Переход · ИИ: пустая фаза', voided: false }] }, active, 'пустая фаза'), false);
+  assert.deepEqual(choices(state, active), []);
+  const action = choices(state, owner)[0].action;
+  assert.deepEqual(action, { type: 'placeWillOfIron', id, position: origin });
+  const placed = applyAction(state, [], owner, action).state;
+  assert.equal(placed.models![0].wounds, 3);
+  assert.equal(placed.willOfIron, undefined);
+  assert.deepEqual(eligible(placed), [1, 2]);
+  const approved = applyAction(placed, [], active, { type: 'approve' }).state;
+  assert.deepEqual(eligible(approved), [owner]);
+  assert.equal(applyAction(approved, [], owner, { type: 'approve' }).state.phase, 3);
+  const unrolled = { ...state, willOfIron: [{ ...state.willOfIron![0], roll: undefined, nearest: undefined }] };
+  assert.deepEqual(eligible(unrolled), [1, 2]);
+  const blocked = { ...state, willOfIron: [{ ...state.willOfIron![0], nearest: undefined }] };
+  const failed = applyAction(blocked, [], owner, choices(blocked, owner)[0].action).state;
+  assert.equal(failed.willOfIron, undefined);
+  assert.equal(failed.models![0].wounds, 0);
 });

@@ -4552,6 +4552,11 @@ function reanimationChoices(state: Snapshot, actor: Seat): Decision[] | undefine
   }
 }
 
+// Before the roll these are scheduled effects. After it, the transition waits for placement.
+export function pendingModelReturns(state: Snapshot) {
+  return state.willOfIron?.filter(entry => entry.roll && entry.phase === movementPhaseKey(state)) ?? [];
+}
+
 export function candidates(frame: DecisionFrame): Decision[] {
   const { state, actor } = frame;
   if (state.finished) return [];
@@ -4560,6 +4565,11 @@ export function candidates(frame: DecisionFrame): Decision[] {
   const tax = state.stratagemTaxWindow;
   if (tax && state.pending?.type !== 'rollback') return tax.owner === actor
     ? [describe({ type: 'resolveStratagemTax', source: tax.sources[0]?.id })] : [];
+  const revivals = pendingModelReturns(state);
+  if (revivals.length) return revivals.flatMap(entry => {
+    const model = state.models?.find(piece => piece.id === entry.id && piece.owner === actor && !piece.wounds && !piece.position);
+    return model ? [describe({ type: 'placeWillOfIron', id: model.id, position: entry.nearest }, entry.rule)] : [];
+  });
   if (state.firstPlayer && canSelectChivalricOath(state, actor)) {
     const { deeds, qualities } = currentChivalricChoices(state, actor);
     return deeds.flatMap(deed => qualities.map(quality => describe({ type: 'selectChivalricOath', deed, quality },
@@ -4893,11 +4903,6 @@ function rankedCandidates(frame: DecisionFrame): Decision[] {
     return [...choices.sort((a, b) => b.value - a.value).map(row => row.choice),
       describe({ type: 'resolveOutOfPhaseCharge' }, 'Пропустить реактивный чардж')];
   }
-  const revivals = state.willOfIron?.filter(entry => entry.roll && entry.phase === movementPhaseKey(state)) ?? [];
-  if (revivals.length) return revivals.flatMap(entry => {
-    const model = state.models?.find(piece => piece.id === entry.id && piece.owner === actor && !piece.wounds && !piece.position);
-    return model ? [describe({ type: 'placeWillOfIron', id: model.id, position: entry.nearest }, entry.rule)] : [];
-  });
   const divine = divineInterventionOption(state);
   if (divine) {
     if (divine.model.owner !== actor) return [];

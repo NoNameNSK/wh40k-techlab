@@ -52,6 +52,7 @@ export function practiceOpponent(db: Pick<Database, 'dispatch' | 'replayEvents' 
     const state = room.snapshot;
     const marker = 'Движок · ' + phases[state.phase] + ' · у ИИ нет действий · окно ' + movementPhaseKey(state);
     const transition = state.pending;
+    if (state.willOfIron?.some(entry => entry.roll)) return false;
     const approve = state.active === 2 && transition?.type === 'transition' && !transition.endTurn && !transition.reaction &&
       !transition.approvals.includes(2) && room.events.some(event => !event.voided && event.label.endsWith(' · ИИ: ' + marker));
     if (!approve && !canSkipAiPhase(state, 2, layouts, missions)) return false;

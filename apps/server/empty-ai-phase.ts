@@ -17,6 +17,7 @@ export function canApproveEmptyAiPhase(room: Room, actor: Seat, requestReason: s
   const { pending, active } = room.snapshot;
   const previous = room.events.at(-1);
   return pending?.type === 'transition' && !pending.reaction && !pending.endTurn &&
+    !room.snapshot.willOfIron?.some(entry => entry.roll) &&
     active === actor && !pending.approvals.includes(actor) && previous?.version === room.version &&
     previous.actor === actor && !previous.voided && previous.label.endsWith(' · ИИ: ' + requestReason);
 }

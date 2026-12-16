@@ -3,7 +3,7 @@ import { z } from 'zod';
 import { activeFightOnDeath, activePostShotChoice, activeProximityShot, baseDistance, boardModelProfile, bondsmanOptions, canSelectHyperAdaptation, canWarCry, command, currentFightMovement, datasheetRedeployOptions, detonatorOptions, fightOrder, forcedMoraleDecision, incoherentUnits, invalidMovementPositions, matchesMissionPair, missionRulesDatasetUrl, mortalWoundTargets, objectiveControlForState, officialPhaseNames, pendingAttackStratagemOptions,
   counteroffensiveOptions, counteroffensiveOwner, khorneBlessingWindow, moraleAbilityOptions, openingObjectiveStratagemOptions, openingRosterStratagemOptions, primaryPair, smokescreenOptions, temptingTargetChoices, visibleToShooter,
   type Command, type Layout, type MissionPack, type Room, type Seat, type Snapshot } from '@techlab/protocol';
-import { decisionHistory, primaryScoringOption, secondaryScoringOptions } from './ai-policy.ts';
+import { decisionHistory, pendingModelReturns, primaryScoringOption, secondaryScoringOptions } from './ai-policy.ts';
 import { armyReference } from './army-reference.ts';
 import { applyAction, fieldUnits, MatchError } from './match.ts';
 import { withEvaluationSeed } from './match-random.ts';
@@ -83,6 +83,8 @@ export function codexShouldDecide(state: Snapshot, missions?: MissionPack, actor
   if (state.psychostaticDisruption) return state.psychostaticDisruption.arriving !== actor;
   if (state.attackRollWindow) return state.attackRollWindow.owner === actor;
   if (state.stratagemTaxWindow) return state.stratagemTaxWindow.owner === actor;
+  const returning = pendingModelReturns(state);
+  if (returning.length) return returning.some(entry => state.models?.some(model => model.id === entry.id && model.owner === actor));
   if (state.reanimation) return state.reanimation.owner === actor;
   if (state.yieldCommand) return state.yieldCommand.owner === actor;
   const postShot = !pending && activePostShotChoice(state);

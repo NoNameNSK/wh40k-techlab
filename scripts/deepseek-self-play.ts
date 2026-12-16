@@ -4,7 +4,7 @@ import { appendFile, mkdir, readFile, writeFile } from 'node:fs/promises';
 import { setTimeout as delay } from 'node:timers/promises';
 import { boardMovementMode, closingRosterStratagemOptions, initial, officialPhaseNames,
   type Command, type Room, type Seat, type Snapshot } from '@techlab/protocol';
-import { candidates, decisionHistory, directMovementOptions, enemyReplyChoices, objectiveDenialChoices, playerView, priorityAttackChoices, type Decision, type DecisionFrame } from '../apps/server/ai-policy.ts';
+import { candidates, decisionHistory, directMovementOptions, pendingModelReturns, enemyReplyChoices, objectiveDenialChoices, playerView, priorityAttackChoices, type Decision, type DecisionFrame } from '../apps/server/ai-policy.ts';
 import { searchPracticePlan } from '../apps/server/ai-background-search.ts';
 import { missionMovementChoices } from '../apps/server/ai-opening-policy.ts';
 import { prioritize, type CoordinatedPlan } from '../apps/server/ai-plan-simulation.ts';
@@ -146,7 +146,7 @@ try {
       console.log(JSON.stringify(result));
       break;
     }
-    const closingSeat = snapshot.pending?.type === 'transition' && !snapshot.pending.reaction
+    const closingSeat = snapshot.pending?.type === 'transition' && !snapshot.pending.reaction && !pendingModelReturns(snapshot).length
       ? seats.find(seat => closingRosterStratagemOptions(snapshot, seat).length)
       : undefined;
     const eligible: Seat[] = closingSeat ? [closingSeat] : seats.filter(seat => codexShouldDecide(snapshot, missions, seat));
@@ -254,7 +254,9 @@ try {
       const attacks = planned ? priorityAttackChoices(view, actor, ranked, previewReply, opponent) : ranked;
       const denied = planned ? objectiveDenialChoices(view, actor, attacks, previewReply, ordinary) : attacks;
       const prioritized = planned ? enemyReplyChoices(view, actor, denied, previewReply, opponent) : denied;
-      const options: Decision[] = !prioritized.length && snapshot.pending?.type === 'transition' && !snapshot.pending.reaction
+      // An empty choice list can mean the other side has a mandatory decision.
+      const options: Decision[] = !prioritized.length && snapshot.pending?.type === 'transition' && !snapshot.pending.reaction &&
+        previewReply({ type: 'approve' })
         ? [{ action: { type: 'approve' } }]
         : prioritized;
       // The Codex turn hint may miss a mandatory choice by the other army (e.g. Harbingers of Dread).
