@@ -281,6 +281,7 @@ main.match-shell:has(.strategy-stage) { padding: .4rem .75rem; }
 .strategy-focus .strategy-selection { padding-block: .3rem; }
 .strategy-table .roster-filters { position: sticky; top: -.55rem; background: var(--panel); padding-block: .5rem; z-index: 1; }
 .roster-filters input { width: 100%; margin-bottom: .4rem; background: #10171e; color: #e3eaf1; border-color: #394956; }
+.strategy-roster .roster-fold { display: block; text-align: center; padding: .2rem; font-size: .78rem; }
 .strategy-roster .strategy-group { background: #242f39; font-weight: 600; }
 .strategy-roster .strategy-status { display: block; padding: .25rem; color: #aecde3; }
 .strategy-roster button[data-side]:hover { background: #243340; }

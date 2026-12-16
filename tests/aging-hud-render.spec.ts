@@ -1,6 +1,7 @@
 import { readFileSync } from 'node:fs';
 import { initial, layout, type Snapshot } from '../packages/protocol/index.ts';
-import { expect, test } from '@playwright/test';
+import { gunzipSync } from 'node:zlib';
+import { expect, test, type Page } from '@playwright/test';
 
 // Run against a local Vite server: see docs/aging-skirmish-improvements.md.
 test('панель атаки, раздельные OC и закрепление, подсказка движения', async ({ page }) => {
@@ -31,6 +32,48 @@ test('панель атаки, раздельные OC и закрепление
   await expect(board.getByRole('img', { name: /Центр.*Спорная/ })).toBeVisible();
 });
 
+async function openStrategy(page: Page, seed: Snapshot) {
+  await page.addInitScript(() => localStorage.setItem('techlab-session', JSON.stringify({ code: 'HUDTEST', seat: 1 })));
+  await page.route('**/api/rooms/HUDTEST/layouts', route => route.fulfill({ json: [] }));
+  await page.route('**/api/rooms/HUDTEST/mission-pack', route => route.fulfill({ json: {} }));
+  await page.route('**/api/rooms/HUDTEST/army-reference/*', route =>
+    route.fulfill({ json: { profiles: [], core: [], factions: [], detachments: [], unmatchedDetachments: [] } }));
+  await page.routeWebSocket('**/api/rooms/HUDTEST/live', ws => {
+    ws.send(JSON.stringify({ type: 'state', room: { code: 'HUDTEST', version: 1, seats: 2, events: [], snapshot: seed } }));
+  });
+  await page.goto('/');
+}
+
+test('Strategy · выбор модели в длинном составе', async ({ page }) => {
+  const seed: Snapshot = JSON.parse(gunzipSync(readFileSync('tests/fixtures/ai-gather-intel-noncontributor.json.gz')).toString()).state;
+  await page.setViewportSize({ width: 1366, height: 768 });
+  await openStrategy(page, seed);
+  const roster = page.getByLabel('Состав на поле');
+  await page.getByRole('dialog', { name: 'Результат атаки' }).getByRole('button', { name: 'Свернуть' }).click();
+  const search = roster.getByLabel('Поиск в составе');
+  await expect(roster.getByText('Noise Marines №2', { exact: false }).first()).toBeVisible();
+  await roster.getByRole('button', { name: 'Свернуть отряды' }).click();
+  await expect(roster.locator('.strategy-group[aria-expanded=true]')).toHaveCount(0);
+  await search.fill('Tormentors');
+  await page.locator('[data-board-model="1-8-2-1"]').click();
+  await expect(search).toHaveValue('');
+  const row = roster.locator('[data-side][aria-pressed=true]');
+  await expect(row).toHaveAttribute('title', /Noise Marines №2/);
+  const box = (await row.boundingBox())!;
+  const filters = (await roster.locator('.roster-filters').boundingBox())!;
+  const panel = (await roster.boundingBox())!;
+  expect(box.y).toBeGreaterThanOrEqual(filters.y + filters.height - 1);
+  expect(box.y + box.height).toBeLessThanOrEqual(panel.y + panel.height + 1);
+  await page.screenshot({ path: 'test-results/strategy-armies.png', fullPage: true });
+  await page.setViewportSize({ width: 800, height: 768 });
+  await roster.getByRole('button', { name: 'Свернуть отряды' }).click();
+  await roster.getByRole('button', { name: 'Развернуть отряды' }).click();
+  await expect(roster.locator('.strategy-group[aria-expanded=false]')).toHaveCount(0);
+  await search.fill('Noise Marines');
+  await expect(roster.locator('.strategy-group')).toHaveCount(2);
+  await expect(roster.locator('.strategy-group').last()).toContainText('№2');
+});
+
 test('Strategy · состав, выбор и панели рядом со столом', async ({ page }) => {
   page.setDefaultTimeout(4000);
   await page.setViewportSize({ width: 1366, height: 768 });
@@ -48,15 +91,7 @@ test('Strategy · состав, выбор и панели рядом со ст�
     }
   }
   const seed: Snapshot = { ...initial, layout: field, models, firstPlayer: 1, active: 1, round: 2, phase: 2 };
-  await page.addInitScript(() => localStorage.setItem('techlab-session', JSON.stringify({ code: 'HUDTEST', seat: 1 })));
-  await page.route('**/api/rooms/HUDTEST/layouts', route => route.fulfill({ json: [] }));
-  await page.route('**/api/rooms/HUDTEST/mission-pack', route => route.fulfill({ json: {} }));
-  await page.route('**/api/rooms/HUDTEST/army-reference/*', route =>
-    route.fulfill({ json: { profiles: [], core: [], factions: [], detachments: [] } }));
-  await page.routeWebSocket('**/api/rooms/HUDTEST/live', ws => {
-    ws.send(JSON.stringify({ type: 'state', room: { code: 'HUDTEST', version: 1, seats: 2, events: [], snapshot: seed } }));
-  });
-  await page.goto('/');
+  await openStrategy(page, seed);
   await expect(page.locator('.strategy-phases [aria-current]')).toHaveText('Фаза стрельбы');
   const roster = page.getByLabel('Состав на поле');
   const summary = page.getByLabel('Сводка выбора');
