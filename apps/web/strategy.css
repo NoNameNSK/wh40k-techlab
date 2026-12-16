@@ -298,6 +298,13 @@ main.match-shell:has(.strategy-stage) { padding: .4rem .75rem; }
 .strategy-table .terrain-light { background: repeating-linear-gradient(135deg,#818c8b70 0 2px,#72807e58 2px 7px); }
 .strategy-table .terrain-dense { background: #717e76; }
 .strategy-table .terrain-exposed { background: #b39e8361; }
+.model-hover-name {
+  position: fixed; z-index: 1000; pointer-events: none;
+  max-width: min(19rem, calc(100vw - 24px)); overflow-wrap: anywhere;
+  padding: 4px 8px; border: 1px solid #566978; border-radius: 4px;
+  color: #f0f4f7; background: #141d25; font: 600 13px/1.35 system-ui, sans-serif;
+  box-shadow: 0 2px 6px #0005;
+}
 .strategy-table .objective-marker {
   pointer-events: auto;
   color: #e2eaf2; background: #161e26; border: 1px solid #98adbe;

@@ -90,11 +90,34 @@ test('Strategy · состав, выбор и панели рядом со ст�
         diameter: 60, width: 60, length: 60, shape: 'round', wounds: 4 - index % 3, maxWounds: 4, oc: 2, keywords: ['INFANTRY'] });
     }
   }
+  models[3].position = { x: 8, y: 9 };
   const seed: Snapshot = { ...initial, layout: field, models, firstPlayer: 1, active: 1, round: 2, phase: 2 };
   await openStrategy(page, seed);
   await expect(page.locator('.strategy-phases [aria-current]')).toHaveText('Фаза стрельбы');
   const roster = page.getByLabel('Состав на поле');
   const summary = page.getByLabel('Сводка выбора');
+  const token = page.locator('[data-board-model="2-0-0-0"]');
+  await token.hover();
+  const tip = page.locator('.model-hover-name');
+  await expect(tip).toHaveText(models[8].name);
+  const labelBox = (await tip.boundingBox())!;
+  const tokenBox = (await token.boundingBox())!;
+  expect(labelBox.x + labelBox.width).toBeLessThanOrEqual(1366);
+  expect(labelBox.y + labelBox.height).toBeLessThanOrEqual(tokenBox.y);
+  await roster.hover();
+  await expect(tip).toHaveCount(0);
+  // The fourth model is directly below the first in the same column.
+  const crowded = page.locator('[data-board-model="1-0-0-3"]');
+  await crowded.hover();
+  await expect(tip).toBeVisible();
+  const placed = (await tip.boundingBox())!;
+  expect(await page.locator('.model-token, .objective-marker').evaluateAll((items, area) =>
+    items.every(item => {
+      const rect = item.getBoundingClientRect();
+      return rect.right <= area.x || rect.left >= area.x + area.width ||
+        rect.bottom <= area.y || rect.top >= area.y + area.height;
+    }), placed)).toBeTruthy();
+  await roster.hover();
   const squads = roster.locator('.strategy-group');
   await expect(squads).toHaveCount(2);
   await squads.first().click();

@@ -236,6 +236,46 @@ function AegisSectionsEditor({ model, connected, act }: {
   </form>;
 }
 
+function ModelHoverName({ anchor, name }: { anchor: HTMLElement; name: string }) {
+  const tip = useRef<HTMLSpanElement>(null);
+  useLayoutEffect(() => {
+    const node = tip.current!;
+    function position() {
+      const box = anchor.getBoundingClientRect();
+      const width = document.documentElement.clientWidth;
+      const height = document.documentElement.clientHeight;
+      const w = node.offsetWidth, h = node.offsetHeight, gap = 6;
+      const x = box.left + (box.width - w) / 2, y = box.top + (box.height - h) / 2;
+      const above = box.top - h - gap, below = box.bottom + gap;
+      const left = box.left - w - gap, right = box.right + gap;
+      const candidates = [[x, above], [x, below], [right, y], [left, y],
+        [right, above], [left, above], [right, below], [left, below]];
+      const board = anchor.closest('.battlefield');
+      const obstacles = Array.from(board?.querySelectorAll('.model-token, .objective-marker, .unit-action-markers') ?? [],
+        item => item.getBoundingClientRect());
+      for (const [cx, cy] of candidates) {
+        const px = Math.max(gap, Math.min(cx, width - w - gap));
+        const py = Math.max(gap, Math.min(cy, height - h - gap));
+        if (obstacles.some(rect => rect.left < px + w && rect.right > px && rect.top < py + h && rect.bottom > py)) continue;
+        node.style.left = px + 'px';
+        node.style.top = py + 'px';
+        node.style.visibility = 'visible';
+        return;
+      }
+      // The full name remains in the readout below the board.
+      node.style.visibility = 'hidden';
+    }
+    position();
+    window.addEventListener('scroll', position, true);
+    window.addEventListener('resize', position);
+    return () => {
+      window.removeEventListener('scroll', position, true);
+      window.removeEventListener('resize', position);
+    };
+  }, [anchor, name]);
+  return createPortal(<span ref={tip} className="model-hover-name" role="tooltip">{name}</span>, document.body);
+}
+
 export function Board({ models = [], templates = noTemplates, onPasteTemplates, onDeleteModels, layout, level, selected, inspected, waypoints, onSelect, onToggleProfile, onPlace, pointPlacement, dragOwner, arrivalDraft, destination, onDrop, onAttackDrop, attackOwner, onTrayDrop, draftMoves, zoom = 100,
   marked, onMark, onRotate, onRotateTemplate, placementPreview, disembarkGuide, movementAngle, movementGuide, movementGuideForDrag, markOwner, weaponRanges, chargeGuide, snapshot,
   rotationGroup, followPivot, deploymentIssue, rosterHover, strategyView, radial, onZoom, auras, onEscape, threatIds, sight,
@@ -509,6 +549,7 @@ export function Board({ models = [], templates = noTemplates, onPasteTemplates, 
   const [preview, setPreview] = useState<{ id: string; position: BoardPoint; degrees: number }>();
   const [placementPoint, setPlacementPoint] = useState<BoardPoint>();
   const hovered = useRef<string>(undefined);
+  const [hoverAnchor, setHoverAnchor] = useState<HTMLElement>();
   const [namedModel, setNamedModel] = useState<string>();
   const nameplateId = namedModel ?? (strategyView ? inspected ?? selected : undefined);
   const nameplate = models.find(model => model.id === nameplateId && model.wounds > 0 &&
@@ -1170,12 +1211,20 @@ export function Board({ models = [], templates = noTemplates, onPasteTemplates, 
         transform: `translate(-50%, -50%) rotate(${model.angle ?? 0}deg)` }}
       onFocus={() => setNamedModel(model.id)}
       onBlur={() => setNamedModel(previous => previous === model.id ? undefined : previous)}
-      onPointerEnter={event => { hovered.current = model.id; if (event.pointerType === 'mouse') setNamedModel(model.id); }}
+      onPointerEnter={event => {
+        hovered.current = model.id;
+        if (event.pointerType === 'mouse') {
+          setNamedModel(model.id);
+          if (strategyView && !event.buttons) setHoverAnchor(event.currentTarget);
+        }
+      }}
       onPointerLeave={() => {
         if (hovered.current === model.id) hovered.current = undefined;
+        setHoverAnchor(undefined);
         setNamedModel(previous => previous === model.id ? undefined : previous);
       }}
       onPointerDown={event => {
+        setHoverAnchor(undefined);
         if (woundAllocation) return;
         const template = model.id.startsWith('template-');
         const moving = !!onDrop && (template || dragOwner === model.owner && (!arrivalDraft || !!arrivalDraft[model.id]) &&
@@ -1271,6 +1320,8 @@ export function Board({ models = [], templates = noTemplates, onPasteTemplates, 
         translate: anchor.y < 3 ? '-50% 3px' : '-50% calc(-100% - 3px)' }}>
       {icons.map(({ symbol, label }) => <span key={label} role="img" aria-label={label}>{symbol}</span>)}
     </span>)}
+    {strategyView && hoverAnchor && nameplate && nameplate.id === hovered.current && !holdingToken && !preview &&
+      <ModelHoverName anchor={hoverAnchor} name={nameplate.name} />}
     {nameplate?.position && !preview && <BoardNote order={-2}>
       <span className="model-nameplate" aria-hidden="true" style={{
         left: 'clamp(4px, calc(' + nameplate.position.x / 60 * 100 + '% - 5rem), 100% - 10rem)',
