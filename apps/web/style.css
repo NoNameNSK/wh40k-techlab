@@ -107,6 +107,21 @@ fieldset { min-width: 0; border: 1px solid #52595c; }
 .attack-die[data-failed] { color: #ffd1cb; background: #552c2a; border-color: #b2766f; }
 .attack-die[data-success] { color: #d3ffdf; background: #245337; border-color: #72af85; }
 .attack-die[data-current] { outline: 2px solid #e9bb66; }
+.decision-anchor { position: absolute; width: 1px; height: 1px; pointer-events: none; }
+.map-decision {
+  position: fixed; top: .5rem; left: 50%; transform: translateX(-50%); z-index: 80;
+  display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: .18rem .8rem;
+  width: max-content; max-width: calc(100vw - 1rem); box-sizing: border-box;
+  background: #14202a; border: 1px solid #99865d; border-radius: .35rem;
+  padding: .55rem .8rem; box-shadow: 0 .4rem 1.7rem #0009; font-size: .92rem; overflow-wrap: anywhere;
+}
+.map-decision .decision-notice { margin: 0; }
+.map-decision button { grid-column: 2; grid-row: 1 / 3; }
+.decision-notice {
+  display: block; margin-bottom: .5rem; color: #e5c795; font-size: .88rem;
+}
+.decision-choices { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 12rem), 1fr)); gap: .6rem; }
+.decision-choices button { min-height: 2.75rem; white-space: normal; overflow-wrap: anywhere; }
 .decision-inline { display: flex; flex-wrap: wrap; align-items: center; gap: .5rem; }
 .attack-participants { display: grid; gap: .25rem; margin-block: .65rem; padding: .55rem .7rem;
   border-inline-start: 2px solid #e5c378; background: #172326; }

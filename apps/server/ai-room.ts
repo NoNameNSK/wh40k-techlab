@@ -32,12 +32,35 @@ export function canPlanRound(round: number, previous: { round: number; searches:
   return round >= limit.firstRound && previous?.round !== round && (previous?.searches ?? 0) < limit.maxSearches;
 }
 
+// A rejected transition explains what prevents play even if the planner returned
+// no candidates. This preview never dispatches a command or advances the dice.
+export function practicePause(state: Snapshot, layouts: Layout[], missions?: MissionPack) {
+  if (!state.firstPlayer || state.finished || state.finalScoring || state.preBattle) return;
+  if (state.attackRollWindow?.owner === 1) return 'Выберите результат броска атаки';
+  if (state.pending) {
+    if (!state.pending.approvals.includes(1)) return 'Ответьте на запрос соперника';
+    return;
+  }
+  if (state.active !== 2) return;
+  try {
+    withEvaluationSeed(0, () => applyAction(state, [], 2, { type: 'request' }, layouts, missions));
+  } catch (error) {
+    if (!(error instanceof MatchError)) throw error;
+    // The rule error is phrased for the bot. Show it as the reason for the pause.
+    return error.message.replace(/^Дождитесь (выбора|решения|подтверждения) (?:соперника )?/i,
+      (_, kind) => kind === 'выбора' ? 'От вас требуется выбор ' :
+        kind === 'решения' ? 'От вас требуется решение ' : 'От вас требуется подтверждение ');
+  }
+  return 'Бот не нашёл доступного действия для продолжения хода.';
+}
+
 export function practiceOpponent(db: Pick<Database, 'dispatch' | 'replayEvents' | 'turnStartingState'>, layouts: Layout[], missions: MissionPack | undefined,
   publish: (room: Room) => void, report: (error: unknown) => void, policy: TacticalPolicy = activeTacticalPolicy,
   searchLimit: SearchLimit = practiceSearchLimit,
   codexStatus?: (code: string, status: 'thinking' | 'ready' | 'error', detail?: string) => void,
   codexView: (snapshot: Snapshot) => Snapshot = playerView,
-  askCodex = chooseCodexDecision, askDeepSeek = chooseDeepSeekDecision) {
+  askCodex = chooseCodexDecision, askDeepSeek = chooseDeepSeekDecision,
+  onPause?: (room: Room, reason: string) => void) {
   const running = new Set<string>();
   const pending = new Map<string, Room>();
   const plans = new Map<string, { round: number; searches: number; plan?: CoordinatedPlan }>();
@@ -330,12 +353,16 @@ export function practiceOpponent(db: Pick<Database, 'dispatch' | 'replayEvents' 
             decision: { ...team.followUp, reason: 'Передовая группа · удар в той же фазе · ' + (team.followUp.reason ?? '') } });
           publish(applied.room);
           queue(applied.room);
-          break;
+          return;
         } catch (error) {
           if (!(error instanceof MatchError)) throw error;
           if (action === opening?.action) plans.set(code, { round: state.round, searches: plans.get(code)?.searches ?? 0 });
-          if (pending.has(code)) break;
+          if (pending.has(code)) return;
         }
+      }
+      if (onPause && !pending.has(code)) {
+        const reason = practicePause(room.snapshot, layouts, missions);
+        if (reason) onPause(room, reason);
       }
     } finally {
       running.delete(code);

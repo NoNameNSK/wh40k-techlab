@@ -109,7 +109,7 @@ import { ReserveTransfer } from './reserve-transfer';
 import { unitActionMarkers } from './unit-action-markers';
 import { formationPose, rotateAngle, type FormationMove } from './formation-pose';
 import { daemonicPatronsUnit } from '@techlab/protocol';
-import { DecisionError, DecisionPrompt } from './decision-prompt';
+import { DecisionError, DecisionPrompt, MapDecision } from './decision-prompt';
 import { useGameError } from './game-errors';
 import { atonementOptions, atonementVows, chapletOfSacrificeChoice, holyPietyBearers, manualOfSaintGriseldaOption, nexusImperativeOptions, righteousJudgementChoice, righteousPurposeOptions } from '@techlab/protocol';
 import { armyFactionKeyword, detachmentNames, rosterFactionOptions } from '@techlab/protocol';
@@ -6246,6 +6246,7 @@ export function Battlefield({ room, me, strategy, packDispositions, templates = 
         })}
       </div>}</DecisionPrompt>}
       {fightMovement && <>
+        <MapDecision active={connected && (fightMovement.next === me && !room.snapshot.pending && !pileSelecting && !pileStaging)} title={fightMovement.step === 'pileIn' ? 'Сближение · переместите модели или завершите шаг' : 'Консолидация · переместите модели или завершите шаг'} />
         {fightMovement.step === 'pileIn' ? <strong aria-label="Сближение">Pile In</strong> : <h3>Консолидация</h3>}
         <span role="status">Перемещение · {playerLabel(fightMovement.next, me)} · до {pileDistance}″</span>
         {fightMovement.next === me && <button type="button" disabled={!connected || !!room.snapshot.pending || pileStaging || pileSelecting}
@@ -6321,9 +6322,11 @@ export function Battlefield({ room, me, strategy, packDispositions, templates = 
         <button type="button" disabled={!connected} onClick={() => act({ type: 'unleashShadowInTheWarp' })}>Shadow in the Warp</button>
       </div>}
       {own.some(model => canSelectRaiderMode(room.snapshot, me, model.id)) && <div className="deployment-toolbar" role="status">
+        <MapDecision active={connected} title={'Raider · выберите режим в меню модели'} />
         Vanguard of the Dark City · выберите режим в радиальном меню Raider.
       </div>}
       {archonChoices.length > 0 && <div className="deployment-toolbar actions" role="status">
+        <MapDecision active={connected} title={'Archon’s Will · выберите цель'} />
         <strong>Archon’s Will · выберите цель</strong>
         {archonChoices.flatMap(model => room.snapshot.layout?.objectives.map(({ name }, objective) =>
           <button type="button" key={model.id + ':' + objective} disabled={!connected}
@@ -6665,6 +6668,7 @@ export function Battlefield({ room, me, strategy, packDispositions, templates = 
           onClick={() => act({ type: 'resolveMoveImpact' })}>Пропустить</button>}
       </div></DecisionPrompt>}
       {!damagePending && airRaids.length > 0 && <div className="deployment-toolbar actions" role="status">
+        <MapDecision active={connected && (airRaids[0].source.owner === me)} title={'Авиаудар · выберите самолёт и цель на карте'} />
         {airRaids[0].source.owner === me ? 'Авиаудар · выберите самолёт на карте и подтвердите видимую цель' :
           'Соперник выбирает цель авиаудара'}
       </div>}
@@ -6680,6 +6684,7 @@ export function Battlefield({ room, me, strategy, packDispositions, templates = 
           'Соперник решает, применять ли мину в начале фазы'}
       </div></DecisionPrompt>}
       {!damagePending && openingShooting.length > 0 && <div className="deployment-toolbar actions" role="status">
+        <MapDecision active={connected && (openingShooting.some(power => power.source.owner === me))} title={'Начало стрельбы · выберите модель со способностью на карте'} />
         {openingShooting.some(power => power.source.owner === me) && <span>Начало стрельбы · выберите модель со способностью на карте</span>}
         {openingShooting.some(power => power.source.owner !== me) && <span>Соперник разыгрывает способности начала стрельбы</span>}
       </div>}
@@ -7290,6 +7295,7 @@ export function Battlefield({ room, me, strategy, packDispositions, templates = 
         <button type="button" onClick={() => setDoctrineSource(undefined)}>Отменить</button>
       </div>}
       {doctrineCopy && <div className="deployment-toolbar actions" role="status">
+        <MapDecision active={connected && (doctrineCopy.owner === me)} title={'Demi-company Commander · примите или пропустите доктрину'} />
         <strong>{doctrineCopy.owner === me ? 'Demi-company Commander · ' + doctrineCopy.mode + ' Doctrine' :
           'Соперник разыгрывает Demi-company Commander'}</strong>
         {doctrineCopy.owner === me && doctrineCopy.targets.map(id => <div className="actions" key={id}>
@@ -7306,6 +7312,7 @@ export function Battlefield({ room, me, strategy, packDispositions, templates = 
             disabled={!connected} onClick={() => act({ ...selection, target })}>{name} · бросить кубы</button>)}
         </DecisionPrompt>;
         return <div className="deployment-toolbar actions" role="status" key={impact.source + ':' + impact.rule}>
+          <MapDecision active={connected && (impact.owner === me)} title={impact.rule + ' · выберите отряд'} />
           <strong>{impact.owner === me ? impact.rule + ' · выберите отряд' : 'Соперник разыгрывает ' + impact.rule}</strong>
           {impact.owner === me && chargeImpactTargets(impact.targets).map(({ target, name }) => <button type="button" key={target} disabled={!connected}
             onClick={() => act({ ...selection, target })}>{name} · {target}</button>)}
@@ -7315,6 +7322,7 @@ export function Battlefield({ room, me, strategy, packDispositions, templates = 
       })}
       {chargedShock && chargedShock.targets.some(target => models.some(model => model.id.startsWith(target + '-') && model.wounds > 0)) &&
         <div className="actions deployment-toolbar" aria-label="Horrifying Visage">
+          <MapDecision active={connected && (chargedShock.owner === me)} title={'Horrifying Visage · выберите противника'} />
           <strong>{chargedShock.owner === me ? 'Horrifying Visage · выберите противника' : 'Соперник выбирает цель Horrifying Visage'}</strong>
           {chargedShockTargets.map(({ target, name }) => <button type="button" key={target} disabled={!connected}
             onClick={() => act({ type: 'resolveChargeBattleShock', target })}>{name} · {target}</button>)}
@@ -7335,19 +7343,26 @@ export function Battlefield({ room, me, strategy, packDispositions, templates = 
         }}>Назначить Neuroloids</button>
         <button type="button" onClick={() => setNeuroloidDraft(undefined)}>Отменить</button>
       </div>}
-      {!!shieldOwners.size && <div className="actions deployment-toolbar" role="status">
-        {room.snapshot.active === me ? 'Соперник выбирает, применять ли Neocapacitor Shields' :
-          'Neocapacitor Shields · откройте способность в радиальном меню или пропустите'}
-        {[...shieldOwners.values()].filter(model => model.owner === me).map(model => <button type="button" key={model.id}
-          disabled={!connected} onClick={() => selectModel(model.id)}>{model.unit} · Neocapacitor Shields</button>)}
-        {[...shieldOwners.values()].filter(model => model.owner === me).map(model => <button type="button" key={model.id}
-          disabled={!connected} onClick={() => act({ type: 'useNeocapacitorShields', id: model.id })}>Пропустить · {model.unit}</button>)}
-      </div>}
-      {!!fulgrimChoices.length && <div className="actions deployment-toolbar" role="status">
-        {room.snapshot.active === me ? 'Соперник выбирает способность Fulgrim' : 'Выберите способность из радиального меню Fulgrim'}
-        {fulgrimChoices.filter(model => model.owner === me).map(model => <button type="button" key={model.id} disabled={!connected}
-          onClick={() => selectModel(model.id)}>{model.unit} · Daemon Primarch of Slaanesh</button>)}
-      </div>}
+      {[...shieldOwners.values()].map(model => model.owner === me ?
+        <DecisionPrompt key={model.id} title="Neocapacitor Shields · выберите цель или пропустите"
+          active={connected && !damagePending} detail={model.unit + ' · выберите видимого противника.'}>
+          <div className="decision-choices">
+            {[...neocapacitorTargets(room.snapshot, me, model.id)].map(([target, name]) =>
+              <button type="button" key={target} disabled={!connected || !!damagePending}
+                onClick={() => act({ type: 'useNeocapacitorShields', id: model.id, target, visible: true })}>{name} · {target}</button>)}
+            <button type="button" disabled={!connected || !!damagePending}
+              onClick={() => act({ type: 'useNeocapacitorShields', id: model.id })}>Пропустить · {model.unit}</button>
+          </div>
+        </DecisionPrompt> : <span role="status" key={model.id}>Соперник выбирает, применять ли Neocapacitor Shields</span>)}
+      {fulgrimChoices.map(model => model.owner === me ?
+        <DecisionPrompt key={model.id + ':' + room.snapshot.phaseOpening} title="Фулгрим · выберите способность"
+          active={connected && !damagePending} detail="В начале командной фазы соперника выберите одну способность Daemon Primarch of Slaanesh, чтобы продолжить ход.">
+          <div className="decision-choices">
+            {(['form', 'speed', 'hypnosis'] as const).map(mode =>
+              <button key={mode} type="button" disabled={!connected || !!damagePending}
+                onClick={() => act({ type: 'selectFulgrimMode', id: model.id, mode })}>{fulgrimModeNames[mode]}</button>)}
+          </div>
+        </DecisionPrompt> : <span role="status" key={model.id}>Соперник выбирает способность Fulgrim</span>)}
       {regeneration && <DecisionPrompt title="Regenerating Monstrosities" active={connected && regeneration.owner === me}><div className="actions deployment-toolbar" role="status">
         {regeneration.owner === me ? 'Regenerating Monstrosities · выберите раненую модель' : 'Соперник выбирает модель для Regenerating Monstrosities'}
         {regeneration.owner === me && regeneration.options.map(id => {
@@ -7420,6 +7435,7 @@ export function Battlefield({ room, me, strategy, packDispositions, templates = 
         </button>}
       </div></DecisionPrompt>}
       {repairBarge && <div className="actions deployment-toolbar" role="status">
+        <MapDecision active={connected && (repairBarge.owner === me)} title={'Repair Barge · выберите отряд или пропустите'} />
         {repairBarge.owner === me ? 'Repair Barge · выберите отряд Necron Warriors' : 'Соперник решает, применять ли Repair Barge'}
         {repairBarge.owner === me && repairBarge.options.map(option => <div key={option.id}>
           {option.units.map(unit => <button type="button" key={unit} disabled={!connected}
@@ -7498,6 +7514,7 @@ export function Battlefield({ room, me, strategy, packDispositions, templates = 
         <button type="button" onClick={() => setExplosivesSource(undefined)}>Отменить</button>
       </div>}
       {room.snapshot.overwatchBlockChoice && !damagePending && !repairBarge && !reanimation && <div className="actions deployment-toolbar" role="status">
+        <MapDecision active={connected && (room.snapshot.active === me)} title={'Subterranean Explosives · выберите отряд'} />
         <strong>{room.snapshot.active === me ? 'Subterranean Explosives · выберите отряд' : 'Соперник выбирает цель Subterranean Explosives'}</strong>
         {[...overwatchBlockOptions(room.snapshot, me, room.snapshot.overwatchBlockChoice.source)?.targets ?? []].map(([target, name]) =>
           <button type="button" key={target} disabled={!connected} onClick={() => act({
@@ -7536,6 +7553,7 @@ export function Battlefield({ room, me, strategy, packDispositions, templates = 
       </DecisionPrompt>}
       {postShotChoice && postShotChoice.rule !== 'Gravitic Bolas' && !paidPostShot && !prepaidPostShot &&
         <div className="actions deployment-toolbar" role="status">
+        <MapDecision active={connected && postShotChoice.owner === me} title={postShotChoice.rule + ' · выберите цель'} />
         <strong>{postShotChoice.owner === me ? postShotChoice.rule + ' · выберите цель' : 'Соперник выбирает цель · ' + postShotChoice.rule}</strong>
         {postShotTargets.map(({ target, name }) => <button type="button" disabled={!connected} key={target}
           onClick={() => act({ type: 'resolvePostShotImpact', id: postShotChoice.source, target })}>{name} · {target}</button>)}
@@ -7551,6 +7569,7 @@ export function Battlefield({ room, me, strategy, packDispositions, templates = 
           <button type="button" disabled={!connected} onClick={() => act({ type: 'resolvePostShotImpact', id: postShotChoice.source })}>Пропустить</button>}
       </div>}
       {combatEmbarkation && !combatBoarding?.rule && <div className="actions deployment-toolbar" role="status">
+        <MapDecision active={connected && (combatBoarding ? combatEmbarkation.owner === me : combatEmbarkation.owner !== me)} title={combatBoarding ? 'Combat Embarkation · выберите цель' : 'Выберите новые цели или отмените чардж'} />
         {combatBoarding ? <>
           <strong>{combatEmbarkation.owner === me ? 'Combat Embarkation · выберите цель в радиальном меню Repulsor' :
             'Соперник решает, применять ли Combat Embarkation'}</strong>
@@ -7570,6 +7589,7 @@ export function Battlefield({ room, me, strategy, packDispositions, templates = 
         </>}
       </div>}
       {inevitable && !relocation && <div className="actions deployment-toolbar" role="status">
+        <MapDecision active={connected && (inevitable.model.owner === me)} title={'Inevitable Death · решите, перемещать ли Yncarne'} />
         {inevitable.model.owner !== me ? 'Сопернику доступна Inevitable Death' : <>
           <strong>Inevitable Death</strong>
           <button type="button" disabled={!connected} onClick={placeInevitableDeath}>Переместить Yncarne</button>
@@ -7860,6 +7880,7 @@ export function Battlefield({ room, me, strategy, packDispositions, templates = 
           {voxBeacon && <span role="status">Выберите точку вне зоны развёртывания противника.</span>}
         </div>}
         {!!homerOptions.length && <div className="actions deployment-toolbar" role="status">
+          <MapDecision active={connected} title={'Teleport Homer · выберите отряд или пропустите'} />
           {homerOptions.map(([key]) => {
             const model = own.find(entry => entry.id.startsWith(key + '-') && entry.wounds > 0);
             return model && <button key={key} disabled={!connected} onClick={() => { setHomerUnit(key); selectModel(model.id); }}>
@@ -7869,6 +7890,7 @@ export function Battlefield({ room, me, strategy, packDispositions, templates = 
           <button disabled={!connected} onClick={() => act({ type: 'skipTeleportHomerIngress' })}>Пропустить Teleport Homer</button>
         </div>}
         {room.snapshot.deffFromShadowsIngress && <div className="actions deployment-toolbar" role="status">
+          <MapDecision active={connected && (room.snapshot.deffFromShadowsIngress === me)} title={'Deff from the Shadows · выберите отряд или пропустите'} />
           {room.snapshot.deffFromShadowsIngress === me ? <>
             {[...deffOptions].map(([key, model]) => <button key={key} disabled={!connected} onClick={() => selectModel(model.id)}>
               {model.unit} · Deff from the Shadows
@@ -7877,6 +7899,7 @@ export function Battlefield({ room, me, strategy, packDispositions, templates = 
           </> : <span>Соперник выбирает Ingress · Deff from the Shadows</span>}
         </div>}
         {room.snapshot.miraculousSaviourOwner && <div className="actions deployment-toolbar" role="status">
+          <MapDecision active={connected && (!!saviour)} title={'Miraculous Saviour · выберите цель или пропустите'} />
           {saviour ? <>
             {[...saviour.targets].map(([unit, name]) => <button key={unit} disabled={!connected} aria-pressed={saviourTarget === unit}
               onClick={() => { selectModel(saviour.source.id); setSaviourTarget(unit); }}>Miraculous Saviour · {name} · {unit}</button>)}
@@ -7884,6 +7907,7 @@ export function Battlefield({ room, me, strategy, packDispositions, templates = 
           </> : <span>Сопернику доступна Miraculous Saviour</span>}
         </div>}
         {cultOffer && <div className="actions deployment-toolbar" role="status">
+          <MapDecision active={connected && (!cultMarkerPlacement)} title={'Cult Ambush · решите, как вернуть отряд'} />
           <strong>Cult Ambush · {models.find(model => model.id.startsWith(cultOffer.unit + '-'))?.unit ?? cultOffer.unit}</strong>
           <span>{cultOffer.cost} / {cultPool?.points[me]} Resurgence</span>
           <button disabled={!connected || cultMarkerPlacement === null || (cultPool?.points[me] ?? 0) < cultOffer.cost} onClick={() => { setCultOfferUnit(cultOffer.unit); setError(''); }}>
@@ -8104,6 +8128,7 @@ export function Battlefield({ room, me, strategy, packDispositions, templates = 
       <div className={zoom > 100 ? 'board-scroll is-zoomed' : 'board-scroll'} tabIndex={zoom > 100 ? 0 : undefined}
         role="region" aria-label="Область стола">
       {horror && <div className="actions deployment-toolbar" role="status">
+        <MapDecision active={connected && (horror.owner === me)} title={'Split · выберите позицию для ' + horror.model.name} />
         <span>{horror.owner === me ? 'Split · выберите позицию для ' + horror.model.name : 'Соперник выставляет ' + horror.model.name}</span>
         {horror.owner === me && <button type="button" disabled={!connected} onClick={() => act({ type: 'placeSplitHorror' })}>Подобрать позицию</button>}
         {placingHorror && error && <span>{error}</span>}

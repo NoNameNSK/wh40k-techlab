@@ -32,7 +32,9 @@ test('панель атаки, раздельные OC и закрепление
   await expect(board.getByRole('img', { name: /Центр.*Спорная/ })).toBeVisible();
 });
 
-async function openStrategy(page: Page, seed: Snapshot, attackReview?: number) {
+async function openStrategy(page: Page, seed: Snapshot, attackReview?: number, practice = false) {
+  const actions: unknown[] = [];
+  let pause: (version: number, reason: string) => void;
   const acknowledgements: number[] = [];
   let update: (snapshot: Snapshot) => void;
   await page.addInitScript(() => localStorage.setItem('techlab-session', JSON.stringify({ code: 'HUDTEST', seat: 1 })));
@@ -45,17 +47,59 @@ async function openStrategy(page: Page, seed: Snapshot, attackReview?: number) {
   await page.routeWebSocket('**/api/rooms/HUDTEST/live', ws => {
     ws.onMessage(raw => {
       const message = JSON.parse(raw.toString());
+      if (message.action) actions.push(message.action);
       if (message.type === 'acknowledgeAttackReview') acknowledgements.push(message.review);
     });
+    pause = (version, reason) => ws.send(JSON.stringify({ type: 'practice-pause', version, reason }));
     let version = 0;
     update = snapshot => ws.send(JSON.stringify({ type: 'state', room: {
-      code: 'HUDTEST', version: ++version, seats: 2, events: [], snapshot, attackReview
+      code: 'HUDTEST', version: ++version, seats: 2, events: [], snapshot, attackReview, practice: practice ? 'listhammer' : undefined
     } }));
     update(seed);
   });
   await page.goto('/');
-  return { acknowledgements, send: (snapshot: Snapshot) => update(snapshot) };
+  return { acknowledgements, actions, pause: (version: number, reason: string) => pause(version, reason),
+    send: (snapshot: Snapshot) => update(snapshot) };
 }
+
+test('Решение игрока в ход бота заменяет индикатор ожидания до ответа', async ({ page }) => {
+  const seed: Snapshot = { ...initial, active: 2, firstPlayer: 1, phase: 0, phaseOpening: '1:2:0',
+    armies: { 1: [{ name: 'Fulgrim', models: [{ name: 'Fulgrim', count: 1, keywords: [], movement: 8,
+      wounds: 4, oc: 2, rules: ['Daemon Primarch of Slaanesh'], footprint: { shape: 'round', diameter: 60 } }] }] },
+    models: [{ id: '1-0-0-0', owner: 1, unit: 'Fulgrim', name: 'Fulgrim', position: { x: 10, y: 10 },
+      movement: 8, diameter: 60, width: 60, length: 60, shape: 'round', wounds: 4, maxWounds: 4, oc: 2, keywords: [] }] };
+  const { actions, send, pause } = await openStrategy(page, seed, undefined, true);
+  const dialog = page.getByRole('dialog', { name: /Фулгрим/ });
+  await expect(dialog).toBeVisible();
+  await expect(dialog).toContainText('Требуется ваше решение');
+  await expect(page).toHaveTitle(/Ваше решение · Фулгрим/);
+  await dialog.getByText('Свернуть').click();
+  await expect(page.locator('.opponent-thinking')).toHaveCount(0);
+  await page.getByText('Открыть окно выбора', { exact: true }).click();
+  await page.screenshot({ path: 'test-results/strategy-bot-decision.png' });
+  await dialog.getByRole('button', { name: 'Daemonic Speed' }).click();
+  await expect.poll(() => actions).toContainEqual({ type: 'selectFulgrimMode', id: '1-0-0-0', mode: 'speed' });
+  const done: Snapshot = { ...seed, fulgrimModes: { '1-0-0-0': { turn: 4, mode: 'speed' } } };
+  send(done);
+  await expect(page.locator('.opponent-thinking')).toBeVisible();
+  pause(2, 'Выберите цель реакции');
+  pause(1, 'Устаревшее решение');
+  await expect(page.locator('.map-decision')).toContainText('Выберите цель реакции');
+  await expect(page.locator('.opponent-thinking')).toHaveCount(0);
+  send({ ...done, phase: 1, phaseOpening: undefined });
+  await expect(page.locator('.map-decision')).toHaveCount(0);
+  await expect(page.locator('.opponent-thinking')).toBeVisible();
+  send({ ...done, phase: 1, pending: { type: 'transition', approvals: [2], reaction: null } });
+  const approval = page.getByRole('dialog', { name: 'Завершение фазы' });
+  await expect(approval.locator('.decision-notice')).toBeVisible();
+  await expect(page.locator('.opponent-thinking')).toHaveCount(0);
+  await expect(page).toHaveTitle(/Ваше решение · Завершение фазы/);
+  await approval.getByText('Свернуть').click();
+  await expect(page.locator('.is-inline .decision-notice')).toBeVisible();
+  send({ ...done, phase: 2, phaseOpening: undefined });
+  await expect(page.locator('.decision-notice')).toHaveCount(0);
+  await expect(page.locator('.opponent-thinking')).toBeVisible();
+});
 
 test('Strategy · бот ждёт подтверждения итогов атаки', async ({ page }) => {
   const seed: Snapshot = JSON.parse(gunzipSync(readFileSync('tests/fixtures/ai-gather-intel-noncontributor.json.gz')).toString()).state;

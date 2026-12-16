@@ -37,7 +37,7 @@ import { LatestAttackReport } from './attack-dice';
 import { BattleShockStep } from './battle-shock';
 import { mortalWoundTargets, scoutRange, scoutReserveOption } from '@techlab/protocol';
 import { Approval, SigilRetarget } from './approval';
-import { DecisionError, DecisionPrompt, DecisionQueue } from './decision-prompt';
+import { BotGame, DecisionError, DecisionPrompt, DecisionQueue, usePlayerDecision } from './decision-prompt';
 import { GameErrors, useGameError, useReportGameError } from './game-errors';
 import { TableDrawer } from './table-drawer';
 import { SelfPlaySetup, SelfPlaySpectator } from './self-play-spectator';
@@ -77,7 +77,7 @@ function PhaseAnnouncement({ snapshot, me }: { snapshot: Snapshot; me?: Seat }) 
   </div>, document.body);
 }
 
-function OpponentThinking({ waiting, provider }: { waiting: boolean; provider: string }) {
+function OpponentThinking({ waiting, provider, pause }: { waiting: boolean; provider: string; pause?: string }) {
   const [visible, setVisible] = useState(false);
   useEffect(() => {
     if (!waiting) {
@@ -87,9 +87,21 @@ function OpponentThinking({ waiting, provider }: { waiting: boolean; provider: s
     const timer = window.setTimeout(() => setVisible(true), 250);
     return () => window.clearTimeout(timer);
   }, [waiting]);
-  const thinking = waiting && visible;
+  const decision = usePlayerDecision();
+  const thinking = waiting && visible && !decision && !pause;
+  const reason = !decision && pause;
+  useEffect(() => {
+    if (!reason) return;
+    const original = document.title;
+    document.title = 'Ход приостановлен · ' + reason;
+    return () => { document.title = original; };
+  }, [reason]);
   return createPortal(<>
     <CyberFly thinking={thinking} />
+    {reason && <aside className="map-decision" role="alert">
+      <strong className="decision-notice">Бот приостановил ход</strong>
+      <span>{reason}</span>
+    </aside>}
     {thinking && <div className="opponent-thinking" role="status">
       <span className="opponent-thinking-spinner" aria-hidden="true" />
       <strong>{provider} думает…</strong>
@@ -337,6 +349,7 @@ function InvitePanel({ code }: { code: string }) {
 function App() {
   const [session, setSession] = useState(savedSession);
   const [room, setRoom] = useState<Room>();
+  const [botPause, setBotPause] = useState<{ code: string; version: number; reason: string }>();
   const [templates, setTemplates] = useState<TemplateToken[]>([]);
   const [movementPreviews, setMovementPreviews] = useState<Partial<Record<Seat, MovementPreview>>>({});
   const previewQueue = useRef<{ timer?: number; queued?: string; sent?: string }>({});
@@ -490,6 +503,7 @@ function App() {
     } catch {
       setMovementError(undefined);
     }
+    setBotPause(undefined);
     setTemplates([]);
     setMovementPreviews({});
     let disposed = false;
@@ -510,6 +524,10 @@ function App() {
         } catch {
           reportGameError({ message: 'Не удалось прочитать ответ игрового сервера.' });
           return;
+        }
+        if (payload.type === 'practice-pause' && typeof payload.reason === 'string') {
+          setBotPause(previous => previous?.code === session!.code && previous.version > payload.version
+            ? previous : { code: session!.code, version: payload.version, reason: payload.reason });
         }
         if (payload.type === 'templates') setTemplates(payload.tokens);
         if (payload.type === 'codex-status' && payload.status === 'error') {
@@ -776,7 +794,8 @@ function App() {
   );
   const replayPicker = <label className="file">{lobby && <LobbyIcon icon="replay" />}Открыть файл повтора <input type="file" accept=".json,.json.gz,.gz,application/json,application/gzip"
     onChange={event => { const file = event.target.files?.[0]; if (file) void openReplay(file); event.target.value = ''; }} /></label>;
-  return <DecisionError.Provider value={error || undefined}><PlayerFactions room={record ? undefined : room}><main className={lobby ? 'game-lobby' : session && !record && !recovery && !simulation && !combat ? 'match-shell' : record && !simulation && !combat ? 'replay-shell' : undefined}>
+  return <BotGame.Provider value={!!(room && (room.practice || room.codexOpponent) && me === 1 && !lobby && !record)}>
+    <DecisionError.Provider value={error || undefined}><PlayerFactions room={record ? undefined : room}><main className={lobby ? 'game-lobby' : session && !record && !recovery && !simulation && !combat ? 'match-shell' : record && !simulation && !combat ? 'replay-shell' : undefined}>
     <header><Brand />
       {compactHeader && identity}
       <nav aria-label="Режим игры">
@@ -847,7 +866,8 @@ function App() {
       {replayPicker}
     </section> : <section className="match-room">
       {!compactHeader && identity}
-      {room?.practice && !room.codexOpponent && <OpponentThinking provider="Бот" waiting={opponentThinking} />}
+      {room?.practice && !room.codexOpponent && <OpponentThinking provider="Бот" waiting={opponentThinking}
+        pause={connected && botPause?.code === room.code && botPause.version === room.version ? botPause.reason : undefined} />}
       {room?.codexOpponent && <OpponentThinking provider="Codex" waiting={connected && me === 1 && room.codexWaiting === true} />}
       {room?.codexOpponent && <div className="room-codex">
         <strong>Соперник: локальный Codex</strong>
@@ -1304,7 +1324,7 @@ function App() {
     </section>}
     {!lobby && !record && !settingsBelowMap && replayPicker}
     </>}
-  </main></PlayerFactions></DecisionError.Provider>;
+  </main></PlayerFactions></DecisionError.Provider></BotGame.Provider>;
 }
 
 function Root() {

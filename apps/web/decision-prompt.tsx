@@ -4,6 +4,23 @@ import { createPortal } from 'react-dom';
 export const DecisionError = createContext<string | undefined>(undefined);
 const Decisions = createContext<{ first?: string; register: (id: string, priority: number) => () => void } | null>(null);
 
+export const BotGame = createContext(false);
+
+export function usePlayerDecision() {
+  return useContext(Decisions)?.first;
+}
+
+export function DecisionNotice({ title }: { title: string }) {
+  const bot = useContext(BotGame);
+  useEffect(() => {
+    if (!bot) return;
+    const original = document.title;
+    document.title = 'Ваше решение · ' + title;
+    return () => { document.title = original; };
+  }, [bot, title]);
+  return bot ? <strong className="decision-notice" role="status">Требуется ваше решение</strong> : null;
+}
+
 export function DecisionQueue({ children }: { children: ReactNode }) {
   const [waiting, setWaiting] = useState<{ id: string; priority: number }[]>([]);
   const register = useCallback((id: string, priority: number) => {
@@ -19,6 +36,23 @@ export function useDecisionTurn(id: string, active: boolean, priority = 1) {
   const register = queue?.register;
   useEffect(() => active ? register?.(id, priority) : undefined, [active, id, priority, register]);
   return active && (!queue || queue.first === id);
+}
+
+// Map decisions stay non-modal so the player can still select models and positions.
+export function MapDecision({ title, active = true }: { title: string; active?: boolean }) {
+  const id = useId();
+  const bot = useContext(BotGame);
+  const anchor = useRef<HTMLSpanElement>(null);
+  const first = useDecisionTurn(id, bot && active, -1);
+  if (!bot || !active || !first) return null;
+  return <>
+    <span ref={anchor} className="decision-anchor" aria-hidden="true" />
+    {createPortal(<aside className="map-decision" aria-label="Решение на поле">
+      <DecisionNotice title={title} />
+      <span role="status">{title}</span>
+      <button type="button" onClick={() => anchor.current?.scrollIntoView({ block: 'center' })}>К решению</button>
+    </aside>, document.body)}
+  </>;
 }
 
 export function DecisionPrompt({ title, detail, active = true, priority = 1, collapsedPriority = priority, portal, onDismiss, children }: {
@@ -53,6 +87,7 @@ export function DecisionPrompt({ title, detail, active = true, priority = 1, col
     role={collapsed ? 'region' : undefined} aria-labelledby={titleId}
     aria-describedby={detail && !collapsed ? detailId : undefined}
     onCancel={event => { event.preventDefault(); if (onDismiss) onDismiss(); else setCollapsed(true); }}>
+    {first && <DecisionNotice title={title} />}
     {collapsed ? <div className="decision-inline">
       <strong id={titleId}>{title}</strong>
       <button type="button" onClick={() => setCollapsed(false)}>Открыть окно выбора</button>

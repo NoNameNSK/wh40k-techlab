@@ -4,7 +4,7 @@ import { daemonDetachmentAbilityOptions } from '@techlab/protocol';
 import { attackDefenceStratagem, attackDefenceStratagemNames, pendingAttackStratagemOptions, rosterStratagemPayments, rosterStratagemTargets } from '@techlab/protocol';
 import { choosesHitRerolls, fightStanceOption, unitPsychicOptions, warpmeldSacrificeOptions } from '@techlab/protocol';
 import { playerLabel } from './player-label';
-import { DecisionPrompt, useDecisionTurn } from './decision-prompt';
+import { DecisionNotice, DecisionPrompt, useDecisionTurn } from './decision-prompt';
 import { AttackDiceWindow } from './attack-dice';
 import type { ReactNode } from 'react';
 import { counterstrategistOptions, krootPackmatesOptions, moraleAbilityOptions, mortarionReactionOptions, phaseAreaDamageSources,
@@ -523,6 +523,7 @@ export function Approval({ room, pending, me, connected, error, act, missionScor
   </aside>);
   if (actionable && !decisionTurn) return null;
   if (actionable && collapsed) return <aside className="approval-dialog decision-dialog is-inline" aria-label={title}>
+    <DecisionNotice title={title} />
     <div className="decision-inline">
       <strong>{title}</strong>
       {attack && <span>{attack.attacker}{attack.targets.length ? ' → ' + attack.targets.map(target => target.name).join(' · ') : ''}</span>}
@@ -570,6 +571,7 @@ export function Approval({ room, pending, me, connected, error, act, missionScor
 
   return <dialog ref={dialog} className="approval-dialog decision-dialog" aria-labelledby={titleId} aria-describedby={detailId}
     onCancel={event => { event.preventDefault(); setCollapsed(true); }}>
+    <DecisionNotice title={title} />
     <header>
       <h2 id={titleId}>{title}</h2>
       <button type="button" onClick={() => setCollapsed(true)}>Свернуть</button>

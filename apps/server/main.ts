@@ -46,7 +46,12 @@ const queuePracticeOpponent = practiceOpponent(db, layouts, configuredMissions, 
     if (status === 'error') app.log.warn({ code, detail: detail && redactCodexTrace(detail) }, 'Codex decision failed');
     const message = JSON.stringify({ type: 'codex-status', status, detail });
     for (const socket of listeners.get(code) ?? []) if (socket.readyState === 1) socket.send(message);
-  }, snapshot => publicSnapshot(snapshot, 2));
+  }, snapshot => publicSnapshot(snapshot, 2), undefined, undefined, (room, reason) => {
+    const message = JSON.stringify({ type: 'practice-pause', version: room.version, reason });
+    for (const socket of listeners.get(room.code) ?? []) {
+      if (listenerSeats.get(socket) === 1 && socket.readyState === 1) socket.send(message);
+    }
+  });
 function queueOpponent(room: Room) {
   if (!room.codexOpponent) queuePracticeOpponent(room);
 }
