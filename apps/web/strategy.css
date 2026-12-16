@@ -75,7 +75,7 @@ main.match-shell:has(.strategy-stage) { padding: .4rem .75rem; }
 .strategy-stage button:not(:disabled):hover { border-color: #8da8ba; }
 .strategy-stage button:focus-visible { outline: 2px solid #aad5ef; outline-offset: 1px; }
 .strategy-stage > .map-toolbar button[aria-expanded=true] { color: #abd5f2; border-color: #57758b; }
-.board-column { min-width: 0; }
+.board-column { position: relative; min-width: 0; }
 .board-tools, .board-tools .territory-controls, .board-tools .hud-zoom {
   display: flex; align-items: center; flex-wrap: wrap; gap: .25rem;
 }

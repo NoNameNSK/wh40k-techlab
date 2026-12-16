@@ -236,6 +236,80 @@ function AegisSectionsEditor({ model, connected, act }: {
   </form>;
 }
 
+function AimLabel({ board, start, end, visible, children }: {
+  board: HTMLElement; start: BoardPoint; end: BoardPoint; visible: boolean; children: ReactNode;
+}) {
+  const tip = useRef<HTMLDivElement>(null);
+  const column = board.closest<HTMLElement>('.board-column');
+  useLayoutEffect(() => {
+    const node = tip.current;
+    if (!node || !column) return;
+    const scroll = board.closest('.board-scroll') ?? board;
+    function position() {
+      if (!node || !column) return;
+      const frame = board.getBoundingClientRect();
+      const clip = scroll.getBoundingClientRect();
+      const parent = column.getBoundingClientRect();
+      const { width, height } = node.getBoundingClientRect();
+      const left = Math.max(0, clip.left, frame.left) + 4;
+      const top = Math.max(0, clip.top, frame.top) + 4;
+      const right = Math.min(innerWidth, clip.right, frame.right) - width - 4;
+      const bottom = Math.min(innerHeight, clip.bottom, frame.bottom) - height - 4;
+      const obstacles = Array.from(board.querySelectorAll('.model-token, .objective-marker, .unit-action-markers'),
+        el => el.getBoundingClientRect()).filter(rect => rect.width && rect.height).sort((a, b) => a.left - b.left);
+      const mx = frame.left + (start.x + end.x) * frame.width / 120 - width / 2;
+      const my = frame.top + (start.y + end.y) * frame.height / 88 - height / 2;
+      const dx = (end.x - start.x) * frame.width / 60;
+      const dy = (end.y - start.y) * frame.height / 44;
+      let best: { x: number; y: number; score: number } | undefined;
+      // At each possible top edge, find the free horizontal spans between tokens.
+      const rows = [top, bottom, my - height / 2 - 8, my + height / 2 + 8, my];
+      for (const rect of obstacles) rows.push(rect.bottom + 4, rect.top - height - 4);
+      for (const y of new Set(rows)) {
+        if (y < top || y > bottom || right < left || best && Math.abs(y - my) >= best.score) continue;
+        let x = left;
+        const consider = (limit: number) => {
+          if (limit < x) return;
+          const clearance = Math.abs(dx) * (height / 2 + 3) + Math.abs(dy) * (width / 2 + 3);
+          const rate = dx * (y - my);
+          const test = (px: number) => {
+            if (px < x || px > limit) return;
+            const crosses = Math.abs(rate - dy * (px - mx)) <= clearance;
+            const score = Math.hypot(px - mx, y - my) + (crosses ? 80 : 0);
+            if (!best || score < best.score) best = { x: px, y, score };
+          };
+          test(Math.max(x, Math.min(mx, limit)));
+          if (dy) {
+            test(mx + (rate + clearance + 1) / dy);
+            test(mx + (rate - clearance - 1) / dy);
+          }
+        };
+        for (const rect of obstacles) {
+          if (rect.bottom + 4 <= y || rect.top - 4 >= y + height) continue;
+          consider(Math.min(right, rect.left - width - 4));
+          x = Math.max(x, rect.right + 4);
+          if (x > right) break;
+        }
+        consider(right);
+      }
+      node.style.position = best ? 'absolute' : 'static';
+      node.style.left = best ? best.x - parent.left + 'px' : '';
+      node.style.top = best ? best.y - parent.top + 'px' : '';
+    }
+    position();
+    const observer = new ResizeObserver(position);
+    observer.observe(board);
+    observer.observe(node);
+    window.addEventListener('scroll', position, true);
+    return () => {
+      observer.disconnect();
+      window.removeEventListener('scroll', position, true);
+    };
+  }, [board, column, start, end]);
+  return column && createPortal(<div ref={tip} className="strategy-aim" role="status"
+    data-visible={visible}>{children}</div>, column);
+}
+
 function ModelHoverName({ anchor, name, status }: { anchor: HTMLElement; name: string; status?: string }) {
   const tip = useRef<HTMLSpanElement>(null);
   useLayoutEffect(() => {
@@ -1207,15 +1281,11 @@ export function Board({ models = [], templates = noTemplates, onPasteTemplates, 
       <line x1={(aim ?? attackLine).start.x} y1={(aim ?? attackLine).start.y}
         x2={(aim ?? attackLine).end.x} y2={(aim ?? attackLine).end.y} />
     </svg>}
-    {aim && snapshot && <div className="strategy-aim" role="status" data-visible={aim.visible} style={{
-      left: 'clamp(7rem, ' + (aim.start.x + aim.end.x) / 120 * 100 + '%, 100% - 7rem)',
-      top: (aim.start.y + aim.end.y) / 88 * 100 + '%',
-      translate: aim.start.y + aim.end.y < 18 ? '-50% 1.25rem' : '-50% calc(-100% - 1.25rem)',
-    }}>
+    {aim && snapshot && field.current && <AimLabel board={field.current} start={aim.start} end={aim.end} visible={aim.visible}>
       <strong>{aim.target.name}</strong>
       <span>{aim.distance.toFixed(1)}″ · {aim.visible ? 'Цель видна' : 'Цель не видна'}</span>
       <AimRange snapshot={snapshot} source={aim.source} distance={aim.distance} roomCode={weaponRanges?.roomCode} />
-    </div>}
+    </AimLabel>}
     {shownModels.map(model => model.position && (model.wounds > 0 || snapshot && canActAsFighter(snapshot, model) ||
       snapshot?.fightOnDeath?.includes(model.id) ||
       snapshot?.officersAwaitingDemise?.includes(model.id)) &&

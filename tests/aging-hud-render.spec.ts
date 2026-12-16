@@ -140,6 +140,20 @@ test('Strategy · состав, выбор и панели рядом со ст�
   const aim = page.locator('.strategy-aim');
   await expect(aim).toContainText('Дозорный 1');
   await expect(aim).toContainText('41.6″');
+  const checkAim = async () => {
+    const box = (await aim.boundingBox())!;
+    expect(await page.locator('.model-token, .objective-marker, .unit-action-markers').evaluateAll((items, area) =>
+      items.every(item => {
+        const rect = item.getBoundingClientRect();
+        return rect.right <= area.x || rect.left >= area.x + area.width ||
+          rect.bottom <= area.y || rect.top >= area.y + area.height;
+      }), box)).toBeTruthy();
+  };
+  await checkAim();
+  await page.setViewportSize({ width: 390, height: 768 });
+  await page.evaluate(() => new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve))));
+  await checkAim();
+  await page.setViewportSize({ width: 1366, height: 768 });
   await expect(aim).toContainText('Дальность неизвестна');
   await expect(token).toHaveAttribute('data-aim', 'blocked');
   await page.locator('.battlefield').screenshot({ path: 'test-results/strategy-aim.png' });
@@ -161,6 +175,14 @@ test('Strategy · состав, выбор и панели рядом со ст�
   await expect(aim).toContainText('не хватает 17.6″');
   send(withRange(48));
   await expect(aim).toContainText('в пределах дальности');
+  // Simulate a packed table with no gap large enough for the label.
+  const dense = await page.addStyleTag({ content: '.battlefield .objective-marker { width: 200%; height: 200%; }' });
+  send(withRange(36));
+  await expect(aim).toContainText('До 36″');
+  await expect(aim).toHaveCSS('position', 'static');
+  const floor = (await page.locator('.board-scroll').boundingBox())!;
+  expect((await aim.boundingBox())!.y).toBeGreaterThanOrEqual(floor.y + floor.height - 1);
+  await dense.evaluate(el => el.parentNode?.removeChild(el));
   await page.keyboard.press('Escape');
   await page.mouse.up();
   send(seed);
