@@ -1,3 +1,4 @@
+import { BoardNote } from './board-note';
 import { memo, useEffect, useMemo, useRef, useState } from 'react';
 import { advanceFor, automaticWeaponAbilities, boardModelProfile, canChargeAfterAdvance, canShootAfterRetreat, chargeFor, chargeLimit,
   disembarkDistance, fixedAdvance, movementCharacteristic, movementPhaseKey, movementSpent, nearestFootprintPoint, transportArrival,
@@ -144,9 +145,11 @@ export const ThreatRange = memo(function ThreatRange({ snapshot, ids, level, tem
 
   return <div ref={overlay} className="threat-range" aria-label="Область угрозы чарджа">
     {heatmap}
-    {readout && (readout.charge !== undefined || readout.shooting !== undefined) && <output className="threat-legend" aria-label="Вероятность достижения точки">
-      {readout.charge !== undefined && <span>Чардж {(readout.charge * 100).toFixed(1)}%</span>}
-      {readout.shooting !== undefined && <span>Стрельба после Advance {(readout.shooting * 100).toFixed(1)}%</span>}
-    </output>}
+    {readout && (readout.charge !== undefined || readout.shooting !== undefined) && <BoardNote order={-3}>
+      <output className="threat-legend" aria-label="Вероятность достижения точки">
+        {readout.charge !== undefined && <span>Чардж {(readout.charge * 100).toFixed(1)}%</span>}
+        {readout.shooting !== undefined && <span>Стрельба после Advance {(readout.shooting * 100).toFixed(1)}%</span>}
+      </output>
+    </BoardNote>}
   </div>;
 });

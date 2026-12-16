@@ -1,3 +1,4 @@
+import { BoardNote } from './board-note';
 import { useId } from 'react';
 import { missionTerritory, neutralMissionObjectives, objectiveAreas, plunderTerrainAreas, type Layout, type Seat, type Snapshot } from '@techlab/protocol';
 
@@ -160,6 +161,6 @@ export function SecondaryAreaOverlay({ guide, name, className }: { guide: Guide;
         <g className="secondary-area-primary">{guide.primary.map(shape)}</g>
       </g>
     </svg>
-    {guide.legend && <span className="secondary-area-legend">{name} · {guide.legend}</span>}
+    {guide.legend && <BoardNote><span className="secondary-area-legend">{name} · {guide.legend}</span></BoardNote>}
   </>;
 }

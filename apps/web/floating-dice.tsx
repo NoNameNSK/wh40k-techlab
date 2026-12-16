@@ -10,20 +10,24 @@ function fit(point: Point, panel: DOMRect): Point {
   };
 }
 
-export function FloatingDice({ children, openFor }: { children: ReactNode; openFor?: number }) {
+export function FloatingDice({ children, openFor, dock }: { children: ReactNode; openFor?: number;
+  dock?: { visible: boolean; set: (tab: 'dice' | undefined) => void } }) {
   const [position, setPosition] = useState<Point>();
   const [collapsed, setCollapsed] = useState(true);
   const panel = useRef<HTMLElement>(null);
   const drag = useRef<{ id: number; offset: Point; bounds: DOMRect }>(undefined);
   const bodyId = useId();
 
+  const setDock = dock?.set;
   useEffect(() => {
-    if (openFor !== undefined) setCollapsed(false);
-  }, [openFor]);
+    if (openFor === undefined) return;
+    if (setDock) setDock('dice');
+    else setCollapsed(false);
+  }, [openFor, setDock]);
 
   useEffect(() => {
     const element = panel.current;
-    if (!element) return;
+    if (!element || setDock) return;
     const fitWindow = () => setPosition(previous => {
       if (!previous) return previous;
       const next = fit(previous, element.getBoundingClientRect());
@@ -36,7 +40,12 @@ export function FloatingDice({ children, openFor }: { children: ReactNode; openF
       observer.disconnect();
       window.removeEventListener('resize', fitWindow);
     };
-  }, []);
+  }, [setDock]);
+
+  if (dock) return <aside hidden={!dock.visible} className="strategy-dice" aria-label="Панель кубов">
+    <button type="button" onClick={() => dock.set(undefined)}>Свернуть кубики</button>
+    <div className="table-dice">{children}</div>
+  </aside>;
 
   return <aside ref={panel} className="floating-dice" aria-label="Панель кубов"
     style={position && { left: position.x, top: position.y, right: 'auto', bottom: 'auto' }}>

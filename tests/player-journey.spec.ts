@@ -304,7 +304,7 @@ test('два игрока проходят пять раундов через и
     const enemyToken = board.getByRole('button', { name: new RegExp(' ' + (2 - lead) + '-0-0-0$') });
     const enemyName = (await enemyToken.getAttribute('aria-label'))!.replace(/ \d+-\d+-\d+-\d+$/, '');
     await enemyToken.hover();
-    await expect(board.locator('.model-nameplate')).toContainText(enemyName);
+    await expect(playing.locator('.model-nameplate')).toContainText(enemyName);
     await enemyToken.click();
     await click(playing, 'Показать профиль');
     await expect(datasheet.getByRole('heading', { name: enemyName })).toBeVisible();

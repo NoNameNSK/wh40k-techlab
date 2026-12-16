@@ -1,3 +1,5 @@
+import { readFileSync } from 'node:fs';
+import { initial, layout, type Snapshot } from '../packages/protocol/index.ts';
 import { expect, test } from '@playwright/test';
 
 // Run against a local Vite server: see docs/aging-skirmish-improvements.md.
@@ -27,4 +29,90 @@ test('панель атаки, раздельные OC и закрепление
   await expect(board.locator('[data-attack-participant]')).toHaveCount(0);
   await page.setViewportSize({ width: 430, height: 800 });
   await expect(board.getByRole('img', { name: /Центр.*Спорная/ })).toBeVisible();
+});
+
+test('Strategy · состав, выбор и панели рядом со столом', async ({ page }) => {
+  page.setDefaultTimeout(4000);
+  await page.setViewportSize({ width: 1366, height: 768 });
+  page.on('pageerror', error => { throw error; });
+  const field = layout.parse(JSON.parse(readFileSync('data/armageddon-layout-v1.4.json', 'utf8'))[0]);
+  const models: NonNullable<Snapshot['models']> = [];
+  for (const owner of [1, 2] as const) {
+    for (let index = 0; index < 8; index++) {
+      const x = 8 + index % 3 * 4;
+      const name = (owner === 1 ? 'Гвардеец' : 'Дозорный') + ' ' + (index + 1) +
+        (owner === 2 && index === 0 ? ' · ОченьДлинноеНазваниеПодразделенияБезПробелов' : '');
+      models.push({ id: [owner, index, 0, 0].join('-'), name, owner, unit: owner === 1 ? 'Гвардия' : 'Дозор',
+        position: { x: owner === 1 ? x : 60 - x, y: 6 + index * 4 }, movement: 6,
+        diameter: 60, width: 60, length: 60, shape: 'round', wounds: 4 - index % 3, maxWounds: 4, oc: 2, keywords: ['INFANTRY'] });
+    }
+  }
+  const seed: Snapshot = { ...initial, layout: field, models, firstPlayer: 1, active: 1, round: 2, phase: 2 };
+  await page.addInitScript(() => localStorage.setItem('techlab-session', JSON.stringify({ code: 'HUDTEST', seat: 1 })));
+  await page.route('**/api/rooms/HUDTEST/layouts', route => route.fulfill({ json: [] }));
+  await page.route('**/api/rooms/HUDTEST/mission-pack', route => route.fulfill({ json: {} }));
+  await page.route('**/api/rooms/HUDTEST/army-reference/*', route =>
+    route.fulfill({ json: { profiles: [], core: [], factions: [], detachments: [] } }));
+  await page.routeWebSocket('**/api/rooms/HUDTEST/live', ws => {
+    ws.send(JSON.stringify({ type: 'state', room: { code: 'HUDTEST', version: 1, seats: 2, events: [], snapshot: seed } }));
+  });
+  await page.goto('/');
+  await expect(page.locator('.strategy-phases [aria-current]')).toHaveText('Фаза стрельбы');
+  const roster = page.getByLabel('Состав на поле');
+  const summary = page.getByLabel('Сводка выбора');
+  await roster.getByRole('button').first().click({ timeout: 6000 });
+  await expect(summary).toContainText('Гвардеец');
+  await expect(summary.getByRole('button', { name: 'Профиль', exact: true })).toBeVisible();
+  await expect(page.locator('.battlefield .unit-radial')).toHaveCount(0);
+  const notes = page.getByLabel('Подсказки и контроль целей');
+  await expect(notes.locator('.objective-hud')).toHaveCount(field.objectives.length);
+  await expect(notes.locator('.model-nameplate')).toContainText('Гвардеец');
+  await expect(notes.locator('.weapon-range-legend')).toBeVisible();
+  await page.screenshot({ path: 'test-results/strategy.png' });
+  await page.getByRole('button', { name: 'Увеличить масштаб' }).click();
+  await expect(page.getByLabel('Область стола')).toHaveClass(/is-zoomed/);
+  await expect(notes.locator('.objective-hud')).toHaveCount(field.objectives.length);
+  await page.getByRole('button', { name: 'Сбросить масштаб' }).click();
+  await page.getByRole('button', { name: 'Слои карты' }).click();
+  const layers = page.getByRole('complementary', { name: 'Слои карты' });
+  expect((await layers.boundingBox())!.y).toBeGreaterThanOrEqual((await page.locator('.strategy-selection').boundingBox())!.y);
+  await page.getByRole('button', { name: 'Закрыть слои' }).click();
+  await page.getByRole('button', { name: '☰ Состав' }).click();
+  await expect(roster).toBeHidden();
+  await page.getByRole('button', { name: '☰ Состав' }).click();
+  await page.getByLabel('Сторона на поле').selectOption('enemy');
+  await roster.getByRole('button').first().click();
+  await expect(summary).toContainText('Дозорный');
+  await page.getByRole('button', { name: 'Кубики', exact: true }).click();
+  await expect(page.getByLabel('Панель кубов')).toBeVisible();
+  await page.getByRole('button', { name: 'Журнал партии' }).click();
+  await expect(page.getByLabel('Панель кубов')).toBeHidden();
+  await expect(page.getByText('Событий пока нет')).toBeVisible();
+  for (const width of [1366, 1920, 1100, 800, 390]) {
+    await page.setViewportSize({ width, height: width === 1920 ? 1080 : 768 });
+    const board = (await page.getByLabel('Игровое поле').boundingBox())!;
+    const journal = (await page.locator('.strategy-journal').boundingBox())!;
+    const info = (await notes.boundingBox())!;
+    if (width === 800) await page.screenshot({ path: 'test-results/strategy-narrow.png', fullPage: true });
+    await expect(notes.locator('.board-model')).toContainText('БезПробелов');
+    expect(await notes.locator('.strategy-note').evaluateAll(items =>
+      items.every(item => item.scrollWidth <= item.clientWidth + 1))).toBeTruthy();
+    expect(info.x >= board.x + board.width - 1 || info.y >= board.y + board.height - 1).toBeTruthy();
+    expect(info.x + info.width).toBeLessThanOrEqual(width + 1);
+    expect(await notes.evaluate(panel => panel.scrollWidth <= panel.clientWidth + 1)).toBeTruthy();
+    expect(await notes.locator('.strategy-note').evaluateAll(items => {
+      const boxes = items.map(item => item.getBoundingClientRect());
+      return boxes.every((a, i) => a.height > 0 && boxes.slice(i + 1).every(b =>
+        a.bottom <= b.top || b.bottom <= a.top || a.right <= b.left || b.right <= a.left));
+    })).toBeTruthy();
+    expect(board.width / board.height).toBeCloseTo(60 / 44, 2);
+    expect(board.x + board.width <= journal.x || board.y + board.height <= journal.y).toBeTruthy();
+  }
+  await page.setViewportSize({ width: 1366, height: 768 });
+  await page.getByRole('button', { name: 'Закрыть журнал' }).click();
+  await page.getByRole('button', { name: 'Снять выбор' }).click();
+  await expect(summary).toContainText('Выберите модель');
+  await page.getByRole('button', { name: 'Интерфейс · Strategy' }).click();
+  await expect(page.locator('.classic-stage')).toHaveCount(1);
+  await expect(page.getByLabel('Игровое поле')).toBeVisible();
 });

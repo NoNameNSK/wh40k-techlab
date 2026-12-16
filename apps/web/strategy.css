@@ -1,0 +1,261 @@
+﻿/* Only the live match uses the strategy layout. Keep setup and replays independent. */
+.classic-stage, .classic-table { display: contents; }
+.match-shell:has(.strategy-stage) {
+  --panel: #1a2026;
+  --line: #333d47;
+  --quiet: #abb8c4;
+  --one: #d4a574;
+  --two: #83b6d8;
+  font: 14px/1.35 "Segoe UI", sans-serif;
+  font-variant-numeric: tabular-nums;
+  background: #111519;
+  color: #e2e6eb;
+  max-width: none;
+}
+main.match-shell:has(.strategy-stage) { padding: .4rem .75rem; }
+.match-room:has(.strategy-stage) {
+  background: transparent;
+  margin: 0;
+  padding: 0;
+  border: none;
+}
+.match-shell:has(.strategy-stage) .room-identity { font-size: .8rem; margin-inline: auto; }
+.match-shell:has(.strategy-stage) .room-identity h1 { font-size: .9rem; margin: 0; }
+.match-room:has(.strategy-stage) .room-turn-panel { background: var(--panel); border: 1px solid var(--line); }
+.match-shell:has(.strategy-stage) .room-identity > button { margin: 0; }
+.match-room:has(.strategy-stage) .score-card { background: var(--panel); border-radius: 3px; }
+@media (min-width: 1100px) {
+  .match-room:has(.strategy-stage) .score-card:not(:has(.army-subtitle)) {
+    grid-template-columns: minmax(0, 1fr) auto auto auto;
+  }
+  .match-room:has(.strategy-stage) .score-card:not(:has(.army-subtitle)) .score-card-details:not([open]) {
+    grid-column: 4;
+  }
+}
+.strategy-stage .map-toolbar button[data-drawer-edge] {
+  position: static;
+  transform: none;
+  writing-mode: horizontal-tb;
+  padding: .33rem .55rem;
+  box-shadow: none;
+  font-weight: 400;
+}
+.strategy-phases { display: flex; flex-wrap: wrap; gap: .75rem; margin: 0; padding: 0; list-style: none; color: var(--quiet); }
+.strategy-phases li { padding: .35rem .15rem; border-bottom: 2px solid transparent; }
+.strategy-phases [aria-current] { color: #add8f8; border-color: #83b6d8; }
+.strategy-phases + h2 { position: absolute; clip-path: inset(50%); width: 1px; height: 1px; overflow: hidden; }
+.match-table > .match-field:has(.strategy-stage) { background: #111519; padding: 0; border: none; }
+.strategy-stage {
+  container-type: inline-size;
+  --table-height: max(22rem, calc(100dvh - 19rem));
+  display: flex;
+  flex-direction: column;
+  gap: .35rem;
+  min-width: 0;
+}
+.strategy-stage > .map-toolbar, .strategy-selection {
+  background: var(--panel);
+  border-block: 1px solid var(--line);
+  padding: .45rem .65rem;
+}
+.strategy-stage > .map-toolbar { order: 1; font-size: .82rem; }
+.strategy-stage .map-title { margin-right: auto; }
+.strategy-stage :is(.map-toolbar, .strategy-selection) > button:not([data-drawer-edge]),
+.strategy-roster select, .strategy-journal > button, .strategy-dice > button {
+  color: #dee7ee;
+  background: #252e37;
+  border: 1px solid #3b4854;
+  border-radius: 4px;
+  padding: .33rem .55rem;
+}
+.strategy-stage button:not(:disabled):hover { border-color: #8da8ba; }
+.strategy-stage button:focus-visible { outline: 2px solid #aad5ef; outline-offset: 1px; }
+.strategy-stage > .map-toolbar button[aria-expanded=true] { color: #abd5f2; border-color: #57758b; }
+.strategy-table { display: flex; gap: .7rem; align-items: flex-start; min-width: 0; }
+.strategy-table > div { flex: 1; min-width: 0; }
+.strategy-table .board-scroll {
+  width: 100%;
+  max-width: calc(var(--table-height) * 60 / 44);
+  margin: auto;
+}
+.strategy-table .board-scroll.is-zoomed { max-height: var(--table-height); }
+.strategy-table .battlefield { margin: 0; border-radius: 0; box-shadow: none; }
+.strategy-table .battlefield:not(.board-painted) {
+  background-color: #222a30;
+  background-image: linear-gradient(#adbcc815 1px, transparent 1px), linear-gradient(90deg,#adbcc815 1px,transparent 1px);
+}
+.strategy-table .model-token.side-1:not(.is-template) { background-color: var(--one); }
+.strategy-table .model-token.side-2:not(.is-template) { background-color: var(--two); }
+.strategy-table > aside {
+  flex: 0 0 min(24vw, 23rem);
+  height: var(--table-height);
+  padding: .55rem;
+  background: var(--panel);
+  border: 1px solid var(--line);
+  overflow: auto;
+  overflow-wrap: anywhere;
+  scrollbar-width: thin;
+}
+.strategy-table > .strategy-roster { flex-basis: clamp(12rem, 17vw, 18rem); }
+.strategy-roster select { width: 100%; margin-bottom: .4rem; font: inherit; }
+.strategy-roster button {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: .2rem .4rem;
+  width: 100%;
+  text-align: left;
+  background: transparent;
+  color: inherit;
+  border: 1px solid transparent;
+  border-bottom-color: var(--line);
+  border-radius: 3px;
+  padding: .55rem;
+}
+.strategy-roster button[aria-pressed=true] { background: #283947; border-color: #65869e; }
+.strategy-roster button span { overflow-wrap: anywhere; }
+.strategy-command-slot { flex: 1 1 24rem; min-width: 0; }
+.strategy-commands { display: flex; flex-wrap: wrap; gap: .3rem; }
+.strategy-commands button { padding: .3rem .45rem; font-size: .8rem; background: #252e37; border-color: #404e59; }
+.strategy-commands button[aria-pressed=true] { background: #294256; border-color: #83b6d8; }
+.strategy-roster small, .strategy-selection small { color: var(--quiet); font-size: .76rem; }
+.strategy-roster small:last-of-type, .strategy-roster i { grid-column: 1 / -1; }
+.strategy-roster i { height: 3px; margin-top: .25rem; background: #3a444b; }
+.strategy-roster b { display: block; height: 100%; background: var(--one); }
+.strategy-roster [data-side="2"] b { background: var(--two); }
+.strategy-selection { display: flex; flex-wrap: wrap; align-items: center; gap: .6rem 1.4rem; }
+.strategy-selection small { display: block; margin-bottom: .2rem; }
+.strategy-selection > div:last-child { margin-left: auto; }
+.strategy-selection > *, .strategy-roster button > *, .strategy-commands button {
+  min-width: 0;
+  max-width: 100%;
+  overflow-wrap: anywhere;
+}
+
+.strategy-table > .strategy-notes {
+  flex-basis: clamp(13rem, 18vw, 19rem);
+  min-width: 0;
+  container-type: inline-size;
+  padding: .65rem;
+  font-size: .875rem;
+  line-height: 1.4;
+}
+.strategy-note-list { display: flex; flex-direction: column; gap: .4rem; }
+.strategy-note {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: .35rem;
+  padding: .4rem .5rem;
+  background: #202831;
+  border-radius: 4px;
+  min-width: 0;
+}
+.strategy-note > strong { font-size: .8rem; font-weight: 600; color: #c2cfdb; }
+/* Ignore board coordinates, including inline transforms on model labels. */
+.strategy-note > :last-child {
+  position: static;
+  transform: none;
+  translate: none;
+  width: auto;
+  min-width: 0;
+  max-width: 100%;
+  max-height: none;
+  padding: 0;
+  margin: 0;
+  box-shadow: none;
+  background: none;
+  border: 0;
+  white-space: normal;
+  overflow-wrap: anywhere;
+  font: inherit;
+}
+.strategy-note :is(.objective-hud, .board-readout) { display: flex; flex-wrap: wrap; align-items: center; gap: .35rem; }
+.strategy-note .objective-hud { border-inline-end: 3px solid #798692; padding-inline-end: .4rem; }
+.strategy-note .objective-hud[data-control="1"] { border-color: var(--one); }
+.strategy-note .objective-hud[data-control="2"] { border-color: var(--two); }
+.strategy-note :is(.model-nameplate span, .board-model, .weapon-range-legend span, .route-distance) {
+  min-width: 0;
+  max-width: 100%;
+  padding: 0;
+  border: 0;
+  box-shadow: none;
+  background: none;
+  text-align: left;
+  white-space: normal;
+  font-size: inherit;
+  line-height: inherit;
+}
+.strategy-note .weapon-range-legend span:has(strong) { border-inline-start: 3px solid; padding-inline-start: .45rem; }
+.strategy-note .map-clear-drawing { width: 100%; padding: .2rem; color: #acd4f1; }
+.strategy-note:has(.map-clear-drawing) { padding: 0; }
+.strategy-note .board-model { display: flex; flex-wrap: wrap; gap: .35rem; }
+.strategy-note :is(small, .model-action-labels) { font-size: .8125rem; }
+.strategy-note :is(.movement-route-length, .movement-limit-tag) { font-variant-numeric: tabular-nums; }
+.strategy-note:has(.movement-limit-tag, .placement-warning, .fight-issue-label) { border-inline-start: 3px solid #df8884; }
+
+@container (960px < width <= 1300px) {
+  .strategy-table:has(.strategy-journal, .strategy-dice:not([hidden])) { flex-wrap: wrap; }
+  .strategy-table:has(.strategy-journal, .strategy-dice:not([hidden])) > .strategy-notes {
+    flex: 1 0 100%;
+    order: 2;
+    height: auto;
+    max-height: none;
+  }
+}
+@container (max-width: 960px) {
+  .strategy-table { flex-wrap: wrap; }
+  .strategy-table > div { order: -2; flex-basis: 100%; }
+  .strategy-table > aside { flex: 1 1 16rem; height: auto; max-height: 15rem; }
+  .strategy-table > .strategy-notes { flex: 1 0 100%; order: -1; height: auto; max-height: none; }
+}
+.strategy-stage .map-toolbar > .table-drawer {
+  position: static;
+  transform: none;
+  order: 10;
+  flex: 1 1 30rem;
+  min-width: 0;
+  max-width: 100%;
+  max-height: min(30rem, 60dvh);
+  overflow-wrap: anywhere;
+  box-shadow: none;
+  background: var(--panel);
+  border-color: var(--line);
+}
+.strategy-stage .map-toolbar:has(.table-drawer:not([hidden]))::after {
+  content: '';
+  order: 9;
+  flex: 0 0 100%;
+}
+.match-shell:has(.strategy-stage) :is(.score-card, .table-drawer) .mission-tooltip {
+  position: static;
+  grid-column: 1 / -1;
+  flex-basis: 100%;
+  min-width: 0;
+  width: 100%;
+  max-height: min(40dvh, 22rem) !important;
+  box-shadow: none;
+  overflow-wrap: anywhere;
+  white-space: normal;
+}
+.match-shell:has(.strategy-stage) .score-history-tooltip {
+  position: static;
+  width: 100%;
+  overflow-wrap: anywhere;
+}
+.strategy-stage :is(.map-toolbar, .strategy-selection, .strategy-table) :is(button, select) {
+  max-width: 100%;
+  overflow-wrap: anywhere;
+}
+.strategy-stage .strategy-note > .objective-hud { translate: none; }
+.strategy-stage .strategy-note > .model-nameplate { translate: none !important; }
+.strategy-stage .strategy-note > .fight-issue-label { translate: none !important; }
+
+@container (min-width: 310px) {
+  .strategy-note-list { display: grid; grid-template-columns: repeat(auto-fit, minmax(14rem, 1fr)); }
+}
+.strategy-stage > .map-action-panel { order: 2; margin: 0; }
+@media (max-width: 960px) {
+  .strategy-selection { gap: .5rem; }
+  .strategy-selection > div:last-child { margin-left: 0; }
+}

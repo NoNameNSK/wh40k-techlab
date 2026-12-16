@@ -1,3 +1,4 @@
+import { BoardNote } from './board-note';
 import { useEffect, useRef, useState } from 'react';
 import type { Layout, Snapshot } from '@techlab/protocol';
 import type { SightFrame, SightRequest, SightScene, SightTarget } from './line-of-sight.worker';
@@ -62,6 +63,6 @@ export function LineOfSight({ observer, originalId, models, layout, level, hover
         vectorEffect="non-scaling-stroke" points={points.map(p => p.x + ',' + p.y).join(' ')} />))}
       {ray && <line x1={ray.from.x} y1={ray.from.y} x2={ray.to.x} y2={ray.to.y} vectorEffect="non-scaling-stroke" />}
     </svg>
-    <span className="line-of-sight-label">Видимость · {observer.name} · по контурам стола</span>
+    <BoardNote><span className="line-of-sight-label">Видимость · {observer.name} · по контурам стола</span></BoardNote>
   </div>;
 }

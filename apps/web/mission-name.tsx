@@ -109,6 +109,8 @@ export function MissionName({ name, version, kind, url, onAdjust }: {
         </div>)}
       </> : <p>{content ? 'Описание недоступно для этой карты.' : 'Загрузка правил…'}</p>}
       <a href={url ?? deck + '#:~:text=' + encodeURIComponent(name)} target="_blank" rel="noreferrer">Полный текст в колоде миссий</a>
-    </div>, anchor.current?.closest('dialog[open]') ?? document.body)}
+    </div>, anchor.current?.closest('dialog[open]') ??
+      anchor.current?.closest('.match-room:has(.strategy-stage) .score-card, .strategy-stage .table-drawer li') ??
+      document.body)}
   </>;
 }

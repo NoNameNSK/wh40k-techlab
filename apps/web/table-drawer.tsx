@@ -41,6 +41,10 @@ export function TableDrawer({ label, triggerLabel, hideTrigger, closeLabel, disa
     const drawer = panel.current;
     const toolbar = drawer?.closest('.map-toolbar');
     if (!open || persistent || !toolbar || !drawer || panelEdge === 'top' || panelEdge === 'bottom') return;
+    if (toolbar.closest('.strategy-stage')) {
+      drawer.scrollIntoView({ block: 'nearest' });
+      return;
+    }
     const positionDrawer = () => {
       const { top, bottom } = toolbar.getBoundingClientRect();
       const height = document.documentElement.clientHeight;

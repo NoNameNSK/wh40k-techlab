@@ -1,3 +1,4 @@
+import { BoardNote } from './board-note';
 import { useEffect, useState } from 'react';
 import { attackBoostWeaponRangeBonus, boardModelProfile, burningLanceActive, outline, type ArmyReference, type Seat, type Snapshot } from '@techlab/protocol';
 
@@ -88,11 +89,13 @@ export function WeaponRanges({ snapshot, models, level, roomCode }: {
           : <polygon key={key} {...attributes} points={expandedOutline(model, model.position, horizontal)} />;
       })}
     </svg>
-    <div className="weapon-range-legend">
-      {distances.map((range, index) => <span key={range} style={{ borderColor: colors[index % colors.length] }}>
-        <strong>{range}″</strong> {Array.from(new Set(profiles.filter(profile => profile.range === range).map(profile => profile.name))).join(' · ')}
-      </span>)}
-      {!distances.length && <span>В профиле нет известной дальности стрельбы</span>}
-    </div>
+    <BoardNote>
+      <div className="weapon-range-legend">
+        {distances.map((range, index) => <span key={range} style={{ borderColor: colors[index % colors.length] }}>
+          <strong>{range}″</strong> {Array.from(new Set(profiles.filter(profile => profile.range === range).map(profile => profile.name))).join(' · ')}
+        </span>)}
+        {!distances.length && <span>В профиле нет известной дальности стрельбы</span>}
+      </div>
+    </BoardNote>
   </div>;
 }

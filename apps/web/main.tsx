@@ -20,6 +20,7 @@ import { coherenceCasualtyUnits, commanderModeOptions, currentFightMovement, fig
 import { z } from 'zod';
 import './style.css';
 import './lobby.css';
+import './strategy.css';
 import { Battlefield, Board, ObjectiveStatus } from './battlefield';
 import { MatchFinishControls, Scoreboard } from './scoring';
 import { MatchJournal } from './match-journal';
@@ -643,6 +644,7 @@ function App() {
     }
   }
   const active = room?.snapshot.active === me;
+  const [strategy, setStrategy] = useState(true);
   const battleStarted = !!room?.snapshot.firstPlayer;
   const mySmokescreen = (room?.practice || room?.codexOpponent) && me === 1 && room.snapshot.active === 2 && room.snapshot.phaseOpening && !pending
     ? room.snapshot.models?.find(model => model.owner === me && smokescreenOptions(room.snapshot, me, model.id))
@@ -712,10 +714,23 @@ function App() {
 
   const settingsBelowMap = !!(room?.seats === 2 && me && room.snapshot.models?.length && (room.snapshot.layout || battleStarted));
   const lobby = !simulation && !combat && !record && !recovery && (!session || !!invitation && invitation !== session.code);
+  const compactHeader = strategy && battleStarted && !lobby && !record && !recovery && !simulation && !combat;
+  const identity = session && (
+      <div className="room-identity">
+        {battleStarted && <button type="button" aria-pressed={strategy} onClick={() => setStrategy(!strategy)}>Интерфейс · {strategy ? 'Strategy' : 'Классика'}</button>}
+        <h1>Комната {session.code}</h1>
+        <span className="room-connection" data-connected={connected}>{connected ? 'На связи' : 'Подключение…'}</span>
+      {recoveryLink && <details><summary>Личная ссылка восстановления</summary>
+        <input aria-label="Личная ссылка" readOnly value={recoveryLink} onFocus={event => event.target.select()} />
+      </details>}
+      <button onClick={() => { localStorage.removeItem('techlab-session'); setSession(null); setRoom(undefined); setConnected(false); }}>К выбору комнаты</button>
+      </div>
+  );
   const replayPicker = <label className="file">{lobby && <LobbyIcon icon="replay" />}Открыть файл повтора <input type="file" accept=".json,.json.gz,.gz,application/json,application/gzip"
     onChange={event => { const file = event.target.files?.[0]; if (file) void openReplay(file); event.target.value = ''; }} /></label>;
   return <DecisionError.Provider value={error || undefined}><PlayerFactions room={record ? undefined : room}><main className={lobby ? 'game-lobby' : session && !record && !recovery && !simulation && !combat ? 'match-shell' : record && !simulation && !combat ? 'replay-shell' : undefined}>
     <header><Brand />
+      {compactHeader && identity}
       <nav aria-label="Режим игры">
         <a href="./" aria-current={lobby ? 'page' : undefined}>Сетевая партия</a>
       </nav>
@@ -779,14 +794,7 @@ function App() {
         <button>Присоединиться</button></form>
       {replayPicker}
     </section> : <section className="match-room">
-      <div className="room-identity">
-        <h1>Комната {session.code}</h1>
-        <span className="room-connection" data-connected={connected}>{connected ? 'На связи' : 'Подключение…'}</span>
-      {recoveryLink && <details><summary>Личная ссылка восстановления</summary>
-        <input aria-label="Личная ссылка" readOnly value={recoveryLink} onFocus={event => event.target.select()} />
-      </details>}
-      <button onClick={() => { localStorage.removeItem('techlab-session'); setSession(null); setRoom(undefined); setConnected(false); }}>К выбору комнаты</button>
-      </div>
+      {!compactHeader && identity}
       {room?.practice && !room.codexOpponent && <OpponentThinking provider="Бот" waiting={opponentThinking} />}
       {room?.codexOpponent && <OpponentThinking provider="Codex" waiting={connected && me === 1 && room.codexWaiting === true} />}
       {room?.codexOpponent && <div className="room-codex">
@@ -913,8 +921,14 @@ function App() {
             !room.snapshot.missions.players && <Missions room={room} me={me} connected={connected} act={act} />}
           <Deployment room={room} me={me} connected={connected} act={act} />
         </>}
+        {strategy && battleStarted && room.seats === 2 && me && <div className="match-score-panel">
+          <Scoreboard snapshot={room.snapshot} events={room.events} controls={{ me, connected, act }} compact />
+        </div>}
         {battleStarted && <div className="turn-panel room-turn-panel">
           {battleStarted && <>
+            {strategy && !room.snapshot.preBattle && <ol className="strategy-phases" aria-label="Фазы хода">
+              {phases.map((name, index) => <li key={name} aria-current={room.snapshot.phase === index ? 'step' : undefined}>{name}</li>)}
+            </ol>}
             <h2 title={room.snapshot.preBattle ? undefined : officialPhaseNames[room.snapshot.phase]}>
               {room.snapshot.preBattle ? 'Предбоевые действия' : phases[room.snapshot.phase]}
             </h2>
@@ -1115,11 +1129,16 @@ function App() {
             <Missions room={room} me={me} connected={connected} act={act} compact endTurnScoring />
           </> : undefined} />}
         {room.seats === 2 && me && <div className={room.snapshot.layout || battleStarted ? 'match-workspace match-table' : 'match-setup'}>
-          {(room.snapshot.layout || room.snapshot.missions?.players || battleStarted) && <div className="match-score-panel">
+          {!(strategy && battleStarted) && (room.snapshot.layout || room.snapshot.missions?.players || battleStarted) && <div className="match-score-panel">
             <Scoreboard snapshot={room.snapshot} events={room.events} controls={{ me, connected, act }} compact />
           </div>}
           <div className="match-field">
-            <Battlefield room={room} me={me} templates={templates} actOnTemplates={actOnTemplates}
+            <Battlefield room={room} me={me}
+              strategy={strategy && battleStarted ? {
+                mission: pair?.[me - 1],
+                select: id => setUnitRequest({ code: room.code, id, locate: true })
+              } : undefined}
+              templates={templates} actOnTemplates={actOnTemplates}
               movementError={movementError}
               attackDraft={attackDraft}
               coherenceRemoval={coherenceLosses.length ? {

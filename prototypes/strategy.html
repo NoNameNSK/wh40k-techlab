@@ -1,0 +1,241 @@
+﻿<!doctype html>
+<html lang="ru"><meta charset="utf-8"><meta name="viewport" content="width=device-width">
+<title>NCF · Тактический стол — демо</title>
+<style>
+*{box-sizing:border-box}
+body{margin:0;background:#111519;color:#e2e7eb;font:14px "Segoe UI",sans-serif;font-variant-numeric:tabular-nums;display:grid;height:100dvh;min-height:600px;min-width:990px;grid-template-rows:52px 40px 1fr 106px 44px}
+header,nav,footer,section,aside,article{background:#1a2026}
+header,nav,footer,section,.line{display:flex;align-items:center;gap:12px;padding:0 18px;border-bottom:1px solid #303840}
+header{justify-content:space-between}
+strong{font-size:21px}small,label{color:#a1afbb;font-size:12px}
+label{display:block;letter-spacing:1.3px;text-transform:uppercase;font-size:11px;margin-bottom:7px}
+button,select{border:1px solid transparent;background:transparent;color:#becad4;font:inherit;padding:6px 10px;border-radius:4px;cursor:pointer}
+select,section button,article button{background:#272f38;color:#e3ebf1}
+button:hover{background:#303c47;color:white}
+.active{color:#a0d3fa;background:#273949;border-color:#46667f}
+nav button{height:100%;border-radius:0}
+nav .active{border:none;border-bottom:2px solid #87bfe9;background:#213040}
+.push{margin-left:auto}
+#next{background:#a6c9e1;color:#101e29;height:30px;border-radius:4px;font-weight:600;padding:3px 16px}
+#next:hover{background:#c0def2}
+main{display:flex;min-height:0}
+aside,article{width:clamp(214px,17vw,300px);border-right:1px solid #303840;overflow:auto;padding:14px}
+article{border-left:1px solid #303840}
+aside button{width:100%;text-align:left;margin-top:5px;padding:11px 8px}
+aside button span{float:right}
+aside i{display:block;background:#39434b;margin-top:9px;height:3px}
+aside b{display:block;height:100%}
+aside select{width:100%;margin-bottom:12px}
+#view{flex:1;position:relative;overflow:hidden;background:#101519}
+#map{position:absolute;inset:0;width:100%;height:100%;touch-action:none;user-select:none}
+#hint{position:absolute;top:12px;left:12px;pointer-events:none;color:#aab9c5;background:#141a20eb;padding:6px 10px;border-radius:4px;font-size:12px}
+[data-id]{cursor:pointer}
+[data-id]:hover ellipse{stroke:white}
+section,footer{border-top:1px solid #323940;gap:6px}
+section>div{padding:0 2vw;border-right:1px solid #353e46}
+section>div:first-child{padding-left:0;min-width:19%}
+section>div:last-child{border:none}
+#log p{border-bottom:1px solid #37404a;padding-bottom:10px;color:#bccbd5}
+#result{line-height:2;font-size:19px}
+footer button{padding:6px 8px}
+@media(max-width:1200px){body{font-size:12px}section>div{padding:0 10px}footer,nav{gap:2px}strong{font-size:17px}}
+</style>
+<header><b>NCF　<small>ДЕМО</small></b><div style="color:#92c5ea">Рыцари　 <strong>35</strong> VP　4 CP</div><b id="round"></b><div style="color:#e0ae80">2 CP　<strong>28</strong> VP　 Рой</div><button id="reset">↻ Сброс</button></header>
+<nav id="phases"></nav>
+<main>
+<aside id="army"><label>Состав армии</label><select id="team" aria-label="Армия"><option>Рыцари</option><option>Рой</option></select><div id="list"></div></aside>
+<div id="view"><svg id="map" xmlns="http://www.w3.org/2000/svg"></svg><div id="hint"></div></div>
+<article id="panel" hidden><button id="close" style="float:right" aria-label="Закрыть">×</button>
+<div id="dice" hidden><label>Кубики D6</label><input aria-label="Количество кубиков" id="count" type="number" min="1" max="30" value="6"><button id="roll">Бросить</button><p id="result"></p></div>
+<div id="log" hidden></div>
+<div id="help" hidden><label>Управление</label><p>Выберите модель на поле или в составе армии. Shift добавляет модель к группе.</p><p>В фазе движения нажмите «Переместить», затем укажите точку. Демо учитывает границы поля, без проверки правил партии.</p><p>Линейка — две точки или Tab над полем. Esc завершает действие. Ctrl+колесо меняет масштаб. Перетащите фон для обзора.</p><p>Ctrl+Z отменяет перемещение. Сброс возвращает исходную расстановку.</p></div></article>
+</main>
+<section id="details"></section>
+<footer><button id="toggle">☰ Армия</button><button id="pick">Выбор</button><button id="measure">↔ Линейка</button><button id="grid">Сетка</button><button id="undo">↶ Отменить</button>
+<button class="push" id="minus">−</button><button id="zoom"></button><button id="plus">+</button>
+<button class="push" data-panel="dice">⚄ Кубики</button><button data-panel="log">Журнал</button><button data-panel="help">Справка</button></footer>
+<script>
+const el=id=>document.getElementById(id), map=el('map')
+const colors=['#85b7dc','#d9a477']
+const units=[
+ ['Крестоносец','КР',14,20,18,24,10,12,10,3.1],
+ ['Паладин','ПЛ',10,32,22,24,10,12,10,3.1],
+ ['Глефа 01','Г1',20,11,12,12,12,10,8,2],
+ ['Глефа 02','Г2',24,29,8,12,12,10,8,2],
+ ['Гельверин','ГВ',7,12,12,12,12,10,8,2],
+ ['Тиран','ТР',47,22,9,10,8,10,3,2.3],
+ ['Карнифекс','КФ',51,10,8,8,8,9,3,2.4],
+ ['Биовор','БВ',53,34,5,5,5,6,1,1.5],
+ ...Array.from({length:8},(_,i)=>['Гаунт 0'+(i+1),'Г',36+i%4*2.2,13+Math.floor(i/4)*2.3,1,1,6,3,2,.83])
+].map(([name,code,x,y,hp,max,m,t,oc,r],id)=>({name,code,x,y,hp,max,m,t,oc,r,id,side:+(id>=5)}))
+const phases=['Командование','Движение','Стрельба','Натиск','Бой']
+let phase=1,round=3,turn=0,selected=[0],scale=1,cx=30,cy=22,grid=true,mode='pick',points=[],historyMoves=[],drag,cursor
+const events=['Начало демонстрации']
+function note(s){
+ events.unshift(s)
+ el('log').innerHTML='<label>Журнал</label>'+events.map(e=>'<p>'+e+'</p>').join('')
+}
+function choose(id,add){
+ if(!add || units[selected[0]].side!==units[id].side)selected=[id]
+ else if(!selected.includes(id))selected.push(id)
+ else if(selected.length>1)selected=selected.filter(i=>i!==id)
+ if(scale>1){cx=units[id].x;cy=units[id].y;constrain()}
+ el('team').selectedIndex=units[id].side
+ mode='pick'; points=[]; render()
+}
+function render(){
+ const u=units[selected[0]], group=selected.map(i=>units[i])
+ el('round').textContent='Раунд '+round+'/5   ·   '+['Рыцари','Рой'][turn]
+ el('phases').innerHTML=phases.map((p,i)=>`<button data-phase="${i}" class="${phase===i?'active':''}">${p}</button>`).join('')+
+ '<button class="push" id="next">'+(phase<4?'Следующая фаза →':turn && round===5?'Начать заново':'Передать ход →')+'</button>'
+ el('list').innerHTML=units.filter(v=>v.side===el('team').selectedIndex).map(v=>`
+ <button data-unit="${v.id}" class="${selected.includes(v.id)?'active':''}"><span>${v.hp}/${v.max}</span>${v.name}
+ <i><b style="width:${100*v.hp/v.max}%;background:${colors[v.side]}"></b></i></button>`).join('')
+ const sum=k=>group.reduce((s,v)=>s+v[k],0)
+ const action=['Приказ','Переместить','Выбрать цель','Цель натиска','Цель боя'][phase]
+ el('details').innerHTML=`<div><label>${['Рыцари','Рой'][u.side]} / Выбор</label><strong>${group.length===1?u.name:'Группа · '+group.length}</strong></div>
+ <div><label>Характеристики</label>Раны ${sum('hp')}/${sum('max')}　 OC ${sum('oc')}　 M ${Math.min(...group.map(v=>v.m))}″　 T ${group.length===1?u.t:'—'}</div>
+ <div><label>${phases[phase]}</label>${turn===u.side?'<button id="action">'+action+'</button>':'Ход соперника'} <button id="range">Радиус хода</button></div>
+ <div class="push"><label>Миссия · Фронт</label>Удержать центр · 5 VP</div>`
+ el('zoom').textContent=Math.round(scale*100)+'%'
+ for(const id of ['pick','measure','range','grid','action'])el(id)?.classList.toggle('active',id===mode||id==='grid'&&grid||id==='action'&&['move','target'].includes(mode))
+ draw()
+}
+
+function draw(){
+ const u=units[selected[0]]
+ map.setAttribute('viewBox',[cx-31/scale,cy-23/scale,62/scale,46/scale].join(' '))
+ const distance=points.length===2?Math.hypot(points[1].x-points[0].x,points[1].y-points[0].y).toFixed(2)+'″':''
+ el('hint').textContent=({pick:'60 × 44″   /   Сектор 07',measure:distance||'Линейка · '+(points.length?'конец':'начало'),move:'Укажите позицию',target:'Выберите соперника',range:'Радиус · '+u.m+'″'})[mode]
+ map.style.cursor=['move','measure'].includes(mode)?'crosshair':'grab'
+ map.innerHTML=`<defs><pattern id="mesh" width="2" height="2" patternUnits="userSpaceOnUse"><path d="M0 2V0H2" fill="none" stroke="#455058" stroke-width=".055"/></pattern>
+ <pattern id="hatch" width=".52" height=".52" patternUnits="userSpaceOnUse" patternTransform="rotate(40)"><path d="M0 0V1" stroke="#646c74" stroke-width=".13"/></pattern>
+ <clipPath id="edge"><rect width="60" height="44"/></clipPath></defs>
+ <rect width="60" height="44" fill="#222a30" stroke="#60707b" stroke-width=".08"/>
+ <path d="M0 0H12V44H0Z" fill="#7bacda12"/><path d="M60 0H48V44H60Z" fill="#dd996615"/>
+ ${grid?'<rect width="60" height="44" fill="url(#mesh)"/>':''}
+ <path d="M12 0V44M48 0V44M30 0V44" stroke="#8a959c" opacity=".5" stroke-width=".08" stroke-dasharray=".45 .45"/>
+ ${[[4,4,0],[27,4,0],[18,17,0],[42,27,180],[33,40,180],[56,40,180],[16,38,180],[44,6,0]].map(([x,y,a])=>`<g transform="translate(${x} ${y}) rotate(${a})"><rect width="10" height="5" fill="#333d46"/><rect width="10" height="5" fill="url(#hatch)"/><path d="M0 5V0H8" stroke="#939da4" stroke-width=".42" fill="none"/></g>`).join('')}
+ ${[[6,22],[30,11],[30,22],[30,33],[54,22]].map(([x,y],i)=>`<g transform="translate(${x} ${y})"><circle r="3" fill="#b2bbb709" stroke="#a4b1af" stroke-width=".08" stroke-dasharray=".3 .3"/><circle r=".98" stroke="#bec7be" stroke-width=".09" fill="#20272b"/><text y=".36" fill="#ddd" text-anchor="middle" font-size="1.1">${i+1}</text></g>`).join('')}
+ <g clip-path="url(#edge)">${['range','move'].includes(mode)?`<circle cx="${u.x}" cy="${u.y}" r="${u.m}" fill="#8acbff10" stroke="#93c7e8" stroke-width=".1" stroke-dasharray=".4 .3"/>`:''}
+ ${units.map(v=>`<g data-id="${v.id}" transform="translate(${v.x} ${v.y})">
+ <ellipse rx="${v.r}" ry="${radiusY(v)}" fill="${colors[v.side]}" stroke="${selected.includes(v.id)?'white':'#13191c'}" stroke-width="${selected.includes(v.id) ? .22 : .1}"/>
+ <text fill="#172129" text-anchor="middle" font-weight="650" font-size="${Math.min(1.25,v.r)}" dy=".34em">${v.code}</text>
+ ${v.hp<v.max?`<rect x="-1" y="${radiusY(v)-.33}" width="2" height=".32" fill="#343f48"/><rect x="-1" y="${radiusY(v)-.33}" width="${2*v.hp/v.max}" height=".32" fill="white"/>`:''}</g>`).join('')}
+ ${points.map(p=>`<circle cx="${p.x}" cy="${p.y}" r=".26" fill="white"/>`).join('')}
+ ${distance?`<path d="M${points[0].x} ${points[0].y}L${points[1].x} ${points[1].y}" stroke="white" stroke-width=".11"/>`:''}</g>`
+}
+function radiusY(v){return v.r>3?2:v.r}
+function point(e){
+ return new DOMPoint(e.clientX,e.clientY).matrixTransform(map.getScreenCTM().inverse())
+}
+function zoom(delta){
+ scale=delta?Math.min(3,Math.max(1,scale+delta)):1
+ if(scale===1){cx=30;cy=22}
+ else if(delta>0){cx=units[selected[0]].x;cy=units[selected[0]].y}
+ constrain();render()
+}
+function constrain(){
+ cx=Math.max(30/scale,Math.min(60-30/scale,cx))
+ cy=Math.max(22/scale,Math.min(44-22/scale,cy))
+}
+function mark(p){
+ if(p.x<0||p.x>60||p.y<0||p.y>44)return
+ mode='measure';if(points.length===2)points=[]
+ points.push(p);render()
+}
+map.onpointerdown=e=>{
+ drag={p:point(e),id:e.target.closest('[data-id]')?.dataset.id}
+ map.setPointerCapture(e.pointerId)
+}
+map.onpointermove=e=>{
+ cursor=point(e)
+ if(!drag||scale===1||mode!=='pick')return
+ if(drag.moved||Math.hypot(cursor.x-drag.p.x,cursor.y-drag.p.y)>.25){
+ drag.moved=true;cx+=drag.p.x-cursor.x;cy+=drag.p.y-cursor.y;constrain();draw()
+ }
+}
+map.onpointercancel=()=>drag=null
+map.onpointerleave=()=>cursor=null
+map.onpointerup=e=>{
+ if(!drag)return
+ const {id,moved}=drag;drag=null
+ if(moved)return
+ const p=point(e),u=units[selected[0]]
+ if(mode==='measure')return mark(p)
+ if(mode==='move'){
+ const dx=p.x-u.x,dy=p.y-u.y
+ const before=selected.map(i=>({...units[i]}))
+ if(before.some(v=>Math.abs(v.x+dx-30)+v.r>30||Math.abs(v.y+dy-22)+radiusY(v)>22)){
+ el('hint').textContent='За границей поля';return
+ }
+ historyMoves.push(before)
+ selected.forEach(i=>{units[i].x+=dx;units[i].y+=dy})
+ note(u.name+' · движение '+Math.hypot(dx,dy).toFixed(1)+'″')
+ }else if(mode==='target'){
+ if(id===undefined||units[id].side===u.side)return
+ note(phases[phase]+' · '+u.name+' → '+units[id].name);panel('log')
+ }else if(id!==undefined)return choose(+id,e.shiftKey)
+ mode='pick';render()
+}
+map.onwheel=e=>{if(e.ctrlKey){e.preventDefault();zoom(e.deltaY<0 ? .25 : -.25)}}
+function panel(id){
+ el('panel').hidden=!id
+ for(const name of ['log','dice','help']){
+ el(name).hidden=name!==id
+ document.querySelector('[data-panel="'+name+'"]').classList.toggle('active',name===id)
+ }
+}
+document.onclick=e=>{
+ const b=e.target.closest('button')
+ if(!b)return
+ const {unit,phase:step,panel:name}=b.dataset
+ if(unit!==undefined){choose(+unit,e.shiftKey);return}
+ if(name)return panel(el(name).hidden?name:null)
+ if(step!==undefined||b.id==='next'){
+ phase=step===undefined?phase+1:+step
+ if(phase===5){
+ phase=0;turn=1-turn
+ if(!turn&&++round>5)return location.reload()
+ choose(turn?5:0,false)
+ }
+ mode='pick';points=[];note('Раунд '+round+' · '+phases[phase])
+ }
+ switch(b.id){
+ case 'reset':return location.reload()
+ case 'close':return panel(null)
+ case 'toggle':el('army').hidden=!el('army').hidden;break
+ case 'action':
+ if(!phase){note('Приказ · '+units[selected[0]].name);panel('log')}
+ else mode=phase===1?'move':'target'
+ points=[];break
+ case 'range':case 'pick':case 'measure':mode=mode===b.id?'pick':b.id;points=[];break
+ case 'grid':grid=!grid;break
+ case 'plus':return zoom(.25)
+ case 'minus':return zoom(-.25)
+ case 'zoom':return zoom(0)
+ case 'undo':
+ if(historyMoves.length){historyMoves.pop().forEach(v=>units[v.id]=v);note('Перемещение отменено')}
+ else {el('hint').textContent='Нет перемещений для отмены';return}
+ break
+ case 'roll':{
+ const n=Math.min(30,Math.max(1,Math.floor(+el('count').value)))
+ el('count').value=n
+ const result=Array.from({length:n},()=>1+Math.floor(Math.random()*6)).join(' · ')
+ el('result').textContent=result;note(n+'D6 — '+result);return
+ }
+ }
+ render()
+}
+el('team').onchange=()=>choose(el('team').selectedIndex?5:0,false)
+document.onkeydown=e=>{
+ if(e.key==='Escape'){mode='pick';points=[];panel(null);render()}
+ if(e.target.matches('input,select'))return
+ if(e.ctrlKey&&e.code==='KeyZ'){e.preventDefault();el('undo').click()}
+ if(e.key==='Tab'&&cursor&&!e.shiftKey&&!document.activeElement.matches('input,select')){e.preventDefault();mark(cursor)}
+}
+el('team').selectedIndex=0
+note('Раунд 3 · Движение')
+render()
+</script></html>
+

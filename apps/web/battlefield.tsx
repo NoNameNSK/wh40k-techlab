@@ -1,3 +1,4 @@
+import { BoardNote, BoardNotes } from './board-note';
 import { reserveArrivalMenuOptions } from './reserve-arrival-menu';
 import { attackHudUnits, hudPresets, hudUnit, objectiveBadge, type HudPreset } from './battle-hud';
 import type { MovementPreview, TemplateAction, TemplateToken } from '@techlab/protocol';
@@ -51,6 +52,7 @@ import { SingularPurpose } from './singular-purpose';
 import { ChivalricOath, ChivalricTarget } from './chivalric-oath';
 import { unitTitle } from './unit-title';
 import { deploymentEdges, deploymentOrder } from './deployment-edges';
+import { createPortal } from 'react-dom';
 import { Fragment, useContext, useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode, type Dispatch, type SetStateAction } from 'react';
 import { secondaryAreas, SecondaryAreaOverlay, TemptingTargetOverlay, TerritoryControls, TerritoryOverlay,
   type SecondaryAreaSelection, type TerritorySelection } from './secondary-areas';
@@ -114,7 +116,7 @@ import { forceDisposition, rosterDispositions } from '@techlab/protocol';
 import { baseDistance, enemyWithin, footprintPieces, honourGuardAttachmentAllowed, isEmptyDedicatedTransport, objectiveAreas, permanentRosterHost, permanentRosterJoin, rosterAttachmentIssue, retainedOnBattlefield, roster, routeLength, sanctifiersAttachmentAllowed, terrainBypassMode, translatePosition, traceTemporaryMovement, validateTerrain, type Command, type Layout, type ModelProfile, type Room, type Roster, type Seat, type Snapshot } from '@techlab/protocol';
 import { watcherDamageOption } from '@techlab/protocol';
 
-type Props = { room: Room; me: Seat; connected: boolean; act: (action: Command['action']) => void;
+type Props = { strategy?: { mission?: string; select: (id: string) => void }; room: Room; me: Seat; connected: boolean; act: (action: Command['action']) => void;
   movementError?: { modelId: string; message: string };
   onPlanAttack?: (attacker: string, target: string, firingDeck?: boolean) => void;
   onPlanOverwatch?: (attacker: string, option: string) => void;
@@ -248,7 +250,7 @@ export function Board({ models = [], templates = noTemplates, onPasteTemplates, 
   attackDraft?: AttackPair[];
   coherenceRemoval?: Pick<NonNullable<Props['coherenceRemoval']>, 'eligible' | 'marked'>;
   woundAllocation?: { eligible: ReadonlySet<string>; resolved: ReadonlySet<string>; select: (id: string) => void };
-  radial?: { id: string; actions: RadialAction[] };
+  radial?: { id: string; actions: RadialAction[]; dock?: HTMLDivElement | null };
   auras?: ModelAuras;
   templates?: TemplateToken[];
   onDeleteModels?: (hoveredId?: string) => boolean;
@@ -717,6 +719,15 @@ export function Board({ models = [], templates = noTemplates, onPasteTemplates, 
     model.id === radial.id && model.position && (model.wounds > 0 || snapshot && canActAsFighter(snapshot, model) ||
       snapshot?.officersAwaitingDemise?.includes(model.id)) &&
     (level === undefined || (model.position.z ?? 0) === level));
+  const commands = radial && radialModel && radialModel.position && <div className={radial.dock ? 'strategy-commands' : 'unit-radial'} role="group"
+      aria-label={'Действия · ' + radialModel.name}
+      style={radial.dock ? undefined : { left: `clamp(var(--radial-half), ${radialModel.position.x / 60 * 100}%, 100% - var(--radial-half))`,
+        top: `clamp(4rem, ${radialModel.position.y / 44 * 100}%, 100% - 4rem)` }}>
+      {radial.actions.map(({ label, run, pressed, disabled, title }) => <button key={label} type="button" aria-pressed={pressed}
+        disabled={disabled} title={title}
+        onPointerDown={event => event.stopPropagation()} onPointerUp={event => event.stopPropagation()}
+        onDoubleClick={event => event.stopPropagation()} onClick={event => { event.stopPropagation(); run(); }}>{label}</button>)}
+    </div>;
   return <div ref={field} className={'battlefield hud-' + hud + (painted ? ' board-painted' : '') + (onMark ? ' has-marquee' : '') + (draggingToken || rectangle ? ' is-dragging' : '')} style={{ width: zoom + '%' }} aria-label="Игровое поле"
     onPointerDown={event => {
       if (!onMark || event.button !== 0 || !event.isPrimary || gesture.current) return;
@@ -797,17 +808,21 @@ export function Board({ models = [], templates = noTemplates, onPasteTemplates, 
     {!!(mapDots.length || mapLines.length || templates.length || threatIds?.length || sight || auras || missionOverlay) && <>
       {mapDots.map((dot, index) => <span key={index} className="map-drawing-dot" aria-hidden="true"
         style={{ left: dot.x / 60 * 100 + '%', top: dot.y / 44 * 100 + '%' }} />)}
-      <button type="button" className="map-clear-drawing"
-        onPointerDown={event => event.stopPropagation()} onDoubleClick={event => event.stopPropagation()}
-        onClick={event => { event.stopPropagation(); setMapDots([]); setMapLines([]); onEscape?.(true); }}>Очистить отметки</button>
+      <BoardNote order={1000}>
+        <button type="button" className="map-clear-drawing"
+          onPointerDown={event => event.stopPropagation()} onDoubleClick={event => event.stopPropagation()}
+          onClick={event => { event.stopPropagation(); setMapDots([]); setMapLines([]); onEscape?.(true); }}>Очистить отметки</button>
+      </BoardNote>
     </>}
     {!!drawnLines.length && <div className="map-tab-ruler">
       <svg viewBox="0 0 60 44" preserveAspectRatio="none" aria-hidden="true">
         {drawnLines.map(({ start, end }, index) => <line key={index} x1={start.x} y1={start.y} x2={end.x} y2={end.y} />)}
       </svg>
-      {drawnLines.map(({ start, end }, index) => <span key={index} style={{
-        left: (start.x + end.x) / 120 * 100 + '%', top: (start.y + end.y) / 88 * 100 + '%',
-      }}>{Math.hypot(end.x - start.x, end.y - start.y).toFixed(1)}″</span>)}
+      {drawnLines.map(({ start, end }, index) => <BoardNote key={index} label={'Линейка ' + (index + 1)}>
+        <span style={{
+          left: (start.x + end.x) / 120 * 100 + '%', top: (start.y + end.y) / 88 * 100 + '%',
+        }}>{Math.hypot(end.x - start.x, end.y - start.y).toFixed(1)}″</span>
+      </BoardNote>)}
     </div>}
     {!!invalidPositions.length && <svg className="coherence-warnings" viewBox="0 0 60 44"
       preserveAspectRatio="none" role="img" aria-label="Недопустимые конечные позиции">
@@ -881,13 +896,15 @@ export function Board({ models = [], templates = noTemplates, onPasteTemplates, 
             : <polygon key={model.id} {...attributes} points={expandedOutline(model, model.position, horizontal)} />;
         })}
       </svg>
-      <div className="weapon-range-legend"><span>Чардж · до <strong>{maximumCharge}″</strong></span></div>
+      <BoardNote><div className="weapon-range-legend"><span>Чардж · до <strong>{maximumCharge}″</strong></span></div></BoardNote>
     </div>}
-    {chargeNotice && <div className="charge-map-notice" onPointerDown={event => event.stopPropagation()}
-      onClick={event => event.stopPropagation()}>
-      <span role="status">{chargeNotice}</span>
-      {chargeControls}
-    </div>}
+    {chargeNotice && <BoardNote order={-5}>
+      <div className="charge-map-notice" onPointerDown={event => event.stopPropagation()}
+        onClick={event => event.stopPropagation()}>
+        <span role="status">{chargeNotice}</span>
+        {chargeControls}
+      </div>
+    </BoardNote>}
     {activeGuide && <MovementGuides guide={activeGuide} boardModels={models} layout={layout} level={level} transforms={liveFormation}
       candidate={guideCandidate}
       committed={!!destination && !pointerPose} />}
@@ -895,7 +912,9 @@ export function Board({ models = [], templates = noTemplates, onPasteTemplates, 
       data-rejected-movement-model={rejectedModel.id}
       style={{ left: rejectedModel.position.x / 60 * 100 + '%', top: rejectedModel.position.y / 44 * 100 + '%',
         width: rejectedModel.width / 25.4 / 60 * 100 + '%', height: rejectedModel.length / 25.4 / 44 * 100 + '%' }}>
-      <span className="movement-limit-tag">Лимит · {rejectedModel.name} ({rejectedModel.id.split('-').slice(1).join('·')})</span>
+      <BoardNote order={-4}>
+        <span className="movement-limit-tag">Лимит · {rejectedModel.name} ({rejectedModel.id.split('-').slice(1).join('·')})</span>
+      </BoardNote>
     </span>}
     {level === 0 && Object.entries(snapshot?.cultAmbush?.markers ?? {}).map(([id, marker]) => <div key={id}
       className={'deployment-preview round side-' + marker.owner} title="Cult Ambush" aria-label="Маркер Cult Ambush" style={{
@@ -1013,7 +1032,7 @@ export function Board({ models = [], templates = noTemplates, onPasteTemplates, 
           width: model.width / 25.4 / 60 * 100 + '%', height: model.length / 25.4 / 44 * 100 + '%',
           transform: `translate(-50%, -50%) rotate(${placementPreview!.angle}deg)` }} />;
     })}
-    {placementWarning && <output className="placement-warning">{placementWarning}</output>}
+    {placementWarning && <BoardNote order={-5}><output className="placement-warning">{placementWarning}</output></BoardNote>}
     {rectangle && <div className="selection-box" style={{
       left: Math.min(rectangle.start.x, rectangle.end.x) / 60 * 100 + '%',
       top: Math.min(rectangle.start.y, rectangle.end.y) / 44 * 100 + '%',
@@ -1060,9 +1079,11 @@ export function Board({ models = [], templates = noTemplates, onPasteTemplates, 
         style={{ left: objective.marker.x / 60 * 100 + '%', top: objective.marker.y / 44 * 100 + '%' }}>
         {index + 1}{status?.snaredBy && ' ⚠'}
         {securedLabel && <span className="objective-secured-icon" aria-hidden="true">🔒</span>}
-        {badge && <span aria-hidden="true" className="objective-hud" data-control={entry.controller ?? 'none'}
-          data-edge={objective.marker.x < 5 ? 'left' : objective.marker.x > 55 ? 'right' : undefined}
-          data-above={objective.marker.y > 41.5 || undefined}><b>{badge.oc}</b><small>{badge.control}{status?.override ? ' · ✎' : ''}</small></span>}
+        {badge && <BoardNote label={'Цель ' + (index + 1)} order={100 + index}>
+          <span aria-hidden="true" className="objective-hud" data-control={entry.controller ?? 'none'}
+            data-edge={objective.marker.x < 5 ? 'left' : objective.marker.x > 55 ? 'right' : undefined}
+            data-above={objective.marker.y > 41.5 || undefined}><b>{badge.oc}</b><small>{badge.control}{status?.override ? ' · ✎' : ''}</small></span>
+        </BoardNote>}
       </span>;
     })}
     {snapshot && shownModels.map(model => {
@@ -1233,15 +1254,7 @@ export function Board({ models = [], templates = noTemplates, onPasteTemplates, 
         {model.maxWounds > model.wounds ? model.maxWounds - model.wounds :
           model.name.split(/[\s-]+/).slice(0, 2).map(word => word[0]).join('').toUpperCase()}
       </span></button>)}
-    {radial && radialModel && radialModel.position && <div className="unit-radial" role="group"
-      aria-label={'Действия · ' + radialModel.name}
-      style={{ left: `clamp(var(--radial-half), ${radialModel.position.x / 60 * 100}%, 100% - var(--radial-half))`,
-        top: `clamp(4rem, ${radialModel.position.y / 44 * 100}%, 100% - 4rem)` }}>
-      {radial.actions.map(({ label, run, pressed, disabled, title }) => <button key={label} type="button" aria-pressed={pressed}
-        disabled={disabled} title={title}
-        onPointerDown={event => event.stopPropagation()} onPointerUp={event => event.stopPropagation()}
-        onDoubleClick={event => event.stopPropagation()} onClick={event => { event.stopPropagation(); run(); }}>{label}</button>)}
-    </div>}
+    {radial?.dock ? createPortal(commands, radial.dock) : commands}
     {!holdingToken && !pointerPose && markers.map(({ id, unit, owner, anchor, icons }) => <span key={id} role="group" aria-label={'Действия отряда ' + unit}
       className={'unit-action-markers side-' + owner} data-unit-actions={id}
       style={{ left: `clamp(${icons.length * 9 + 2}px, ${anchor.x / 60 * 100}%, calc(100% - ${icons.length * 9 + 2}px))`,
@@ -1249,34 +1262,38 @@ export function Board({ models = [], templates = noTemplates, onPasteTemplates, 
         translate: anchor.y < 3 ? '-50% 3px' : '-50% calc(-100% - 3px)' }}>
       {icons.map(({ symbol, label }) => <span key={label} role="img" aria-label={label}>{symbol}</span>)}
     </span>)}
-    {nameplate?.position && !preview && <span className="model-nameplate" aria-hidden="true" style={{
-      left: 'clamp(4px, calc(' + nameplate.position.x / 60 * 100 + '% - 5rem), 100% - 10rem)',
-      top: nameplate.position.y / 44 * 100 + '%',
-      translate: nameplate.position.y < 5 ? '0 13px' : '0 calc(-100% - 13px)',
-    }}><span>{nameplate.name}{!nameplate.id.startsWith('template-') && ' · ' + nameplate.id.split('-').slice(0, 2).join('-')}
-    {nameplatePassengers.length > 0 && <small className="model-nameplate-passengers">На борту: {nameplatePassengers.join(', ')}</small>}
-    {!pointerPose && actionLabels(nameplate.id) && <small className="model-action-labels">{actionLabels(nameplate.id)}</small>}
-    {chargeIssues?.get(nameplate.id)?.map(issue => <small className="charge-model-issue" key={issue}>{issue}</small>)}
-    {chargeDistance !== undefined && <small className="charge-distance">
-      До отряда {chargeDistance.toFixed(2)}″<br />
-      {chargeEngaged ? 'Уже в бою' : !withinChargeDistance(chargeDistance) ? 'Вне ' + maximumCharge + '″' :
-        'Чардж ' + Math.max(2, Math.ceil(chargeDistance - 1e-6)) + '+'}
-      {chargeKill !== undefined && <><br /><span title="Оценка по профилям, если все модели смогут атаковать после чарджа.">Уничтожить весь отряд ≈ {chargeKill}%</span></>}
-    </small>}</span></span>}
+    {nameplate?.position && !preview && <BoardNote order={-2}>
+      <span className="model-nameplate" aria-hidden="true" style={{
+        left: 'clamp(4px, calc(' + nameplate.position.x / 60 * 100 + '% - 5rem), 100% - 10rem)',
+        top: nameplate.position.y / 44 * 100 + '%',
+        translate: nameplate.position.y < 5 ? '0 13px' : '0 calc(-100% - 13px)',
+      }}><span>{nameplate.name}{!nameplate.id.startsWith('template-') && ' · ' + nameplate.id.split('-').slice(0, 2).join('-')}
+      {nameplatePassengers.length > 0 && <small className="model-nameplate-passengers">На борту: {nameplatePassengers.join(', ')}</small>}
+      {!pointerPose && actionLabels(nameplate.id) && <small className="model-action-labels">{actionLabels(nameplate.id)}</small>}
+      {chargeIssues?.get(nameplate.id)?.map(issue => <small className="charge-model-issue" key={issue}>{issue}</small>)}
+      {chargeDistance !== undefined && <small className="charge-distance">
+        До отряда {chargeDistance.toFixed(2)}″<br />
+        {chargeEngaged ? 'Уже в бою' : !withinChargeDistance(chargeDistance) ? 'Вне ' + maximumCharge + '″' :
+          'Чардж ' + Math.max(2, Math.ceil(chargeDistance - 1e-6)) + '+'}
+        {chargeKill !== undefined && <><br /><span title="Оценка по профилям, если все модели смогут атаковать после чарджа.">Уничтожить весь отряд ≈ {chargeKill}%</span></>}
+      </small>}</span></span>
+    </BoardNote>}
     {(showFightIssues || showChargeRoute) && !!chargeIssues?.size && shownModels.map(model => {
       const issues = chargeIssues.get(model.id);
       const position = model.position;
       if (!issues?.length || !position || (level !== undefined && (position.z ?? 0) !== level) || ghost?.id === model.id) return null;
       const above = position.y > 38;
       const halfSize = (model.shape === 'round' ? model.length : Math.hypot(model.width, model.length)) / 50.8;
-      return <span key={model.id} className="fight-issue-label" data-fight-issue-model={model.id} aria-hidden="true"
-        style={{
-          left: `clamp(4px, calc(${position.x / 60 * 100}% - 4.75rem), 100% - 9.75rem)`,
-          top: Math.max(0, Math.min(44, position.y + (above ? -halfSize : halfSize))) / 44 * 100 + '%',
-          translate: above ? '0 calc(-100% - .2rem)' : '0 .2rem',
-        }}>
-        {issues[0]}{issues.length > 1 && <small> +{issues.length - 1}</small>}
-      </span>;
+      return <BoardNote key={model.id} label={model.name} order={-3}>
+        <span className="fight-issue-label" data-fight-issue-model={model.id} aria-hidden="true"
+          style={{
+            left: `clamp(4px, calc(${position.x / 60 * 100}% - 4.75rem), 100% - 9.75rem)`,
+            top: Math.max(0, Math.min(44, position.y + (above ? -halfSize : halfSize))) / 44 * 100 + '%',
+            translate: above ? '0 calc(-100% - .2rem)' : '0 .2rem',
+          }}>
+          {issues[0]}{issues.length > 1 && <small> +{issues.length - 1}</small>}
+        </span>
+      </BoardNote>;
     })}
     {dragged && ghost && !liveFormation && (!pointerPose || !activeGuide) && <div className={'model-token movement-ghost ' + dragged.shape +
       (deploymentDraftIssue ? ' placement-invalid' : '')} data-confirm-target={destination && !pointerPose ? '' : undefined}
@@ -1293,15 +1310,17 @@ export function Board({ models = [], templates = noTemplates, onPasteTemplates, 
           width: model.width / 25.4 / 60 * 100 + '%', height: model.length / 25.4 / 44 * 100 + '%',
           transform: `translate(-50%, -50%) rotate(${move.angle ?? model.angle ?? 0}deg)` }} />;
     })}
-    {(focused || trace.length > 1 || !!level) && <div className="board-readout">
-      {!!level && <span className="route-distance" role="status">Уровень {level}″</span>}
-      {focused && <span className="board-model" aria-label={inspected ? 'Модель соперника' : 'Выбранная модель'}>
-        <strong>{focused.name}</strong><span>{focused.wounds}/{focused.maxWounds} ран · {focused.battleShocked ? 0 : focused.oc} OC</span>
-      </span>}
-      {trace.length > 1 && <output className="route-distance" aria-label="Длина маршрута">
-        {routeLength(trace[0], trace.slice(1)).toFixed(2)}″
-      </output>}
-    </div>}
+    {(focused || trace.length > 1 || !!level) && <BoardNote>
+      <div className="board-readout">
+        {!!level && <span className="route-distance" role="status">Уровень {level}″</span>}
+        {focused && <span className="board-model" aria-label={inspected ? 'Модель соперника' : 'Выбранная модель'}>
+          <strong>{focused.name}</strong><span>{focused.wounds}/{focused.maxWounds} ран · {focused.battleShocked ? 0 : focused.oc} OC</span>
+        </span>}
+        {trace.length > 1 && <output className="route-distance" aria-label="Длина маршрута">
+          {routeLength(trace[0], trace.slice(1)).toFixed(2)}″
+        </output>}
+      </div>
+    </BoardNote>}
     {waypoints?.map((point, index) => <span key={index} className="waypoint"
       style={{ left: point.x / 60 * 100 + '%', top: point.y / 44 * 100 + '%' }}>{index + 1}</span>)}
   </div>;
@@ -1341,7 +1360,7 @@ function ThreeUnitSelectionPrompt({ title, confirm, options, select, allowSkip }
   </DecisionPrompt>;
 }
 
-export function Battlefield({ room, me, templates = noTemplates, actOnTemplates, shareMovement, remoteMovement, onPlanAttack, onPlanOverwatch, movementError,
+export function Battlefield({ room, me, strategy, templates = noTemplates, actOnTemplates, shareMovement, remoteMovement, onPlanAttack, onPlanOverwatch, movementError,
   connected: online, act, layouts: available, stagedSelection, unitRequest, onFocusUnit, onToggleProfile,
   referenceControls, otherSettings, undoLast, redoLast, secondaryArea, onClearSecondaryArea, patronSelection, onPatronSelection, coherenceRemoval, attackDraft }: Props) {
   const rollWindow = room.snapshot.attackRollWindow;
@@ -1481,6 +1500,11 @@ export function Battlefield({ room, me, templates = noTemplates, actOnTemplates,
   const [error, setError] = useGameError();
   const [loading, setLoading] = useState(false);
   const [selected, setSelected] = useState('');
+  const [dock, setDock] = useState<'journal' | 'dice'>();
+  const [notes, setNotes] = useState<HTMLDivElement | null>(null);
+  const [commandDock, setCommandDock] = useState<HTMLDivElement | null>(null);
+  const [armyVisible, setArmyVisible] = useState(true);
+  const [opposing, setOpposing] = useState(false);
   const [firingDeckSource, setFiringDeckSource] = useState<string>();
   const firingDeckPhase = room.code + ':' + movementPhaseKey(room.snapshot);
   const [selectedTemplate, setSelectedTemplate] = useState<string>();
@@ -2330,6 +2354,8 @@ export function Battlefield({ room, me, templates = noTemplates, actOnTemplates,
       }
     }
   };
+  const focused = enemy ?? current;
+  const selection = markedForThreat.length > 1 ? markedForThreat : focused ? [focused] : [];
   const showField = !!(activeLayout || room.snapshot.firstPlayer || (available?.length === 0 && room.snapshot.setup?.defender));
   useEffect(() => {
     if (!showField || levels.length < 2) return;
@@ -4894,7 +4920,7 @@ export function Battlefield({ room, me, templates = noTemplates, actOnTemplates,
         Warlord · {warlord.name}{warlord.position ? '' : ' · вне поля'}
       </button>)}
     </DecisionPrompt>}
-    <DecisionPrompt title={activeStratagemPicker ?? ''} active={connected && !!activeStratagemPicker &&
+    {activeStratagemPicker && <DecisionPrompt title={activeStratagemPicker ?? ''} active={connected && !!activeStratagemPicker &&
       (activeStratagemPicker === 'Adrenal Surge' ? surgeTargets.length > 0 :
         rosterStratagemTargets(room.snapshot, me, activeStratagemPicker, true).length > 0)}>
       {activeStratagemPicker === 'Flexible Command' || activeStratagemPicker === 'Devoted Duellists' ? (() => {
@@ -4925,7 +4951,7 @@ export function Battlefield({ room, me, templates = noTemplates, actOnTemplates,
           setActiveStratagemPicker(undefined);
         }}>{target.name}</button>)}
       <button type="button" onClick={() => setActiveStratagemPicker(undefined)}>Отмена</button>
-    </DecisionPrompt>
+    </DecisionPrompt>}
     <DecisionPrompt key={rosterStratagem?.enemyTarget} title={rosterStratagem?.rule ?? ''} active={connected && !!firstStratagemTarget}>
       {viewMap => rosterStratagem && firstStratagemTarget && (() => {
         const { rule, unit } = rosterStratagem;
@@ -5401,8 +5427,9 @@ export function Battlefield({ room, me, templates = noTemplates, actOnTemplates,
     </div>}
     {!showField && downloadRoster}
     {(!showField || !models.length) && <MatchJournal key={room.code} room={room} connected={connected} act={act} />}
-    {showField && models.length > 0 && <>
+    {showField && models.length > 0 && <div className={strategy ? 'strategy-stage' : 'classic-stage'}>
       <div className="map-toolbar">
+      {strategy && <button type="button" aria-expanded={armyVisible} onClick={() => setArmyVisible(!armyVisible)}>☰ Состав</button>}
       <div className="map-title">
         <h2>Поле 60 × 44″</h2>
         {activeLayout?.source ? <a className="board-layout-name" href={activeLayout.source.url} target="_blank" rel="noreferrer">
@@ -5979,8 +6006,12 @@ export function Battlefield({ room, me, templates = noTemplates, actOnTemplates,
         {fightMovement.next === me && <button type="button" disabled={!connected || !!room.snapshot.pending || pileStaging || pileSelecting}
           onClick={() => act({ type: 'passFightMovement', step: fightMovement.step })}>Завершить шаг</button>}
       </>}
+      {strategy && <>
+        <button type="button" aria-expanded={dock === 'dice'} onClick={() => setDock(dock === 'dice' ? undefined : 'dice')}>Кубики</button>
+        <button type="button" aria-expanded={dock === 'journal'} onClick={() => setDock(dock === 'journal' ? undefined : 'journal')}>Журнал партии</button>
+      </>}
       <TableDrawers key={room.code}>
-        <MatchJournal room={room} connected={connected} act={act} />
+        {!strategy && <MatchJournal room={room} connected={connected} act={act} />}
         {referenceControls}
       </TableDrawers>
       {advancePhase && current && activePostShotEffects(room.snapshot, current.id).some(effect => effect.rule === 'Monofilament Snare') &&
@@ -7803,6 +7834,19 @@ export function Battlefield({ room, me, templates = noTemplates, actOnTemplates,
           onClick={() => act({ type: 'finishReaction' })}>Завершить реакцию</button>}
         {overwatchActive && <span role="status">Fire Overwatch · броски в панели кубов</span>}
       </div>}
+      <div className={strategy ? 'strategy-table' : 'classic-table'}>
+      {strategy && armyVisible && <aside className="strategy-roster" aria-label="Состав на поле">
+        <select aria-label="Сторона на поле" value={opposing ? 'enemy' : 'own'} onChange={e => setOpposing(e.target.value === 'enemy')}>
+          <option value="own">Мои модели</option><option value="enemy">Соперник</option>
+        </select>
+        {models.filter(m => m.position && m.wounds > 0 && (m.owner !== me) === opposing).map(m =>
+          <button key={m.id} type="button" data-side={m.owner} aria-pressed={selection.some(v => v.id === m.id)}
+            title={m.unit + ' · ' + m.name} onClick={() => strategy.select(m.id)}>
+            <span>{m.name}</span><small>{m.wounds}/{m.maxWounds}</small>
+            <small>{m.unit}</small><i><b style={{width: (100 * m.wounds / m.maxWounds) + '%'}} /></i>
+          </button>)}
+      </aside>}
+      <BoardNotes.Provider value={strategy ? notes : null}>
       <div className={showDeploymentCards ? 'deployment-map-layout' + (verticalDeployment ? ' is-vertical' : '') : undefined}>
       {showDeploymentCards && deploymentCards(nearSeat)}
       <div className={zoom > 100 ? 'board-scroll is-zoomed' : 'board-scroll'} tabIndex={zoom > 100 ? 0 : undefined}
@@ -7878,31 +7922,33 @@ export function Battlefield({ room, me, templates = noTemplates, actOnTemplates,
         }
       }} threatIds={threatIds} sight={sightId ? { id: sightId, roomCode: room.code } : undefined}
         auras={Object.keys(auras).length ? auras : undefined}
-        radial={!stratagemMapTargets && radialTarget && radialActions.length ? { id: radialTarget.id, actions: radialActions } : undefined}
+        radial={!stratagemMapTargets && radialTarget && radialActions.length ? { id: radialTarget.id, actions: radialActions, dock: strategy ? commandDock : null } : undefined}
         snapshot={room.snapshot} viewer={me} hud={hud} painted={painted} zoom={zoom} onZoom={setZoom}
         showLastSight={room.snapshot.phase === 2 && !room.snapshot.pending &&
           !!room.events.at(-1)?.label.includes(' · потеряно ран: ')}
         missionOverlay={<>
           <TerritoryOverlay snapshot={room.snapshot} seat={me} selected={territory} />
           {secondaryGuide && activeSecondary && <SecondaryAreaOverlay guide={secondaryGuide} name={secondaryName ?? activeSecondary.card} />}
-          {pickingMission && <div className="mission-map-prompt" onPointerDown={event => event.stopPropagation()}
-            onClick={event => event.stopPropagation()}>
-            <strong>{pickingMission.kind === 'burden' ? 'Burden of Trust' : pickingMission.kind === 'beacon' ? 'Beacon' :
-              pickingMission.kind === 'cleanse' ? 'Cleanse' : 'Plunder'}</strong>
-            <span>{pickingMission.kind === 'beacon' ? 'Нажмите на токен своего отряда.' :
-              pickingMission.kind === 'burden' ? pickingMission.objective !== undefined ?
-                'Выберите отряд для точки «' + activeLayout?.objectives[pickingMission.objective]?.name + '».' :
-                'Выберите точку, затем токен отряда.' :
-                pickingMission.kind === 'plunder' ? 'Выберите подложку.' : 'Выберите точку.'}</span>
-            {pickingMission.kind === 'burden' && <button type="button" onClick={finishBurden}>
-              Подтвердить · {Object.keys(pickingMission.guards ?? {}).length}
-            </button>}
-            {pickingMission.kind === 'burden' && pickingMission.objective !== undefined &&
-              <button type="button" onClick={() => setMissionPick({ ...pickingMission, objective: undefined })}>
-                Выбрать другую точку
+          {pickingMission && <BoardNote order={-5}>
+            <div className="mission-map-prompt" onPointerDown={event => event.stopPropagation()}
+              onClick={event => event.stopPropagation()}>
+              <strong>{pickingMission.kind === 'burden' ? 'Burden of Trust' : pickingMission.kind === 'beacon' ? 'Beacon' :
+                pickingMission.kind === 'cleanse' ? 'Cleanse' : 'Plunder'}</strong>
+              <span>{pickingMission.kind === 'beacon' ? 'Нажмите на токен своего отряда.' :
+                pickingMission.kind === 'burden' ? pickingMission.objective !== undefined ?
+                  'Выберите отряд для точки «' + activeLayout?.objectives[pickingMission.objective]?.name + '».' :
+                  'Выберите точку, затем токен отряда.' :
+                  pickingMission.kind === 'plunder' ? 'Выберите подложку.' : 'Выберите точку.'}</span>
+              {pickingMission.kind === 'burden' && <button type="button" onClick={finishBurden}>
+                Подтвердить · {Object.keys(pickingMission.guards ?? {}).length}
               </button>}
-            <button type="button" onClick={() => setMissionPick(undefined)}>Отмена</button>
-          </div>}
+              {pickingMission.kind === 'burden' && pickingMission.objective !== undefined &&
+                <button type="button" onClick={() => setMissionPick({ ...pickingMission, objective: undefined })}>
+                  Выбрать другую точку
+                </button>}
+              <button type="button" onClick={() => setMissionPick(undefined)}>Отмена</button>
+            </div>
+          </BoardNote>}
           {objectivePicks.map(index => {
             const objective = activeLayout?.objectives[index];
             if (!objective) return null;
@@ -8372,10 +8418,31 @@ export function Battlefield({ room, me, templates = noTemplates, actOnTemplates,
       </div>
       {showDeploymentCards && deploymentCards(farSeat)}
       </div>
-      <FloatingDice key={room.code} openFor={overwatchActive ? cpTurn(room.snapshot) : undefined}>
+      </BoardNotes.Provider>
+      {strategy && <aside className="strategy-notes" aria-label="Подсказки и контроль целей">
+        <div ref={setNotes} className="strategy-note-list" />
+      </aside>}
+      {strategy && dock === 'journal' && <aside className="strategy-journal">
+        <button type="button" onClick={() => setDock(undefined)}>Закрыть журнал</button>
+        <MatchJournal room={room} connected={connected} act={act} inline />
+      </aside>}
+      <FloatingDice dock={strategy ? { visible: dock === 'dice', set: setDock } : undefined} key={room.code} openFor={overwatchActive ? cpTurn(room.snapshot) : undefined}>
         <ModelDice model={diceModel} snapshot={room.snapshot} me={me} connected={online} act={act} />
         <SharedDice snapshot={room.snapshot} player={me === 1 ? 2 : 1} />
       </FloatingDice>
+      </div>
+      {strategy && <div className="strategy-selection" aria-label="Сводка выбора">
+        <div><small>{selection.length > 1 ? 'Группа' : focused?.unit ?? 'Стол'}</small>
+          <strong>{selection.length > 1 ? 'Моделей · ' + selection.length : focused?.name ?? 'Выберите модель'}</strong></div>
+        {!!selection.length && <>
+          <div><small>Раны</small>{selection.reduce((n,m) => n + m.wounds, 0)} / {selection.reduce((n,m) => n + m.maxWounds, 0)}</div>
+          <div><small>Движение</small>{Math.min(...selection.map(m => m.movement))}″</div>
+          <div title="Базовая сумма без модификаторов"><small>Базовый OC</small>{selection.reduce((n,m) => n + m.oc, 0)}</div>
+        </>}
+        <div ref={setCommandDock} className="strategy-command-slot" />
+        {!!selection.length && <button type="button" onClick={clearSelection}>Снять выбор</button>}
+        <div><small>Миссия</small>{strategy.mission ?? activeLayout?.name ?? 'Свободная партия'}</div>
+      </div>}
       <details className="map-action-panel">
       <summary>Прочие настройки</summary>
       {current?.position && current.wounds > 0 && room.snapshot.firstPlayer && room.snapshot.setup &&
@@ -8477,6 +8544,6 @@ export function Battlefield({ room, me, templates = noTemplates, actOnTemplates,
       {otherSettings}
       {destination && !rotationPivot && !!routeIssues.length && <p className="route-warning" role="status">{routeIssues.join(' · ')}</p>}
       </details>
-    </>}
+    </div>}
   </>;
 }

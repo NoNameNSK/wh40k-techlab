@@ -1,3 +1,4 @@
+import { BoardNote } from './board-note';
 import { coherence, enemyWithin, overlapsAt, routeLength, scuttlingMoveIssue, traceTemporaryMovement, translatePosition, validateTerrain, type Layout, type Snapshot } from '@techlab/protocol';
 import type { FormationMove } from './formation-pose';
 
@@ -101,10 +102,12 @@ export function MovementGuides({ guide, boardModels, layout, candidate, level, c
           transform: `translate(-50%, -50%) rotate(${angle}deg)` }} />}
       {(model.id === guide.anchorId || overLimit) && (() => {
         const start = path.slice(0, -1).reverse().find(point => point.x !== position.x || point.y !== position.y) ?? path[0];
-        return <span className="movement-route-length" data-movement-route-model={model.id} data-over-limit={overLimit || undefined}
-          style={{ left: (start.x + position.x) / 120 * 100 + '%', top: (start.y + position.y) / 88 * 100 + '%' }}>
-          {distance.toFixed(2)}″{overLimit && ' / ' + remaining.toFixed(2) + '″'}
-        </span>;
+        return <BoardNote label={model.name} order={-3}>
+          <span className="movement-route-length" data-movement-route-model={model.id} data-over-limit={overLimit || undefined}
+            style={{ left: (start.x + position.x) / 120 * 100 + '%', top: (start.y + position.y) / 88 * 100 + '%' }}>
+            {distance.toFixed(2)}″{overLimit && ' / ' + remaining.toFixed(2) + '″'}
+          </span>
+        </BoardNote>;
       })()}
     </div>)}
     {projected.filter(entry => entry.overLimit).map(({ model, path }) => <span key={model.id}
@@ -113,20 +116,24 @@ export function MovementGuides({ guide, boardModels, layout, candidate, level, c
         transform: `translate(-50%, -50%) rotate(${model.angle ?? 0}deg)` }} />)}
     {!committed && projected.filter(({ issues }) => issues.length).map(({ model, position, issues }) => {
       const above = position.y >= 40;
-      return <span key={model.id} className="fight-issue-label movement-local-issue" data-movement-issue-model={model.id}
-        style={{ left: `clamp(4px, calc(${position.x / 60 * 100}% - 4.75rem), 100% - 9.75rem)`,
-          top: Math.max(0, Math.min(100, position.y / 44 * 100)) + '%',
-          translate: above ? '0 calc(-100% - .55rem)' : '0 .55rem' }}>{issues[0]}</span>;
+      return <BoardNote key={model.id} label={model.name} order={-3}>
+        <span className="fight-issue-label movement-local-issue" data-movement-issue-model={model.id}
+          style={{ left: `clamp(4px, calc(${position.x / 60 * 100}% - 4.75rem), 100% - 9.75rem)`,
+            top: Math.max(0, Math.min(100, position.y / 44 * 100)) + '%',
+            translate: above ? '0 calc(-100% - .55rem)' : '0 .55rem' }}>{issues[0]}</span>
+      </BoardNote>;
     })}
-    <div className="movement-caption" aria-label="Лимит движения">
-      {active.some(entry => !Number.isFinite(entry.remaining)) ? 'Дистанция без ограничения' :
-        (guide.group ? 'Группа · ' + (groupLimit ?? 0).toFixed(1) : 'Модель · ' +
-          (anchors.find(entry => entry.model.id === guide.anchorId)?.distance ?? 0).toFixed(1)) + '″ доступно'}
-      {active.some(entry => entry.model.id === guide.anchorId && entry.scuttling) && <span> · Scuttling Walker</span>}
-      {projected.length > 0 && <span> · путь {Math.max(...projected.map(entry => entry.distance)).toFixed(1)}″
-        {projected.every(entry => Number.isFinite(entry.remaining)) &&
-          ' · остаток ' + Math.max(0, Math.min(...projected.map(entry => entry.remaining - entry.distance))).toFixed(1) + '″'}</span>}
-      {issues.length > 0 && <span className="movement-issue"> · {issues[0]}</span>}
-    </div>
+    <BoardNote order={-4}>
+      <div className="movement-caption" aria-label="Лимит движения">
+        {active.some(entry => !Number.isFinite(entry.remaining)) ? 'Дистанция без ограничения' :
+          (guide.group ? 'Группа · ' + (groupLimit ?? 0).toFixed(1) : 'Модель · ' +
+            (anchors.find(entry => entry.model.id === guide.anchorId)?.distance ?? 0).toFixed(1)) + '″ доступно'}
+        {active.some(entry => entry.model.id === guide.anchorId && entry.scuttling) && <span> · Scuttling Walker</span>}
+        {projected.length > 0 && <span> · путь {Math.max(...projected.map(entry => entry.distance)).toFixed(1)}″
+          {projected.every(entry => Number.isFinite(entry.remaining)) &&
+            ' · остаток ' + Math.max(0, Math.min(...projected.map(entry => entry.remaining - entry.distance))).toFixed(1) + '″'}</span>}
+        {issues.length > 0 && <span className="movement-issue"> · {issues[0]}</span>}
+      </div>
+    </BoardNote>
   </div>;
 }

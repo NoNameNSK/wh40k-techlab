@@ -80,14 +80,7 @@ export function ArmyRuleCard({ card, detachment }: { card: ReferenceCard; detach
     };
   }, [open]);
 
-  return <>
-    <button ref={anchor} type="button" className="army-rule-card" aria-describedby={position ? id : undefined}
-      aria-expanded={open} onClick={toggle}>
-      <strong>{card.name}</strong>
-      {card.cost !== undefined && <span>{card.cost} CP</span>}
-      {!!card.phases?.length && <small>{card.phases.join(' · ')}</small>}
-    </button>
-    {position && createPortal(<div ref={popup} id={id} role="tooltip" className="mission-tooltip army-rule-tooltip"
+  const tooltip = position && <div ref={popup} id={id} role="tooltip" className="mission-tooltip army-rule-tooltip"
       style={{ left: position.left, [position.above ? 'bottom' : 'top']: position.edge,
         maxHeight: Math.max(0, window.innerHeight - position.edge - 12) }}>
       <strong>{card.name}{card.cost === undefined ? '' : ` · ${card.cost} CP`}</strong>
@@ -110,6 +103,14 @@ export function ArmyRuleCard({ card, detachment }: { card: ReferenceCard; detach
       </ul>}
       {!fields.some(([, text]) => text) && !sections?.length && <p>{needsCatalog && catalog === undefined
         ? 'Загрузка правил…' : 'Текст правила в справочнике отсутствует.'}</p>}
-    </div>, document.body)}
+    </div>;
+  return <>
+    <button ref={anchor} type="button" className="army-rule-card" aria-describedby={position ? id : undefined}
+      aria-expanded={open} onClick={toggle}>
+      <strong>{card.name}</strong>
+      {card.cost !== undefined && <span>{card.cost} CP</span>}
+      {!!card.phases?.length && <small>{card.phases.join(' · ')}</small>}
+    </button>
+    {tooltip && (anchor.current?.closest('.strategy-stage .table-drawer') ? tooltip : createPortal(tooltip, document.body))}
   </>;
 }
