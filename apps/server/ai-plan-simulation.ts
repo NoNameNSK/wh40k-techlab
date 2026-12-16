@@ -538,12 +538,13 @@ export function chooseCoordinatedPlan(state: Snapshot, history: MatchEvent[], se
     onTrial?: (trial: { plan: string; response: OpponentResponse; seed: number; status: string;
       milliseconds: number; actions: number; rejections?: string[] }) => void, previousPlan?: CoordinatedPlan,
     referencePolicy = policy.prepareAttacks ? activeTacticalPolicy : policy, defenseOnly = false,
-    turns: 1 | 2 = defenseOnly ? 1 : 2) {
+    turns: 1 | 2 = defenseOnly ? 1 : 2, onOptions?: (count: number) => void) {
   const rejectedOpenings: { action: Decision['action']; reason: string }[] = [];
   const generated = generateCoordinatedPlans(state, history, policy,
     (decision, reason) => rejectedOpenings.push({ action: decision.action, reason }), previousPlan, referencePolicy);
-  if (defenseOnly && !generated.some(plan => plan.screen)) return;
   const plans = defenseOnly ? generated.filter(plan => plan.screen || plan.name === 'baseline' || plan.name === 'assault') : generated;
+  onOptions?.(plans.length);
+  if (defenseOnly && !generated.some(plan => plan.screen)) return;
   if (plans.length < 2) return;
   const memo: PlanMemo = {
     decisions: new Map(), views: new WeakMap(), layouts: new WeakMap(), missionPacks: new WeakMap(), policies: new WeakMap(),

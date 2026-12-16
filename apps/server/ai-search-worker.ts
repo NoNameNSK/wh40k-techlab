@@ -15,8 +15,9 @@ const { state, history, seed, policy, opponentPolicy, previousPlan, defenseOnly 
 // Publish only completed comparisons. A deeper result can also restore the baseline.
 function search(turns: 1 | 2) {
   const result = chooseCoordinatedPlan(state, history, seed, policy, opponentPolicy, undefined,
-    previousPlan, undefined, defenseOnly, turns);
-  parentPort!.postMessage(result?.selected);
+    previousPlan, policy, defenseOnly, turns, count => parentPort!.postMessage({ kind: 'options', count }));
+  if (result) parentPort!.postMessage({ kind: 'comparison', depth: turns,
+    search: workerData.evidence ? result : { selected: result.selected } });
   return result !== undefined;
 }
 

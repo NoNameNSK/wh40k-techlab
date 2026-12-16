@@ -12,6 +12,7 @@ import { verifyReleaseReplay, type RecordedReleaseMatch } from './ai-release-rep
 import { hasAutomatedPrimaryMission } from './ai-primary-coverage.ts';
 import { transferNovelty, transferScenario } from './ai-transfer.ts';
 import { evaluationAssignment } from './ai-match-assignment.ts';
+import { validTrainingPoints } from '../apps/server/listhammer.ts';
 
 const { values } = parseArgs({ options: { manifest: { type: 'string' }, run: { type: 'string' },
   'check-only': { type: 'boolean' }, 'snapshot-only': { type: 'boolean' }, resume: { type: 'boolean' },
@@ -38,7 +39,9 @@ for (const scenario of manifest.scenarios) {
   const pair = z.tuple([z.object({ roster: command.shape.action }), z.object({ roster: command.shape.action })])
     .parse(JSON.parse(await readFile(scenario.roster, 'utf8'))).map(entry => entry.roster);
   if (pair.some(roster => roster.type !== 'setRoster' || roster.dispositions?.length !== 1 || !roster.detachments?.length ||
-      roster.roster.reduce((sum, unit) => sum + (unit.points ?? 0), 0) !== 2000)) throw Error('Expected two 2,000 point armies with locked dispositions');
+      !validTrainingPoints(roster.roster.reduce((sum, unit) => sum + (unit.points ?? 0), 0)))) {
+    throw Error('Expected two 1900–2000 point armies with locked dispositions');
+  }
   const [left, right] = pair.map(roster => roster.type === 'setRoster' ? roster.dispositions![0] : '');
   const legacy = layoutPack === 'legacy' || layoutPack === 'auto' && scenario.layout.startsWith('armageddon-v1.3-');
   if (!packs.has(legacy)) packs.set(legacy, loadPack(legacy));
@@ -145,6 +148,8 @@ async function playScenario(scenario: (typeof manifest.scenarios)[number], index
         TECHLAB_AI_LAYOUT: scenario.layout, TECHLAB_AI_BASE_POLICY: resolve(snapshot, 'baseline-policy.json'),
         TECHLAB_AI_CANDIDATE_POLICY: resolve(snapshot, 'candidate-policy.json'), TECHLAB_AI_COORDINATED: '1',
         TECHLAB_AI_COORDINATED_LIMIT: undefined, TECHLAB_AI_COORDINATED_FROM_ROUND: undefined,
+        TECHLAB_AI_ROSTER_PLANNING:'1', TECHLAB_EVAL_ENGINE_MISSION_SCORING:'1', TECHLAB_AI_PARITY_EXECUTION:'1',
+        TECHLAB_AI_SETUP_ONLY:undefined, TECHLAB_AI_LAYOUT_PACK:layoutPack,
         TECHLAB_AI_OPPONENT_COORDINATED_LIMIT: undefined, TECHLAB_AI_SELF_PLAY: undefined, TECHLAB_AI_DEPLOYMENT_VARIANT: undefined,
         TECHLAB_AI_MIRROR_POLICY: '1', TECHLAB_AI_WORKERS_PER_SCENARIO: '1', TECHLAB_AI_RULES_FINGERPRINT: rulesFingerprint,
         TECHLAB_AI_RESUME: values.resume ? '1' : undefined },

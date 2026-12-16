@@ -1,6 +1,8 @@
 import { StrategyRoster, useStrategyLayout } from './strategy-workspace';
 import { phases } from '@techlab/protocol';
 import { BoardNote, BoardNotes } from './board-note';
+import { attachImportedLeaders } from './imported-leaders';
+import { RosterAttachment } from './roster-attachment';
 import { reserveArrivalMenuOptions } from './reserve-arrival-menu';
 import { attackHudUnits, hudPresets, hudUnit, objectiveBadge, type HudPreset } from './battle-hud';
 import type { MovementPreview, TemplateAction, TemplateToken } from '@techlab/protocol';
@@ -115,7 +117,7 @@ import { atonementOptions, atonementVows, chapletOfSacrificeChoice, holyPietyBea
 import { armyFactionKeyword, detachmentNames, rosterFactionOptions } from '@techlab/protocol';
 import { ArmySubtitle, playerLabel } from './player-label';
 import { forceDisposition, rosterDispositions } from '@techlab/protocol';
-import { baseDistance, enemyWithin, footprintPieces, honourGuardAttachmentAllowed, isEmptyDedicatedTransport, objectiveAreas, permanentRosterHost, permanentRosterJoin, rosterAttachmentIssue, retainedOnBattlefield, roster, routeLength, sanctifiersAttachmentAllowed, terrainBypassMode, translatePosition, traceTemporaryMovement, validateTerrain, type Command, type Layout, type ModelProfile, type Room, type Roster, type Seat, type Snapshot } from '@techlab/protocol';
+import { baseDistance, enemyWithin, footprintPieces, isEmptyDedicatedTransport, objectiveAreas, retainedOnBattlefield, roster, routeLength, terrainBypassMode, translatePosition, traceTemporaryMovement, validateTerrain, type Command, type Layout, type ModelProfile, type Room, type Roster, type Seat, type Snapshot } from '@techlab/protocol';
 import { watcherDamageOption } from '@techlab/protocol';
 
 type Props = { packDispositions?: readonly string[]; strategy?: { mission?: string; select: (id: string) => void }; room: Room; me: Seat; connected: boolean; act: (action: Command['action']) => void;
@@ -3411,7 +3413,7 @@ export function Battlefield({ room, me, strategy, packDispositions, templates = 
       setDraftDispositions(rosterDispositions.safeParse(payload.dispositions).data ?? []);
       setDraftDetachments(detachmentNames.safeParse(payload.detachments).data?.join(', ') ?? '');
       setDraftArmyFaction(armyFactionKeyword.safeParse(payload.armyFaction).data ?? '');
-      setDraft(roster.parse(payload.roster).map(unit => ({ ...unit,
+      setDraft(attachImportedLeaders(roster.parse(payload.roster)).map(unit => ({ ...unit,
         models: unit.models.map(({ footprintHint, ...model }) => !model.footprint && footprintHint === 'hull'
           ? { ...model, footprint: { shape: 'hull', width: 0, length: 0 } } : model),
       })));
@@ -5565,21 +5567,7 @@ export function Battlefield({ room, me, strategy, packDispositions, templates = 
             <span>Очки · {unit.points ?? '—'}</span>
           </summary>
           <div className="unit-fields">
-          {(unit.attachedTo !== undefined || permanentRosterJoin(unit) || unit.models.some(model =>
-            hasKeyword(model.keywords, 'CHARACTER') || hasModelRule(model, 'Leader') || hasModelRule(model, 'Support'))) &&
-            <label>Присоединить {unit.name} к отряду
-              <select aria-label={'Присоединить ' + unit.name + ' к отряду'} value={unit.attachedTo ?? ''} onChange={event => {
-                const attachedTo = event.target.value === '' ? undefined : Number(event.target.value);
-                setDraft(previous => previous?.map((entry, index) => index === unitIndex ? { ...entry, attachedTo } : entry));
-              }}>
-                <option value="">{permanentRosterJoin(unit) === 'Loyal Protector' ? 'Выбрать Command Squad' : 'Самостоятельный отряд'}</option>
-                {draft.map((target, index) => index !== unitIndex && target.attachedTo === undefined &&
-                  permanentRosterHost(permanentRosterJoin(unit), target) && honourGuardAttachmentAllowed(unit, target) && sanctifiersAttachmentAllowed(unit, target) &&
-                  (unit.attachedTo === index || !rosterAttachmentIssue(unit, target,
-                    draft.filter((entry, position) => position !== unitIndex && entry.attachedTo === index))) &&
-                  <option key={index} value={index}>{target.name} · №{index + 1}</option>)}
-              </select>
-            </label>}
+          <RosterAttachment roster={draft} index={unitIndex} onChange={setDraft} />
           <label>Название отряда <input required maxLength={160} value={unit.name} onChange={event =>
             setDraft(previous => previous?.map((entry, index) => index === unitIndex ? { ...entry, name: event.target.value } : entry))} /></label>
           <label>Стоимость отряда <input type="number" min="0" max="10000" value={unit.points ?? ''}

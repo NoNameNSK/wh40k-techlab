@@ -106,6 +106,7 @@ test('Insane Bravery rollback restores CP and availability, and voids its replay
       try {
         if (code) {
           await database.pool.query(`WITH removed_sessions AS (DELETE FROM sessions WHERE code=$1),
+            removed_bindings AS (DELETE FROM ai_bindings WHERE code=$1),
             removed_events AS (DELETE FROM match_events WHERE code=$1),
             removed_commands AS (DELETE FROM match_commands WHERE code=$1),
             removed_seats AS (DELETE FROM seats WHERE code=$1)

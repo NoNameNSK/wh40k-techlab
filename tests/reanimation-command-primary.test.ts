@@ -2,6 +2,7 @@ import assert from 'node:assert/strict';
 import {test} from 'node:test';
 import {initial,layout,missionPack,type Command,type Snapshot} from '@techlab/protocol';
 import {applyAction} from '../apps/server/match.ts';
+import {candidates} from '../apps/server/ai-policy.ts';
 import {awardMissionsAtTransition} from '../apps/server/mission-scoring.ts';
 import {withMissionScoring} from '../apps/server/mission-scoring-hook.ts';
 
@@ -24,6 +25,16 @@ function fixture(commandEnd:boolean,projector:boolean):Snapshot {
   reanimation:{owner:1,commandEnd,queue:[{unit:'1-0',remaining:1,...(projector?{projectors:['1-2-0-0']}: {})}]},
  };
 }
+test('AI resolves command reanimation before moving into the next phase',()=>{
+ const state=fixture(true,false);
+ const frame={state,turnStart:state,layouts:[board],missions:pack};
+ assert.deepEqual(candidates({...frame,actor:2}),[]);
+ const [decision]=candidates({...frame,actor:1});
+ assert.equal(decision.action.type,'resolveReanimation');
+ const next=apply(state,decision.action);
+ assert.equal(next.reanimation,undefined);
+ assert.equal(next.phase,1);
+});
 for(const kind of ['resolveReanimation','useNanoscarabProjector'] as const) test(kind+' settles the same Command scoring window once',()=>{
  const seen:string[]=[];
  const result=withMissionScoring((state,timing)=>{

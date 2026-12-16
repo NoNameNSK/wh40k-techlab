@@ -1,3 +1,7 @@
+import { registerReplayApi } from './replay-api.ts';
+import { archiveScanner, restoreBots } from './replay-files.ts';
+import { backfillRooms, botStatus } from './replay-index.ts';
+import { maskSnapshot } from './replay-view.ts';
 import { randomUUID } from 'node:crypto';
 import { spawn } from 'node:child_process';
 import { readFile } from 'node:fs/promises';
@@ -124,31 +128,7 @@ function publicSnapshot(snapshot: Snapshot, viewer?: Seat): Snapshot {
       visible.layout = { ...field, terrainAreas: configured.terrainAreas };
     }
   }
-  if (snapshot.missions?.privateChoices || snapshot.missions?.privateDispositions) {
-    const { privateChoices: _private, privateDispositions: _dispositions, ...missions } = snapshot.missions;
-    visible.missions = missions;
-  }
-  if (snapshot.setup?.privateFormations) {
-    const { privateFormations: _private, ...setup } = snapshot.setup;
-    visible.setup = setup;
-  }
-  if (snapshot.privateFormationSplits) {
-    delete visible.privateFormationSplits;
-    for (const seat of [1, 2] as const) {
-      const sealed = snapshot.privateFormationSplits[seat];
-      if (!sealed || seat === viewer) continue;
-      visible.armies = { ...visible.armies, [seat]: sealed.army };
-      visible.models = [...(visible.models ?? []).filter(model => model.owner !== seat), ...sealed.models];
-      if (visible.formationSplits) visible.formationSplits = visible.formationSplits.filter(unit => !unit.startsWith(seat + '-'));
-      if (visible.transportFormationSplits) visible.transportFormationSplits = Object.fromEntries(
-        Object.entries(visible.transportFormationSplits).filter(([id]) => !id.startsWith(seat + '-')));
-    }
-  }
-  if (snapshot.attackRollWindow) {
-    visible.attackRollWindow = { ...snapshot.attackRollWindow, trace: [], choices: [], approval: {}, taxChoices: undefined };
-  }
-  if (snapshot.stratagemTaxWindow) visible.stratagemTaxWindow = { ...snapshot.stratagemTaxWindow, resume: undefined };
-  return visible;
+  return maskSnapshot(visible, viewer);
 }
 
 function visible(room: Room, viewer?: Seat): Room {
@@ -179,6 +159,8 @@ function publish(room: Room) {
 }
 
 await db.migrate();
+await backfillRooms(db.pool);
+registerReplayApi(app,db.pool,publicSnapshot);
 await app.register(websocket, { options: { maxPayload: 524288 } });
 app.setErrorHandler((error, request, reply) => {
   if (error instanceof MatchError) return reply.code(error.status).send({ error: error.message });
@@ -223,16 +205,10 @@ app.post('/api/create', { bodyLimit: 16_000_000 }, async (request, reply) => {
     if (points <= 0 || points > 2000) throw new MatchError('Ростер должен стоить от 1 до 2000 очков', 422);
     imported = { action: { ...action, detachments: selection.selected } };
   } else if (practice === 'listhammer' || opponent?.source === 'random') {
-    try {
-      const { randomRecentListhammerRoster } = await import('./listhammer.ts');
-      const roster = await randomRecentListhammerRoster(new Date(), recentRosterIds, lastRosterFaction);
-      imported = roster;
-      if (roster) rosterSource = { id: roster.source.id, faction: roster.source.faction };
-    } catch (error) {
-      request.log.warn(error);
-      throw new MatchError('Не удалось загрузить свежие ростеры с Listhammer. Попробуйте ещё раз.', 503);
-    }
-    if (!imported) throw new MatchError('Среди свежих ростеров Listhammer не нашлось списка, который удалось сверить с GDC.', 503);
+    const { practiceList } = await import('./listhammer.ts');
+    const roster = await practiceList(recentRosterIds ?? [],lastRosterFaction,error=>request.log.warn(error));
+    imported = roster;
+    rosterSource = { id: roster.source.id, faction: roster.source.faction };
   }
   const { code, seat, recovery, token } = await db.create(practice, imported, !!codex);
   if (practice) queueOpponent(await db.state(code));
@@ -322,7 +298,7 @@ app.get<{Params:{code:string}}>('/api/rooms/:code/replay', async (request, reply
   await db.authenticate(code, tokenFrom(request.headers.cookie, code));
   const events = await db.replayEvents(code);
   return reply.header('Content-Disposition', 'attachment; filename="techlab-' + code + '.json"')
-    .send({ format: 1, initial, events: events.map(event => ({ ...event, after: publicSnapshot(event.after) })) });
+    .send({ format: 1, initial, strategies:await db.registry.timeline(code), events: events.map(event => ({ ...event, after: publicSnapshot(event.after) })) });
 });
 
 const localBotMatches = new Map<string, 'running' | 'finished' | 'error'>();
@@ -367,20 +343,26 @@ app.post('/api/self-play', { bodyLimit: 16_000_000 }, async request => {
     room = (await db.dispatch(code, seat, { id: randomUUID(), version: room.version, action: rosters[seat - 1] },
       layouts, configuredMissions)).room;
   }
+  await startLocalBots(code);
+  return { code };
+});
+
+async function startLocalBots(code: string) {
+  await botStatus(db.pool,code,true);
   const worker = spawn(process.execPath, [fileURLToPath(new URL('../../scripts/deepseek-self-play.ts', import.meta.url)),
     code, '--local-bots'], { windowsHide: true, stdio: ['ignore', 'ignore', 'inherit'] });
   localBotWorkers.add(worker);
   localBotMatches.set(code, 'running');
   worker.once('error', error => {
     localBotMatches.set(code, 'error');
-    request.log.error(error);
+    app.log.error({ err: error, code }, 'Self-play worker failed');
   });
   worker.once('close', status => {
     localBotWorkers.delete(worker);
+    void botStatus(db.pool,code,false).catch(error=>app.log.error(error));
     localBotMatches.set(code, status === 0 ? 'finished' : 'error');
   });
-  return { code };
-});
+}
 
 async function selfPlayStatus(code: string, ip: string) {
   const status = localBotMatches.get(code);
@@ -544,4 +526,30 @@ app.get<{Params:{code:string}}>('/api/rooms/:code/live', {
 });
 
 await app.register(staticFiles, { root: fileURLToPath(new URL('../web/dist/', import.meta.url)) });
+const scanArchives=archiveScanner(db.pool);
+let archiveTimer:NodeJS.Timeout|undefined;
+let closing=false;
+async function refreshArchives() {
+  try {await scanArchives()} catch (error) {app.log.error(error,'Replay scan failed')}
+  if(!closing) archiveTimer=setTimeout(refreshArchives,5000).unref();
+}
+app.addHook('onClose',async()=>{closing=true;clearTimeout(archiveTimer)});
 await app.listen({ host: requestedHost, port: Number(process.env.PORT ?? 4233) });
+
+// Operator-only recovery. A restart must not replay an old request after the room has advanced.
+for (const arg of process.argv.slice(2)) {
+  const match = /^--resume-self-play=([A-F0-9]{10}):([0-9]+)$/.exec(arg);
+  if (!match) continue;
+  const [, code, version] = match;
+  try {
+    if (await selfPlayStatus(code, '') !== 'offline') continue;
+    const room = await db.state(code);
+    if (room.version !== Number(version) || room.snapshot.finished || room.practice || room.codexOpponent) continue;
+    await startLocalBots(code);
+  } catch (err) {
+    app.log.error({ err, code }, 'Cannot resume self-play');
+  }
+}
+
+await restoreBots(db.pool,code=>localBotMatches.get(code)==='running');
+void refreshArchives();

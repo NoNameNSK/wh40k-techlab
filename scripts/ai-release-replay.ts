@@ -1,3 +1,5 @@
+import { createHash } from 'node:crypto';
+import { isDeepStrictEqual } from 'node:util';
 import { readFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import { gunzipSync } from 'node:zlib';
@@ -11,7 +13,9 @@ export async function verifyReleaseReplay(directory: string, match: RecordedRele
   if (!Number.isSafeInteger(match.game) || match.game < 1) throw Error('Invalid comparison game number in ' + directory);
   const name = String(match.game).padStart(2, '0') + '-replay.json.gz';
   const path = join(directory, name);
-  const record = replay.parse(JSON.parse(gunzipSync(await readFile(path)).toString('utf8')));
+  const bytes=await readFile(path);
+  const replayHash=createHash('sha256').update(bytes).digest('hex');
+  const record = replay.parse(JSON.parse(gunzipSync(bytes).toString('utf8')));
   const ending = record.events.at(-1);
   const state = ending?.after;
   const score = [totalPoints(state?.scores?.[1]), totalPoints(state?.scores?.[2])];
@@ -29,6 +33,8 @@ export async function verifyReleaseReplay(directory: string, match: RecordedRele
       throw Error('Comparison replay did not complete five rounds: ' + path);
     }
   }
+  if ('sources' in match && !isDeepStrictEqual(match.sources,state.scores) ||
+      'replayHash' in match && match.replayHash!==replayHash) throw Error('Replay evidence mismatch');
   const scenario = transferScenario(state);
   if (JSON.stringify(match.scenario) !== JSON.stringify(scenario)) {
     throw Error('Comparison scenario differs from replay: ' + path);
@@ -37,5 +43,5 @@ export async function verifyReleaseReplay(directory: string, match: RecordedRele
   if (JSON.stringify(missionModes) !== JSON.stringify(match.missionModes)) {
     throw Error('Comparison mission modes differ from replay: ' + path);
   }
-  return { ...match, scenario, missionModes };
+  return { ...match, scenario, missionModes, replayHash };
 }

@@ -15756,7 +15756,32 @@ export function isRedoEvent(label: string) {
 export type RoomEvent = Omit<MatchEvent, 'after'> & {
   vp?: { player: Seat; category: 'primary' | 'secondary'; round: number; delta: number; source?: string; reason?: string }[];
 };
-export const replay = z.object({ format: z.literal(1), initial: snapshot, events: z.array(event) });
+export const replay = z.object({ format: z.literal(1), initial: snapshot, events: z.array(event),
+  strategies:z.array(z.object({afterVersion:z.int().nonnegative(),version:z.string(),reason:z.string()})).optional() });
+export const replayStatus = z.enum(['live', 'finished', 'stopped', 'unavailable']);
+export const replaySide = z.object({ faction: z.string().optional(), detachments: z.array(z.string()), vp: z.number() });
+export const replayCard = z.object({
+  id: z.uuid(), revision: z.uuid(), date: z.string().nullable(), kind: z.enum(['human','bot','codex','bots','unknown']),
+  status: replayStatus, reason: z.string().optional(), count: z.int().nonnegative(),
+  sides: z.tuple([replaySide, replaySide]), mission: z.string().optional(),
+  round: z.int().positive(), active: seat.optional(), phase: z.string(),
+});
+export type ReplayCard = z.infer<typeof replayCard>;
+export const replayPage = z.object({ items: z.array(replayCard), next: z.int().nullable(), factions: z.array(z.string()) });
+export const replayStep = event.omit({ after: true }).extend({
+  after: snapshot.pick({ round: true, phase: true, active: true, scores: true, firstPlayer: true }),
+});
+export const replayTimeline = z.object({
+  card: replayCard, initial: snapshot, events: z.array(replayStep),
+}).refine(({ events, card }) => card.count === events.length &&
+  events.every((e, i) => !i || events[i-1].version < e.version));
+export type ReplayTimeline = z.infer<typeof replayTimeline>;
+export const replayBatchSize = 8;
+export const replayFrames = z.object({
+  revision: z.uuid(), start: z.int().positive(), frames: z.array(snapshot).min(1).max(replayBatchSize),
+});
+export const replayFailure = z.object({ error: z.string() });
+
 export const practiceRosterKey = z.enum(['tyranids', 'knights', 'tyranids-incursion', 'emperors-children', 'listhammer']);
 export type PracticeRosterKey = z.infer<typeof practiceRosterKey>;
 export const deepSeekModel = z.enum(['deepseek-flash', 'deepseek-v4-pro']);

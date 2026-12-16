@@ -79,7 +79,7 @@ export function unspentChargeUnits(state: Snapshot, actor: Seat) {
     !declareChargeIssue(phase, actor, members) && eligibleChargeTargets(phase, actor, members).size ? [members[0].unit] : []);
 }
 
-export function replayPointSwings(initial: Snapshot, events: readonly MatchEvent[]) {
+export function replayPointSwings(initial: Snapshot, events: readonly (Omit<MatchEvent,'after'> & {after:Pick<Snapshot,'round'|'scores'>})[]) {
   let scores = [totalPoints(initial.scores?.[1]), totalPoints(initial.scores?.[2])];
   return events.flatMap((event, index) => {
     if (event.voided) return [];

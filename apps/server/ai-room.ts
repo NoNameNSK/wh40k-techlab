@@ -6,9 +6,12 @@ import { forwardTeamOpening } from './ai-forward-team.ts';
 import { randomUUID } from 'node:crypto';
 import { movementPhaseKey, phases, type Layout, type MissionPack, type Room, type Snapshot } from '@techlab/protocol';
 import { candidates, frontierTradeChoices, prioritizeFavorableTrades, decisionHistory, destroyedUnitKeys, enemyReplyChoices, objectiveDenialChoices, playerView, priorityAttackChoices } from './ai-policy.ts';
-import { searchPracticePlan } from './ai-background-search.ts';
+import { searchPracticePlan, practiceSearchLimit, canPlanRound, type SearchLimit } from './ai-background-search.ts';
+export { canPlanRound, practiceSearchLimit };
 import { prioritize, reviseCoordinatedPlan, threatenedHome, transportDeliveryLanding, type CoordinatedPlan } from './ai-plan-simulation.ts';
 import { activeTacticalPolicy, type TacticalPolicy } from './ai-tactical-policy.ts';
+import { critical, StaleStrategy } from './ai-registry.ts';
+import { policyFingerprint } from './ai-evaluation-version.ts';
 import { buildRosterTurnPlan, prioritizeRosterPlan, rosterDeploymentTasks, rosterPlanMissionKey, rosterPlanStage, strategicRosterKey, executionRosterKey, type RosterTurnPlan } from './ai-roster-plan.ts';
 import { understandRoster, type UnderstoodRoster } from './ai-roster-understanding.ts';
 import { assessOpponent } from './ai-opponent-understanding.ts';
@@ -22,18 +25,7 @@ import { codexGame, codexShouldDecide, modelRedeploymentDecision } from './codex
 import { appendCodexTrace, type CodexTraceSink } from './codex-trace.ts';
 import { canSkipAiPhase } from './empty-ai-phase.ts';
 
-// One bounded planning attempt per round, including the final scoring round.
-export const practiceSearchLimit = { firstRound: 1, maxSearches: 5, timeoutMs: 30_000 } as const;
 
-type SearchLimit = { firstRound: number; maxSearches: number; timeoutMs?: number };
-
-export function canPlanRound(round: number, previous: { round: number; searches: number } | undefined,
-    limit: SearchLimit = practiceSearchLimit) {
-  return round >= limit.firstRound && previous?.round !== round && (previous?.searches ?? 0) < limit.maxSearches;
-}
-
-// A rejected transition explains what prevents play even if the planner returned
-// no candidates. This preview never dispatches a command or advances the dice.
 export function practicePause(state: Snapshot, layouts: Layout[], missions?: MissionPack) {
   if (!state.firstPlayer || state.finished || state.finalScoring || state.preBattle) return;
   if (state.attackRollWindow?.owner === 1) return 'Выберите результат броска атаки';
@@ -54,14 +46,22 @@ export function practicePause(state: Snapshot, layouts: Layout[], missions?: Mis
   return 'Бот не нашёл доступного действия для продолжения хода.';
 }
 
-export function practiceOpponent(db: Pick<Database, 'dispatch' | 'replayEvents' | 'turnStartingState'>, layouts: Layout[], missions: MissionPack | undefined,
-  publish: (room: Room) => void, report: (error: unknown) => void, policy: TacticalPolicy = activeTacticalPolicy,
+export function practiceOpponent(db: Pick<Database, 'dispatch' | 'replayEvents' | 'turnStartingState'> & Partial<Pick<Database,'registry'|'state'>>, layouts: Layout[], missions: MissionPack | undefined,
+  publish: (room: Room) => void, report: (error: unknown) => void, defaultPolicy: TacticalPolicy = activeTacticalPolicy,
   searchLimit: SearchLimit = practiceSearchLimit,
   codexStatus?: (code: string, status: 'thinking' | 'ready' | 'error', detail?: string) => void,
   codexView: (snapshot: Snapshot) => Snapshot = playerView,
   askCodex = chooseCodexDecision, askDeepSeek = chooseDeepSeekDecision,
   onPause?: (room: Room, reason: string) => void) {
   const running = new Set<string>();
+  const failures=new Map<string,{key:string;attempts:number}>();
+  const cachedPolicy=new Map<string,string>();
+  function invalidate(code:string) {
+    plans.delete(code);
+    forwardFollowUp.delete(code);
+    rosterPlans.delete(code);
+    cachedPolicy.delete(code);
+  }
   const pending = new Map<string, Room>();
   const plans = new Map<string, { round: number; searches: number; plan?: CoordinatedPlan }>();
   const forwardFollowUp = new Map<string, { version: number; decision: ReturnType<typeof candidates>[number] }>();
@@ -73,6 +73,7 @@ export function practiceOpponent(db: Pick<Database, 'dispatch' | 'replayEvents' 
     const state = room.snapshot;
     const marker = 'Движок · ' + phases[state.phase] + ' · у ИИ нет действий · окно ' + movementPhaseKey(state);
     const transition = state.pending;
+    if (state.willOfIron?.some(entry => entry.roll)) return false;
     const approve = state.active === 2 && transition?.type === 'transition' && !transition.endTurn && !transition.reaction &&
       !transition.approvals.includes(2) && room.events.some(event => !event.voided && event.label.endsWith(' · ИИ: ' + marker));
     if (!approve && !canSkipAiPhase(state, 2, layouts, missions)) return false;
@@ -197,6 +198,8 @@ export function practiceOpponent(db: Pick<Database, 'dispatch' | 'replayEvents' 
   function queue(room: Room) {
     if (!room.practice || room.snapshot.finished) {
       deploymentFailures.delete(room.code);
+      failures.delete(room.code);
+      cachedPolicy.delete(room.code);
       if (room.snapshot.finished) forgetDeepSeekRoomKey(room.code);
       plans.delete(room.code);
       forwardFollowUp.delete(room.code);
@@ -211,12 +214,20 @@ export function practiceOpponent(db: Pick<Database, 'dispatch' | 'replayEvents' 
   }
 
   async function tick(code: string) {
+    const room=pending.get(code);
+    let selected:TacticalPolicy|undefined;
     try {
-      const room = pending.get(code);
       pending.delete(code);
       if (!room?.practice || room.attackReview !== undefined) return;
       if (await skipEmptyPhase(room)) return;
       if (room.codexOpponent) return await directTurn(room);
+      selected=db.registry?await db.registry.room(code):undefined;
+      const policy=selected??defaultPolicy;
+      const fingerprint=selected?policyFingerprint(selected):undefined;
+      if(fingerprint && cachedPolicy.get(code)!==fingerprint) {
+        invalidate(code);
+        cachedPolicy.set(code,fingerprint);
+      }
       const state = playerView(room.snapshot, 2);
       const roster = state.armies?.[2] || room.practice === 'listhammer' ? undefined : await practiceRoster(room.practice);
       const meatgrinder = state.phase >= 2 && state.active === 2 &&
@@ -280,7 +291,8 @@ export function practiceOpponent(db: Pick<Database, 'dispatch' | 'replayEvents' 
             const plan = await searchPracticePlan(room.snapshot, history, room.version * 31 + state.round * 67,
               policy, policy,
               existing?.round === state.round - 1 ? existing.plan : undefined,
-              searchLimit.timeoutMs ?? practiceSearchLimit.timeoutMs, defenseSearch);
+              searchLimit.timeoutMs ?? practiceSearchLimit.timeoutMs, defenseSearch,
+              result => console.info('AI search', { round: state.round, actor: 2, ...result }));
             const queued = pending.get(code);
             if (queued && queued.version > room.version) return;
             const coordinated = plan?.continuation === 'baseline' ? undefined : plan;
@@ -348,7 +360,8 @@ export function practiceOpponent(db: Pick<Database, 'dispatch' | 'replayEvents' 
         if (!acceptsPracticeMovementEndpoint(state, 2, action, preview)) continue;
         try {
           const applied = await db.dispatch(code, 2, { id: randomUUID(), version: room.version, action }, layouts, missions,
-            reason ?? (action.type === 'approve' ? undefined : 'Соперник'));
+            reason ?? (action.type === 'approve' ? undefined : 'Соперник'),undefined,!!selected,fingerprint);
+          failures.delete(code);
           if (team && action === team.opening.action) forwardFollowUp.set(code, { version: applied.room.version,
             decision: { ...team.followUp, reason: 'Передовая группа · удар в той же фазе · ' + (team.followUp.reason ?? '') } });
           publish(applied.room);
@@ -356,6 +369,14 @@ export function practiceOpponent(db: Pick<Database, 'dispatch' | 'replayEvents' 
           return;
         } catch (error) {
           if (!(error instanceof MatchError)) throw error;
+          if(selected && selected.version!==activeTacticalPolicy.version && db.registry && db.state) {
+            const current=await db.state(code);
+            if(current.version===room.version && current.attackReview===undefined)
+              await db.registry.revoke(selected,'illegal');
+            invalidate(code);
+            queue(current);
+            return;
+          }
           if (action === opening?.action) plans.set(code, { round: state.round, searches: plans.get(code)?.searches ?? 0 });
           if (pending.has(code)) return;
         }
@@ -364,6 +385,21 @@ export function practiceOpponent(db: Pick<Database, 'dispatch' | 'replayEvents' 
         const reason = practicePause(room.snapshot, layouts, missions);
         if (reason) onPause(room, reason);
       }
+    } catch(error) {
+      if(!room || !db.registry || !db.state || !selected) throw error;
+      const current=await db.state(code);
+      invalidate(code);
+      if(error instanceof StaleStrategy || current.version!==room.version) {
+        queue(current);
+        return;
+      }
+      const key=room.version+'-'+selected.version;
+      const prior=failures.get(code);
+      const attempts=prior?.key===key?prior.attempts+1:1;
+      failures.set(code,{key,attempts});
+      if(critical('exception',attempts)) await db.registry.revoke(selected,'exception');
+      queue(current);
+      report(error);
     } finally {
       running.delete(code);
       const next = pending.get(code);

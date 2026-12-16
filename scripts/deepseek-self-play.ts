@@ -1,9 +1,10 @@
+import { localBotChoices, otherBotIfIdle } from './self-play-bots.ts';
 import { randomUUID } from 'node:crypto';
 import { appendFile, mkdir, readFile, writeFile } from 'node:fs/promises';
 import { setTimeout as delay } from 'node:timers/promises';
 import { boardMovementMode, closingRosterStratagemOptions, initial, officialPhaseNames,
   type Command, type Room, type Seat, type Snapshot } from '@techlab/protocol';
-import { candidates, decisionHistory, directMovementOptions, enemyReplyChoices, objectiveDenialChoices, playerView, priorityAttackChoices, type Decision, type DecisionFrame } from '../apps/server/ai-policy.ts';
+import { candidates, decisionHistory, directMovementOptions, pendingModelReturns, enemyReplyChoices, objectiveDenialChoices, playerView, priorityAttackChoices, type Decision, type DecisionFrame } from '../apps/server/ai-policy.ts';
 import { searchPracticePlan } from '../apps/server/ai-background-search.ts';
 import { missionMovementChoices } from '../apps/server/ai-opening-policy.ts';
 import { prioritize, type CoordinatedPlan } from '../apps/server/ai-plan-simulation.ts';
@@ -134,6 +135,7 @@ try {
   await record({ type: existingCode ? 'resume' : 'start', version: room.version, factions: room.snapshot.armyFactions,
     botSeat, tactical, missionBot, rosterPlanBot, deploymentDrill, localBots });
 
+  const retry: { alternate?: Seat } = {};
   while (!room.snapshot.finished) {
     const snapshot: Snapshot = room.snapshot;
     const version: number = room.version;
@@ -144,12 +146,14 @@ try {
       console.log(JSON.stringify(result));
       break;
     }
-    const closingSeat = snapshot.pending?.type === 'transition' && !snapshot.pending.reaction
+    const closingSeat = snapshot.pending?.type === 'transition' && !snapshot.pending.reaction && !pendingModelReturns(snapshot).length
       ? seats.find(seat => closingRosterStratagemOptions(snapshot, seat).length)
       : undefined;
     const eligible: Seat[] = closingSeat ? [closingSeat] : seats.filter(seat => codexShouldDecide(snapshot, missions, seat));
-    if (!eligible.length) throw Error('Движок не определил сторону для следующего решения.');
-    const actor: Seat = eligible.includes(snapshot.active) ? snapshot.active : eligible[0];
+    if (!eligible.length && !localBots) throw Error('Движок не определил сторону для следующего решения.');
+    const triedOther: boolean = retry.alternate !== undefined;
+    const actor: Seat = retry.alternate ?? (eligible.includes(snapshot.active) ? snapshot.active : eligible[0] ?? snapshot.active);
+    retry.alternate = undefined;
     const view = playerView(snapshot, actor);
     const approveEmptyPhase: boolean = !closingSeat && canApproveEmptyAiPhase(room, actor, emptyPhaseReason);
     const skipEmptyPhase = !snapshot.finalScoring && canSkipAiPhase(snapshot, actor, layouts, missions);
@@ -174,7 +178,7 @@ try {
     const planningTurn = tacticalWindow && snapshot.phase === 1 && snapshot.active === actor;
     const policyChoices = (): Decision[] => {
       const deploymentTasks = (localBots || deploymentDrill || actor === botSeat) && !snapshot.firstPlayer ? rosterDeploymentTasks(botPlans[actor]) : undefined;
-      const options = candidates({ ...frame, deploymentTasks });
+      const options: Decision[] = (localBots ? localBotChoices : candidates)({ ...frame, deploymentTasks });
       const plan = coordinated?.round === snapshot.round && coordinated.actor === actor ? coordinated.plan : undefined;
       if (!plan || plan.continuation === 'baseline') return options;
       const ranked = prioritize(options, plan, actor, actor, 'baseline');
@@ -250,9 +254,16 @@ try {
       const attacks = planned ? priorityAttackChoices(view, actor, ranked, previewReply, opponent) : ranked;
       const denied = planned ? objectiveDenialChoices(view, actor, attacks, previewReply, ordinary) : attacks;
       const prioritized = planned ? enemyReplyChoices(view, actor, denied, previewReply, opponent) : denied;
-      const options: Decision[] = !prioritized.length && snapshot.pending?.type === 'transition' && !snapshot.pending.reaction
+      // An empty choice list can mean the other side has a mandatory decision.
+      const options: Decision[] = !prioritized.length && snapshot.pending?.type === 'transition' && !snapshot.pending.reaction &&
+        previewReply({ type: 'approve' })
         ? [{ action: { type: 'approve' } }]
         : prioritized;
+      // The Codex turn hint may miss a mandatory choice by the other army (e.g. Harbingers of Dread).
+      if (localBots) {
+        retry.alternate = otherBotIfIdle(actor, triedOther, options.length);
+        if (retry.alternate) continue;
+      }
       let lastError: MatchError | undefined;
       for (const option of options) {
         const { action } = option;

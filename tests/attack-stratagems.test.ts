@@ -4,7 +4,7 @@ import { activeAcquisitionObjectives, imperativeActive } from '@techlab/protocol
 import { activePostShotEffects, attackBoostRollEffects, attackBoostStratagemNames, attackBoostStratagems, attackBoostWeaponGrant, boardModelProfile, chaosMarkedEnemy, chaosMarkedEnemyReroll, chargeLimit, commandAttackPenaltyProtection, commandHealingStratagems, darkPactOptions, feelNoPainThreshold, fightMoveDistance, fightOrder, initial, manualStratagemCards, postShotSupportApplies, reactiveMovementStratagemEntries, unitRangedAssault,
   phaseDefenceSave, rangedLethalStratagemApplies, rangedLethalStratagemNames, rangedLethalStratagems, snapshot,
   rangedLethalStratagemTargets, rosterStratagemActive, rosterStratagemPayments, rosterStratagemTargets,
-  attackDefenceStratagemNames, attackDefenceStratagems, type ModelProfile, type Snapshot } from '@techlab/protocol';
+  attackDefenceStratagemNames, attackDefenceStratagems, type ModelProfile, type Seat, type Snapshot } from '@techlab/protocol';
 import { chargeMortalStratagemOptions, chargeMortalStratagems, combatDoctrineActive, consolidationObjectives, increasedDetectionRange, movementPhaseKey, objectiveControlForState, objectiveStratagemNames, objectiveStratagemTargets,
   postShotImpactRules, postShotStratagems, reservePlacementDenial, shadowBattleShock } from '@techlab/protocol';
 import { objectiveStratagemCard } from '../packages/protocol/objective-stratagems.ts';
@@ -14,6 +14,11 @@ import { attackDefenceTargetRange, guardOrderOptions, guardOrderStratagems, hasG
 import { bloodTitheActive, daemonicFuryMelee, isHidden, khorneIdolAura, khorneIdolOptions, manualFightTargetUnits, rosterStratagemAttackTargetIssue, unitActionPermissions } from '@techlab/protocol';
 import { applyAction } from '../apps/server/match.ts';
 import { candidates } from '../apps/server/ai-policy.ts';
+import { practiceOpponent } from '../apps/server/ai-room.ts';
+import { activeTacticalPolicy } from '../apps/server/ai-tactical-policy.ts';
+import { simulate, visibleFrame } from '../scripts/training/learning.ts';
+import type { Database } from '../apps/server/database.ts';
+import type { Room, Command, MatchEvent } from '@techlab/protocol';
 import { withEvaluationSeed, withRecordedMatchRandom } from '../apps/server/match-random.ts';
 import { fallBackStratagemNames, mobilityStratagemNames, terrainStratagemNames } from '../packages/protocol/weapon-stratagems.ts';
 import { activeProximityShot, attackBoostChargeBonus, attackBoostChargePenalty, canChargeAfterAdvance, canShootAfterRetreat, chargeDraftIssues, cpTurn, declareChargeIssue, fallBackOptions, fixedAdvance, freeChargeRerollRule, rapidIngressOptions, recentAdvanceStratagemOptions, recentFallBackStratagemOptions, shootingReactionStratagemPayments, votannUnitDoctrine,
@@ -2242,6 +2247,13 @@ test('Dread Crusaders resolves a penalized Battle-shock roll before the enemy ch
   assert.equal(external.scores?.[1]?.cp, 0);
   assert.equal(external.charges?.['2-0'], undefined);
   assert.equal(external.forcedMoraleWindow?.tests[0].penalty, 1);
+  const choices = candidates({state: external, turnStart: state, actor: 2, layouts: []});
+  const continued = withRecordedMatchRandom([4,4,6,6], () =>
+    applyAction(external, [], 2, choices[0].action), true).state;
+  assert.deepEqual(choices.map(c=>c.action.type), ['resolveForcedMorale']);
+  assert.deepEqual(continued.charges?.['2-0']?.dice, [6,6]);
+  assert.equal(continued.forcedMoraleWindow, undefined);
+  assert.equal(continued.pendingChargeDeclaration, undefined);
   const resolved = withRecordedMatchRandom([6, 6], () => applyAction(external, [], 2, { type: 'resolveForcedMorale', dice: [4, 4] })).state;
   assert.equal(resolved.battleShockResults?.at(-1)?.passed, true);
   assert.equal(resolved.pendingChargeDeclaration, undefined);
@@ -2702,6 +2714,11 @@ for (const [rule, card] of reactiveMovementStratagemEntries) test(rule + ' spend
   })() : applyAction(state, [], 2, move).state;
   assert.equal(offered.proximityMove?.options[0]?.rule, rule);
   assert.equal(offered.scores?.[1]?.cp, cost);
+  const frame = { state: offered, turnStart: state, layouts: [] };
+  assert.deepEqual(candidates({ ...frame, actor: 2 }), []);
+  const reaction = candidates({ ...frame, actor: 1 }).find(d => d.action.type === 'skipProximityMove');
+  assert.ok(reaction);
+  assert.equal(applyAction(offered, [], 1, reaction.action).state.proximityMove, undefined);
   const accept = { type: 'acceptProximityMove' as const, unit: '1-0', surgeTarget: card.surge ? '2-0' : undefined };
   assert.throws(() => applyAction(offered, [], 2, accept), /реакции/);
   const skipped = applyAction(offered, [], 1, { type: 'skipProximityMove', unit: '1-0' }).state;
@@ -6302,25 +6319,183 @@ test('Solar Pulse marks a nearby objective at the start of Shooting without requ
   assert.equal(paid.scores?.[1]?.cp, 0);
 });
 
-test('Suboptimal Facade reanimates a charged Canoptek unit in its Power Matrix before charge rolls', () => {
+function facadeFixture(mode: 'auto' | 'revive' | 'heal' | 'projector' = 'auto', owner: Seat = 1) {
+  const actor = owner === 1 ? 2 : 1;
   const rule = 'Suboptimal Facade';
-  const state = lethalFixture('Canoptek Court', ['NECRONS', 'CANOPTEK']);
-  const [source, charger] = state.models!;
+  const target = { ...shooter, count: mode === 'auto' ? 1 : mode === 'projector' ? 3 : 2,
+    wounds: mode === 'auto' ? 5 : 2, keywords: ['NECRONS', 'CANOPTEK'] };
+  const macrocyte = { ...shooter, name: 'Macrocyte', keywords: target.keywords,
+    weapons: [{ ...shooter.weapons![0], name: 'Atomiser Beam' }] };
+  const own = applyAction(initial, [], owner, { type: 'setRoster', detachments: ['Canoptek Court'],
+    roster: [{ name: 'Canoptek Scarab Swarms', models: [target] },
+      ...(mode === 'projector' ? [{ name: 'Canoptek Macrocytes', models: [macrocyte] }] : [])] }).state;
+  const state = applyAction(own, [], actor, { type: 'setRoster', roster: [{ name: 'Tank', models: [enemy] }] }).state;
+  const [source, ...others] = state.models!.filter(m => m.owner === owner);
+  const charger = state.models!.find(m => m.owner === actor)!;
+  state.firstPlayer = owner;
+  state.round = 1;
   state.phase = 3;
-  state.active = 2;
-  source.wounds = 1;
-  source.maxWounds = 5;
-  state.setup = { sideWinner: 1, defender: 1, ready: [1, 2] };
+  state.active = actor;
+  state.scores = { [owner]: { cp: 1, primary: 0, secondary: 0 } };
+  source.position = { x: 20, y: 20 };
+  charger.position = { x: 30, y: 20 };
+  if (mode === 'auto' || mode === 'heal') source.wounds = 1;
+  for (const model of others) {
+    if (model.id.startsWith(owner + '-1-')) model.position = { x: 18, y: 20 };
+    else if (mode === 'heal') { model.position = { x: 20, y: 22 }; model.wounds = 1; }
+    else { model.position = null; model.wounds = 0; }
+  }
+  state.setup = { sideWinner: owner, defender: owner, ready: [1, 2] };
   const box = (x1: number, x2: number) => [{ x: x1, y: 0 }, { x: x2, y: 0 }, { x: x2, y: 44 }, { x: x1, y: 44 }];
   state.layout = { id: 'power-matrix', name: 'Power Matrix', terrain: [], objectives: [],
     zones: { defender: box(0, 22), attacker: box(38, 60) } };
   const declaration = { type: 'rollCharge', id: charger.id, target: source.id } as const;
-  const offered = applyAction(state, [], 2, declaration).state;
+  const offered = applyAction(state, [], actor, declaration).state;
   assert.ok(offered.pendingChargeDeclaration);
-  const used = withRecordedMatchRandom([4], () =>
-    applyAction(offered, [], 1, { type: 'useRosterStratagem', rule, units: ['1-0'] })).state;
+  const paid = withRecordedMatchRandom([4, 5, 6], () => applyAction(offered, [], owner,
+    { type: 'useRosterStratagem', rule, units: [owner + '-0'] }), true).state;
+  assert.equal(paid.scores?.[owner]?.cp, 0);
+  if (mode !== 'auto') {
+    assert.deepEqual(paid.pendingChargeDeclaration, declaration);
+    assert.equal(paid.reanimation?.owner, owner);
+    assert.equal(paid.reanimation?.queue[0].rule, rule);
+    assert.equal(paid.reanimation?.queue[0].remaining, 2);
+    assert.equal(paid.charges?.[actor + '-0'], undefined);
+  }
+  return paid;
+}
+
+function resumedCharge(state: Snapshot) {
+  assert.equal(state.pendingChargeDeclaration, undefined);
+  assert.equal(state.reanimation, undefined);
+  assert.equal(state.scores?.[1]?.cp, 0);
+  assert.deepEqual(state.charges?.['2-0']?.targets, ['1-0']);
+  assert.deepEqual(state.charges?.['2-0']?.dice, [5, 6]);
+}
+
+test('Suboptimal Facade reanimates a charged Canoptek unit in its Power Matrix before charge rolls', () => {
+  const used = facadeFixture();
   assert.equal(used.models![0].wounds, 3);
-  assert.equal(used.scores?.[1]?.cp, 0);
+  resumedCharge(used);
+});
+
+function recoveryStep(state: Snapshot) {
+  const frame = { state, turnStart: state, layouts: [] };
+  assert.deepEqual(candidates({ ...frame, actor: 2 }), []);
+  const choices = candidates({ ...frame, actor: 1 });
+  assert.equal(choices.length, 1);
+  const { action } = choices[0];
+  const next = withRecordedMatchRandom([5, 6], () => applyAction(state, [], 1, action), true).state;
+  return { action, next };
+}
+
+test('Suboptimal Facade gives the defender the next action while the charge is suspended', () => {
+  const { action, next } = recoveryStep(facadeFixture('revive'));
+  assert.equal(action.type, 'resolveReanimation');
+  assert.ok(action.position);
+  const revived = next.models!.find(m => m.id === action.target)!;
+  assert.deepEqual(revived.position, action.position);
+  assert.equal(revived.wounds, 2);
+  resumedCharge(next);
+});
+
+test('Suboptimal Facade heals wounded models before resuming the charge', () => {
+  const { action, next } = recoveryStep(facadeFixture('heal'));
+  assert.equal(action.type, 'resolveReanimation');
+  assert.ok(action.target);
+  assert.equal(action.position, undefined);
+  assert.deepEqual(next.models!.filter(m => m.owner === 1).map(m => m.wounds), [2, 2]);
+  resumedCharge(next);
+});
+
+test('Suboptimal Facade ends legally if no model can anchor the placement', () => {
+  const state = facadeFixture('revive');
+  state.returnedAtPhase = { [state.models![0].id]: movementPhaseKey(state) };
+  const { action, next } = recoveryStep(state);
+  assert.deepEqual(action, { type: 'resolveReanimation', unit: '1-0' });
+  assert.equal(next.models![1].wounds, 0);
+  assert.equal(next.models![1].position, null);
+  resumedCharge(next);
+});
+
+test('Suboptimal Facade resolves the projector once then rechecks each remaining placement', () => {
+  const state = facadeFixture('projector');
+  const { action, next } = recoveryStep(state);
+  assert.deepEqual(action, { type: 'useNanoscarabProjector', unit: '1-0', id: '1-1-0-0' });
+  assert.equal(next.nanoscarabProjectorUsed?.['1-1-0-0'], state.round);
+  assert.equal(next.reanimation?.queue[0].remaining, 3);
+  const first = recoveryStep(next);
+  assert.equal(first.next.reanimation?.queue[0].remaining, 1);
+  assert.ok(first.next.pendingChargeDeclaration);
+  const second = recoveryStep(first.next);
+  assert.equal(first.action.type, 'resolveReanimation');
+  assert.equal(second.action.type, 'resolveReanimation');
+  assert.notEqual(first.action.target, second.action.target);
+  assert.deepEqual(second.next.models!.slice(0, 3).map(m => m.wounds), [2, 2, 1]);
+  resumedCharge(second.next);
+});
+
+test('Suboptimal Facade accepts declining the projector without a bonus', () => {
+  const state = facadeFixture('projector');
+  const declined = applyAction(state, [], 1, { type: 'useNanoscarabProjector', unit: '1-0' }).state;
+  assert.equal(declined.nanoscarabProjectorUsed, undefined);
+  assert.equal(declined.reanimation?.queue[0].remaining, 2);
+  const { next } = recoveryStep(declined);
+  assert.deepEqual(next.models!.slice(0, 3).map(m => m.wounds), [2, 2, 0]);
+  resumedCharge(next);
+});
+
+for (const defender of [1, 2] as const) test('Suboptimal Facade in practice, defender ' + defender, { timeout: 10000 }, async () => {
+  const room: Room = { code: 'facade', practice: 'listhammer', seats: 2, version: 1,
+    snapshot: facadeFixture('revive', defender), events: [] };
+  const sent: string[] = [];
+  const applied = await new Promise<Room>((resolve, reject) => {
+    const db = {
+      replayEvents: async () => [], turnStartingState: async () => undefined,
+      dispatch: async (_: string, seat: Seat, command: Command) => {
+        assert.equal(seat, 2);
+        sent.push(command.action.type);
+        const { state } = withRecordedMatchRandom([5, 6], () => applyAction(room.snapshot, [], seat, command.action));
+        return { room: { ...room, practice: undefined, version: room.version + 1, snapshot: state } };
+      },
+    } as unknown as Database;
+    const queue = practiceOpponent(db, [room.snapshot.layout!], undefined, resolve, reject);
+    queue(room);
+    if (defender === 1) setImmediate(() => {
+      try {
+        assert.deepEqual(sent, []);
+        room.snapshot = recoveryStep(room.snapshot).next;
+        ++room.version;
+        queue(room);
+      } catch (error) { reject(error); }
+    });
+  });
+  assert.equal(sent.length, 1);
+  assert.equal(sent[0] === 'resolveReanimation', defender === 2);
+  assert.equal(applied.snapshot.reanimation, undefined);
+  assert.equal(applied.snapshot.pendingChargeDeclaration, undefined);
+  assert.deepEqual(applied.snapshot.charges?.[room.snapshot.active + '-0']?.dice, [5, 6]);
+});
+
+test('Suboptimal Facade advances through the same choices during self-play and training', () => {
+  const state = facadeFixture('projector');
+  const events: MatchEvent[] = [{ version: 1, actor: 1, label: 'Suboptimal Facade', after: state, voided: false }];
+  const decisions = (actor: Seat) => candidates({ ...visibleFrame(events.at(-1)!.after, events, actor),
+    tacticalPolicy: activeTacticalPolicy });
+  const opening = decisions(1)[0];
+  for (const expected of ['useNanoscarabProjector', 'resolveReanimation', 'resolveReanimation']) {
+    assert.deepEqual(decisions(2), []);
+    const { action } = decisions(1)[0];
+    assert.equal(action.type, expected);
+    const before = events.at(-1)!.after;
+    const result = withRecordedMatchRandom([5,6], () => applyAction(before, events, 1, action), true);
+    assert.notDeepEqual(result.state.reanimation, before.reanimation);
+    events.push({ version: events.length + 1, actor: 1, label: result.label, after: result.state, voided: false });
+  }
+  resumedCharge(events.at(-1)!.after);
+  const steps: number[] = [];
+  simulate(events.slice(0, 1), 1, opening, 1717, activeTacticalPolicy, version => steps.push(version));
+  assert.deepEqual(steps.slice(0, 4), [2, 3, 4, 5]);
 });
 
 test('Protocol of the Eternal Revenant restores a destroyed Infantry Character as an independent half-wounds unit', () => {
@@ -8853,4 +9028,28 @@ for (const rule of ['Emissaries of Ynnead', 'Prioritised Victim', 'Crucible of B
   if (card.targetKeywords || card.afterTargetWithin !== undefined) {
     assert.deepEqual(result.lastShot?.woundRerolls, [{ index: 0, value: 6, source: rule }]);
   }
+});
+
+for (const count of [2, 4]) test('bot assigns ' + count + ' automatic wounds for Lethal Hits at the roll window', () => {
+  const state = lethalFixture('Test', ['INFANTRY']);
+  const weapon = state.armies![1]![0].models[0].weapons![0];
+  weapon.keywords = ['Lethal Hits'];
+  weapon.attacks = count;
+  state.scores = {};
+  const pending = applyAction(state, [], 1, { type: 'proposeShot', attacker: state.models![0].id,
+    target: state.models![1].id, weapon: 0 }).state;
+  const decide = (s: Snapshot, seat: Seat, action: Command['action']) =>
+    applyAction(s, [], seat, action, [], undefined, false, false, false, undefined, undefined, undefined, [1, 2]);
+  const paused = withEvaluationSeed(1573, () => decide(pending, 2, { type: 'approve' })).state;
+  assert.equal(paused.attackRollWindow?.stage, 'lethalHits');
+  assert.equal(paused.attackRollWindow.lethalCriticalHits, count);
+  const choices = (actor: Seat) => candidates({ state: paused, turnStart: state, actor, layouts: [] });
+  assert.deepEqual(choices(2), []);
+  assert.throws(() => decide(paused, 1, { type: 'resolveAttackRoll', choice: 'change' }), /Lethal Hits/);
+  const [option] = choices(1);
+  assert.deepEqual(option.action, { type: 'resolveAttackRoll', choice: { lethalAutoWounds: count } });
+  const done = withEvaluationSeed(42, () => decide(paused, 1, option.action)).state;
+  assert.equal(done.attackRollWindow, undefined);
+  assert.equal(done.lastShot?.dicePools?.[0].automaticWounds, count);
+  assert.equal(done.lastShot?.dicePools?.[0].wound.rolls.length, 0);
 });
