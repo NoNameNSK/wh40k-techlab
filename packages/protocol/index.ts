@@ -3,7 +3,7 @@ import { footprintPart, footprintPieces, foundationCorridor, gridPositions, insi
 import { armageddonTerritoryLine } from './armageddon-territories.ts';
 import { armyFactionKeyword, automaticWeaponAbilities, chaosMarks, daemonicAllegiances, detachmentNames, equippedWeapon, guardOrder, guardOrders, hasMelta, modelProfile, normalizeDetachmentName, roster, supportsAutomaticShooting, transportProfile,
   type GuardOrder, type Roster } from './roster.ts';
-import { baseDistance, chargeDistance, coherence, coherenceViolations, crossesModels, crossesTallTerrain, disembarkIssues, distanceToObjective, distanceToUnit, enemyWithin, fitsBattlefield, fitsZone, inMeleeRange, layout, objectiveAreas, objectiveControl, overlapsAt, position, routeLength, scuttlingMoveIssue, touchesZone, validateTerrain, whollyNear, whollyNearAny, withinChargeDistance, withinTableEdge } from './geometry.ts';
+import { baseDistance, chargeDistance, coherence, coherenceViolations, crossesModels, crossesTallTerrain, disembarkIssues, distanceToObjective, distanceToUnit, enemyWithin, fitsBattlefield, fitsZone, inMeleeRange, layout, type Layout, objectiveAreas, objectiveControl, overlapsAt, position, routeLength, scuttlingMoveIssue, touchesZone, validateTerrain, whollyNear, whollyNearAny, withinChargeDistance, withinTableEdge } from './geometry.ts';
 import { missionChoice, missions, rosterDispositions } from './missions.ts';
 import { objectiveStratagemCard, objectiveStratagemNames, type ObjectiveStratagem } from './objective-stratagems.ts';
 export { objectiveStratagemCard, objectiveStratagemNames, objectiveStratagems, type ObjectiveStratagem } from './objective-stratagems.ts';
@@ -12,7 +12,7 @@ import { attackDicePool, attackDiceStage, diceCharacteristic } from './combat.ts
 import { rangedLethalStratagemNames, rangedLethalStratagems, type RangedLethalStratagem } from './weapon-stratagems.ts';
 import { registeredReserveExitStratagemNames, reserveExitCard, type RegisteredReserveExitStratagem } from './reserve-exit-stratagems.ts';
 export { registeredReserveExitStratagemNames, registeredReserveExitStratagems, reserveExitCard, type RegisteredReserveExitStratagem } from './reserve-exit-stratagems.ts';
-import { attackBoostStratagem, attackBoostStratagemNames, attackBoostWeaponModes, attackDefenceStratagem, attackDefenceStratagemNames, fallBackStratagemNames,
+import { attackBoostStratagem, attackBoostStratagemNames, attackBoostWeaponModes, attackDefenceStratagem, attackDefenceStratagemNames, fallBackStratagemNames, terrainStratagemNames,
   fightOnDeathStratagemNames, mortalDefenceStratagemNames, postShotStratagem, postShotStratagems, type AttackBoostWeaponMode, type AttackKeywordGrant, type BoostSupportCondition } from './weapon-stratagems.ts';
 export { attackBoostStratagem, attackBoostStratagemNames, attackBoostStratagems, attackBoostWeaponModeLabels, attackDefenceStratagem, attackDefenceStratagemNames,
   attackDefenceStratagems, mortalDefenceStratagemNames, postShotStratagem, postShotStratagems } from './weapon-stratagems.ts';
@@ -191,7 +191,7 @@ export const datasheetFightOnDeathRules = [
   { name: 'Cyberstimms', threshold: 4 },
   { name: 'Ecstatic Death', threshold: 2, keyword: 'EMPEROR’S CHILDREN' },
   { name: 'Death Blow', threshold: 4, keyword: 'TYRANIDS' },
-  { name: 'Enraged Reserves', threshold: 3 },
+  { name: 'Enraged Reserves', threshold: 2 },
   { name: 'Eternal Madness', threshold: 4 },
 ] as const;
 export const retainedFighterRules = [
@@ -750,6 +750,16 @@ const psychicIgnore = z.strictObject({
   hit: z.array(z.enum(psychicHitModifierNames)).max(psychicHitModifierNames.length).optional(),
 }).optional();
 export type PsychicIgnore = NonNullable<z.infer<typeof psychicIgnore>>;
+export const salvoesSkillModifierNames = psychicSkillModifierNames.filter(name => name !== 'Cover');
+export const salvoesHitModifierNames = ['Stealth', 'Encephalic Diffusion', ...psychicHitModifierNames] as const;
+const salvoesIgnore = z.strictObject({
+  allSkill: z.literal(true).optional(),
+  allHit: z.literal(true).optional(),
+  skill: z.array(z.enum(salvoesSkillModifierNames)).max(salvoesSkillModifierNames.length).optional(),
+  hit: z.array(z.enum(salvoesHitModifierNames)).max(salvoesHitModifierNames.length).optional(),
+}).optional();
+export type SalvoesIgnore = NonNullable<z.infer<typeof salvoesIgnore>>;
+
 const closeQuartersOverride = z.object({ noBlast: z.literal(true).optional(), ignoreModifiers: z.literal(true).optional() }).optional();
 const closeRangeConfirmation = z.object({ attacker: z.string().max(80), target: z.string().max(80),
   weapon: z.number().int().min(0).max(99) });
@@ -817,7 +827,7 @@ const shotSelection = z.object({
     target: z.string().min(1).max(80),
   })).min(1).max(3000).optional(),
   splitTargets,
-  duplicateWeaponChoice, psychicIgnore,
+  duplicateWeaponChoice, psychicIgnore, salvoesIgnore,
   additionalWeapons: z.array(z.object({
     attacker: z.string().min(1).max(80),
     weapon: z.number().int().min(0).max(99),
@@ -829,7 +839,7 @@ const shotSelection = z.object({
     closeQuartersOverride,
     triptych: triptychSelection,
     smokeCover: z.string().min(1).max(80).optional(),
-    duplicateWeaponChoice, psychicIgnore,
+    duplicateWeaponChoice, psychicIgnore, salvoesIgnore,
     splitTargets,
   })).min(1).max(599).optional(),
 });
@@ -1096,7 +1106,7 @@ const rollChargeAction = z.object({ type: z.literal('rollCharge'), id: z.string(
 
 export const objectiveMissionRules = {
   Triangulation: { action: 'Triangulate', token: 'triangulated', minRound: 2, controlled: true, once: true },
-  'Smoke and Mirrors': { action: 'Decoy', token: 'decoy', minRound: 1, controlled: false, once: false },
+  'Smoke and Mirrors': { action: 'Decoy', token: 'decoy', minRound: 1, controlled: false, completionControl: true, once: false },
   'Gather Intel': { action: 'Extract Intelligence', token: 'intel', minRound: 2, controlled: true, once: false },
   'Vital Link': { action: 'Maintain Control', token: 'link', minRound: 1, controlled: false, completionControl: true, once: true },
   'Death Trap': { action: 'Booby Trap', token: 'trap', minRound: 1, controlled: false, once: false },
@@ -1116,7 +1126,9 @@ export const command = z.object({
   action: z.discriminatedUnion('type', [
     approvalDetails.extend({ type: z.enum(['request', 'approve', 'react', 'finishReaction', 'cancel']) }),
     z.object({ type: z.literal('settleTurnMissions') }),
+    z.object({ type: z.literal('beginDeathTrap'), unit: z.string().max(80), area: z.number().int().nonnegative() }),
     z.object({ type: z.literal('beginObjectiveMissionAction'), unit: z.string().max(80), objective: z.number().int().nonnegative() }),
+    z.object({ type: z.literal('beginVanguardOperation'), unit: z.string().max(80), area: z.number().int().nonnegative() }),
     z.object({ type: z.literal('setMissionObjectiveToken'), objective: z.number().int().nonnegative(), present: z.boolean() }),
     z.object({ type: z.literal('resolveAttackRoll'), choice: attackRollChoice }),
     z.object({ type: z.literal('useManualAttackReroll'), id: z.string().max(80), stage: manualAttackRerollStage,
@@ -1230,6 +1242,7 @@ export const command = z.object({
       positions: z.array(position).min(1).max(3).optional() }),
     z.object({ type: z.literal('allocateCystWound'), id: z.string().max(80) }),
     z.object({ type: z.literal('recordFight'), id: z.string().max(80), note: z.string().trim().min(1).max(200) }),
+    z.object({ type: z.literal('passFight') }),
     z.object({ type: z.literal('passFightMovement'), step: z.enum(['pileIn', 'consolidate']) }),
     rollChargeAction,
     z.object({ type: z.literal('declineChargeDeclarationStratagem') }),
@@ -1311,7 +1324,7 @@ export const command = z.object({
         'Martial Perfection', 'Unshakeable Opponents', 'Unbound Arrogance', 'Protection of the Dark Prince', 'Embrace the Pain', 'Armour of Abhorrence',
         'Secure Biomass', 'Ablative Carapace', 'Synaptic Channelling', 'Reinforced Hive Node', 'Override Instincts',
         'Assassin Beasts', 'Unseen Lurkers', 'Teeming Masses', 'Swarming Masses', 'Preservation Imperative', 'Bounding Advance',
-        'Swarm-guided Salvoes', 'Savage Roar', 'Untrammelled Ferocity', 'Catalytic Biofortification', 'Alien Physiology', 'Parasitic Payload',
+        'Swarm-guided Salvoes', 'Rampaging Monstrosities', 'Lesser Prey', 'Savage Roar', 'Catalytic Biofortification', 'Alien Physiology', 'Parasitic Payload',
         'Counterpredation', 'Delight in Agony', 'Absolute Sensory Overload', 'Possessive Mania', 'Honour Is for Fools',
         ...attackDefenceStratagemNames, ...attackBoostStratagemNames]),
       units: z.array(z.string().max(80)).min(1).max(150), discount: stratagemDiscount,
@@ -1768,6 +1781,9 @@ export const snapshot = z.object({
   preBattle: z.object({ next: seat, passes: z.number().int().min(0).max(1), scouted: z.array(z.string()).optional() }).optional(),
   arrivals: z.record(z.string(), z.object({ round: z.number().int(), active: seat, method: z.enum(['reserve','transport']),
     deepStrike: z.boolean().optional(),
+    largeSetupRestrictions: z.literal(true).optional(),
+    ingressPlacement: z.object({ edge: z.number().positive().optional(), enemy: z.number().nonnegative(),
+      avoidEnemyZone: z.boolean() }).optional(),
     webwayWalkerReroll: z.boolean().optional(),
     phase: z.number().int().optional(), rapid: z.boolean().optional(), combat: z.boolean().optional(), assault: z.boolean().optional(), transport: z.string().optional(),
     afterTransportNormal: z.literal(true).optional(), transportCharge: z.string().optional(), combatDeployment: z.literal(true).optional(),
@@ -1967,7 +1983,8 @@ export const snapshot = z.object({
   formationSplits: z.array(z.string()).optional(),
   transportFormationSplits: z.record(z.string(), z.tuple([z.number().int().nonnegative(), z.number().int().nonnegative()])).optional(),
   proximityMoveDraft: z.array(z.string()).optional(),
-  lastMovement: z.object({ phase: z.string(), units: z.array(z.string()) }).optional(),
+  lastMovement: z.object({ phase: z.string(), units: z.array(z.string()), serial: z.number().int().optional() }).optional(),
+  normalMoveCompleted: z.record(z.string(), z.string()).optional(),
   embarkedAtPhase: z.record(z.string(), z.string()).optional(),
   raiderMode: z.record(z.string(), z.object({ mode: raiderMode, round: z.number().int() })).optional(),
   raiderAdvanceWindow: z.string().optional(),
@@ -2084,6 +2101,7 @@ export const snapshot = z.object({
   repairBarge: z.object({ owner: seat, options: z.array(z.object({ id: z.string(), units: z.array(z.string()).min(1) })).min(1) }).optional(),
   repairBargeUses: z.record(z.string(), z.number().int()).optional(),
   returnedAtPhase: z.record(z.string(), z.string()).optional(),
+  revivalPhaseStart: z.object({ phase: z.string(), models: z.array(z.string()) }).optional(),
   inevitableDeath: z.array(z.object({ source: z.string(), casualty: z.string(), origin: position, turn: z.number().int(), nearest: position.optional() })).optional(),
   inevitableDeathUses: z.record(z.string(), z.number().int()).optional(),
   riledUp: z.array(z.string()).optional(),
@@ -2092,6 +2110,9 @@ export const snapshot = z.object({
   unitActions: z.record(z.string(), z.number().int()).optional(),
   missionObjectiveTokens: z.array(z.object({ owner: seat, objective: z.number().int().nonnegative(), kind: missionTokenKinds,
     turn: z.number().int().positive() })).optional(),
+  deathTraps: z.array(z.object({ owner: seat, unit: z.string(), area: z.number().int().nonnegative(), turn: z.number().int().positive() })).optional(),
+  vanguardOperations: z.array(z.object({ owner: seat, unit: z.string(), area: z.number().int().nonnegative(),
+    turn: z.number().int().positive(), completed: z.boolean().optional() })).optional(),
   primaryObjectiveActions: z.array(z.object({ owner: seat, unit: z.string(), objective: z.number().int().nonnegative(),
     turn: z.number().int().positive(), mission: z.enum(['Triangulation', 'Smoke and Mirrors', 'Gather Intel', 'Vital Link', 'Death Trap', 'Secure Asset', 'Sabotage']),
     completed: z.boolean().optional() })).optional(),
@@ -2412,7 +2433,8 @@ export const snapshot = z.object({
   spawnedProfiles: z.record(z.string(), modelProfile).optional(),
   spentWeapons: z.array(z.string()).optional(),
   spentWeaponCopies: z.record(z.string(), z.number().int().nonnegative()).optional(),
-  fighting: z.object({ phase: z.string(), used: z.array(z.string()), eligible: z.array(z.string()).optional() }).optional(),
+  fighting: z.object({ phase: z.string(), used: z.array(z.string()), eligible: z.array(z.string()).optional(),
+    passes: z.array(seat).optional(), ended: z.literal(true).optional() }).optional(),
   meleeAttackRolls: z.object({ phase: z.string(), profiles: z.record(z.string(), z.object({
     expression: z.string(), rolls: z.array(z.number().int().min(1).max(6)), sides: z.number(),
     base: z.number().int().positive(), bonus: z.number().int(),
@@ -4592,7 +4614,7 @@ export function boardModelProfile(snapshot: Pick<Snapshot, 'spawnedProfiles' | '
         if ((melee ? sustained : goggles && riled) && !abilities?.sustainedHits && !abilities?.sustainedHitsD3) keywords.push('Sustained Hits 1');
         if (!melee && (assault || mobiles && moved) && !abilities?.assault) keywords.push('Assault');
         if (!melee && goggles && !abilities?.ignoresCover) keywords.push('Ignores Cover');
-        if (!melee && snazz && hasKeyword([weapon.name], 'Snazzgun') && !abilities?.rapidFire && !abilities?.rapidFireDice) keywords.push('Rapid Fire 1');
+        if (!melee && snazz && hasKeyword([weapon.name], 'Snazzgun', 'Snazzgun – Dakka', 'Snazzgun – Kill Shot', 'Snazzgun – Cutta') && !abilities?.rapidFire && !abilities?.rapidFireDice) keywords.push('Rapid Fire 1');
         if (!melee && supa) keywords.push('Anti-Infantry 4+', 'Devastating Wounds', 'Supa-hazardous');
         if (shokk && shokka === 1 && !abilities?.torrent) keywords.push('Torrent');
         if (shokk && shokka === 6 && (abilities?.sustainedHits ?? 0) < 2 && !abilities?.sustainedHitsD3) {
@@ -6321,10 +6343,6 @@ type ModelMovementTraversal = { rule: string; titanicBlocks: boolean; tallHazard
 
 function datasheetUnrestrictedModelMovement(state: Snapshot, model: BoardModel, mode: 'move' | 'charge'): ModelMovementTraversal | undefined {
   if (!state.firstPlayer || state.preBattle || !model.position) return;
-  if (mode === 'move' && state.phase === 1 && state.active === model.owner && !state.proximityMove &&
-      rosterStratagemActive(state, 'Untrammelled Ferocity', model.id)) {
-    return { rule: 'Untrammelled Ferocity', titanicBlocks: true, tallHazard: true };
-  }
   const special = mode === 'move' && activeSpecialAdvance(state, model.id);
   if (special) return { rule: special, titanicBlocks: false, tallHazard: false, modelsOnly: true };
   if (mode === 'move' && state.phase === 1 && state.active === model.owner && !state.proximityMove &&
@@ -6819,6 +6837,24 @@ export function proximityChoiceDuringTransition(state: Snapshot, actor: Seat, ru
 
 const assaultTransportRules = ['Drop Pod Assault', 'Termite Assault', 'Aerial Seeding'] as const;
 
+/** Use the carrier's actual ingress, not the passenger's formation. */
+export function inheritedIngressPlacement(state: Snapshot, carrier: BoardModel) {
+  const key = carrier.id.split('-').slice(0, 2).join('-');
+  const entry = state.arrivals?.[key];
+  if (entry?.method !== 'reserve' || !transportArrival(state, carrier).justArrived) return;
+  if (entry.ingressPlacement) return entry.ingressPlacement;
+  // Legacy snapshots predate recorded placement modes. Their ordinary
+  // Strategic Reserves / Deep Strike choices are still recoverable.
+  const index = Number(key.split('-')[1]);
+  const deep = entry.deepStrike ?? state.setup?.formations?.[carrier.owner]?.deepStrike?.includes(index);
+  const open = entry.closeDeepStrike === 'Twisted Mirage';
+  const imposing = entry.closeDeepStrike === 'Imposing Arrival';
+  return { edge: imposing ? 8 : deep || open ? undefined : 6,
+    enemy: closeDeepStrikeClearance(state, entry.closeDeepStrike, [carrier]),
+    avoidEnemyZone: !deep && !open && !imposing && reserveIngressRound(state, key) < 3 &&
+      !canOutflankIntoEnemyZone(state, key) };
+}
+
 export function assaultIngressTransports(state: Snapshot, actor: Seat) {
   return (state.armies?.[actor] ?? []).flatMap((unit, index) => unit.models.some(profile =>
     assaultTransportRules.some(rule => hasModelRule(profile, rule))) ? [index] : []);
@@ -6963,7 +6999,8 @@ export function fightOrder(state: Snapshot) {
     });
     return [{ id, anchor: unit[0], first: first && !seductiveGambitActive(state, id) }];
   });
-  const remaining = eligible.filter(unit => !fighting?.used.includes(unit.id));
+  const passed = fighting?.passes?.at(-1);
+  const remaining = eligible.filter(unit => !fighting?.ended && !fighting?.used.includes(unit.id) && unit.anchor.owner !== passed);
   const activation = state.fightActivation?.phase === movementPhaseKey(state) && remaining.find(unit => unit.id === state.fightActivation?.unit);
   if (activation) return { next: activation.anchor.owner, selectable: [activation], eligible: eligible.map(unit => unit.id) };
   const priority = remaining.some(unit => unit.first) ? remaining.filter(unit => unit.first) : remaining;
@@ -6971,6 +7008,22 @@ export function fightOrder(state: Snapshot) {
   const preferred = last ? (last.startsWith('1-') ? 2 : 1) : state.active;
   const next = priority.find(unit => unit.anchor.owner === preferred)?.anchor.owner ?? priority[0]?.anchor.owner;
   return { next, selectable: priority.filter(unit => unit.anchor.owner === next), eligible: eligible.map(unit => unit.id) };
+}
+
+// Core 12.04.01: check every remaining friendly fighter, not only the current Fights First tier.
+export function canPassFight(state: Snapshot, actor: Seat) {
+  if (!state.firstPlayer || state.phase !== 4 || state.pending || state.finished || state.finalScoring ||
+      state.fightActivation?.phase === movementPhaseKey(state) || currentFightMovement(state) ||
+      state.proximityMove || state.floatingDeathDamage || state.floatingDeath?.length ||
+      state.deadlyDemise?.length || state.deadlyDemiseDamage?.length || state.reanimation ||
+      state.fightOnDeath?.length || state.postShotChoice?.length || counteroffensiveOptions(state, counteroffensiveOwner(state))) return false;
+  const order = fightOrder(state);
+  if (order.next !== actor) return false;
+  const used = state.fighting?.phase === movementPhaseKey(state) ? state.fighting.used : [];
+  const remaining = new Set(order.eligible.filter(unit => unit.startsWith(actor + '-') && !used.includes(unit)));
+  const live = (state.models ?? []).filter(model => model.position && model.wounds > 0);
+  const friendly = live.filter(model => remaining.has(model.id.split('-').slice(0, 2).join('-')));
+  return friendly.length > 0 && chargeDistance(friendly, live.filter(model => model.owner !== actor)) > 5 + 1e-7;
 }
 
 export function helbruteFrenzyOptions(state: Snapshot) {
@@ -7039,7 +7092,11 @@ export function piousFervourBonus(state: Snapshot, source: BoardModel) {
   return Math.min(3, nearby.size);
 }
 
-export function pileInTargets(state: Snapshot, members: BoardModel[], range = 5) {
+// Core Rules 12.03/12.08 FAQ: bonuses to the move do not alter target range.
+export const fightMoveTargetRange = (consolidate: boolean) => consolidate ? 3 : 5;
+
+export function pileInTargets(state: Snapshot, members: BoardModel[], consolidate = false) {
+  const range = fightMoveTargetRange(consolidate);
   const groups = new Map<string, BoardModel[]>();
   for (const enemy of fightGeometryModels(state)) {
     if (enemy.owner === members[0]?.owner || !enemy.position || enemy.wounds <= 0) continue;
@@ -7074,16 +7131,15 @@ export function consolidationObjectives(state: Snapshot, members: BoardModel[]) 
   }
   if (members[0] && engagementConsolidationRule(state, members[0].id)) return [];
   if (!ignoreObjectiveConsolidationRestriction(state, members) &&
-      pileInTargets(state, members, Math.max(0, ...members.map(model => fightMoveDistance(state, model)))).groups.size) return [];
+      pileInTargets(state, members, true).groups.size) return [];
   return (state.layout?.objectives ?? []).flatMap((objective, index) => members.some(model =>
-    distanceToObjective(model, objective) <= fightMoveDistance(state, model) + 1e-7) ? [{ objective, index }] : []);
+    distanceToObjective(model, objective) <= fightMoveTargetRange(true) + 1e-7) ? [{ objective, index }] : []);
 }
 
 export function pileInAssessment(state: Snapshot, before: BoardModel[], after: BoardModel[], selected?: string[],
   consolidate = false, objectiveIndex?: number, fixedDistance?: number) {
   const movementFor = (model: BoardModel) => fightMoveDistance(state, model, fixedDistance);
-  const range = Math.max(0, ...before.map(movementFor));
-  const selection = pileInTargets(state, before, range + (consolidate ? 0 : 2));
+  const selection = pileInTargets(state, before, consolidate);
   const geometry = fightGeometryModels(state);
   const overrun = consolidate && !!before[0] && rosterStratagemActive(state, 'Overrun', before[0].id);
   if (consolidate && before[0] && rosterStratagemActive(state, 'Priority Reclamation', before[0].id)) {
@@ -7163,17 +7219,18 @@ export function pileInAssessment(state: Snapshot, before: BoardModel[], after: B
     const enemies = geometry.filter(model => model.owner !== before[0]?.owner);
     for (const [index, model] of after.entries()) {
       if (inMeleeRange(model, enemies)) issues.set(model.id, ['При консолидации к точке отряд должен остаться вне боя']);
-      else if (model !== before[index] && distanceToObjective(model, objective) > 1e-7) {
-        if (distanceToObjective(model, objective) >= distanceToObjective(before[index], objective) - 1e-7) {
+      else if (model !== before[index] && !modelInObjectiveRange(model, objective)) {
+        if (modelInObjectiveRange(before[index], objective) ||
+            distanceToObjective(model, objective) >= distanceToObjective(before[index], objective) - 1e-7) {
           issues.set(model.id, ['Модель должна приблизиться к выбранной точке']);
-        } else if (distanceToObjective(before[index], objective) <= movementFor(before[index]) + 1e-7 &&
+        } else if (distanceToObjective(before[index], objective) <= movementFor(before[index]) + (objectiveAreas(objective).length ? 0 : 3) + 1e-7 &&
           canReach(index, [...(objective.marker ? [objective.marker] : []), ...objectiveAreas(objective).flat()],
-            candidate => !inMeleeRange(candidate, enemies) && distanceToObjective(candidate, objective) <= 1e-7)) {
+            candidate => !inMeleeRange(candidate, enemies) && modelInObjectiveRange(candidate, objective))) {
           issues.set(model.id, ['Модель может и должна войти в зону выбранной точки']);
         }
       }
     }
-    return { issues, error: after.some(model => distanceToObjective(model, objective) <= 1e-7)
+    return { issues, error: after.some(model => modelInObjectiveRange(model, objective))
       ? undefined : 'Отряд должен закончить консолидацию в зоне выбранной точки' };
   }
   const keys = selected ?? (selection.mandatory || selection.groups.size === 1 ? [...selection.groups.keys()] : []);
@@ -7859,6 +7916,12 @@ export function whirlingAdvance(state: Snapshot, id: string) {
   return state.phase === 1 && !state.preBattle && !!advanceFor(state, id) && fixedAdvance(state, id)?.name === 'Whirling Death';
 }
 
+// The roster importer encodes a printed M “–” as zero. Aircraft have
+// their own reserve placement policy, rather than the static-model rule.
+export function immobileByProfile(model: Pick<BoardModel, 'movement' | 'keywords'>) {
+  return model.movement === 0 && !hasKeyword(model.keywords, 'AIRCRAFT');
+}
+
 export function advanceIssue(state: Snapshot, actor: Seat, id: string) {
   if (!state.firstPlayer || state.preBattle || state.pending || state.finished || state.finalScoring ||
       state.active !== actor || state.phase !== 1) return 'Advance доступен в свою фазу движения';
@@ -7872,6 +7935,7 @@ export function advanceIssue(state: Snapshot, actor: Seat, id: string) {
   const models = state.models ?? [];
   const members = models.filter(model => model.owner === actor && model.wounds > 0 && model.id.startsWith(unit + '-'));
   if (!members.length || members.some(model => !model.position)) return 'Выберите выставленный отряд';
+  if (members.every(immobileByProfile)) return 'Профиль M 0: отряд не может двигаться';
   if (fallBackFor(state, id)) return 'Отряд уже выбрал Fall Back';
   if (advanceFor(state, id)) return 'Отряд уже бросил Advance в этом ходу';
   const arrival = state.arrivals?.[unit];
@@ -8197,7 +8261,13 @@ export function counterchargeIssue(state: Snapshot, actor: Seat, members: BoardM
   if (!state.firstPlayer || state.phase !== 3 || state.active === actor || state.finished || state.finalScoring ||
       state.pending?.type !== 'transition' || state.pending.reaction !== actor) return 'Откройте реакцию в конце фазы чарджа соперника';
   if (!members.length) return 'Выберите выставленный отряд';
+  if (largeSetupRestricted(state, members[0].id)) return 'Крупная база из резерва: чардж недоступен до конца хода';
   const trap = mode === 'ensnaringTrap';
+  const unit = members[0].id.split('-').slice(0, 2).join('-');
+  const arrival = state.arrivals?.[unit];
+  if (!trap && arrival?.method === 'transport' && arrival.rapid && !arrival.assault && unitSetUpThisTurn(state, unit)) {
+    return 'После Rapid Disembark в этом ходу отряд не может быть целью Heroic Intervention';
+  }
   if (trap && (!hasKeyword(state.rosterDetachments?.[actor], 'Veiled Blade Elimination Force') ||
       !members.some(model => hasRosterModelKeyword(state, model, 'AGENTS OF THE IMPERIUM')) ||
       !members.some(model => hasRosterModelKeyword(state, model, 'INFANTRY')) ||
@@ -8282,6 +8352,10 @@ export function movementDraftIssues(state: Snapshot, members: BoardModel[], limi
     if (overlap) add(model.id, 'Пересечение с моделью ' + overlap.name);
     const original = members[index];
     if (original === model || !original.position) continue;
+    if (immobileByProfile(original)) {
+      add(model.id, 'Профиль M 0: модель не может двигаться');
+      continue;
+    }
     const waypoints = moves[model.id].waypoints ?? [];
     const moving = state.phase === 1 && phase === movementPhaseKey(state) || phase === 'fall-back' || phase === 'proximity-reaction';
     const traversal = moving ? unrestrictedModelMovement(state, original, 'move') :
@@ -8629,7 +8703,7 @@ export function fallBackOptions(state: Snapshot, actor: Seat, id: string) {
   if (state.stationaryDuringMovement?.[unit] === cpTurn(state) || blackRageStatus(state, unit)?.restricted || pulseJetMove(state, unit)) return;
   const live = (state.models ?? []).filter(model => model.position && model.wounds > 0);
   const members = live.filter(model => model.owner === actor && model.id.startsWith(unit + '-'));
-  if (!members.length || members.some(model => model.movedOnTurn === cpTurn(state) || activeEversorOverkill(state, model.id) || hasKeyword(model.keywords, 'AIRCRAFT'))) return;
+  if (!members.length || members.every(immobileByProfile) || members.some(model => model.movedOnTurn === cpTurn(state) || activeEversorOverkill(state, model.id) || hasKeyword(model.keywords, 'AIRCRAFT'))) return;
   const enemies = live.filter(model => model.owner !== actor && !hasKeyword(model.keywords, 'AIRCRAFT'));
   const { engaged, rules, hazardPenalty } = forcedFallBackRules(state, members, enemies);
   if (!engaged.length) return;
@@ -9194,7 +9268,8 @@ export function synapticGoadingOptions(state: Snapshot, actor: Seat, unit: strin
   const closest = Math.min(...distances);
   const objectives = distances.flatMap((distance, index) => distance <= closest + 1e-7 ?
     [{ index, name: state.layout!.objectives[index].name }] : []);
-  return { option, objectives };
+  const requiresObjective = members.some(model => inMeleeRange(model, fightGeometryModels(state)));
+  return requiresObjective && !objectives.length ? undefined : { option, objectives, requiresObjective };
 }
 
 export const rileByMovementRules = new Map<string, { keyword: string; passengers: boolean; moveBoundary?: boolean }>([
@@ -12797,9 +12872,12 @@ export function firingDeckSelections(state: Snapshot, actor: Seat, id: string) {
     if (!embarked.has(unit) || model.wounds <= 0 || shot.some(weapon => weapon.startsWith(unit + '-')) ||
         state.lastRangedAttackPhase?.[unit] === phase ||
         state.firingDeckLocked?.[unit] === cpTurn(state)) continue;
-    const cost = heavyWeaponPassengerCost(boardModelProfile(state, model)?.sourceUnit ?? model.unit, model.name);
+    // Firing Deck equips the transport with the selected weapon, not the
+    // abilities of the model or unit that normally carries it (Core FAQ 24.14).
+    const passengerProfile = unmodifiedModelProfile(state, model);
+    const cost = heavyWeaponPassengerCost(passengerProfile?.sourceUnit ?? model.unit, model.name);
     if (cost > limit) continue;
-    boardModelProfile(state, model)?.weapons?.forEach((weapon, index) => {
+    passengerProfile?.weapons?.forEach((weapon, index) => {
       const abilities = automaticWeaponAbilities(weapon);
       if (supportsAutomaticShooting(weapon) && !abilities?.oneShot && (!needsAssault || abilities?.assault)) {
         weapons.push({ model, weapon, index, cost });
@@ -13436,7 +13514,7 @@ export function objectiveMissionActions(state: Snapshot, actor: Seat, id?: strin
         (!permissions.afterShooting && unitShotThisPhase(state, unit)) || members.some(model => hasKeyword(model.keywords, 'AIRCRAFT') ||
           (!permissions.shocked && model.battleShocked) || (!permissions.engaged && inMeleeRange(model, state.models ?? [])))) return [];
     return layout.objectives.flatMap((objective, index) => {
-      if (objective.name.startsWith(home) || (mission === 'Vital Link' && !objective.name.startsWith('Центральная')) ||
+      if (objective.name.startsWith(home) || (mission === 'Death Trap' && objectiveAreas(objective).length > 0) || (mission === 'Vital Link' && !objective.name.startsWith('Центральная')) ||
           started.some(entry => entry.objective === index) || (rule.token && rule.token !== 'link' &&
           state.missionObjectiveTokens?.some(token => token.owner === actor && token.kind === rule.token && token.objective === index)) ||
           !members.some(model => modelInObjectiveRange(model, objective))) return [];
@@ -13458,6 +13536,68 @@ export function plunderTerrainAreas(state: Snapshot, actor: Seat) {
   if (!half) return [];
   return (state.layout?.terrainAreas ?? []).flatMap((area, index) =>
     area.every(point => half.signedDistance(point) <= 1e-7) ? [{ area, index }] : []);
+}
+
+// A Death Trap operation marker belongs to the terrain area, not to an objective
+// ID. Match objective contours so a single area cannot be trapped or scored twice.
+export function deathTrapAreas(layout: Layout) {
+  type Area = NonNullable<Layout['terrainAreas']>[number];
+  const areas: { area: Area; objective?: number }[] = [];
+  const same = (a: Area, b: Area) => a.length === b.length &&
+    a.every(p => b.some(q => Math.hypot(p.x - q.x, p.y - q.y) < 1e-7));
+  const add = (area: Area, objective?: number) => {
+    const existing = areas.find(entry => same(entry.area, area));
+    if (!existing) areas.push({ area, objective });
+    else if (existing.objective === undefined) existing.objective = objective;
+  };
+  for (const area of layout.terrainAreas ?? []) add(area);
+  layout.objectives.forEach((objective, i) => objectiveAreas(objective).forEach(area => add(area, i)));
+  return areas;
+}
+
+export function deathTrapOptions(state: Snapshot, actor: Seat, id: string) {
+  const layout = state.layout;
+  if (!layout || state.missions?.players?.[actor]?.primary !== 'Death Trap' || !state.firstPlayer ||
+      state.preBattle || state.finished || state.finalScoring || state.phase !== 2 || state.active !== actor ||
+      state.pending || state.proximityMove || state.attackRollWindow) return [];
+  const unit = id.split('-').slice(0, 2).join('-');
+  const members = availableObjectiveActionMembers(state, actor, unit);
+  if (!members.length) return [];
+  const defender = state.setup?.defender === actor;
+  const ownZone = layout.zones?.[defender ? 'defender' : 'attacker'];
+  const home = 'Домашняя цель ' + (defender ? 'защитника' : 'атакующего');
+  return deathTrapAreas(layout).flatMap(({ area, objective }, index) => {
+    if (state.deathTraps?.some(trap => trap.owner === actor && trap.area === index)) return [];
+    if (!members.some(model => touchesZone(model, model.position!, model.angle ?? 0, area))) return [];
+    if (objective !== undefined) {
+      if (layout.objectives[objective].name.startsWith(home) ||
+          state.missionObjectiveTokens?.some(token => token.owner === actor && token.kind === 'trap' && token.objective === objective)) return [];
+    } else if (!ownZone?.length || area.every(point => inside(point, ownZone))) return [];
+    return [index];
+  });
+}
+
+export function vanguardOperationOptions(state: Snapshot, actor: Seat, id: string) {
+  const turn = cpTurn(state);
+  if (state.missions?.players?.[actor]?.primary !== 'Vanguard Operation' ||
+      !state.firstPlayer || state.preBattle || state.finished || state.finalScoring ||
+      state.phase !== 2 || state.active !== actor || state.pending ||
+      state.vanguardOperations?.some(entry => entry.owner === actor && entry.turn === turn)) return [];
+  const unit = id.split('-').slice(0, 2).join('-');
+  const members = availableObjectiveActionMembers(state, actor, unit);
+  if (!members.length) return [];
+  return plunderTerrainAreas(state, actor).filter(({ area }) =>
+    members.some(model => touchesZone(model, model.position!, model.angle ?? 0, area))).map(({ index }) => index);
+}
+
+export function vanguardOperationCompleted(state: Snapshot, actor: Seat, action: { unit: string; area: number }) {
+  const area = plunderTerrainAreas(state, actor).find(entry => entry.index === action.area)?.area;
+  const turn = cpTurn(state);
+  if (!area || state.unitActions?.[action.unit] !== turn || state.interruptedUnitActions?.[action.unit] === turn) return false;
+  const present = (state.models ?? []).filter(model => model.position && model.wounds > 0 &&
+    touchesZone(model, model.position!, model.angle ?? 0, area));
+  return present.some(model => model.owner === actor && model.id.startsWith(action.unit + '-')) &&
+    !present.some(model => model.owner !== actor);
 }
 
 export function plunderOptions(state: Snapshot, actor: Seat, id: string) {
@@ -13806,12 +13946,29 @@ export function selectedShootingUnit(state: Snapshot) {
     ? selection.unit : undefined;
 }
 
+// Core 12.04 FAQ: a unit with a known profile can finish a legal shoot/fight
+// selection without making attacks when none of its present models has a weapon for it.
+export function unitHasNoAttackWeapons(state: Snapshot, id: string, melee: boolean) {
+  const unit = id.split('-').slice(0, 2).join('-');
+  const members = (state.models ?? []).filter(model => model.position &&
+    model.id.startsWith(unit + '-') && (melee ? canActAsFighter(state, model) : model.wounds > 0));
+  return members.length > 0 && members.every(model => {
+    const profile = boardModelProfile(state, model);
+    return !!profile && !profile.unresolvedWeapons?.length &&
+      !(profile.weapons ?? []).some(weapon => (weapon.range === null) === melee);
+  });
+}
+
 export function shootingSelectionOption(state: Snapshot, actor: Seat, id: string) {
   const unit = id.split('-').slice(0, 2).join('-');
   if (state.phase !== 2 || state.active !== actor || state.pending || state.manualAttack || state.proximityMove ||
       state.manualOverwatch || selectedShootingUnit(state)) return;
   const shooter = manualShootingShooters(state, actor).find(model => model.id.startsWith(unit + '-'));
   if (!shooter) return;
+  if (unitHasNoAttackWeapons(state, id, false) && !advanceFor(state, id) &&
+      (!engagedFightUnits(state).has(unit) || state.models?.some(member => member.id.startsWith(unit + '-') &&
+        member.position && member.wounds > 0 && hasKeyword([...member.keywords ?? [],
+          ...boardModelProfile(state, member)?.keywords ?? []], 'MONSTER', 'VEHICLE')))) return shooter;
   if (guardSharpEyes(state, shooter)) return shooter;
   if (state.models?.some(model => model.id.startsWith(unit + '-') && model.position && model.wounds > 0 &&
       daemonDetachmentBearer(state, model, 'Scintillating Legion', 'Infernal Puppeteer', 'TZEENTCH', 'MONSTER'))) return shooter;
@@ -13975,7 +14132,13 @@ export function integratedTacticsTarget(state: Snapshot, id: string) {
   return mark?.phase === movementPhaseKey(state) ? mark.target : undefined;
 }
 
+export function largeSetupRestricted(state: Snapshot, id: string) {
+  const unit = id.split('-').slice(0, 2).join('-');
+  return !!state.arrivals?.[unit]?.largeSetupRestrictions && unitSetUpThisTurn(state, unit);
+}
+
 export function timedShootingBan(state: Snapshot, id: string) {
+  if (largeSetupRestricted(state, id)) return 'Крупная база из резерва';
   const unit = id.split('-').slice(0, 2).join('-');
   const phase = movementPhaseKey(state);
   return Object.values(state.timedEnemyMarks ?? {}).find(mark => mark.mischiefMode === 'cannotShoot' &&
@@ -14622,6 +14785,13 @@ export function objectiveControlForState(state: Pick<Snapshot, 'archonsWill' | '
     const leading = hadBodyguard(state, unit) ? leaderRules.filter(rule =>
       profiles.some(profile => !!profile.sourceUnit && hasModelRule(profile, rule))).length : 0;
     const banner = profiles.some(profile => hasModelRule(profile, 'Ancient’s Banner'));
+    const regimentalStandard = members.some(model => {
+      if (model.wounds <= 0 || !hasKeyword(model.keywords, 'ASTRA MILITARUM')) return false;
+      const profile = sourceProfiles.get(model.id);
+      // Also recognize equipment stored before the catalogue supported this rule.
+      return !!profile && (hasModelRule(profile, 'Regimental Standard') ||
+        hasKeyword([...(profile.wargear ?? []), ...(profile.unresolvedWeapons ?? [])], 'Regimental Standard'));
+    });
     const trophy = state.objectiveKillBonuses?.includes(unit) && !members.some(model => model.battleShocked);
     const curse = profiles.some(profile => hasModelRule(profile, 'Curse of the Wulfen')) &&
       !members.some(model => model.battleShocked) &&
@@ -14633,7 +14803,7 @@ export function objectiveControlForState(state: Pick<Snapshot, 'archonsWill' | '
     const stratagem = expires > turn ? Number(state.rosterStratagemEffects?.['OC bonus:' + unit] ?? 0) : 0;
     const moritoi = members.some(model => moritoiDreadnought(state, model)) && !unitBelowStartingStrength(state, unit);
     const manipulated = assetManipulators.some(source => source.owner !== owner && distanceToUnit(source, members) <= 3 + 1e-7);
-    return [unit, Number(necrons) + Number(corsairs) + leading + Number(banner) + Number(!!trophy) + wulfen + stratagem + 2 * Number(moritoi) -
+    return [unit, Number(necrons) + Number(corsairs) + leading + Number(banner) + Number(regimentalStandard) + Number(!!trophy) + wulfen + stratagem + 2 * Number(moritoi) -
       Number(manipulated)];
   }));
   const horrors = models.filter(model => model.position && model.wounds > 0 && hasKeyword(model.keywords, 'RIPPER SWARMS') &&
@@ -14907,15 +15077,17 @@ export function proximityMoveIssues(state: Snapshot, members: BoardModel[], limi
         result.add(moved.id, label + ' · маршрут не может проходить сквозь модели противника');
       }
       if (inMeleeRange(moved, otherEnemies)) result.add(moved.id, label + ' · нельзя закончить движение в зоне боя');
-      if ((!objective && !target.length) || !pursuit && distanceToGoal(moved) > distanceToGoal(before) + 1e-7) {
+      if (!pursuit && objective && modelInObjectiveRange(moved, objective)) continue;
+      if ((!objective && !target.length) || !pursuit && (objective && modelInObjectiveRange(before, objective) ||
+          distanceToGoal(moved) > distanceToGoal(before) + 1e-7)) {
         const rule = cogitated ? 'Cogitated Need' : objectiveInstead ? 'Purge and Sanctify' : 'Synaptic Goading';
         result.add(moved.id, objective ? rule + ' · приблизьтесь к ближайшей цели' : 'Surge · приблизьтесь к выбранному ближайшему врагу');
         continue;
       }
       // The Surge FAQ requires the closest legal finish, not merely entering
-      // Engagement Range. Reaching the objective/base already satisfies it.
+      // Engagement Range. Reaching the objective range or the enemy base satisfies it.
       const goalDistance = distanceToGoal(moved);
-      if (!pursuit && goalDistance <= 1e-7) continue;
+      if (!pursuit && !objective && goalDistance <= 1e-7) continue;
       const start = before.position;
       const angle = moved.angle ?? 0;
       const points = objective ? [objective.marker, ...objectiveAreas(objective).flat()].filter((point): point is NonNullable<typeof point> => !!point)
@@ -14926,7 +15098,8 @@ export function proximityMoveIssues(state: Snapshot, members: BoardModel[], limi
       const distanceLimit = typeof maximum === 'number' ? maximum : maximum(before);
       const legalImprovement = (point: NonNullable<BoardModel['position']>) => {
         const candidate = { ...moved, position: point };
-        return distanceToGoal(candidate) + 0.05 < (bestPursuitDistance ?? goalDistance) &&
+        return ((!pursuit && objective && modelInObjectiveRange(candidate, objective)) ||
+          distanceToGoal(candidate) + 0.05 < (bestPursuitDistance ?? goalDistance)) &&
           !inMeleeRange(candidate, otherEnemies) && fitsBattlefield(candidate, point, angle) &&
           !overlapsAt(candidate, point, angle, occupied) && !crossesModels(before, point, angle, [], enemies) &&
           (!state.layout || !validateTerrain(state.layout, before, point, angle, []).length) &&
@@ -15054,6 +15227,8 @@ export function declareChargeIssue(state: Snapshot, actor: Seat, members: NonNul
       state.preBattle || state.finished || state.finalScoring) return 'Сейчас нельзя объявить чардж';
   const [model] = members;
   if (!model?.position) return 'Выберите выставленный отряд';
+  if (members.every(immobileByProfile)) return 'Профиль M 0: отряд не может двигаться';
+  if (largeSetupRestricted(state, model.id)) return 'Крупная база из резерва: чардж недоступен до конца хода';
   if (members.some(member => hasKeyword(member.keywords, 'AIRCRAFT'))) return 'Aircraft не может объявить чардж';
   const unit = model.id.split('-').slice(0, 2).join('-');
   if (unitStartedAction(state, unit)) return 'Отряд начал действие и не может объявить чардж в этом ходу';
@@ -15519,7 +15694,7 @@ export const weaponModeNames: Record<z.infer<typeof weaponMode>, string> = {
 };
 
 export function choosesHitRerolls(rule: string) {
-  return rule === 'Arisen Tyrant' || rule === 'Eternal Conqueror' || rule === 'Power Matrix';
+  return rule === 'Arisen Tyrant' || rule === 'Eternal Conqueror' || rule === 'Power Matrix' || rule === 'Rampaging Monstrosities';
 }
 
 export function weaponModeOptions(state: Snapshot, actor: Seat, id: string, melee: boolean) {
@@ -15991,6 +16166,8 @@ export function activeFightOnDeath(state: Snapshot, actor: Seat) {
 export function fightOnDeathParticipants(state: Snapshot, actor: Seat) {
   const dead = activeFightOnDeath(state, actor);
   if (!dead.length || state.phase !== 4) return dead;
+  // Enraged Reserves grants the destroyed bearer, not the attached unit, the retaliation.
+  if (state.fightOnDeathRules?.[dead[0]] === 'Enraged Reserves') return [dead[0]];
   const unit = dead[0].split('-').slice(0, 2).join('-') + '-';
   return (state.models ?? []).filter(model => model.owner === actor && model.position && model.id.startsWith(unit) &&
     (model.wounds > 0 || dead.includes(model.id) || state.retainedFighters?.[model.id])).map(model => model.id);
@@ -16620,7 +16797,7 @@ export function hiddenAmongstTheDeadOptions(state: Snapshot, actor: Seat, id: st
   return rosterStratagemPayments(state, actor, [unit], 1).map(payment => ({ unit, payment, name: models[0].unit }));
 }
 
-export function closeDeepStrikeOptions(state: Snapshot, actor: Seat, id: string) {
+export function closeDeepStrikeOptions(state: Snapshot, actor: Seat, id: string): CloseDeepStrikeRule[] {
   if (!state.firstPlayer || state.preBattle || state.finished || state.active !== actor || state.phase !== 1 || !id.startsWith(actor + '-')) return [];
   const unit = id.split('-').slice(0, 2).join('-');
   const index = Number(unit.split('-')[1]);
@@ -16670,7 +16847,17 @@ export function closeDeepStrikeOptions(state: Snapshot, actor: Seat, id: string)
     if (state.temporaryIngressDeepStrike?.[unit] === battleTurnIndex(state)) return ['Standard Deep Strike', ...imposingRules] as CloseDeepStrikeRule[];
     const turn = state.rosterStratagemEffects?.['Dark Apparitions:' + unit];
     const models = members.map(model => boardModelProfile(state, model) ?? { keywords: model.keywords ?? [] });
-    if (!turn || !hasDeepStrike({ models })) return imposingRules;
+    if (!turn || !hasDeepStrike({ models })) {
+      // Ordinary Raveners keep their datasheet ingress option when moved into
+      // Strategic Reserves by Death From Below or Retreat Below (Core 24.09).
+      const raveners = state.active === actor && state.phase === 1 && hasSubterraneanAssault(state, actor) &&
+        members.every(model => {
+          const profile = boardModelProfile(state, model);
+          return !!profile && hasKeyword([profile.sourceUnit ?? model.unit], 'Raveners') &&
+            hasModelRule(profile, 'Deep Strike');
+        });
+      return raveners ? ['Standard Deep Strike', ...imposingRules] : imposingRules;
+    }
     return turn === String(battleTurnIndex(state)) ? ['Standard Deep Strike', 'Dark Apparitions', ...imposingRules] as CloseDeepStrikeRule[]
       : ['Standard Deep Strike', ...imposingRules] as CloseDeepStrikeRule[];
   }
@@ -16851,7 +17038,9 @@ export function gateOfInfinityRemaining(state: Snapshot, actor: Seat, turn = bat
 
 export function requiredReserveIngress(state: Snapshot, id: string) {
   const unit = id.split('-').slice(0, 2).join('-');
+  // Tyranids FAQ: an inability to arrive overrides mandatory Ingress this turn.
   return state.phase === 1 && unit.startsWith(state.active + '-') &&
+    state.psychostaticDisruptionBlocks?.[unit] !== cpTurn(state) &&
     state.requiredReserveIngress?.[unit] === battleTurnIndex(state);
 }
 
@@ -17722,6 +17911,18 @@ export function guardianOrganismApplies(state: Snapshot, model: BoardModel) {
   }) === true;
 }
 
+export function malignWardingsApplies(state: Snapshot, model: BoardModel) {
+  const unit = model.id.split('-').slice(0, 2);
+  const declared = state.armies?.[model.owner]?.[Number(unit[1])];
+  if (declared && !declared.models.some(profile => !!profile.sourceUnit && hasModelRule(profile, 'Malign Wardings'))) return false;
+  const prefix = unit.join('-') + '-';
+  const members = (state.models ?? []).filter(member => member.id.startsWith(prefix) && member.wounds > 0);
+  const profiles = members.map(member => ({ member, profile: unmodifiedModelProfile(state, member) }));
+  return profiles.some(({ member, profile }) => !!profile?.sourceUnit &&
+      hasKeyword(member.keywords, 'PSYKER') && hasModelRule(profile, 'Malign Wardings')) &&
+    profiles.some(({ profile }) => !!profile && !profile.sourceUnit);
+}
+
 export function feelNoPainThreshold(state: Snapshot, model: BoardModel, mortal = false, psychic = false) {
   const profile = boardModelProfile(state, model);
   const rules = [...(profile?.rules ?? []), ...(profile?.keywords ?? []), ...(model.keywords ?? [])];
@@ -17736,6 +17937,7 @@ export function feelNoPainThreshold(state: Snapshot, model: BoardModel, mortal =
         living.some(ally => hasModelRule(boardModelProfile(state, ally) ?? { keywords: [] }, 'Mutated Bodyguard'))) thresholds.push(4);
   }
   if (guardianOrganismApplies(state, model)) thresholds.push(5);
+  if (psychic && malignWardingsApplies(state, model)) thresholds.push(4);
   if ((mortal || psychic) && daemonEnhancementAura(state, model, 'Scintillating Legion', 'Improbable Shield (Aura)', 'TZEENTCH')) thresholds.push(4);
   if (Number(state.rosterStratagemEffects?.['Forge’s Blessing:' + model.id.split('-').slice(0, 2).join('-')]) > battleTurnIndex(state)) thresholds.push(6);
   const repaired = state.repairBuffs?.[model.id]?.feelNoPain;
@@ -18010,10 +18212,44 @@ export function adaptiveOptimisationActive(state: Snapshot, unit: string) {
   return expires !== undefined && battleTurnIndex(state) < Number(expires);
 }
 
-export function hasSynapseKeyword(state: Snapshot, model: BoardModel) {
+function explicitSynapseKeyword(state: Snapshot, model: BoardModel) {
   return hasKeyword(model.keywords, 'SYNAPSE') ||
     subterraneanEnhancement(state, model, 'Trygon Prime') ||
     adaptiveOptimisationActive(state, model.id.split('-').slice(0, 2).join('-'));
+}
+
+export function hasSynapseKeyword(state: Snapshot, model: BoardModel) {
+  if (explicitSynapseKeyword(state, model)) return true;
+  const profile = unmodifiedModelProfile(state, model);
+  if (!model.position || !profile || !hasModelRule(profile, 'Neurocytes') ||
+      !armyFactionMatches(state, model.owner, 'TYRANIDS')) return false;
+  const live = (state.models ?? []).filter(member => member.owner === model.owner && member.position && member.wounds > 0);
+  const unitKey = (member: BoardModel) => member.id.split('-').slice(0, 2).join('-');
+  const members = live.filter(member => unitKey(member) === unitKey(model));
+  const neurogauntUnits = new Set(live.filter(member => {
+    const source = unmodifiedModelProfile(state, member);
+    return hasKeyword(member.keywords, 'NEUROGAUNT', 'NEUROGAUNTS') || !!source && hasModelRule(source, 'Neurocytes');
+  }).map(unitKey));
+  // Neuroloids put the unit in Synapse Range of the army, not any one
+  // source. Neurocytes only relay a non-Neurogaunt unit's actual Synapse.
+  return live.some(source => !neurogauntUnits.has(unitKey(source)) &&
+    hasKeyword(source.keywords, 'TYRANIDS') && explicitSynapseKeyword(state, source) &&
+    distanceToUnit(source, members) <= 6 + 1e-7);
+}
+
+// The December Tyranids FAQ excludes entire MONSTER units, including
+// attached mixed units. Range is measured from the selected shooting unit.
+export function foulSporesStealth(state: Snapshot, defenders: BoardModel[], attackers: BoardModel[]) {
+  const owner = defenders[0]?.owner;
+  if (owner === undefined || !attackers.length ||
+      !defenders.some(model => hasRosterModelKeyword(state, model, 'TYRANIDS')) ||
+      defenders.some(model => hasRosterModelKeyword(state, model, 'MONSTER')) ||
+      attackers.some(model => distanceToUnit(model, defenders) <= 12 + 1e-7)) return false;
+  return (state.models ?? []).some(source => {
+    if (source.owner !== owner || !source.position || source.wounds <= 0 || distanceToUnit(source, defenders) > 6 + 1e-7) return false;
+    const profile = boardModelProfile(state, source);
+    return !!profile && hasModelRule(profile, 'Foul Spores');
+  });
 }
 
 export function unitInSynapseRange(state: Snapshot, owner: Seat, unit: string) {
@@ -18030,15 +18266,15 @@ export function unitInSynapseRange(state: Snapshot, owner: Seat, unit: string) {
     models.some(model => {
       if (!model.position) return false;
       const distance = distanceToUnit(model, members);
-      return distance <= 9 && (rosterStratagemActive(state, 'Synaptic Channelling', model.id, true) ||
+      return distance <= 9 + 1e-7 && (rosterStratagemActive(state, 'Synaptic Channelling', model.id, true) ||
         invasionFleet && isEnhancementBearer(state, model, 'Synaptic Linchpin', ['CHARACTER']) ||
-        distance <= 6 && hasSynapseKeyword(state, model));
+        distance <= 6 + 1e-7 && hasSynapseKeyword(state, model));
     }));
 }
 
 export function neuroloidTargets(state: Snapshot, actor: Seat, id: string) {
   if (!state.firstPlayer || state.phase !== 0 || state.active !== actor || state.pending || state.preBattle || state.finished ||
-      state.neuroloidsUsed?.[id] === state.round) return new Map<string, string>();
+      state.neuroloidsUsed?.[id] === state.round || commandBattleShockTests(state, actor).length) return new Map<string, string>();
   const models = (state.models ?? []).filter(model => model.owner === actor && model.position && model.wounds > 0);
   const source = models.find(model => model.id === id);
   const profile = source && boardModelProfile(state, source);
@@ -18800,7 +19036,8 @@ export function stratagemDiscounts(state: Snapshot, actor: Seat, target: string,
       }
     }
     for (const [name, rule] of stratagemDiscountRules) {
-      if (!hasModelRule(profile, name)) continue;
+      if (!hasModelRule(profile, name) || name === 'Will of the Hive Mind' && hasModelRule(profile, tacticalLeader) &&
+        ['hive tyrant', 'winged hive tyrant'].includes(normalizeKeyword(profile.sourceUnit ?? model.unit))) continue;
       const usage = actor + ':' + normalizeKeyword(name) + (rule.perModel ? ':' + model.id : '');
       if (state.stratagemDiscountUses?.[usage] === state.round) continue;
       if (rule.keyword ? !members.some(member => hasKeyword(member.keywords, rule.keyword!)) ||
@@ -18984,7 +19221,7 @@ export const rosterStratagemNames = ['Rapid Regeneration', 'Death Frenzy', 'Over
   'Martial Perfection', 'Unshakeable Opponents', 'Unbound Arrogance', 'Protection of the Dark Prince',
   'Embrace the Pain', 'Armour of Abhorrence', 'Secure Biomass', 'Ablative Carapace', 'Synaptic Channelling', 'Reinforced Hive Node',
   'Override Instincts', 'Assassin Beasts', 'Unseen Lurkers', 'Teeming Masses', 'Swarming Masses', 'Preservation Imperative',
-  'Bounding Advance', 'Swarm-guided Salvoes', 'Savage Roar', 'Untrammelled Ferocity', 'Catalytic Biofortification',
+  'Bounding Advance', 'Swarm-guided Salvoes', 'Rampaging Monstrosities', 'Lesser Prey', 'Savage Roar', 'Catalytic Biofortification',
   'Alien Physiology', 'Parasitic Payload', 'Counterpredation', 'Delight in Agony', 'Absolute Sensory Overload', 'Possessive Mania',
   'Honour Is for Fools', ...attackDefenceStratagemNames, ...attackBoostStratagemNames] as const;
 export type RosterStratagem = typeof rosterStratagemNames[number];
@@ -19819,11 +20056,14 @@ export function imperativeDominanceTargets(state: Snapshot, actor: Seat) {
     unitInSynapseRange(state, actor, unit) ? [{ unit, name: models[0].unit }] : []);
 }
 
+function imperativeDominanceMode(state: Snapshot, unit: string) {
+  const effect = state.imperativeDominance?.[unit];
+  return effect && battleTurnIndex(state) < effect.expires ? effect.mode : undefined;
+}
+
 export function imperativeDominanceActive(state: Snapshot, id: string, mode: typeof synapticImperatives[number]) {
   const unit = id.split('-').slice(0, 2).join('-');
-  const effect = state.imperativeDominance?.[unit];
-  return effect?.mode === mode && battleTurnIndex(state) < effect.expires &&
-    unitInSynapseRange(state, unit.startsWith('1-') ? 1 : 2, unit);
+  return imperativeDominanceMode(state, unit) === mode && unitInSynapseRange(state, unit.startsWith('1-') ? 1 : 2, unit);
 }
 
 export function atonementOptions(state: Snapshot, actor: Seat) {
@@ -19934,9 +20174,10 @@ export function synapticImperativeActive(state: Snapshot, id: string, mode: type
   const unit = id.split('-').slice(0, 2).join('-');
   const owner = unit.startsWith('1-') ? 1 : 2;
   const choice = state.nexusImperatives?.[owner];
-  return imperativeDominanceActive(state, id, mode) ||
-    (choice?.round === state.round && choice.active === mode &&
-      hasKeyword(state.rosterDetachments?.[owner], 'Synaptic Nexus') && unitInSynapseRange(state, owner, unit));
+  const override = imperativeDominanceMode(state, unit);
+  if (override !== undefined) return imperativeDominanceActive(state, unit, mode);
+  return choice?.round === state.round && choice.active === mode &&
+    hasKeyword(state.rosterDetachments?.[owner], 'Synaptic Nexus') && unitInSynapseRange(state, owner, unit);
 }
 
 export function tanglestrikeRoundsOptions(state: Snapshot, actor: Seat) {
@@ -20426,8 +20667,9 @@ export function replenishingSwarmsTargets(state: Snapshot, actor: Seat) {
         !stratagemTargetAvailable(state, unit) || stratagemBlockedByBattleShock(state, alive)) return [];
     const heal = alive.filter(model => model.wounds < model.maxWounds);
     const eligibleModels = members.filter(model => model.wounds === 0 && model.maxWounds === 1).map(model => model.id);
-    const restore = [...reanimationTargets({ ...state, reanimation: { owner: actor, commandEnd: false,
-      queue: [{ unit, rule, remaining: 1, fullModels: true, eligibleModels }] } }, unit).keys()];
+    const restore = alive.some(model => revivalAnchorWasOnField(state, model))
+      ? [...reanimationTargets({ ...state, reanimation: { owner: actor, commandEnd: false,
+        queue: [{ unit, rule, remaining: 1, fullModels: true, eligibleModels }] } }, unit).keys()] : [];
     return heal.length || restore.length ? [{ unit, name: alive[0].unit, heal, restore }] : [];
   });
 }
@@ -20502,11 +20744,15 @@ export function adaptiveOptimisationTargets(state: Snapshot, actor: Seat) {
       state.detachmentStratagemUses?.[actor + ':Adaptive Optimisation'] === movementPhaseKey(state) ||
       state.manualStratagemUses?.[actor + ':adaptive optimisation'] === movementPhaseKey(state)) return [];
   const targets = new Map<string, BoardModel>();
-  for (const model of state.models ?? []) {
-    if (model.owner !== actor || !model.position || model.wounds <= 0 ||
+  const own = (state.models ?? []).filter(model => model.owner === actor);
+  for (const model of own) {
+    if (model.wounds <= 0 ||
         !hasKeyword(model.keywords, 'MAWLOC', 'TRYGON')) continue;
     const unit = model.id.split('-').slice(0, 2).join('-');
-    if (stratagemTargetAvailable(state, unit) && !stratagemBlockedByBattleShock(state, [model])) targets.set(unit, model);
+    const members = own.filter(member => member.id.startsWith(unit + '-') && member.wounds > 0);
+    // The stratagem targets a unit from the army, with no visibility or range requirement.
+    if (!model.position && !unitOffBoard(state, unit, members)) continue;
+    if (stratagemTargetAvailable(state, unit) && !stratagemBlockedByBattleShock(state, members)) targets.set(unit, model);
   }
   return [...targets].map(([unit, model]) => ({ unit, name: model.unit }));
 }
@@ -21142,8 +21388,8 @@ export function rosterStratagemTargets(state: Snapshot, actor: Seat, rule: Roste
   const nexus = rule === 'Synaptic Channelling' || rule === 'Reinforced Hive Node' || rule === 'Override Instincts';
   const vanguard = rule === 'Assassin Beasts' || rule === 'Unseen Lurkers';
   const swarm = ['Teeming Masses', 'Swarming Masses', 'Preservation Imperative', 'Bounding Advance'].includes(rule);
-  const crusher = ['Swarm-guided Salvoes', 'Savage Roar', 'Untrammelled Ferocity'].includes(rule);
-  const talons = rule === 'Catalytic Biofortification';
+  const crusher = ['Swarm-guided Salvoes', 'Savage Roar', 'Rampaging Monstrosities'].includes(rule);
+  const talons = rule === 'Catalytic Biofortification' || rule === 'Lesser Prey';
   const warriors = rule === 'Alien Physiology' || rule === 'Parasitic Payload';
   const ambush = rule === 'Counterpredation';
   const elegant = rule === 'Delight in Agony';
@@ -21212,13 +21458,21 @@ export function rosterStratagemTargets(state: Snapshot, actor: Seat, rule: Roste
       state.fightActivation?.phase === period || state.fighting?.phase === period && state.fighting.used.length))) return [];
   if (['Predatory Imperative', 'Endless Swarm'].includes(rule) &&
       (state.phase !== 0 || state.active !== actor)) return [];
+  // Command Abilities follow the compulsory Battle-shock step (08.03–08.04).
+  if (rule === 'Endless Swarm' && commandBattleShockTests(state, actor).length) return [];
+  // The permanent adaptation is chosen before any Command-phase bonus can be added.
+  if (rule === 'Predatory Imperative' && !state.hyperAdaptations?.[actor]) return [];
   if ((rule === 'Unshakeable Opponents' || rule === 'Synaptic Channelling') && state.phase !== 0) return [];
-  if ((rule === 'Override Instincts' || rule === 'Bounding Advance' || rule === 'Untrammelled Ferocity') &&
+  if ((rule === 'Override Instincts' || rule === 'Bounding Advance') &&
       (state.phase !== 1 || state.active !== actor)) return [];
   if ((rule === 'Unseen Lurkers' || rule === 'Preservation Imperative') && (state.phase !== 2 || state.active === actor)) return [];
   if (rule === 'Swarming Masses' && !(fight || state.phase === 2 && state.active === actor)) return [];
   if (rule === 'Swarm-guided Salvoes' && (state.phase !== 2 || state.active !== actor)) return [];
   if (rule === 'Savage Roar' && !fight) return [];
+  if (rule === 'Lesser Prey' && (!fight || state.proximityMove || state.fightOnDeath?.length || state.manualAttack ||
+      state.fightActivation?.phase === period || state.detachmentStratagemUses?.[actor + ':lesserPrey'] === period)) return [];
+  if (rule === 'Rampaging Monstrosities' && (!fight || state.proximityMove || state.fightOnDeath?.length ||
+      state.detachmentStratagemUses?.[actor + ':rampagingMonstrosities'] === period)) return [];
   if ((rule === 'Parasitic Payload' || rule === 'Absolute Sensory Overload') && (state.phase !== 2 || state.active !== actor)) return [];
   if ((ambush || spectacle) && !fight) return [];
   if (['Martial Perfection', 'Embrace the Pain', 'Overrun', 'Secure Biomass', 'Assassin Beasts'].includes(rule) && !fight) return [];
@@ -21236,7 +21490,7 @@ export function rosterStratagemTargets(state: Snapshot, actor: Seat, rule: Roste
   }
   const consolidation = rule === 'Overrun' || attackBoost?.engagementConsolidation || attackBoost?.entrenchedObjectiveConsolidation ||
     attackBoost?.fightMoveRoll ? currentFightMovement(state) : undefined;
-  const selectable = ambush || spectacle || attackBoost?.onFightSelection ? fightOrder(state).selectable : [];
+  const selectable = ambush || spectacle || rule === 'Lesser Prey' || attackBoost?.onFightSelection ? fightOrder(state).selectable : [];
   const controlled = rule === 'Ablative Carapace' || attackDefence?.controlledObjective || rule === 'Endless Servitude'
     ? objectiveControlForState(state) : [];
   const enemyGroups = new Map<string, BoardModel[]>();
@@ -21431,8 +21685,11 @@ export function rosterStratagemTargets(state: Snapshot, actor: Seat, rule: Roste
         const declared = chargeFor(state, unit);
         if (!declared?.successful || declared.moved) return [];
       }
-      if (state.phase === 1 && (attackBoost.mobility?.beforeMoving || attackBoost.terrain?.beforeMoving) && (advanceFor(state, unit) || fallBackFor(state, unit) ||
-        models.some(model => model.movedOnTurn === cpTurn(state) || model.movementUsed?.phase === period))) return [];
+      const fallBackTerrainWindow = attackBoost.terrain?.onFallBackDeclaration &&
+        state.fallBackStratagemStart?.unit === unit && fallBackFor(state, unit)?.moved === false;
+      if (state.phase === 1 && (attackBoost.mobility?.beforeMoving || attackBoost.terrain?.beforeMoving) &&
+          (advanceFor(state, unit) || fallBackFor(state, unit) && !fallBackTerrainWindow ||
+            models.some(model => model.movedOnTurn === cpTurn(state) || model.movementUsed?.phase === period))) return [];
       if (attackBoost.wasFightTarget && state.targetedInFightPhase?.[unit] !== period) return [];
       if (attackBoost.fightsFirst && models.filter(model =>
         hasKeyword([...(model.keywords ?? []), ...(boardModelProfile(state, model)?.keywords ?? [])], 'CHARACTER')
@@ -21515,7 +21772,13 @@ export function rosterStratagemTargets(state: Snapshot, actor: Seat, rule: Roste
     if (rule === 'Superhuman Focus' && (!unitHasMartialKatah(state, unit) || martialKatahReadied(state, actor, unit))) return [];
     if (attackBoost?.fightMoveRoll && (!consolidation || consolidation.next !== actor || !consolidation.eligible.includes(unit) ||
       consolidation.moved.includes(unit) || attackBoost.fightMoveRoll !== 'both' && consolidation.step !== attackBoost.fightMoveRoll)) return [];
-    if (rule === 'Martial Perfection' && (state.fightActivation?.phase === period && state.fightActivation.unit === unit ||
+    if (rule === 'Rampaging Monstrosities' && (!models.some(model => model.wounds > 0 && model.position &&
+        hasRosterModelKeyword(state, model, 'TYRANIDS') && hasRosterModelKeyword(state, model, 'MONSTER')) ||
+        state.manualAttack?.unit === unit || !stratagemTargetAvailable(state, unit))) return [];
+    if (rule === 'Lesser Prey' && (!selectable.some(entry => entry.id === unit && entry.anchor.owner === actor) ||
+        !models.some(model => model.wounds > 0 && model.position && hasRosterModelKeyword(state, model, 'TYRANIDS') &&
+          ['norn assimilator', 'norn emissary'].includes(normalizeKeyword(boardModelProfile(state, model)?.sourceUnit ?? model.unit))))) return [];
+    if ((rule === 'Martial Perfection' || rule === 'Rampaging Monstrosities') && (state.fightActivation?.phase === period && state.fightActivation.unit === unit ||
         state.fighting?.phase === period && state.fighting.used.includes(unit))) return [];
     if ((rule === 'Secure Biomass' || rule === 'Assassin Beasts') && state.fighting?.phase === period && state.fighting.used.includes(unit)) return [];
     if (vanguard && (!matches('VANGUARD INVADER') || rule === 'Assassin Beasts' && !matches('INFANTRY'))) return [];
@@ -21529,12 +21792,13 @@ export function rosterStratagemTargets(state: Snapshot, actor: Seat, rule: Roste
     if (elegant && !matches('TERMINATOR')) return [];
     if (frenzied && (!matches('BATTLELINE') || (rule === 'Absolute Sensory Overload' ? selectedShootingUnit(state) !== unit :
         !state.layout?.objectives.some(objective => models.some(model => modelInObjectiveRange(model, objective)))))) return [];
-    if (rule === 'Swarm-guided Salvoes' && state.shooting?.turn === cpTurn(state) &&
-        state.shooting.used.some(id => targetKey(id) === unit)) return [];
-    if ((rule === 'Bounding Advance' || rule === 'Untrammelled Ferocity') && (advanceFor(state, unit) || fallBackFor(state, unit) ||
+    if (rule === 'Swarm-guided Salvoes' && (selectedShootingUnit(state) === unit || unitShotThisPhase(state, unit))) return [];
+    if (rule === 'Bounding Advance' && (advanceFor(state, unit) || fallBackFor(state, unit) ||
         models.some(model => movementSpent(model, period) > 0))) return [];
-    if (rule === 'Swarming Masses' && (fight ? state.fighting?.phase === period && state.fighting.used.includes(unit) :
-      state.shooting?.turn === cpTurn(state) && state.shooting.used.some(id => targetKey(id) === unit))) return [];
+    if (rule === 'Swarming Masses' && (manual?.owner === actor && manual.unit === unit ||
+      (fight ? state.fightActivation?.phase === period && state.fightActivation.unit === unit ||
+        state.fighting?.phase === period && state.fighting.used.includes(unit) :
+        selectedShootingUnit(state) === unit || unitShotThisPhase(state, unit)))) return [];
     if (rule === 'Ablative Carapace' && !matches('HARVESTER')) return [];
     const synapse = tyranids && unitInSynapseRange(state, actor, unit);
     if ((rule === 'Synaptic Channelling' || rule === 'Reinforced Hive Node') &&
@@ -21546,7 +21810,7 @@ export function rosterStratagemTargets(state: Snapshot, actor: Seat, rule: Roste
           !boardModelProfile(state, model)?.sourceUnit))) return [];
     if (rule === 'Unbound Arrogance' && state.rosterStratagemEffects?.['Coterie kill:' + unit] !== movementPhaseKey(state)) return [];
     if (mortalDefence && damage?.target !== unit) return [];
-    if (talons && !models.some(model => isNornAssimilator(state, model))) return [];
+    if (rule === 'Catalytic Biofortification' && !models.some(model => isNornAssimilator(state, model))) return [];
     const holdsObjective = (rule === 'Ablative Carapace' || attackDefence?.controlledObjective || rule === 'Endless Servitude') &&
       state.layout?.objectives.some((objective, index) => {
       const saved = state.objectiveState?.[index];
@@ -21774,7 +22038,10 @@ export function recentAdvanceStratagemOptions(state: Snapshot, actor: Seat) {
 export function recentFallBackStratagemOptions(state: Snapshot, actor: Seat) {
   if ((!state.fallBackStratagemWindow && !state.fallBackStratagemStart) || state.active !== actor || state.phase !== 1 || state.pending ||
       state.escapeHazards || state.forcedMoraleWindow || state.floatingDeathDamage || state.proximityMove || state.drakolithe?.length) return [];
-  return fallBackStratagemNames.flatMap(rule => rosterStratagemTargets(state, actor, rule, true).flatMap(target =>
+  const terrainCards = terrainStratagemNames.filter(rule =>
+    state.fallBackStratagemStart && attackBoostProfile(state.rosterDetachments?.[actor], rule)?.terrain?.onFallBackDeclaration);
+  return [...fallBackStratagemNames, ...terrainCards].flatMap(rule => rosterStratagemTargets(state, actor, rule, true).flatMap(target =>
+    terrainCards.some(card => card === rule) && target.unit !== state.fallBackStratagemStart?.unit ? [] :
     (target.pairRequired ? target.supportPartners ?? [] : [undefined, ...(target.supportPartners ?? [])]).flatMap(partner => {
       const units = partner ? [target.unit, partner.unit] : [target.unit];
       return rosterStratagemPayments(state, actor, units, rule).flatMap(payment =>
@@ -22193,6 +22460,7 @@ export function counteroffensiveOptions(state: Snapshot, actor: Seat) {
 }
 
 export function overwatchBlocked(state: Snapshot, id: string) {
+  if (largeSetupRestricted(state, id)) return 'Крупная база из резерва';
   if (psychicMarkActive(state, id, 'Murderous Hurricane')) return 'Murderous Hurricane';
   const entry = state.overwatchBlock?.[id.split('-').slice(0, 2).join('-')];
   return entry && entry.rule !== 'Flitting Shadows' && (entry.turn === undefined || entry.turn === cpTurn(state)) ? entry.rule : undefined;
@@ -22345,15 +22613,17 @@ export function explosivesOptions(state: Snapshot, actor: Seat, id: string, opti
   const targets = new Map<string, string>();
   if (!state.firstPlayer || state.phase !== 2 || state.active !== actor || state.preBattle || state.pending || state.finished ||
       state.explosivesUsed?.[actor] === movementPhaseKey(state) || !stratagemTargetAvailable(state, id) ||
-      advanceFor(state, id) || fallBackFor(state, id)) return;
+      advanceFor(state, id)) return;
   const unit = id.split('-').slice(0, 2).join('-');
-  if (state.unitActions?.[unit] === cpTurn(state) || state.moveImpactUses?.[unit + ':Grenade Pack Flyover']?.turn === cpTurn(state) ||
+  if (unitStartedAction(state, unit) && !unitActionPermissions(state, unit).shooting ||
+      state.moveImpactUses?.[unit + ':Grenade Pack Flyover']?.turn === cpTurn(state) ||
       state.shooting?.turn === cpTurn(state) &&
       state.shooting.used.some(key => key.startsWith(unit + '-'))) return;
   const living = (state.models ?? []).filter(model => model.wounds > 0 && model.position);
   const members = living.filter(model => model.owner === actor && model.id.startsWith(unit + '-'));
   const source = members.find(model => model.id === id && hasKeyword(model.keywords, 'EXPLOSIVES', 'GRENADES'));
-  if (!source || stratagemBlockedByBattleShock(state, members) || members.some(model => inMeleeRange(model, living))) return;
+  if (!source || stratagemBlockedByBattleShock(state, members) || members.some(model => inMeleeRange(model, living)) ||
+      fallBackFor(state, id) && !members.some(model => canShootAfterRetreat(state, model))) return;
   const namedRule = (name: string) => members.some(model => {
     const profile = boardModelProfile(state, model);
     return profile && hasModelRule(profile, name);
@@ -22363,10 +22633,21 @@ export function explosivesOptions(state: Snapshot, actor: Seat, id: string, opti
   if (option && !rule) return;
   const rejected = new Set(living.filter(model => model.owner !== actor && inMeleeRange(model, living))
     .map(model => model.id.split('-').slice(0, 2).join('-')));
+  const geometryModels = fightGeometryModels(state);
+  const observers = (option === 'gheistskull' ? members : [source])
+    .map(observer => ({ observer, geometry: sightGeometry(state.layout, geometryModels, observer, observer.id) }));
+  const enemies = new Map<string, BoardModel[]>();
   for (const model of living) {
     const key = model.id.split('-').slice(0, 2).join('-');
-    if (model.owner !== actor && !rejected.has(key) &&
-        (option === 'gheistskull' ? distanceToUnit(model, members) <= 18 : baseDistance(model, source) <= 8)) targets.set(key, model.unit);
+    if (model.owner !== actor && !rejected.has(key)) enemies.set(key, [...(enemies.get(key) ?? []), model]);
+  }
+  for (const [key, group] of enemies) {
+    // Range and visibility both belong to the chosen source and enemy unit.
+    // Different models of the enemy unit can establish either condition.
+    const inRange = option === 'gheistskull' ? group.some(model => distanceToUnit(model, members) <= 18 + 1e-7) :
+      distanceToUnit(source, group) <= 8 + 1e-7;
+    if (inRange && observers.some(({ observer, geometry }) => geometry &&
+      group.some(model => visibleToShooter(state, observer, model, geometry)))) targets.set(key, group[0].unit);
   }
   return { targets, rule, cost: option === 'native' ? 0 : 1 };
 }
@@ -22405,6 +22686,16 @@ export function resurrectionOrbTargets(state: Snapshot, actor: Seat, id: string)
   return targets;
 }
 
+function revivalAnchorWasOnField(state: Snapshot, model: BoardModel) {
+  const phase = movementPhaseKey(state);
+  if (state.revivalPhaseStart?.phase === phase) return state.revivalPhaseStart.models.includes(model.id);
+  // Saved matches opened partway through a phase have no phase-start snapshot.
+  // Use the existing return and arrival records until the next phase starts.
+  const arrival = state.arrivals?.[model.id.split('-').slice(0, 2).join('-')];
+  return state.returnedAtPhase?.[model.id] !== phase &&
+    !(arrival?.round === state.round && arrival.active === state.active && arrival.phase === state.phase);
+}
+
 export function revivalPlacementIssue(state: Snapshot, model: BoardModel, destination: z.infer<typeof position>) {
   const unit = model.id.split('-').slice(0, 2).join('-');
   const angle = model.angle ?? 0;
@@ -22413,7 +22704,7 @@ export function revivalPlacementIssue(state: Snapshot, model: BoardModel, destin
   const members = alive.filter(model => model.id.startsWith(unit + '-'));
   if (!fitsBattlefield(revived, destination, angle)) return 'База возвращаемой модели выходит за границы поля';
   if (overlapsAt(revived, destination, angle, alive)) return 'Позиция пересекается с другой моделью';
-  if (!members.some(member => state.returnedAtPhase?.[member.id] !== movementPhaseKey(state) && coherence([member, revived])) ||
+  if (!members.some(member => revivalAnchorWasOnField(state, member) && coherence([member, revived])) ||
       !coherence([...members, revived])) return 'Поставьте модель в строю рядом с моделями, начавшими фазу на поле';
   const enemies = alive.filter(enemy => enemy.owner !== model.owner && inMeleeRange(revived, [enemy]));
   if (enemies.some(enemy => !alive.some(other =>

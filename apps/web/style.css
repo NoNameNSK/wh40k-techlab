@@ -1060,3 +1060,14 @@ button[data-drawer-edge="bottom"] { top: auto; bottom: .2rem; }
 .approval-action-hint { padding: .45rem .58rem; border-inline-start: 3px solid #d7b97b; background: #2c2a22; }
 .model-token.counts-oc[data-attack-participant=attacker] { box-shadow: 0 0 0 2px #f3c669; }
 .model-token.counts-oc[data-attack-participant=target] { box-shadow: 0 0 0 2px #fa9b89; }
+
+.salvoes-modifiers { margin-block: .55rem; }
+.salvoes-modifiers > summary { margin-bottom: .4rem; }
+.salvoes-modifier-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 16rem), 1fr));
+  gap: .75rem;
+  margin-block: .5rem;
+}
+.salvoes-modifier-grid label { display: block; margin-bottom: .3rem; }
+.salvoes-modifier-grid select { display: block; width: 100%; margin-top: .2rem; }

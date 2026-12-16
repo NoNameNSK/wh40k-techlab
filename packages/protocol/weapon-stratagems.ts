@@ -1057,11 +1057,13 @@ type TerrainStratagemConfig = {
   keywordGroups?: readonly (readonly string[])[]; beforeMoving?: true; includesRetreat?: true;
   beforeCharge?: true;
   excludedKeywords?: readonly string[]; modelCrossing?: true; modelsOnly?: true; blockedModels?: readonly string[];
-  selectedCharge?: true; onChargeDeclaration?: true; grantsMobile?: true;
+  selectedCharge?: true; onChargeDeclaration?: true; onFallBackDeclaration?: true; grantsMobile?: true;
   passEscapeHazards?: true; maxUnits?: 2; pairKeywords?: readonly [string, string]; optionalPair?: true;
 };
 
 const terrainStratagems = {
+  'Untrammelled Ferocity': { id: '9f77fb00-ea59-56e7-9146-e930eb6b7692', detachment: 'Crusher Stampede',
+    keywords: ['TYRANIDS', 'MONSTER'], phases: [1, 3], beforeMoving: true, includesRetreat: true, onChargeDeclaration: true, onFallBackDeclaration: true, grantsMobile: true },
   'Flush the Quarry': { id: 'b165036b-b790-5e70-8c2f-b3d6658d610a', detachment: 'Helhunt Lance',
     keywords: ['CHAOS KNIGHTS', 'TITANIC'], phases: [1], includesRetreat: true, modelCrossing: true, passEscapeHazards: true },
   'The Land Writhes': { id: '72862b43-010c-5a62-ae5b-b9e0bc6149d2', detachment: 'Servants of Change',

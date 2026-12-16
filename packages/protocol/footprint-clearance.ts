@@ -137,7 +137,7 @@ export function nearestCircularClearance(marker: Piece, origin: Point, blockers:
 }
 
 export function nearestFootprintClearance(marker: Piece, origin: Point, blockers: Piece[], valid: (point: Point) => boolean,
-  terrain?: { layout: Layout; elevation: number }, coherenceNeighbors: Piece[] = []) {
+  terrain?: { layout: Layout; elevation: number }, coherenceNeighbors: Piece[] = [], avoidEngagement = true) {
   if (valid(origin)) return origin;
   const shape = outline(marker, { x: 0, y: 0 });
   const left = -Math.min(...shape.map(point => point.x));
@@ -150,7 +150,7 @@ export function nearestFootprintClearance(marker: Piece, origin: Point, blockers
   const regions = forbiddenRegions(marker, terrain ? blockers.filter(model => model.position &&
     (Math.abs((model.position.z ?? 0) - elevation) <= measurementTolerance ||
       model.owner !== marker.owner && Math.abs((model.position.z ?? 0) - elevation) <= 5 + measurementTolerance)) : blockers,
-    2 + measurementTolerance, true);
+    avoidEngagement ? 2 + measurementTolerance : 0, true);
   const coherenceTargets = coherenceNeighbors.map(model => ({ ...model, owner: marker.owner === 1 ? 2 as const : 1 as const }));
   for (const limit of [2, 9]) regions.push(...forbiddenRegions(marker, coherenceTargets, limit));
   const boundaries = regions.flatMap(region => region.pieces.flatMap((piece): Boundary[] =>

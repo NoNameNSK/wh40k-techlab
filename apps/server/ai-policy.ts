@@ -1,3 +1,4 @@
+import { canPassFight, footprintInTableQuarter } from '@techlab/protocol';
 import { skullThroneBlessingReady } from '@techlab/protocol';
 import { attackBoostChargeTargetIssue, attackDefenceFightOnDeath, broodProgenitorApplies, datasheetFightOnDeathOption, overwatchBlockOptions } from '@techlab/protocol';
 import { retreatShootingForecast } from './ai-aow-retreat.ts';
@@ -6,7 +7,7 @@ import { probePolygonContest } from './ai-polygon-contest.ts';
 import { declaredChargeModifiers } from './charge-modifiers.ts';
 import { bileAugmentationOptions, canOutflankIntoEnemyZone, commandSupportTargets, delayedMutationOptions, divineInterventionOption, kindredSorceryOptions, leaderAdvanceReroll, outOfPhaseChargeOptions, plagueMiasmaOptions, risenRubricaeOptions, screamingDescentTargets, sekhetarSupportOptions, shieldOfFaithOptions, spiderSpecimensTargets, unravelledFatesTargets } from '@techlab/protocol';
 import { arcaneFocusPayments, cabalRituals, cabalRitualTargets, extendedMeleeTarget, warpmeldSacrificeOptions, warpSyphonTargets } from '@techlab/protocol';
-import { battleFocusMovementOptions, battleTurnIndex, discardableSecondaries, invalidMovementPositions, missionTerritory, objectiveMissionActions, objectiveMissionRules, registeredReserveExitStratagems, subterraneanArrivalEffect } from '@techlab/protocol';
+import { battleFocusMovementOptions, battleTurnIndex, deathTrapAreas, deathTrapOptions, discardableSecondaries, invalidMovementPositions, missionTerritory, objectiveMissionActions, objectiveMissionRules, registeredReserveExitStratagems, subterraneanArrivalEffect } from '@techlab/protocol';
 import { reserveReplyThreat } from './ai-enemy-reply.ts';
 import type { OpponentCapabilities } from './ai-opponent-understanding.ts';
 import { deceptorFormationOptions, huronMotivationOptions } from '@techlab/protocol';
@@ -680,11 +681,9 @@ function onObjective(model: Positioned, objective: Layout['objectives'][number])
 function unitQuarter(unit: Unit, requireMissionEligibility = true) {
   if (requireMissionEligibility && !unit.every(eligibleForMission)) return -1;
   const position = unit[0].position;
-  const right = position.x > 30, bottom = position.y > 22;
-  return unit.every(model =>
-    outline(model, model.position).every(p => (p.x > 30) === right && (p.y > 22) === bottom) &&
-    distance(nearestFootprintPoint(model, model.position, centre), centre) > 6)
-    ? Number(right) + 2 * Number(bottom) : -1;
+  const quarter = Number(position.x > 30) + 2 * Number(position.y > 22);
+  return unit.every(model => footprintInTableQuarter(model, quarter) &&
+    distance(nearestFootprintPoint(model, model.position, centre), centre) > 6) ? quarter : -1;
 }
 
 const edgeGaps = [(p: Point) => p.x, (p: Point) => 60 - p.x, (p: Point) => p.y, (p: Point) => 44 - p.y];
@@ -2994,7 +2993,7 @@ function fightMoves(state: Snapshot, actor: Seat, own: Map<string, Unit>,
     if (!fight.eligible.includes(unit) || fight.moved.includes(unit)) continue;
     const anchor = members[0];
     const limits = members.map(model => fightMoveDistance(state, model));
-    const selection = pileInTargets(state, members, Math.max(3, ...limits) + (consolidate ? 0 : 2));
+    const selection = pileInTargets(state, members, consolidate);
     const groups = [...selection.groups];
     const occupied = (state.models ?? []).filter(model => model.position && model.wounds > 0 && unitOf(model) !== unit);
     const opponents = groups.flatMap(([, group]) => group.filter(onField));
@@ -3158,11 +3157,22 @@ function primaryVP(frame: DecisionFrame, controls = effectiveControl(frame.state
         const objective = state.layout!.objectives[token.objective];
         return objective ? objectiveAreas(objective) : [];
       });
+      const areas = deathTrapAreas(state.layout);
+      const claimed = new Set<number>();
+      for (const trap of state.deathTraps ?? []) {
+        if (trap.owner !== actor || claimed.has(trap.area)) continue;
+        const entry = areas[trap.area];
+        if (!entry) continue;
+        claimed.add(trap.area);
+        trappedAreas.push(entry.area);
+        if (trap.turn === cpTurn(state)) amount += entry.objective === undefined ? 2 : 5;
+      }
       if ((turnStart.models ?? []).some(model => onField(model) && destroyed.has(unitOf(model)) &&
           trappedAreas.some(area => touchesZone(model, model.position, model.angle ?? 0, area)))) amount += 3;
     }
     if (endTurn && state.round >= 2 && mission === 'Surveil the Foe' &&
-        !state.missionObjectiveTokens?.some(token => token.owner === enemySeat(actor))) amount += 5;
+        !state.missionObjectiveTokens?.some(token => token.owner === enemySeat(actor)) &&
+        !state.deathTraps?.some(trap => trap.owner === enemySeat(actor))) amount += 5;
     if (endTurn && centreHeld && state.round === 1 && mission === 'Gather Intel') amount += 6;
     if (endTurn && (mission === 'Locate and Deny' || mission === 'Extract Relic')) {
       const destroyed = destroyedUnitKeys(turnStart, state, enemySeat(actor));
@@ -3274,11 +3284,16 @@ function primaryVP(frame: DecisionFrame, controls = effectiveControl(frame.state
       if (mission === 'Search and Scour') amount += Number(state.layout.objectives.some((goal, index) =>
         goal.name.startsWith('Центральная') && controls[index]?.controller === actor)) * 3;
       const action = frame.vanguardAction;
-      if (mission === 'Vanguard Operation' && action && terrain[action.area] &&
+      const registered = state.vanguardOperations?.find(entry => entry.owner === actor && entry.turn === state.round * 2 + actor);
+      const performed = registered ? registered.completed === true : !!(action && terrain[action.area] &&
           state.unitActions?.[action.unit] === state.round * 2 + actor &&
           state.interruptedUnitActions?.[action.unit] !== state.round * 2 + actor &&
           (state.models ?? []).some(model => model.owner === actor && unitOf(model) === action.unit && onField(model) && within(model, terrain[action.area])) &&
-          !(state.models ?? []).some(model => model.owner === rival && onField(model) && within(model, terrain[action.area]))) amount += 4;
+          !(state.models ?? []).some(model => model.owner === rival && onField(model) && within(model, terrain[action.area])));
+      if (mission === 'Vanguard Operation' && performed) {
+        amount += 4;
+        details.push('Vanguard Operation · действие выполнено: +4 VP');
+      }
     }
   }
   if (mission === 'Meatgrinder' || mission === "Destroyer's Wrath") {
@@ -6314,6 +6329,7 @@ function rankedCandidates(frame: DecisionFrame): Decision[] {
   const order = state.phase === 4 ? fightOrder(state) : undefined;
   if (order?.next) {
     if (order.next !== actor) return [];
+    if (canPassFight(state, actor)) return admin({ type: 'passFight' });
     const selectable = order.selectable.flatMap(entry => fightOwn.has(entry.id) ? [fightOwn.get(entry.id)!] : []);
     const performance = selectable.map(group => sensationalPerformanceOption(state, actor, group[0].id)).find(source => {
       if (!source) return false;
@@ -6691,6 +6707,14 @@ function rankedCandidates(frame: DecisionFrame): Decision[] {
           const best = [...estimates].sort((a, b) => a.lost - b.lost)[0];
           if (estimates[0].lost - best.lost >= 15) markerAction = best.option;
         }
+      }
+      if (primary === 'Death Trap' && state.layout) {
+        const areas = deathTrapAreas(state.layout);
+        const options = [...own.keys()].filter(unit => !keepForCharge.has(unit))
+          .flatMap(unit => deathTrapOptions(state, actor, unit).map(area => ({ unit, area })));
+        options.sort((a, b) => Number(areas[b.area].objective !== undefined) - Number(areas[a.area].objective !== undefined) ||
+          (rosterRoles(state).get(a.unit)?.points ?? 100) - (rosterRoles(state).get(b.unit)?.points ?? 100));
+        if (options[0]) return describe({ type: 'beginDeathTrap', ...options[0] }, 'Booby Trap');
       }
       if (markerAction) return describe({ type: 'beginObjectiveMissionAction', unit: markerAction.unit, objective: markerAction.objective }, markerAction.name);
       if (!state.layout || (primary !== 'Secure Asset' && primary !== 'Sabotage' && primary !== 'Vanguard Operation')) return;

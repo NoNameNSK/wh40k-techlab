@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { activeAcquisitionObjectives, imperativeActive } from '@techlab/protocol';
+import { activeAcquisitionObjectives, baseDistance, imperativeActive } from '@techlab/protocol';
 import { activePostShotEffects, attackBoostRollEffects, attackBoostStratagemNames, attackBoostStratagems, attackBoostWeaponGrant, boardModelProfile, chaosMarkedEnemy, chaosMarkedEnemyReroll, chargeLimit, commandAttackPenaltyProtection, commandHealingStratagems, darkPactOptions, feelNoPainThreshold, fightMoveDistance, fightOrder, initial, manualStratagemCards, postShotSupportApplies, reactiveMovementStratagemEntries, unitRangedAssault,
   phaseDefenceSave, rangedLethalStratagemApplies, rangedLethalStratagemNames, rangedLethalStratagems, snapshot,
   rangedLethalStratagemTargets, rosterStratagemActive, rosterStratagemPayments, rosterStratagemTargets,
@@ -7298,7 +7298,7 @@ test('Execution Order grants Precision against the selected Character unit until
 });
 
 for (const rule of ['Incessant Violence', 'Trophy Hunter', 'Moment of Glory'] as const) {
-  test(rule + ' is offered before Consolidation and allows six inches into engagement', () => {
+  test(rule + ' extends Consolidation to six inches without changing the three-inch target range', () => {
     const card = attackBoostStratagems[rule];
     const state = lethalFixture(card.detachment, [...card.keywords]);
     const [source, target] = state.models!;
@@ -7312,7 +7312,12 @@ for (const rule of ['Incessant Violence', 'Trophy Hunter', 'Moment of Glory'] as
     assert.equal(activated.scores?.[1]?.cp, 0);
     assert.equal(fightMoveDistance(activated, source), 6);
     assert.match(pileInAssessment(activated, [source], [{ ...source, position: { x: 22, y: 20 } }], ['2-0'], true).error!, new RegExp(rule));
-    assert.equal(pileInAssessment(activated, [source], [{ ...source, position: { x: 25.5, y: 20 } }], ['2-0'], true).error, undefined);
+    assert.match(pileInAssessment(activated, [source], [{ ...source, position: { x: 25.5, y: 20 } }], ['2-0'], true).error!, /доступную точку консолидации/);
+    const closeEnemy = activated.models![1];
+    closeEnemy.position!.x -= baseDistance(source, closeEnemy) - 3;
+    assert.equal(pileInAssessment(activated, [source], [{ ...source, position: { x: 22.5, y: 20 } }], ['2-0'], true).error, undefined);
+    closeEnemy.position!.x += 0.05;
+    assert.match(pileInAssessment(activated, [source], [{ ...source, position: { x: 22.5, y: 20 } }], ['2-0'], true).error!, /доступную точку консолидации/);
   });
 }
 

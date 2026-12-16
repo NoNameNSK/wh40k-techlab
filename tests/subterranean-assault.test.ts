@@ -6320,7 +6320,7 @@ test('Gift of the Prescient grants one free close Rapid Ingress while the Inquis
 
 test('Skyborne Loons exempts Orks Aircraft points while counting other reserve units', () => {
   const roster = applyAction(initial, [], 1, { type: 'setRoster', detachments: ['Flyboyz'], roster: [
-    { name: 'Dakkajet', points: 600, models: [{ ...ravener, keywords: ['Orks', 'Aircraft'] }] },
+    { name: 'Dakkajet', points: 450, models: [{ ...ravener, keywords: ['Orks', 'Aircraft'] }] },
     { name: 'Deffkoptas', points: 450, models: [{ ...ravener, keywords: ['Orks', 'Deffkoptas'] }] },
     { name: 'Boyz', points: 100, models: [{ ...ravener, keywords: ['Orks', 'Infantry'] }] },
   ] }).state;

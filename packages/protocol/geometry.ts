@@ -98,18 +98,45 @@ export type Piece = Shape & {
   terrainEntries?: Record<string, Position>;
 };
 
-export function fitsBattlefield(model: Shape, destination: Point, angle: number): boolean {
-  if (model.parts?.length) return footprintPieces({ ...model, angle, position: destination }).every(piece =>
-    fitsBattlefield(piece, piece.position!, piece.angle ?? 0));
+function footprintHalfExtents(model: Shape, angle: number) {
   const radians = angle * Math.PI / 180;
   const width = model.width / 50.8;
   const length = model.length / 50.8;
   const c = Math.abs(Math.cos(radians));
   const s = Math.abs(Math.sin(radians));
-  const halfWidth = model.shape === 'hull' ? width * c + length * s : Math.hypot(width * c, length * s);
-  const halfLength = model.shape === 'hull' ? width * s + length * c : Math.hypot(width * s, length * c);
-  return destination.x >= halfWidth && destination.x <= 60 - halfWidth &&
-    destination.y >= halfLength && destination.y <= 44 - halfLength;
+  return {
+    x: model.shape === 'hull' ? width * c + length * s : Math.hypot(width * c, length * s),
+    y: model.shape === 'hull' ? width * s + length * c : Math.hypot(width * s, length * c),
+  };
+}
+
+export function fitsBattlefield(model: Shape, destination: Point, angle: number): boolean {
+  if (model.parts?.length) return footprintPieces({ ...model, angle, position: destination }).every(piece =>
+    fitsBattlefield(piece, piece.position!, piece.angle ?? 0));
+  const half = footprintHalfExtents(model, angle);
+  return destination.x >= half.x && destination.x <= 60 - half.x &&
+    destination.y >= half.y && destination.y <= 44 - half.y;
+}
+
+// Core rules 01.04.05: the 1 mm centre lines do not belong to a quarter.
+const halfQuarterDivider = 0.5 / 25.4;
+export const tableQuarterBounds = [
+  [0, 0, 30 - halfQuarterDivider, 22 - halfQuarterDivider],
+  [30 + halfQuarterDivider, 0, 60, 22 - halfQuarterDivider],
+  [0, 22 + halfQuarterDivider, 30 - halfQuarterDivider, 44],
+  [30 + halfQuarterDivider, 22 + halfQuarterDivider, 60, 44],
+] as const;
+
+export function footprintInTableQuarter(model: Shape & { position: Position | null }, quarter: number) {
+  const bounds = tableQuarterBounds[quarter];
+  if (!model.position || !bounds) return false;
+  const [x1, y1, x2, y2] = bounds;
+  return footprintPieces(model).every(piece => {
+    const { x, y } = piece.position!;
+    const half = footprintHalfExtents(piece, piece.angle ?? 0);
+    return x - half.x >= x1 - epsilon && x + half.x <= x2 + epsilon &&
+      y - half.y >= y1 - epsilon && y + half.y <= y2 + epsilon;
+  });
 }
 
 const epsilon = 1e-6;
@@ -644,7 +671,7 @@ export function validateTerrain(spec: Layout, model: Piece, destination: Positio
       const sections = feature.solids ?? (feature.platforms.length ? [] :
         [{ polygon: feature.polygon, bottom: 0, top: feature.height ?? 0 }]);
       const blocked = sections.map((section, sectionIndex) => {
-        if (section.bottom > fromZ + epsilon || section.top - fromZ < 3 - epsilon) return false;
+        if (section.bottom > fromZ + epsilon || section.top - fromZ <= 2 + epsilon) return false;
         if (throughTerrain === 'low' && section.top - section.bottom <= 4 + epsilon) return false;
         const obstacle = section.polygon;
         if (temporaryEndpoint) {
@@ -791,6 +818,18 @@ export function withinTableEdge(model: Piece, position: Position, angle: number,
   ].some(edge => points.every(point => edge(point) <= limit + epsilon));
 }
 
+// For an unsegmented hull or base, its shorter axis is the smallest possible
+// span across any straight edge strip, regardless of its facing.
+export function strategicReserveEdgePlacement(model: Piece, position: Position, angle: number, limit = 6) {
+  if (withinTableEdge(model, position, angle, limit)) return 'normal' as const;
+  if (model.parts?.length || Math.min(model.width, model.length) * inchesPerMillimeter <= limit + epsilon ||
+      !fitsBattlefield(model, position, angle)) return;
+  const half = footprintHalfExtents(model, angle);
+  if (Math.min(position.x - half.x, 60 - position.x - half.x, position.y - half.y, 44 - position.y - half.y) <= epsilon) {
+    return 'oversized' as const;
+  }
+}
+
 export function enemyWithin(model: Piece, destination: Position, angle: number, pieces: Piece[], limit: number, vertical = Infinity) {
   const placed = { ...model, position: destination, angle };
   const radius = Math.hypot(model.width, model.length) * inchesPerMillimeter / 2;
@@ -827,7 +866,15 @@ export function disembarkDistance(mode: 'rapid' | 'tactical' | 'combat' | 'aggre
 export function disembarkIssues(model: Piece, position: Position, angle: number, carrier: Piece,
   mode: 'rapid' | 'tactical' | 'combat' | 'aggressive', models: Piece[], distance = disembarkDistance(mode), withinOnly = false) {
   const issues: string[] = [];
-  if (withinOnly ? baseDistance({ ...model, position, angle }, carrier) > distance + 1e-7 : !whollyNear(model, position, angle, carrier, distance)) {
+  // Two separate convex footprints have a separating line. If the passenger
+  // is wider than 3" in every direction, some of it necessarily lies beyond
+  // the 3" band, even when the bases touch. §03.02.02 uses a 1" base gap.
+  const largePassenger = !withinOnly && distance === 3 && (mode === 'tactical' || mode === 'rapid') &&
+    !model.parts?.length && !carrier.parts?.length &&
+    Math.min(model.width, model.length) * inchesPerMillimeter > 3 + epsilon;
+  const gap = withinOnly || largePassenger;
+  const limit = largePassenger ? 1 : distance;
+  if (gap ? baseDistance({ ...model, position, angle }, carrier) > limit + 1e-7 : !whollyNear(model, position, angle, carrier, distance)) {
     issues.push('Модель выходит за дистанцию высадки');
   }
   if (mode !== 'combat' && mode !== 'aggressive' && enemyWithin(model, position, angle, models, 2, 5)) {

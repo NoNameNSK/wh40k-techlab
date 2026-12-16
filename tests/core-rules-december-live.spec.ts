@@ -1,8 +1,9 @@
 import { readFileSync } from "node:fs";
 import pg from 'pg';
 import { expect, test, type Page, type Browser } from '@playwright/test';
-import { initial, missionPack, type Roster, type Snapshot, type Seat } from '@techlab/protocol';
+import { initial, isHidden, missionPack, movementCharacteristic, objectiveControlForState, type Roster, type Snapshot, type Seat } from '@techlab/protocol';
 import { applyAction } from '../apps/server/match.ts';
+import { enrichGdcRoster } from '../apps/server/roster.ts';
 import { connect } from './room-client';
 
 test.skip(process.env.TECHLAB_CORE_BROWSER_AUDIT !== '1', 'Requires isolated browser audit configuration and database');
@@ -10,6 +11,7 @@ test.skip(process.env.TECHLAB_CORE_BROWSER_AUDIT !== '1', 'Requires isolated bro
 const profile = (name: string, keywords: string[], extras: Partial<Roster[number]['models'][number]> = {}): Roster[number] =>
   ({name, models:[{name,count:1,movement:8,wounds:8,oc:2,save:3,toughness:5,leadership:7,keywords,footprint:{shape:'round',diameter:25.4},...extras}]});
 const plain = { id:'core-audit', name:'Core rules board', terrain:[],objectives:[] };
+const isEndTurn=(pending:Snapshot['pending'])=>pending?.type==='transition' && pending.endTurn;
 function seed(one:Roster,two:Roster, positions:number[], patch:Partial<Snapshot> = {}) {
   let state=applyAction(initial,[],1,{type:'setRoster',roster:one}).state;
   state=applyAction(state,[],2,{type:'setRoster',roster:two}).state;
@@ -3005,7 +3007,7 @@ function auditIndirectScene(observer: 'absent'|'seen'|'blocked', moved:boolean){
   const s=seed(observer==='absent'?[auditIndirectSource]:[auditIndirectSource,auditIndirectObserver],
     [auditIndirectTarget,{...auditIndirectTarget,name:'Открытая цель'}],observer==='absent'?[13,25,25]:[13,20,25,25],
     {phase:2,scores:{1:cp(0),2:cp(0)},
-      layout:{...plain,terrain:[{name:'Стена',category:'dense',height:8,polygon:rect(20.5,17,.4,4),platforms:[]}]}});
+      layout:{...plain,terrain:[{name:'Стена',category:'dense' as const,height:8,polygon:rect(20.5,17,.4,4),platforms:[]}]}});
   s.models!.at(-1)!.position!.y=26;
   if(observer==='seen')s.models![1].position!.y=24.5;
   if(moved){
@@ -3366,15 +3368,18 @@ test('КРИТ-U [24.23] Onslaught: '+mode,async({browser,baseURL})=>{
   });
 });
 
-async function finishAllocationsU(a:Page,b:Page,live:Awaited<ReturnType<typeof connect>>){
-  for(let i=0;i<18&&!live.current().snapshot.lastShot;i++){
+async function finishAllocationsU(a:Page,b:Page,live:Awaited<ReturnType<typeof connect>>,sequence=1){
+  // The browser confirmation click can resolve before the observer receives the new snapshot.
+  await expect.poll(()=>!!live.current().snapshot.attackRollWindow ||
+    (live.current().snapshot.lastShot?.sequence??0)>=sequence).toBe(true);
+  for(let i=0;i<18&&(live.current().snapshot.lastShot?.sequence??0)<sequence;i++){
     const w=live.current().snapshot.attackRollWindow;
     if(w?.stage==='casualty')await liveOK(w.owner===1?a:b,live,{type:'resolveAttackRoll',choice:{casualtyTarget:w.casualtyTargets![0]}});
     else if(w?.stage==='lethalHits')await liveOK(w.owner===1?a:b,live,{type:'resolveAttackRoll',choice:{lethalAutoWounds:w.lethalCriticalHits}});
     else if(w)await liveOK(w.owner===1?a:b,live,{type:'resolveAttackRoll',choice:'pass'});
     else break;
   }
-  await expect.poll(()=>live.current().snapshot.lastShot?.sequence).toBe(1);
+  await expect.poll(()=>live.current().snapshot.lastShot?.sequence).toBe(sequence);
 }
 
 for(const mode of ['разные бойцы','делится основной профиль','делится дополнительный профиль'] as const)
@@ -4526,5 +4531,5320 @@ for(const reserve of [true,false])test('ПРИБЫТИЕ-18 [20.03.01] A Dark Ne
       expect(offer).toBeUndefined();
       expect(result.scores?.[2]?.cp).toBe(1);
     }
+  });
+});
+
+const marker19={...plain,objectives:[{name:'Контрольная цель',marker:{x:25,y:19}}]};
+const standard19={name:'Regimental Standard',number:1};
+const stage19=(snapshot:Snapshot,xs:number[],phase:number,patch:Partial<Snapshot>={})=>({...snapshot,...patch,layout:patch.layout??plain,
+  firstPlayer:1 as const,active:1 as const,phase,models:snapshot.models!.map((model,i)=>({...model,position:{x:xs[i],y:19}}))});
+const oc19=async(p:Page,q:Page,one:number,two:number)=>{
+  const label=new RegExp('текущий OC '+one+' : '+two+' ·');
+  for(const page of [p,q]){
+    const panel=page.locator('details').filter({has:page.getByText('Прочие настройки',{exact:true})}).first();
+    if(await panel.count() && await panel.getAttribute('open')===null)await panel.locator('summary').first().click();
+  }
+  console.log((await p.getByText(/текущий OC /).first().textContent())?.split(' · ')[1]);
+  await expect(p.getByText(label).first()).toBeVisible();
+  await expect(q.getByText(label).first()).toBeVisible();
+};
+const prep19=async (roster:Roster)=> (await import('../apps/server/roster.ts')).prepareRoster(roster);
+const synapse19=profile('Winged Hive Tyrant',['TYRANIDS','MONSTER','SYNAPSE','VANGUARD INVADER'],{wounds:10});
+const trygon19=profile('Trygon',['TYRANIDS','MONSTER','VANGUARD INVADER'],{wounds:14,leadership:8});
+const cult19=profile('Kelermorph',['GENESTEALER CULTS','CHARACTER','INFANTRY'],{weapons:[{...shooter,hit:4}]});
+const choice19=(ally:boolean)=>ally?{detachments:['Final Day'],armyFaction:'Genestealer Cults' as const}:{armyFaction:'Tyranids' as const};
+for(const ally of [true,false])test('СОЮЗ-19 [22.02] Trygon в Command: '+(ally?'Final Day не даёт Synapse':'Tyranids получает Synapse'), async({browser,baseURL})=>{
+  const roster=ally?[trygon19,synapse19,cult19]:[trygon19,synapse19];
+  let ready=applyAction(initial,[],1,{type:'setRoster',roster,...choice19(ally)}).state;
+  ready=applyAction(ready,[],2,{type:'setRoster',roster:[foe]}).state;
+  const s=stage19(ready,ally?[20,24,28,43]:[20,24,43],0,{commandBattleShockStep:'1:1:0',scores:{1:cp(1),2:cp(0)}});
+  s.models![0].wounds=6;
+  await room(browser,baseURL!,s,async(a,b,live)=>{
+    const dice=ally?2:3;
+    const dialog=a.getByRole('dialog',{name:'Проверка Battle-shock',exact:true});
+    await expect(dialog).toContainText('Trygon');
+    await dialog.getByRole('button',{name:'Бросить '+dice+'D6',exact:true}).click();
+    await expect(b.getByRole('dialog',{name:'Результат Battle-shock',exact:true})).toBeVisible();
+    expect(live.current().snapshot.battleShockResults?.map(r=>[r.unit,r.dice.length])).toEqual([['1-0',dice]]);
+  });
+});
+for(const x of [27,27.05])test('АУРА-19 [22.01,22.02] Catalyst: край по цели '+x, async({browser,baseURL})=>{
+  let ready=applyAction(initial,[],1,{type:'setRoster',roster:[trygon19,synapse19,cult19],...choice19(true)}).state;
+  ready=applyAction(ready,[],2,{type:'setRoster',roster:[foe]}).state;
+  const s=stage19(ready,[20,10,37,x],2,{scores:{1:cp(0),2:cp(0)}});
+  await room(browser,baseURL!,s,async(a,b,live)=>{
+    await liveOK(a,live,auditShotW(0,'2-0-0-0','1-2-0-0'));
+    await liveOK(b,live,{type:'approve'});
+    await finishAllocationsU(a,b,live);
+    expect(live.current().snapshot.lastShot?.dicePools?.[0]?.hit.threshold).toBe(x===27?3:4);
+  });
+});
+const light19={...shooter,name:'Контрольный Torrent',hit:null,ap:-8,damage:1,attacks:1,strength:9,keywords:['Torrent']};
+const guard19=(hasStandard:boolean):Roster=>[{name:'Cadian Command Squad',models:[
+  profile('Cadian Commander',['ASTRA MILITARUM','OFFICER','CHARACTER','INFANTRY'],{wounds:3,oc:1,toughness:3}).models[0],
+  ...Array.from({length:4},(_,i)=>({...profile('Cadian Veteran Guardsman',['ASTRA MILITARUM','INFANTRY','PLATOON'],{wounds:1,oc:1,toughness:3}).models[0],
+    ...(i===3&&hasStandard?{unresolvedWeapons:[standard19.name]}:{})}))
+]}];
+for (const variant of ['знаменосец','обычный гвардеец','без знамени'] as const)
+test('ЗНАМЯ-19 [22.04] Cadian Command Squad: '+variant,async({browser,baseURL})=>{
+  const stock=variant!=='без знамени';
+  // Import canonical rules through the same normalization used by the roster API.
+  const guard=await prep19(guard19(stock));
+  const s=seed([profile('Spore Mines',['TYRANIDS','SPORE MINES'],{wounds:1,oc:0,rules:['Floating Death']})],guard,[20,23,24,25,26,27],
+    {layout:marker19 as Snapshot['layout'],phase:2,scores:{1:cp(0),2:cp(0)},floatingDeath:stock?['1-0-0-0']:undefined});
+  await room(browser,baseURL!,s,async(a,b,live)=>{
+    if(!stock){await oc19(a,b,0,5);return;}
+    // The pending Floating Death prompt overlays the OC panel until it resolves.
+    for(const page of [a,b]) await expect(page.getByText(/текущий OC 0 : 10 ·/).first()).toHaveCount(1);
+    await liveOK(a,live,{type:'resolveFloatingDeath',mine:'1-0-0-0',target:'2-0'});
+    expect(live.current().snapshot.floatingDeathDamage?.wounds).toBe(1);
+    const chosen=variant==='знаменосец'?'2-0-4-0':'2-0-1-0';
+    await liveOK(b,live,{type:'allocateFloatingDeath',id:chosen});
+    expect(live.current().snapshot.models!.find(m=>m.id===chosen)?.wounds).toBe(0);
+    await oc19(a,b,0,variant==='знаменосец'?4:8);
+  });
+});
+const commandBarge19=profile('Catacomb Command Barge',['NECRONS','VEHICLE'],{oc:3,rules:['Carrier Wave']});
+const warrior19=profile('Necron Warriors',['NECRONS','INFANTRY'],{oc:2});
+for(const mode of ['собственный источник','граница 6″','за границей','два источника','источник погиб'] as const)
+test('АУРА-19 [22.01] Carrier Wave: '+mode,async({browser,baseURL})=>{
+  const double=mode==='два источника';
+  const own=mode==='собственный источник';
+  const s=seed([commandBarge19,...(!own?[warrior19]:[]),...(double?[commandBarge19]:[])],[foe],
+    own?[25,45]:double?[18,25,32,45]:[mode==='за границей'?17.95:18,25,45],{layout:marker19 as Snapshot['layout'],phase:2});
+  if(mode==='источник погиб')s.models![0].wounds=0;
+  await room(browser,baseURL!,s,async(a,b)=>{
+    const oc=own?4:mode==='за границей'||mode==='источник погиб'?2:3;
+    await oc19(a,b,oc,0);
+  });
+});
+
+const psi19=profile('Primaris Psyker',['ASTRA MILITARUM','PSYKER','CHARACTER','INFANTRY'],{toughness:3,wounds:3,save:5});
+const cadians19=profile('Cadian Shock Troops',['ASTRA MILITARUM','PLATOON','INFANTRY'],{count:10,toughness:3,wounds:1,save:5});
+for (const leading of [true,false])test('ПСИ-19 [22.03] Psychic Barrier '+(leading?'в связке Malign Wardings':'без Bodyguard и без Wardings'),async({browser,baseURL})=>{
+  const roster=await prep19(leading?[cadians19,{...psi19,attachedTo:0}]:[psi19]);
+  const s=seed([foe],roster,leading?[15,...Array.from({length:11},(_,i)=>23+i)]:[15,23],
+    {phase:2,phaseOpening:'1:1:2',scores:{1:cp(0),2:cp(0)}});
+  const bearer=s.models!.find(m=>m.name==='Primaris Psyker')!.id;
+  await room(browser,baseURL!,s,async(a,b,live)=>{
+    await liveOK(b,live,{type:'resolvePsychicBarrier',id:bearer,use:true});
+    expect(live.current().events.at(-1)?.label).toMatch(/D6: 1 · D3: 2/);
+    expect(Object.values(live.current().snapshot.psychicBarrier??{})[0]?.active).toBe(false);
+    if(leading){
+      const [target,second]=live.current().snapshot.models!.filter(m=>m.owner===2&&m.name!=='Primaris Psyker').map(m=>m.id);
+      for(const id of [target,second])await liveOK(b,live,{type:'allocateFloatingDeath',id});
+      const result=live.current().snapshot;
+      expect(result.models!.filter(m=>m.owner===2&&m.wounds>0)).toHaveLength(11);
+      expect(result.diceStats?.[2]?.d6?.count).toBe(3);
+      expect(result.floatingDeathDamage).toBeUndefined();
+    }else{
+      expect(live.current().snapshot.models!.find(m=>m.id===bearer)?.wounds).toBe(1);
+      expect(live.current().snapshot.diceStats?.[2]?.d6?.count).toBe(1);
+    }
+    await liveBlocked(b,live,{type:'resolvePsychicBarrier',id:bearer,use:true},/Psychic Barrier/);
+  });
+});
+
+const seer19=profile('Farseer',['AELDARI','CHARACTER','PSYKER','INFANTRY'],{rules:['Prescience (Psychic Level 2)']});
+test('ПОВТОР-19 [22.03.01] Prescience: один отряд, два источника; затем отдельный отряд и следующий ход',async({browser,baseURL})=>{
+  test.setTimeout(90000);
+  // Two bearers in one unit are a controlled generic timing fixture; not a roster legality assertion.
+  const both={...seer19,models:[{...seer19.models[0],count:2}]};
+  const s=seed([both,seer19],[foe],[18,19.1,24,45],{phase:1,scores:{1:cp(0),2:cp(0)}});
+  await room(browser,baseURL!,s,async(a,b,live)=>{
+    const action={type:'resolveUnitPsychic',rule:'Prescience',id:'1-0-0-0'};
+    await liveOK(a,live,action);
+    await liveBlocked(a,live,{...action,id:'1-0-1-0'},/Prescience/);
+    await liveOK(a,live,{...action,id:'1-1-0-0'});
+    for(let i=0;i<14;i++){
+      const now=live.current().snapshot;
+      if(now.active===1&&now.phase===1&&now.round===2)break;
+      await advanceAuditPhase(a,b,live);
+    }
+    expect(live.current().snapshot).toMatchObject({active:1,phase:1,round:2});
+    await liveOK(a,live,action);
+  });
+});
+
+for(const psychic of [false,true])test('РАНА-19 [22.03] Malign Wardings и '+(psychic?'Psychic Devastating Wound':'обычная Devastating Wound'),async({browser,baseURL})=>{
+  const gun={...light19,keywords:['Torrent','Devastating Wounds',...(psychic?['Psychic']:[])]};
+  const roster=await prep19([cadians19,{...psi19,attachedTo:0}]);
+  const s=seed([profile('Контрольный стрелок',['INFANTRY'],{weapons:[gun]})],roster,[15,...Array.from({length:11},(_,i)=>23+i)],
+    {phase:2,scores:{1:cp(0),2:cp(0)}});
+  await room(browser,baseURL!,s,async(a,b,live)=>{
+    await liveOK(a,live,auditShotW(0));
+    await liveOK(b,live,{type:'approve'});
+    await finishAllocationsU(a,b,live);
+    const result=live.current().snapshot, ward=result.lastShot?.feelNoPainRolls??[];
+    expect(result.lastShot?.dicePools?.[0]?.devastatingWounds).toBe(1);
+    expect(ward.map(roll=>roll.threshold)).toEqual(psychic?[4]:[]);
+    expect(result.models!.filter(m=>m.owner===2&&m.wounds>0)).toHaveLength(psychic?11:10);
+  });
+});
+
+for(const barge of [false,true])test('АУРА-19 [22.01] Chitinous Horrors '+(barge?'вместе с Carrier Wave':'без Carrier Wave'),async({browser,baseURL})=>{
+  const ripper=profile('Ripper Swarms',['TYRANIDS','RIPPER SWARMS','SWARM'],{oc:0,wounds:4,rules:['Chitinous Horrors']});
+  const s=seed(barge?[warrior19,commandBarge19]:[warrior19],[ripper],barge?[25,18,26.5]:[25,26.5],{layout:marker19 as Snapshot['layout'],phase:2});
+  await room(browser,baseURL!,s,async(a,b)=>{await oc19(a,b,barge?2:1,0);});
+});
+
+for(const value of ['1','D3','D6','без способности'])test('ГИБЕЛЬ-19 [24.01.01] выбор Corrosive Viscera: '+value,async({browser,baseURL})=>{
+  const monster=profile('Контрольный монстр',['TYRANIDS','MONSTER'],{wounds:1,save:6,
+    rules:value==='без способности'?[]:['Deadly Demise '+value]});
+  const s=seed([profile('Контрольный атакующий',['INFANTRY'],{weapons:[light19]})],[monster],[20,25],
+    {phase:2,rosterDetachments:{2:['Crusher Stampede']},scores:{1:cp(0),2:cp(1)}});
+  await room(browser,baseURL!,s,async(a,b,live)=>{
+    await liveOK(a,live,auditShotW(0));
+    await liveOK(b,live,{type:'approve'});
+    await finishAllocationsU(a,b,live);
+    expect(live.current().snapshot.models![1].wounds).toBe(0);
+    const action={type:'resolveDeadlyDemise',id:'2-0-0-0',corrosiveViscera:true};
+    if(value==='без способности'){
+      await liveBlocked(b,live,action,/Deadly Demise|Corrosive Viscera/);
+      expect(live.current().snapshot.scores?.[2]?.cp).toBe(1);
+    }else{
+      await liveOK(b,live,action);
+      expect(live.current().events.at(-1)?.label).toMatch(/автоматически · Corrosive Viscera/);
+      expect(live.current().snapshot.scores?.[2]?.cp).toBe(0);
+    }
+  });
+});
+
+test('ПСИ-19 [22.03] Doombolt: Malign Wardings против чужого ритуала, второй Doombolt заблокирован',async({browser,baseURL})=>{
+  const sorcerer=profile('Sorcerer',['THOUSAND SONS','PSYKER','CHARACTER','INFANTRY'],{rules:['Cabal of Sorcerers']});
+  const roster=await prep19([cadians19,{...psi19,attachedTo:0}]);
+  const s=seed([sorcerer,sorcerer],roster,[12,13.25,...Array.from({length:11},(_,i)=>26+i)],
+    {phase:2,phaseOpening:'1:1:2',scores:{1:cp(0),2:cp(0)}});
+  await room(browser,baseURL!,s,async(a,b,live)=>{
+    const action={type:'startCabalRitual',rule:'Doombolt',id:'1-0-0-0'};
+    await liveOK(a,live,action);
+    await liveOK(a,live,{type:'resolveCabalTest',channel:false});
+    expect(live.current().snapshot.cabalRitual?.total).toBe(8);
+    await liveOK(a,live,{type:'chooseCabalTarget',target:'2-0',visible:true});
+    expect(live.current().snapshot.floatingDeathDamage?.wounds).toBe(2);
+    const victim=live.current().snapshot.models!.find(m=>m.owner===2&&m.name!=='Primaris Psyker')!.id;
+    for(let i=0;i<2;i++)await liveOK(b,live,{type:'allocateFloatingDeath',id:victim});
+    expect(live.current().snapshot.models!.filter(m=>m.owner===2&&m.wounds>0)).toHaveLength(11);
+    await liveBlocked(a,live,{...action,id:'1-1-0-0'},/Cabal of Sorcerers/);
+  });
+});
+
+test('РАНА-19 [19.04.01,22.03] Wardings сохраняется до конца атак одного отряда',async({browser,baseURL})=>{
+  const w={...light19,name:'Второй Psychic профиль',keywords:['Torrent','Psychic']};
+  const shooter19=profile('Первая стрельба',['INFANTRY'],{weapons:[light19,w]});
+  const second19=profile('Следующий отряд',['INFANTRY'],{weapons:[w]});
+  const roster=await prep19([cadians19,{...psi19,attachedTo:0}]);
+  const s=seed([shooter19,second19],roster,[15,17,...Array.from({length:11},(_,i)=>23+i)],
+    {phase:2,scores:{1:cp(0),2:cp(0)}});
+  const bodyguards=s.models!.filter(m=>m.owner===2&&m.name!=='Primaris Psyker');
+  const psyker=s.models!.find(m=>m.owner===2&&m.name==='Primaris Psyker')!;
+  for(const m of bodyguards.slice(1)) m.wounds=0;
+  await room(browser,baseURL!,s,async(a,b,live)=>{
+    const target=bodyguards[0].id;
+    await liveOK(a,live,{...auditShotW(0,target),additionalWeapons:[{attacker:'1-0-0-0',target,weapon:1}]});
+    await liveOK(b,live,{type:'approve'});
+    await finishAllocationsU(a,b,live);
+    const before=live.current().snapshot;
+    expect(before.models!.find(m=>m.id===target)?.wounds).toBe(0);
+    expect(before.lastShot?.dicePools?.[1]?.feelNoPain).toEqual([expect.objectContaining({id:psyker.id,threshold:4})]);
+    expect(before.models!.find(m=>m.id===psyker.id)?.wounds).toBe(3);
+    await clearAttackResults(a,b);
+    await liveOK(a,live,auditShotW(0,psyker.id,'1-1-0-0'));
+    await liveOK(b,live,{type:'approve'});
+    await expect.poll(()=>live.current().snapshot.lastShot?.sequence).toBe(2);
+    expect(live.current().snapshot.lastShot?.feelNoPainRolls??[]).toHaveLength(0);
+    expect(live.current().snapshot.models!.find(m=>m.id===psyker.id)?.wounds).toBe(2);
+  });
+});
+
+const hiveFaction1=profile('Winged Hive Tyrant',['TYRANIDS','SYNAPSE','MONSTER','CHARACTER'],{rules:['Shadow in the Warp','Strategic Commander']});
+const trygonFaction1=profile('Trygon',['TYRANIDS','VANGUARD INVADER','MONSTER'],{wounds:14,rules:['Deep Strike','Subterranean Tunnels'],weapons:[blade]});
+for(const active of [1,2] as const)test('ФРАКЦИЯ-01 Tyranids | Shadow in the Warp: '+(active===1?'своя Command':'Command соперника'),async({browser,baseURL})=>{
+  const enemy=[profile('На границе',['INFANTRY'],{leadership:7}),profile('За границей',['INFANTRY'],{leadership:7}),
+    profile('В резерве',['INFANTRY'],{leadership:7}),profile('Снят с поля',['INFANTRY'],{leadership:7})];
+  const s=seed([hiveFaction1],enemy,[20,27,12.95,0,38],{phase:0,active,externalForcedMorale:{2:true},
+    armyFactions:{1:'Tyranids'},scores:{1:cp(0),2:cp(1)}});
+  s.models![3].position=null; s.models![4].wounds=0;
+  await room(browser,baseURL!,s,async(a,b,live)=>{
+    const action={type:'unleashShadowInTheWarp'};
+    await liveOK(a,live,action);
+    expect(live.current().snapshot.forcedMoraleWindow?.tests.map(t=>[t.unit,t.penalty])).toEqual([['2-0',1],['2-1',0]]);
+    await liveBlocked(b,live,{type:'useInsaneBravery',id:'2-0-0-0'},/Battle-shock|Insane Bravery|решени|проверк/i);
+    await liveOK(b,live,{type:'resolveForcedMorale',dice:[3,4]});
+    await liveOK(b,live,{type:'resolveForcedMorale',dice:[3,4]});
+    const result=live.current().snapshot;
+    expect(result.battleShockResults?.map(r=>[r.unit,r.dice,r.penalty,r.passed])).toEqual([['2-0',[3,4],1,false],['2-1',[3,4],0,true]]);
+    expect(result.scores?.[2]?.cp).toBe(1);
+    await liveBlocked(a,live,action,/Shadow in the Warp/);
+  });
+});
+for(const mode of ['резерв','уничтожен','не Command'] as const)
+test('ФРАКЦИЯ-01 Tyranids | Shadow in the Warp недоступна: '+mode,async({browser,baseURL})=>{
+  const s=seed([hiveFaction1],[foe],[20,27],{phase:mode==='не Command'?1:0,armyFactions:{1:'Tyranids'}});
+  if(mode==='резерв')s.models![0].position=null;
+  if(mode==='уничтожен')s.models![0].wounds=0;
+  await room(browser,baseURL!,s,async(a,b,live)=>await liveBlocked(a,live,{type:'unleashShadowInTheWarp'},/Shadow in the Warp/));
+});
+
+for(const x of [27,27.05])test('ФРАКЦИЯ-01 Tyranids | Synapse даёт +1S в ближнем бою: '+x,async({browser,baseURL})=>{
+  const claw={...blade,hit:2,attacks:8,strength:3};
+  const source=profile('Hormagaunts',['TYRANIDS','INFANTRY'],{weapons:[claw]});
+  const target=profile('Контрольный T4',['INFANTRY'],{toughness:4,wounds:70});
+  const s=seed([source,hiveFaction1],[target],[20,x,21.6],{phase:4,fightMovement:fightSteps,armyFactions:{1:'Tyranids'}});
+  await room(browser,baseURL!,s,async(a,b,live)=>{
+    await liveOK(a,live,{...auditShotW(0),mode:'melee'});
+    await liveOK(b,live,{type:'approve'});
+    await finishAllocationsU(a,b,live);
+    expect(live.current().snapshot.lastShot?.dicePools?.[0]?.wound.threshold).toBe(x===27?4:5);
+  });
+});
+
+for(const tunnel of [true,false])test('ФРАКЦИЯ-01 Tyranids | Trygon: '+(tunnel?'Subterranean Tunnels: >6″ и без Charge':'обычный Deep Strike: >8″ и Charge'),async({browser,baseURL})=>{
+  const s=seed([trygonFaction1],[foe],[0,30],{phase:1,round:2,armyFactions:{1:'Tyranids'},layout:reserveBoard,setup:reserveForms([0],[0]),scores:{1:cp(0),2:cp(0)}});
+  s.models![0].position=null;
+  await room(browser,baseURL!,s,async(a,b,live)=>{
+    const placement=(x:number)=>({...reservesAct('1-0-0-0',x),...(tunnel?{closeDeepStrike:'Subterranean Tunnels'}:{})});
+    await liveBlocked(a,live,placement(tunnel?37:39),tunnel?/6″|Subterranean Tunnels/:/8″/);
+    await liveOK(a,live,placement(tunnel?37.05:39.05));
+    expect(live.current().snapshot.arrivals?.['1-0']?.closeDeepStrike).toBe(tunnel?'Subterranean Tunnels':undefined);
+    await expect(b.locator('[data-board-model="1-0-0-0"]')).toBeVisible();
+    await advanceAuditPhase(a,b,live);
+    await advanceAuditPhase(a,b,live);
+    const charge={type:'rollCharge',id:'1-0-0-0',targets:['2-0']};
+    if(tunnel)await liveBlocked(a,live,charge,/Subterranean Tunnels.*запрещает/);
+    else{
+      await liveOK(a,live,charge);
+      expect(live.current().snapshot.charges?.['1-0']?.dice).toHaveLength(2);
+    }
+  });
+});
+
+const mawlocFaction1=profile('Mawloc',['TYRANIDS','MONSTER','BURROWER','VANGUARD INVADER'],{rules:['Deep Strike','Terror From The Deep'],wounds:14});
+for(const marker of [true,false])test('ФРАКЦИЯ-01 Tyranids | Subterranean Assault: Mawloc '+(marker?'через маркер без Terror':'с обычным Deep Strike и Terror'),async({browser,baseURL})=>{
+  const ravener=profile('Raveners',['TYRANIDS','INFANTRY','BURROWER','VANGUARD INVADER'],{rules:['Deep Strike','Death From Below']});
+  const s=seed([ravener,mawlocFaction1],[foe],[0,0,34],{phase:1,round:2,armyFactions:{1:'Tyranids'},
+    rosterDetachments:{1:['Subterranean Assault']},layout:reserveBoard,setup:reserveForms([0,1],[0,1]),scores:{1:cp(0),2:cp(0)}});
+  s.models!.slice(0,2).forEach(m=>{m.position=null;});
+  await room(browser,baseURL!,s,async(a,b,live)=>{
+    if(marker){
+      await liveOK(a,live,reservesAct('1-0-0-0',18.2));
+      expect(live.current().snapshot.pendingTunnelMarker).toMatchObject({owner:1,unit:'1-0'});
+      const place=(x:number)=>({type:'placeTunnelMarker',position:{x,y:19}});
+      await liveBlocked(b,live,place(20),/Tunnel Marker/);
+      await liveBlocked(a,live,place(25),/1″/);
+      await liveOK(a,live,place(20));
+      const [id]=Object.keys(live.current().snapshot.tunnelMarkers??{});
+      expect(id).toBeTruthy();
+      const via=(x:number)=>({...reservesAct('1-1-0-0',x),tunnelMarker:id});
+      await liveBlocked(a,live,via(9),/целиком.*9″/);
+      await liveBlocked(a,live,via(27),/больше 6″/);
+      await liveOK(a,live,via(26.9));
+      expect(live.current().events.at(-1)?.label).toMatch(/Tunnel Marker/);
+      expect(live.current().events.at(-1)?.label).not.toMatch(/Terror From The Deep/i);
+      expect(live.current().snapshot.models![2].wounds).toBe(8);
+      expect(live.current().snapshot.arrivals?.['1-1']?.deepStrike).toBe(false);
+    }else{
+      await liveOK(a,live,reservesAct('1-1-0-0',24.9));
+      expect(live.current().events.at(-1)?.label).toMatch(/Terror From The Deep/i);
+      expect(live.current().snapshot.arrivals?.['1-1']?.deepStrike).toBe(true);
+    }
+    expect(live.current().snapshot.pendingTunnelMarker).toMatchObject({owner:1,unit:'1-1'});
+  });
+});
+
+const subFaction2={1:['Subterranean Assault']};
+for(const mode of ['ровно 3″','дальше 3″','пройдя через','свой','Aircraft','Ingress','Deep Strike','верхний этаж','высадка'] as const)
+test('ФРАКЦИЯ-02 Tunnel Markers | '+mode,async({browser,baseURL})=>{
+  const own=mode==='свой', aircraft=mode==='Aircraft', deep=mode==='Deep Strike', ingress=mode==='Ingress', upper=mode==='верхний этаж', transport=mode==='высадка';
+  const reserves=aircraft||deep||ingress;
+  const y=aircraft||ingress?3:19;
+  const near=24+3+.5+20/25.4;
+  const mover=profile('Проверяемый отряд',aircraft?['AIRCRAFT','FLY','VEHICLE']:['INFANTRY'],
+    {movement:aircraft?32:14,...(deep?{rules:['Deep Strike']}:{})});
+  const polygon=rect(20,15,18,8);
+  const layout=upper?{...reserveBoard,terrain:[{name:'Этаж',category:'exposed' as const,polygon,height:4,solids:[],platforms:[{polygon,height:4}]}]}:reserveBoard;
+  const carrier=profile('Транспорт противника',['VEHICLE','TRANSPORT'],{transport:{capacity:6,accepts:['INFANTRY']}});
+  const s=seed([own?mover:foe],[own?foe:mover,...(transport?[carrier]:[])],[own?32:46,own?46:32,25.5],
+    {phase:1,round:2,active:own?1:2,layout,rosterDetachments:subFaction2,scores:{1:cp(0),2:cp(0)},
+      tunnelMarkers:{test:{owner:1,position:{x:24,y}}},...(reserves||transport?{setup:{...reserveForms([]),
+        formations:{...reserveForms([]).formations,2:{reserves:reserves?[0]:[],...(deep?{deepStrike:[0]}:{}),
+          passengers:transport?[{unit:0,transport:'2-1-0-0'}]:[]}}}}:{})});
+  if(reserves||transport)s.models![1].position=null;
+  if(upper)s.models![1].position={x:32,y,z:4};
+  const id=own?'1-0-0-0':'2-0-0-0';
+  await room(browser,baseURL!,s,async(a,b,live)=>{
+    const actor=own?a:b;
+    const finish=mode==='пройдя через'?19:mode==='дальше 3″'?near+.05:reserves||upper||transport?24:near;
+    const move={type:'moveUnit',id,position:{x:finish,y,...(upper?{z:4}:{})}};
+    if(reserves||transport)await liveOK(actor,live,{...reservesAct(id,finish,y),...(transport?{mode:'tactical'}:{})});
+    else await liveOK(actor,live,move);
+    const actual=live.current().snapshot.models!.find(m=>m.id===id)?.position;
+    expect(actual?.x).toBeCloseTo(finish,8);
+    if(upper)expect(actual?.z).toBe(4);
+    if(mode==='ровно 3″'||deep||ingress||transport){
+      expect(live.current().snapshot.tunnelMarkers?.test).toBeUndefined();
+      expect(live.current().events.at(-1)?.label).toContain('Tunnel Marker снято: 1');
+    }else expect(live.current().snapshot.tunnelMarkers?.test?.owner).toBe(1);
+  });
+});
+
+for(const mode of ['свой стрелок','свой ближний бой','другой детач','союзник не Tyranids'] as const)
+test('ФРАКЦИЯ-02 Surprise Assault | '+mode,async({browser,baseURL})=>{
+  const melee=mode==='свой ближний бой', benefit=mode.startsWith('свой');
+  const weapon={...(melee?blade:shooter),attacks:36,hit:3,damage:1};
+  const model=profile('Проверяемый отряд',mode==='союзник не Tyranids'?['GENESTEALER CULTS','INFANTRY']:['TYRANIDS','INFANTRY'],{weapons:[weapon]});
+  const s=seed([model],[profile('Живая цель',['INFANTRY'],{wounds:100})],[20,melee?21.5:29],
+    {phase:melee?4:2,...(melee?{fightMovement:fightSteps}:{}),armyFactions:{1:'Tyranids'},
+    rosterDetachments:mode==='другой детач'?{1:['Invasion Fleet']}:subFaction2,scores:{1:cp(0),2:cp(0)}});
+  let observed=false;
+  for(let i=0;i<6&&!observed;i++)await room(browser,baseURL!,s,async(a,b,live)=>{
+    await liveOK(a,live,{...auditShotW(0),...(melee?{mode:'melee'}:{})});
+    await liveOK(b,live,{type:'approve'});
+    await finishAllocationsU(a,b,live);
+    const pool=live.current().snapshot.lastShot?.dicePools?.[0]!;
+    const ones=pool.hit.rolls.flatMap((die,j)=>die===1?[j]:[]);
+    const rerolls=pool.hitRerolls??[];
+    if(benefit){
+      expect(rerolls.every(r=>r.source==='Surprise Assault')).toBe(true);
+      expect(rerolls.map(r=>r.index)).toEqual(ones);
+      expect(new Set(rerolls.map(r=>r.index)).size).toBe(rerolls.length);
+      for(const r of rerolls)expect(pool.hit.successes?.[r.index]).toBe(r.value>=3);
+      observed=rerolls.some(r=>r.value===1)&&rerolls.some(r=>r.value>=3);
+    }else{
+      expect(rerolls).toEqual([]);
+      observed=ones.length>0;
+    }
+    if(observed)console.log(JSON.stringify({mode,ones,rerolls}));
+  });
+  expect(observed,'реальный бросок с исходной единицей и нужными результатами переброса').toBe(true);
+});
+
+const enhancedTrygon2=(enhancement:string)=>({...trygonFaction1,enhancements:[enhancement],
+  models:[{...trygonFaction1.models[0],keywords:[...trygonFaction1.models[0].keywords,'TRYGON','CHARACTER'],weapons:[
+    {...shooter,hit:3,strength:5,attacks:8},{...blade,hit:3,strength:4,attacks:8}]}]});
+for(const mode of ['до срока с улучшением','до срока без улучшения','до срока через туннель','R2 без улучшения'] as const)
+test('ФРАКЦИЯ-02 Vanguard Intellect | '+mode,async({browser,baseURL})=>{
+  const enhancement=mode.includes('без')?trygonFaction1:enhancedTrygon2('Vanguard Intellect');
+  const s=seed([enhancement],[foe],[0,45],{phase:1,round:mode.startsWith('R2')?2:1,
+    layout:reserveBoard,setup:reserveForms([0],[0]),rosterDetachments:subFaction2,armyFactions:{1:'Tyranids'},
+    tunnelMarkers:{test:{owner:1,position:{x:24,y:19}}},scores:{1:cp(0),2:cp(0)}});
+  s.models![0].position=null;
+  await room(browser,baseURL!,s,async(a,b,live)=>{
+    const command={...reservesAct('1-0-0-0',24),...(mode.endsWith('туннель')?{tunnelMarker:'test'}:{})};
+    if(mode==='до срока без улучшения'||mode.endsWith('туннель')){
+      await liveBlocked(a,live,command,/первом|раунд|Tunnel Marker/i);
+      expect(live.current().snapshot.models![0].position).toBeNull();
+    }else{
+      await liveOK(a,live,command);
+      expect(live.current().snapshot.arrivals?.['1-0']?.deepStrike).toBe(true);
+      await expect(b.locator('[data-board-model="1-0-0-0"]')).toBeVisible();
+    }
+  });
+});
+
+for(const mode of ['ближний бой','стрельба'] as const)for(const upgrade of [false,true])
+test('ФРАКЦИЯ-02 Trygon Prime | '+mode+' '+(upgrade?'есть':'нет'),async({browser,baseURL})=>{
+  const melee=mode==='ближний бой';
+  const source=enhancedTrygon2('Trygon Prime');
+  if(!upgrade)source.enhancements=[];
+  const s=seed([source],[profile('T5 цель',['INFANTRY'],{toughness:5,wounds:80})],[20,melee?21.6:26],
+    {phase:melee?4:2,rosterDetachments:subFaction2,armyFactions:{1:'Tyranids'},scores:{1:cp(0),2:cp(0)},
+      ...(melee?{fightMovement:fightSteps}:{})});
+  await room(browser,baseURL!,s,async(a,b,live)=>{
+    await liveOK(a,live,{...auditShotW(melee?1:0),...(melee?{mode:'melee'}:{})});
+    await liveOK(b,live,{type:'approve'});
+    await finishAllocationsU(a,b,live);
+    const pool=live.current().snapshot.lastShot?.dicePools?.[0];
+    expect(pool?.hit.threshold).toBe(melee&&upgrade?2:3);
+    expect(pool?.wound.threshold).toBe(melee?(upgrade?3:5):4);
+  });
+});
+
+test('ФРАКЦИЯ-02 Tremor Senses | 3 своих отряда сверх резерва, но не четвёртый',async({browser,baseURL})=>{
+  const member={...profile('Дружественный отряд',['TYRANIDS','INFANTRY']),points:100};
+  const s=seed([enhancedTrygon2('Tremor Senses'),member,member,member,member,member,member],[foe],[4,5,6,7,8,0,0,54],
+    {phase:0,firstPlayer:undefined,layout:reserveBoard,rosterDetachments:subFaction2,armyFactions:{1:'Tyranids'},
+    setup:{...reserveForms([5,6]),redeployment:{next:1,passes:0}},scores:{1:cp(0),2:cp(0)}});
+  s.models![5].position=null;s.models![6].position=null;
+  await room(browser,baseURL!,s,async(a,b,live)=>{
+    const begin={type:'beginDatasheetRedeploy',id:'1-0-0-0',rule:'Tremor Senses'};
+    const reserve=(id:string)=>({type:'datasheetRedeployToReserves',id});
+    await liveBlocked(b,live,begin,/передислокац|очередь/i);
+    await liveOK(a,live,begin);
+    expect(live.current().snapshot.setup?.redeployment?.plan?.limit).toBe(3);
+    await liveBlocked(a,live,reserve('2-0-0-0'),/допустимый|передислокац/i);
+    for(const index of [1,2,3])await liveOK(a,live,reserve('1-'+index+'-0-0'));
+    await liveBlocked(a,live,reserve('1-4-0-0'),/допустимый|передислокац/i);
+    await liveOK(a,live,{type:'finishDatasheetRedeploy'});
+    expect(live.current().snapshot.setup?.formations?.[1]?.reserves.slice().sort()).toEqual([1,2,3,5,6]);
+    expect(live.current().snapshot.models![4].position?.x).toBe(8);
+  });
+});
+
+test('ФРАКЦИЯ-02 Subterranean Assault | два Trygon получают Character, только один Warlord',async({browser,baseURL})=>{
+  const trygon={...trygonFaction1,points:180,models:[{...trygonFaction1.models[0],keywords:[...trygonFaction1.models[0].keywords,'TRYGON']}]};
+  const mawloc={...mawlocFaction1,points:160};
+  const s=seed([trygon,trygon,trygon,mawloc],[{...foe,points:100}],[0,0,0,0,0],{phase:0,firstPlayer:undefined,
+    layout:reserveBoard,missions:{pack:{...vitalPack,stagedSelection:false},queued:[]},
+    setup:{sideWinner:1,defender:1,ready:[]},rosterDetachments:subFaction2,armyFactions:{1:'Tyranids'}});
+  s.models!.forEach(model=>{model.position=null;});
+  const formation=(trygonCharacters:string[],trygonWarlord?:string)=>({type:'declareFormation',formation:{reserves:[],passengers:[],pointLimit:1000,trygonCharacters,trygonWarlord}});
+  await room(browser,baseURL!,s,async(a,b,live)=>{
+    await liveBlocked(a,live,formation(['1-0-0-0','1-3-0-0']),/Subterranean Assault/);
+    await liveBlocked(a,live,formation(['1-0-0-0','1-1-0-0'],'1-2-0-0'),/Subterranean Assault/);
+    await liveOK(a,live,formation(['1-0-0-0','1-1-0-0'],'1-1-0-0'));
+    await liveOK(b,live,formation([]));
+    const keywords=live.current().snapshot.models!.filter(m=>m.owner===1).map(m=>m.keywords??[]);
+    expect(keywords.map(k=>k.includes('CHARACTER'))).toEqual([true,true,false,false]);
+    expect(keywords.map(k=>k.includes('WARLORD'))).toEqual([false,true,false,false]);
+  });
+});
+
+for(const used of [false,true])test('ФРАКЦИЯ-02 Synaptic Strategy | '+(used?'не повторяется в другом раунде':'после обычного Rapid Ingress и без расхода CP'),async({browser,baseURL})=>{
+  const s=seed([dropper,enhancedTrygon2('Synaptic Strategy')],[foe],[0,0,45],{
+    phase:1,active:2,round:used?3:2,layout:reserveBoard,setup:reserveForms([0,1],[0,1]),rosterDetachments:subFaction2,
+    armyFactions:{1:'Tyranids'},pending:{type:'transition',reaction:1,approvals:[]},scores:{1:cp(used?1:2),2:cp(0)},
+    ...(used?{rapidIngressUses:{'1:Synaptic Strategy':'battle'}}:{})});
+  s.models!.slice(0,2).forEach(m=>{m.position=null;});
+  await room(browser,baseURL!,s,async(a,b,live)=>{
+    const ordinary={...reservesAct('1-0-0-0',12),rapidIngress:{rule:'normal'}};
+    const free={...reservesAct('1-1-0-0',20),rapidIngress:{rule:'synaptic'}};
+    await liveBlocked(a,live,{...ordinary,rapidIngress:{rule:'synaptic'}},/Rapid Ingress/i);
+    if(used){
+      await liveBlocked(a,live,free,/Rapid Ingress/i);
+      expect(live.current().snapshot.scores?.[1]?.cp).toBe(1);
+    }else{
+      await liveOK(a,live,ordinary);
+      const cpAfterOrdinary=live.current().snapshot.scores?.[1]?.cp;
+      expect(cpAfterOrdinary).toBe(1);
+      await liveBlocked(a,live,{...free,rapidIngress:{rule:'normal'}},/Rapid Ingress/i);
+      await liveOK(a,live,free);
+      expect(live.current().snapshot.scores?.[1]?.cp).toBe(cpAfterOrdinary);
+      expect(live.current().snapshot.rapidIngressUses?.['1:Synaptic Strategy']).toBe('battle');
+      expect(live.current().snapshot.pendingTunnelMarker?.unit).toBe('1-1');
+      await liveOK(a,live,{type:'placeTunnelMarker',position:{x:21.2,y:19}});
+      await expect(b.locator('[data-board-model="1-1-0-0"]')).toBeVisible();
+    }
+  });
+});
+
+const adaptiveTrygon3=profile('Trygon',['TYRANIDS','TRYGON','MONSTER'],{rules:['Deep Strike'],weapons:[blade]});
+for(const mode of ['own','enemy','reserve','embarked','dead','wrong phase'] as const)
+test('ФРАКЦИЯ-03 Adaptive Optimisation | '+mode,async({browser,baseURL})=>{
+  const s=seed([adaptiveTrygon3,profile('Termagants',['TYRANIDS','INFANTRY']),carrier],[auditResilient],[20,25,17,45],{
+    active:mode==='enemy'?2:1,phase:mode==='wrong phase'?1:0,round:2,layout:reserveBoard,
+    armyFactions:{1:'Tyranids'},rosterDetachments:subFaction2,setup:reserveForms(mode==='reserve'?[0]:[],mode==='reserve'?[0]:[]),
+    scores:{1:cp(4),2:cp(0)}});
+  if(mode==='reserve'||mode==='embarked'||mode==='dead')s.models![0].position=null;
+  if(mode==='embarked'){
+    s.setup!.formations![1]!.passengers=[{unit:0,transport:'1-2-0-0'}];
+    s.armies![1]![2].models[0].transport={capacity:4,accepts:['MONSTER']};
+  }
+  if(mode==='dead')s.models![0].wounds=0;
+  await room(browser,baseURL!,s,async(a,b,live)=>{
+    const apply={type:'useAdaptiveOptimisation',unit:'1-0'};
+    await liveBlocked(a,live,{...apply,unit:'1-1'},/Adaptive Optimisation/);
+    if(mode==='wrong phase'||mode==='dead'){await liveBlocked(a,live,apply,/Adaptive Optimisation/);return;}
+    await liveOK(a,live,apply);
+    expect(live.current().snapshot.scores?.[1]?.cp).toBe(3);
+    expect(live.current().snapshot.rosterStratagemEffects?.['Adaptive Optimisation:1-0']).toBe('6');
+    await liveBlocked(a,live,apply,/Adaptive Optimisation/);
+    if(mode==='own'||mode==='enemy'){
+      for(let i=0;i<12&&!(live.current().snapshot.round===3&&live.current().snapshot.active===1&&live.current().snapshot.phase===0);i++)await advanceAuditPhase(a,b,live);
+      expect([live.current().snapshot.round,live.current().snapshot.active,live.current().snapshot.phase]).toEqual([3,1,0]);
+      await liveOK(a,live,apply);
+      expect(live.current().snapshot.rosterStratagemEffects?.['Adaptive Optimisation:1-0']).toBe('8');
+    }
+  });
+});
+
+for(const where of ['ordinary','marker'] as const)
+test('ФРАКЦИЯ-03 Enfilading Emergence | '+where,async({browser,baseURL})=>{
+  const gun=profile('Tyranids shooting V',['TYRANIDS','INFANTRY'],{
+    weapons:[{...shooter,name:'Control 48',range:48,attacks:36,hit:3,ap:-2}],rules:['Deep Strike']});
+  const s=seed([gun,gun],[auditResilient],[0,12,33],{phase:1,round:2,layout:reserveBoard,
+    armyFactions:{1:'Tyranids'},rosterDetachments:subFaction2,setup:reserveForms([0],[0]),scores:{1:cp(2),2:cp(0)},
+    ...(where==='marker'?{tunnelMarkers:{test:{owner:1 as const,position:{x:21,y:19}}}}:{})});
+  s.models![0].position=null;
+  await room(browser,baseURL!,s,async(a,b,live)=>{
+    const use={type:'useSubterraneanArrivalStratagem',rule:'Enfilading Emergence',unit:'1-0'};
+    await liveOK(a,live,{...reservesAct('1-0-0-0',20),...(where==='marker'?{tunnelMarker:'test'}:{})});
+    await liveBlocked(a,live,use,/Enfilading Emergence/);
+    await liveOK(a,live,{type:'request'});
+    await liveBlocked(a,live,{...use,unit:'1-1'},/Enfilading Emergence/);
+    await liveOK(a,live,use);
+    expect(live.current().snapshot.scores?.[1]?.cp).toBe(1);
+    await liveBlocked(a,live,use,/Enfilading Emergence/);
+    await advanceAuditPhase(a,b,live);
+    expect(live.current().snapshot.phase).toBe(2);
+    await liveOK(a,live,auditShotW(0));
+    await liveOK(b,live,{type:'approve'});
+    await finishAllocationsU(a,b,live);
+    const result=live.current().snapshot.lastShot?.dicePools?.[0];
+    const rerolls=new Map(result?.hitRerolls?.map(r=>[r.index,r.value]));
+    expect(result?.extraHits).toBe(result?.hit.rolls.filter((r,i)=>(rerolls.get(i)??r)===6).length);
+  });
+});
+
+for(const mode of ['boundary','outside','infantry','nonarrival'] as const)
+test('ФРАКЦИЯ-03 Swarming Assault | '+mode,async({browser,baseURL})=>{
+  const monster=mode==='infantry'?profile('Model V',['TYRANIDS','INFANTRY']):adaptiveTrygon3;
+  const runner=profile('Charging V',['TYRANIDS','INFANTRY']);
+  const x=mode==='outside'?27.05:27;
+  const s=seed([monster,runner],[auditResilient],[20,x,34],{phase:3,round:2,
+    armyFactions:{1:'Tyranids'},rosterDetachments:subFaction2,setup:reserveForms([]),scores:{1:cp(1),2:cp(0)},
+    ...(mode!=='nonarrival'?{arrivals:{'1-0':{round:2,active:1,phase:1,method:'reserve'}}}:{})});
+  await room(browser,baseURL!,s,async(a,b,live)=>{
+    const use={type:'useSubterraneanArrivalStratagem',rule:'Swarming Assault',unit:'1-0'};
+    if(mode==='infantry'||mode==='nonarrival'){await liveBlocked(a,live,use,/Swarming Assault/);return;}
+    await liveOK(a,live,use);
+    expect(live.current().snapshot.scores?.[1]?.cp).toBe(0);
+    await liveBlocked(a,live,use,/Swarming Assault/);
+    await liveOK(a,live,{type:'rollCharge',id:'1-1-0-0',targets:['2-0']});
+    const reroll={type:'rerollCharge',id:'1-1-0-0'};
+    if(mode==='boundary'){
+      await liveOK(a,live,reroll);
+      expect(live.current().events.at(-1)?.label).toMatch(/Swarming Assault/);
+      expect(live.current().snapshot.scores?.[1]?.cp).toBe(0);
+      await liveBlocked(a,live,reroll,/Переброс чарджа/);
+    }else await liveBlocked(a,live,reroll,/Переброс чарджа/);
+  });
+});
+
+for(const mode of ['normal','engaged'] as const)test('ФРАКЦИЯ-03 Tunnel Network | '+mode,async({browser,baseURL})=>{
+  const s=seed([mawlocFaction1],[auditResilient],[10,mode==='normal'?34:11.7],{phase:1,round:2,
+    armyFactions:{1:'Tyranids'},rosterDetachments:subFaction2,setup:reserveForms([]),scores:{1:cp(2),2:cp(0)},
+    tunnelMarkers:{entry:{owner:1,position:{x:10,y:18}},exit:{owner:1,position:{x:24,y:19}},
+      foreign:{owner:2,position:{x:38,y:19}}}});
+  await room(browser,baseURL!,s,async(a,b,live)=>{
+    const use=(x:number,destination='exit')=>({type:'useTunnelNetwork',unit:'1-0',origin:'entry',destination,
+      placements:[{id:'1-0-0-0',position:{x,y:19}}]});
+    await liveBlocked(a,live,use(26.8),/Tunnel Network/);
+    await liveOK(a,live,{type:'request'});
+    if(mode==='engaged'){await liveBlocked(a,live,use(26.8),/Tunnel Network/);return;}
+    await liveBlocked(a,live,use(26.8,'entry'),/Tunnel Network/);
+    await liveBlocked(a,live,use(38,'foreign'),/Tunnel Network/);
+    await liveBlocked(a,live,use(27),/больше 6″/);
+    await liveBlocked(a,live,use(14),/целиком.*9″/);
+    await liveOK(a,live,use(26.8));
+    const after=live.current().snapshot;
+    expect(after.models![0].position?.x).toBe(26.8);
+    expect(after.models![1].wounds).toBe(100);expect(after.arrivals?.['1-0']).toBeUndefined();
+    expect(after.scores?.[1]?.cp).toBe(1);
+    expect(live.current().events.at(-1)?.label).not.toMatch(/Terror From The Deep/i);
+    await liveBlocked(a,live,use(26.8),/Tunnel Network/);
+  });
+});
+
+const auditVSetup=(passengers:{unit:number,transport:string}[]=[],reserves:number[]=[])=>({
+  sideWinner:1 as const,defender:1 as const,ready:[1 as const,2 as const],
+  formations:{1:{reserves,passengers},2:{reserves:[],passengers:[]}}
+});
+for(const arrival of ['reserve','transport','already present'] as const)
+test('ФРАКЦИЯ-03 Replenishing Swarms [01.02.03] Replenishing Swarms '+arrival,async({browser,baseURL})=>{
+  const gaunts=profile('Termagants',['TYRANIDS','INFANTRY'],{count:3,wounds:1});
+  const s=seed([gaunts,carrier],[auditResilient],[4,5.3,0,3,40],{phase:1,round:2,layout:reserveBoard,
+    rosterDetachments:{1:['Subterranean Assault']},scores:{1:cp(2),2:cp(0)},
+    setup:arrival==='reserve'?auditVSetup([], [0]):
+      arrival==='transport'?auditVSetup([{unit:0,transport:'1-1-0-0'}]):auditVSetup(),
+    tunnelMarkers:{testV:{owner:1,position:{x:5,y:22}}}});
+  s.models![2].wounds=0;s.models![2].position=null;
+  if(arrival!=='already present'){s.models![0].position=null;s.models![1].position=null;}
+  if(arrival==='transport'){s.models![3].position={x:4.7,y:16.75};}
+  await room(browser,baseURL!,s,async(a,b,live)=>{
+    if(arrival!=='already present'){
+      await liveOK(a,live,{type:'arriveUnit',id:'1-0-0-0',...(arrival==='transport'?{mode:'tactical'}:{}),
+        placements:[{id:'1-0-0-0',position:{x:4,y:19}},{id:'1-0-0-1',position:{x:5.3,y:19}}]});
+      expect(live.current().snapshot.arrivals?.['1-0']?.method).toBe(arrival);
+      await liveBlocked(a,live,{type:'useReplenishingSwarms',unit:'1-0'},/Replenishing Swarms|начавш/);
+      expect(live.current().snapshot.models![2].wounds).toBe(0);
+      expect(live.current().snapshot.scores?.[1]?.cp).toBe(2);
+    }else {
+      await liveOK(a,live,{type:'useReplenishingSwarms',unit:'1-0'});
+      await liveOK(a,live,{type:'resolveReanimation',unit:'1-0',target:'1-0-0-2',position:{x:4.65,y:20.4}});
+      expect(live.current().snapshot.models![2].wounds).toBe(1);
+      await expect(b.locator('[data-board-model="1-0-0-2"]')).toBeVisible();
+    }
+  });
+});
+
+test('ФРАКЦИЯ-03 Replenishing цикл [01.02.03] Только со следующей фазы прибывшие модели становятся опорой',async({browser,baseURL})=>{
+  const gaunts=profile('Termagants',['TYRANIDS','INFANTRY'],{count:3,wounds:1});
+  const s=seed([gaunts],[auditResilient],[4,5.3,0,40],{phase:0,round:2,layout:reserveBoard,
+    rosterDetachments:{1:['Subterranean Assault']},scores:{1:cp(4),2:cp(0)},
+    setup:auditVSetup([], [0]),tunnelMarkers:{testV:{owner:1,position:{x:5,y:22}}}});
+  for(const m of s.models!.slice(0,3))m.position=null;
+  s.models![2].wounds=0;
+  await room(browser,baseURL!,s,async(a,b,live)=>{
+    await advanceAuditPhase(a,b,live);
+    expect(live.current().snapshot.revivalPhaseStart?.models).not.toContain('1-0-0-0');
+    await liveOK(a,live,{type:'arriveUnit',id:'1-0-0-0',placements:[
+      {id:'1-0-0-0',position:{x:4,y:19}},{id:'1-0-0-1',position:{x:5.3,y:19}}]});
+    await liveBlocked(a,live,{type:'useReplenishingSwarms',unit:'1-0'},/Replenishing Swarms/);
+    for(let i=0;i<15&&!(live.current().snapshot.round===3&&live.current().snapshot.active===1&&live.current().snapshot.phase===1);i++)
+      await advanceAuditPhase(a,b,live);
+    expect(live.current().snapshot.revivalPhaseStart).toMatchObject({phase:'3:1:1',models:expect.arrayContaining(['1-0-0-0','1-0-0-1'])});
+    await liveOK(a,live,{type:'useReplenishingSwarms',unit:'1-0'});
+    await liveOK(a,live,{type:'resolveReanimation',unit:'1-0',target:'1-0-0-2',position:{x:4.65,y:20.4}});
+    expect(live.current().snapshot.models![2].wounds).toBe(1);
+    await expect(b.locator('[data-board-model="1-0-0-2"]')).toBeVisible();
+  });
+});
+
+for(const mode of ['active','expired','offboard'] as const)test('ФРАКЦИЯ-03 Adaptive Optimisation | сила союзника '+mode,async({browser,baseURL})=>{
+  const claw={...blade,hit:2,attacks:8,strength:3};
+  const source=profile('Hormagaunts V',['TYRANIDS','INFANTRY'],{weapons:[claw]});
+  const target=profile('Контрольный T4 V',['INFANTRY'],{toughness:4,wounds:70});
+  const s=seed([source,adaptiveTrygon3],[target],[20,27,21.6],{phase:4,round:2,
+    fightMovement:{...fightSteps,phase:'2:1:4'},armyFactions:{1:'Tyranids'},rosterDetachments:subFaction2,
+    rosterStratagemEffects:{'Adaptive Optimisation:1-1':mode==='expired'?'4':'6'},
+    setup:reserveForms(mode==='offboard'?[1]:[])});
+  if(mode==='offboard')s.models![1].position=null;
+  await room(browser,baseURL!,s,async(a,b,live)=>{
+    await liveOK(a,live,{...auditShotW(0),mode:'melee'});
+    await liveOK(b,live,{type:'approve'});
+    await finishAllocationsU(a,b,live);
+    expect(live.current().snapshot.lastShot?.dicePools?.[0]?.wound.threshold).toBe(mode==='active'?4:5);
+  });
+});
+
+for(const mode of ['pair','single','engaged'] as const)test('ФРАКЦИЯ-03 Retreat Below | '+mode,async({browser,baseURL})=>{
+  const burrower=profile('Burrower V',['TYRANIDS','INFANTRY','BURROWER'],{rules:['Deep Strike']});
+  const plainV=profile('Termagants',['TYRANIDS','INFANTRY']);
+  const s=seed([burrower,burrower,plainV],[auditResilient],[12,mode==='engaged'?25:16,20,mode==='engaged'?13.6:38],{phase:4,active:2,round:2,
+    fightMovement:{...fightSteps,phase:'2:2:4',consolidate:{passes:[1,2],moved:[]}},
+    fighting:{phase:'2:2:4',used:['1-0','2-0']},armyFactions:{1:'Tyranids'},rosterDetachments:subFaction2,
+    setup:reserveForms([]),scores:{1:cp(mode==='engaged'?1:2),2:cp(0)}});
+  await room(browser,baseURL!,s,async(a,b,live)=>{
+    const use=(units:string[])=>({type:'useRetreatBelow',units});
+    await liveBlocked(a,live,use(['1-0']),/Retreat Below/);
+    if(mode==='engaged'){
+      // A genuine end-of-turn state after both sides have finished fighting and consolidating.
+      // Pass via normal phase actions; no attack required for these fixture profiles.
+      for(let i=0;i<2&& !isEndTurn(live.current().snapshot.pending);i++)await advanceAuditPhase(a,b,live);
+    }else await advanceAuditPhase(a,b,live);
+    expect(live.current().snapshot.pending).toMatchObject({endTurn:true});
+    await liveBlocked(a,live,use(['1-1','1-2']),/Retreat Below/);
+    if(mode==='engaged'){await liveBlocked(a,live,use(['1-0']),/Retreat Below/);return;}
+    const units=mode==='pair'?['1-0','1-1']:['1-2'];
+    await liveOK(a,live,use(units));
+    expect(live.current().snapshot.setup?.formations?.[1]?.reserves).toEqual(mode==='pair'?[0,1]:[2]);
+    const models=live.current().snapshot.models!;
+    for(const unit of units)expect(models.find(x=>x.id.startsWith(unit+'-'))?.position).toBeNull();
+    expect(live.current().snapshot.scores?.[1]?.cp).toBe(1);
+    await liveBlocked(a,live,use(mode==='pair'?['1-2']:['1-0']),/Retreat Below/);
+  });
+});
+
+test('ФРАКЦИЯ-03 Adaptive Optimisation | кнопка для Mawloc в резерве',async({browser,baseURL})=>{
+  const mawloc=profile('Mawloc',['TYRANIDS','MAWLOC','MONSTER'],{rules:['Deep Strike']});
+  const s=seed([mawloc],[auditResilient],[0,40],{phase:0,round:2,armyFactions:{1:'Tyranids'},
+    rosterDetachments:subFaction2,setup:reserveForms([0],[0]),scores:{1:cp(2),2:cp(0)}});
+  s.models![0].position=null;
+  await room(browser,baseURL!,s,async(a,b,live)=>{
+    await a.getByRole('button',{name:'Adaptive Optimisation · 1 CP',exact:true}).click();
+    const dialog=a.getByRole('dialog',{name:'Adaptive Optimisation',exact:true});
+    await dialog.getByRole('button',{name:'Mawloc · 1 CP',exact:true}).click();
+    await expect.poll(()=>live.current().snapshot.scores?.[1]?.cp).toBe(1);
+    await advanceAuditPhase(a,b,live);
+    await liveOK(a,live,reservesAct('1-0-0-0',20));
+    await expect(a.getByRole('status').filter({hasText:'Mawloc · Synapse (Adaptive Optimisation)'})).toBeVisible();
+    await expect(b.locator('[data-board-model="1-0-0-0"]')).toBeVisible();
+  });
+});
+
+for(const x of [28.8,29.4])test('ФРАКЦИЯ-03 Replenishing Swarms | лечение '+x,async({browser,baseURL})=>{
+  const s=seed([adaptiveTrygon3],[auditResilient],[x,42],{phase:1,round:2,armyFactions:{1:'Tyranids'},
+    rosterDetachments:subFaction2,setup:reserveForms([]),scores:{1:cp(2),2:cp(0)},
+    tunnelMarkers:{test:{owner:1,position:{x:20,y:19}}}});
+  s.models![0].wounds=2;
+  await room(browser,baseURL!,s,async(a,b,live)=>{
+    const action={type:'useReplenishingSwarms',unit:'1-0',heal:'1-0-0-0'};
+    if(x===29.4){await liveBlocked(a,live,action,/Replenishing Swarms/);return;}
+    await liveOK(a,live,action);
+    expect(live.current().snapshot.scores?.[1]?.cp).toBe(1);
+    expect(live.current().snapshot.models![0].wounds).toBeGreaterThanOrEqual(4);
+    expect(live.current().snapshot.models![0].wounds).toBeLessThanOrEqual(6);
+  });
+});
+
+for(const boosted of [false,true])test('ФРАКЦИЯ-03 Enfilading Emergence | укрытие '+boosted,async({browser,baseURL})=>{
+  const gun=profile('Control V',['TYRANIDS','INFANTRY'],{
+    weapons:[{...shooter,name:'Control 48',range:48,attacks:48,hit:3,ap:-2,strength:12}]});
+  const victim=profile('Cover V',['INFANTRY'],{save:4,toughness:4,wounds:120});
+  const s=seed([gun],[victim],[14,24],{phase:2,round:2,
+    layout:{...plain,terrainAreas:[rect(22.4,15,7,11)],terrain:[lightFeature]},
+    armyFactions:{1:'Tyranids'},rosterDetachments:subFaction2,
+    ...(boosted?{rosterStratagemEffects:{'Enfilading Emergence:1-0':'4'}}:{})});
+  await room(browser,baseURL!,s,async(a,b,live)=>{
+    await liveOK(a,live,auditShotW(0));
+    await liveOK(b,live,{type:'approve'});
+    await finishAllocationsU(a,b,live);
+    const pool=live.current().snapshot.lastShot?.dicePools?.[0];
+    expect(pool?.saves.length).toBeGreaterThan(0);
+    expect(pool?.saves[0].threshold).toBe(6);
+    expect(pool?.hit.threshold).toBe(boosted?3:4);
+  });
+});
+
+for(const mode of ['deep','marker','engaged','own'] as const)test('ФРАКЦИЯ-04 Death From Below | '+mode,async({browser,baseURL})=>{
+  const rav=profile('Raveners',['TYRANIDS','INFANTRY','BURROWERS'],{wounds:3,rules:['Deep Strike','Death From Below']});
+  const s=seed([rav],[foe],[21,mode==='engaged'?22.7:41],{phase:4,round:2,active:mode==='own'?1:2,
+    armyFactions:{1:'Tyranids'},rosterDetachments:subFaction2,setup:reserveForms([]),layout:reserveBoard,
+    tunnelMarkers:{exit:{owner:1,position:{x:29,y:19}}},scores:{1:cp(0),2:cp(0)},
+    fightMovement:{...fightSteps,phase:mode==='own'?'2:1:4':'2:2:4',consolidate:{passes:[1,2],moved:[]}},
+    ...(mode==='engaged'?{fighting:{phase:'2:2:4',used:['1-0','2-0']}}:{})});
+  s.models![0].wounds=2;
+  const send={type:'returnToReserves',id:'1-0-0-0',mode:'deepStrike',source:{kind:'datasheet',rule:'Death From Below'}};
+  await room(browser,baseURL!,s,async(a,b,live)=>{
+    await liveBlocked(a,live,send,/Death From Below/);
+    await advanceAuditPhase(a,b,live);
+    if(mode==='engaged'||mode==='own'){
+      await liveBlocked(a,live,send,/Death From Below/);return;
+    }
+    expect(live.current().snapshot.pending).toMatchObject({endTurn:true});
+    await liveOK(a,live,send);
+    expect(live.current().snapshot.models![0]).toMatchObject({wounds:2,position:null});
+    expect(live.current().snapshot.scores?.[1]?.cp).toBe(0);
+    await advanceAuditPhase(a,b,live);
+    expect([live.current().snapshot.round,live.current().snapshot.active,live.current().snapshot.phase]).toEqual([3,1,0]);
+    await advanceAuditPhase(a,b,live);
+    const arrival={...reservesAct('1-0-0-0',mode==='deep'?30:33.9),...(mode==='marker'?{tunnelMarker:'exit'}:{})};
+    await liveOK(a,live,arrival);
+    expect(live.current().snapshot.arrivals?.['1-0']?.deepStrike).toBe(mode==='deep');
+    expect(live.current().snapshot.models![0].wounds).toBe(2);
+    await expect(b.locator('[data-board-model="1-0-0-0"]')).toBeVisible();
+  });
+});
+
+for(const mode of ['with Synapse','no Synapse','no CP'] as const)test('ФРАКЦИЯ-04 Synaptic Goading | уход из контакта '+mode,async({browser,baseURL})=>{
+  const pistol={...shooter,name:'Контрольный пистолет',range:12,hit:null,attacks:20,strength:14,ap:-6,keywords:['Torrent','Pistol']};
+  const swarm={name:'Termagants',models:[
+    profile('Первая модель',['TYRANIDS','INFANTRY','ENDLESS MULTITUDE'],{wounds:1}).models[0],
+    profile('Выжившая',['TYRANIDS','INFANTRY','ENDLESS MULTITUDE'],{wounds:90}).models[0],
+  ]};
+  const s=seed([profile('Стрелок',['INFANTRY'],{weapons:[pistol]})],[swarm,hiveFaction1],[22.65,21,21,23],{
+    phase:2,round:2,armyFactions:{2:'Tyranids'},rosterDetachments:{2:['Unending Swarm']},
+    scores:{1:cp(0),2:cp(mode==='no CP'?0:2)},
+    layout:{...plain,objectives:[{name:'Ближайшая',marker:{x:16.7,y:19}},{name:'Дальняя',marker:{x:31,y:19}}]}});
+  s.models![1].position!.y=19.9;
+  s.models![3].position!.y=mode==='no Synapse'?34:24;
+  await room(browser,baseURL!,s,async(a,b,live)=>{
+    await liveOK(a,live,auditShotW(0));
+    await liveOK(b,live,{type:'approve'});
+    await finishAllocationsU(a,b,live);
+    expect(live.current().snapshot.models![1].wounds).toBe(0);
+    const go=(objective?:number)=>({type:'useSynapticGoading',unit:'2-0',objective});
+    if(mode!=='with Synapse'){
+      expect(live.current().snapshot.proximityMove).toBeFalsy();
+      await liveBlocked(b,live,go(0),/Synaptic Goading/);return;
+    }
+    await liveBlocked(b,live,go(1),/Synaptic Goading/);
+    await liveBlocked(b,live,go(),/Synaptic Goading/);
+    await clearAttackResults(a,b);
+    const button=b.getByRole('button',{name:'Synaptic Goading · Termagants → Ближайшая · 1 CP',exact:true});
+    await expect(button).toBeVisible();
+    await button.click();
+    await expect.poll(()=>live.current().snapshot.scores?.[2]?.cp).toBe(1);
+    await liveOK(b,live,{type:'acceptProximityMove',unit:'2-0',surgeTarget:'1-0'});
+    const option=live.current().snapshot.proximityMove?.options[0];
+    expect(option?.surgeObjective).toBe(0);
+    await liveOK(b,live,{type:'rerollSynapticGoading',unit:'2-0'});
+    await liveBlocked(b,live,{type:'rerollSynapticGoading',unit:'2-0'},/Переброс/);
+    const limit=live.current().snapshot.proximityMove?.options[0].limit;
+    expect(limit).toBeGreaterThanOrEqual(1);
+    const x=Math.max(17.85,21-limit!);
+    await liveOK(b,live,{type:'finishProximityMove',unit:'2-0',moves:[{id:'2-0-1-0',position:{x,y:19}}]});
+    expect(live.current().snapshot.models![2].position?.x).toBeCloseTo(x,4);
+    expect(live.current().snapshot.proximityMove).toBeFalsy();
+  });
+});
+
+for(const range of [6,6.05])for(const weak of [false,true])test('ФРАКЦИЯ-04 Maleceptor | '+range+'″ '+(weak?'ниже половины':'полный'),async({browser,baseURL})=>{
+  const source=profile('Стрелок',['INFANTRY'],{wounds:8,weapons:[{...shooter,attacks:16,strength:5}]});
+  const aura=profile('Maleceptor',['TYRANIDS','MONSTER','PSYKER'],{wounds:40,rules:['Encephalic Diffusion']});
+  const target=profile('Другая цель',['TYRANIDS','INFANTRY'],{wounds:60,toughness:5});
+  const s=seed([source],[aura,target],[20,21+range,34],{phase:2,round:2});
+  s.models![2].position!.y=25;
+  if(weak)s.models![0].wounds=3;
+  await room(browser,baseURL!,s,async(a,b,live)=>{
+    await liveOK(a,live,auditShotW(0,'2-1-0-0'));
+    await liveOK(b,live,{type:'approve'});
+    await finishAllocationsU(a,b,live);
+    const pool=live.current().snapshot.lastShot?.dicePools?.[0];
+    expect(pool?.hit.threshold).toBe(range===6?4:3);
+    expect(pool?.wound.threshold).toBe(range===6&&weak?5:4);
+  });
+});
+
+test('ФРАКЦИЯ-04 Biovore | Seed Spore Mines не раскрывает отряд',async({browser,baseURL})=>{
+  const bio=profile('Biovore',['TYRANIDS','INFANTRY'],{rules:['Seed Spore Mines'],weapons:[shooter]});
+  const hiddenArea={...plain,terrainAreas:[rect(18,16,5,7)],terrain:[{...lightFeature,polygon:rect(20,21,1,1)}]};
+  const s=seed([bio],[rifle],[20,38],{phase:2,round:2,layout:hiddenArea,armyFactions:{1:'Tyranids'}});
+  await room(browser,baseURL!,s,async(a,b,live)=>{
+    await liveOK(a,live,{type:'seedSporeMines',id:'1-0-0-0',positions:[{x:27,y:24}]});
+    const after=live.current().snapshot;
+    expect(after.models!.find(m=>m.unit==='Spore Mines')?.position).toMatchObject({x:27,y:24});
+    expect(after.lastRangedAttackTurn?.['1-0']).toBeUndefined();
+    await advanceAuditPhase(a,b,live);
+    for(let i=0;i<6&&!(live.current().snapshot.active===2&&live.current().snapshot.phase===2);i++)await advanceAuditPhase(a,b,live);
+    expect([live.current().snapshot.active,live.current().snapshot.phase]).toEqual([2,2]);
+    await liveBlocked(b,live,auditShotW(0,'1-0-0-0','2-0-0-0'),/видим|обнаружен/i);
+  });
+});
+
+test('ФРАКЦИЯ-04 КУБИКИ Terror From The Deep | 1, 3, 5 и порог 12″',async({browser,baseURL})=>{
+  const s=seed([mawlocFaction1],[foe,foe,foe,foe],[0,30,20,33,6.95],{phase:1,round:2,
+    scores:{1:cp(0),2:cp(0)},armyFactions:{1:'Tyranids'},layout:reserveBoard,setup:reserveForms([0],[0])});
+  s.models![0].position=null;s.models![2].position!.y=30;
+  await room(browser,baseURL!,s,async(a,b,live)=>{
+    await liveOK(a,live,reservesAct('1-0-0-0',20));
+    const after=live.current().snapshot;
+    expect(after.models!.slice(1).map(m=>m.wounds)).toEqual([8,6,5,8]);
+    expect(live.current().events.at(-1)?.label).toMatch(/2-0: 1 → 0, 2-1: 3 → 2, 2-2: 5 → 3/);
+    const rolls=after.battleShockResults?.map(r=>r.unit)??[];
+    expect([...rolls,...(after.forcedMoraleWindow?.tests.map(t=>t.unit)??[])]).toEqual(['2-2']);
+  });
+});
+
+for(const killFirst of [true,false])test('ФРАКЦИЯ-04 КУБИКИ Maleceptor | раздельная атака '+killFirst,async({browser,baseURL})=>{
+  const w1={...shooter,name:'Смертельный пул',attacks:28,strength:16,ap:-6,damage:3,hit:null,keywords:['Torrent']};
+  const w2={...shooter,name:'Контрольный пул',attacks:14,strength:5};
+  const source=profile('Стрелок',['INFANTRY'],{wounds:8,weapons:[w1,w2]});
+  const aura=profile('Maleceptor',['TYRANIDS','MONSTER','PSYKER'],{wounds:1,rules:['Encephalic Diffusion']});
+  const other=profile('Другая цель',['TYRANIDS','INFANTRY'],{wounds:90,toughness:5});
+  const s=seed([source],[aura,other],[20,27,34],{phase:2,round:2});
+  s.models![2].position!.y=25;s.models![0].wounds=3;
+  await room(browser,baseURL!,s,async(a,b,live)=>{
+    const kill={attacker:'1-0-0-0',target:'2-0-0-0',weapon:0};
+    const probe={attacker:'1-0-0-0',target:'2-1-0-0',weapon:1};
+    await liveOK(a,live,{type:'proposeShot',...(killFirst?kill:probe),additionalWeapons:[killFirst?probe:kill]});
+    await liveOK(b,live,{type:'approve'});
+    await finishAllocationsU(a,b,live);
+    const after=live.current().snapshot;
+    expect(after.models![1].wounds).toBe(0);
+    const pool=after.lastShot?.dicePools?.[killFirst?1:0];
+    expect(pool?.hit.threshold).toBe(killFirst?3:4);
+    expect(pool?.wound.threshold).toBe(killFirst?4:5);
+  });
+});
+
+const rapid05=(unit='2-0')=>({type:'useRosterStratagem',rule:'Rapid Regeneration',units:[unit]});
+for(const range of [6,6.05])test('ФРАКЦИЯ-05 Rapid Regeneration | целевая атака и Synapse '+range,async({browser,baseURL})=>{
+  const w={...shooter,attacks:12,range:24,hit:null,strength:14,ap:-6,keywords:['Torrent']};
+  const gunner=profile('Стрелок',['INFANTRY'],{weapons:[w]});
+  const target=profile('Тестовые Termagants',['TYRANIDS','INFANTRY'],{wounds:90});
+  const source=profile('Источник Synapse',['TYRANIDS','SYNAPSE']);
+  const s=seed([gunner,gunner],[target,source],[12,12,23,24+range],{
+    phase:2,round:2,armyFactions:{2:'Tyranids'},rosterDetachments:{2:['Invasion Fleet']},scores:{1:cp(0),2:cp(2)}});
+  s.models![1].position!.y=22;
+  await room(browser,baseURL!,s,async(a,b,live)=>{
+    await liveBlocked(b,live,rapid05(),/Rapid Regeneration/);
+    await liveOK(a,live,auditShotW(0));
+    await liveBlocked(b,live,rapid05('2-1'),/Rapid Regeneration/);
+    const button=b.getByRole('button',{name:/Rapid Regeneration · Тестовые Termagants · 1 CP/});
+    await expect(button).toBeVisible();
+    await button.click();
+    await expect.poll(()=>live.current().snapshot.scores?.[2]?.cp).toBe(1);
+    await liveBlocked(b,live,rapid05(),/Rapid Regeneration/);
+    await liveOK(b,live,{type:'approve'});
+    await finishAllocationsU(a,b,live);
+    const fnp=range===6?5:6;
+    expect(live.current().snapshot.lastShot?.dicePools?.[0]?.feelNoPain).toEqual(expect.arrayContaining([expect.objectContaining({id:'2-0-0-0',threshold:fnp})]));
+    await clearAttackResults(a,b);
+    await liveOK(a,live,auditShotW(0,'2-0-0-0','1-1-0-0'));
+    await liveOK(b,live,{type:'approve'});
+    await finishAllocationsU(a,b,live,2);
+    expect(live.current().snapshot.lastShot?.dicePools?.[0]?.feelNoPain).toEqual(expect.arrayContaining([expect.objectContaining({id:'2-0-0-0',threshold:fnp})]));
+  });
+});
+
+test('ФРАКЦИЯ-05 КУБИКИ Doombolt | Rapid Regeneration не отвечает на ритуал',async({browser,baseURL})=>{
+  const sorcerer=profile('Sorcerer',['THOUSAND SONS','PSYKER','CHARACTER','INFANTRY'],{rules:['Cabal of Sorcerers']});
+  const target=profile('Цель Doombolt',['TYRANIDS','INFANTRY'],{wounds:30,count:2});
+  const s=seed([sorcerer],[target,hiveFaction1],[15,22,23.1,25],{phase:2,phaseOpening:'1:1:2',
+    armyFactions:{2:'Tyranids'},rosterDetachments:{2:['Invasion Fleet']},scores:{1:cp(0),2:cp(1)}});
+  await room(browser,baseURL!,s,async(a,b,live)=>{
+    await liveOK(a,live,{type:'startCabalRitual',rule:'Doombolt',id:'1-0-0-0'});
+    await liveOK(a,live,{type:'resolveCabalTest',channel:false});
+    expect(live.current().snapshot.cabalRitual?.total).toBe(8);
+    await liveOK(a,live,{type:'chooseCabalTarget',target:'2-0',visible:true});
+    expect(live.current().snapshot.floatingDeathDamage?.wounds).toBe(2);
+    await expect(b.getByRole('button',{name:/Rapid Regeneration/})).toHaveCount(0);
+    await liveBlocked(b,live,rapid05(),/Rapid Regeneration|Doombolt|рани|потер/i);
+    await liveOK(b,live,{type:'allocateFloatingDeath',id:'2-0-0-0'});
+    expect(live.current().snapshot.floatingDeathDamage).toBeUndefined();
+    expect(live.current().snapshot.models![1].wounds).toBe(28);
+    expect(live.current().snapshot.scores?.[2]?.cp).toBe(1);
+  });
+});
+
+const adapt05=(mode:string)=>({type:'selectHyperAdaptation',mode});
+test('ФРАКЦИЯ-05 Hyper-adaptations | окно выбора, игроки выбирают независимо',async({browser,baseURL})=>{
+  const s=seed([hiveFaction1],[hiveFaction1],[20,35],{phase:0,round:1,active:2,firstPlayer:2,
+    armyFactions:{1:'Tyranids',2:'Tyranids'},rosterDetachments:{1:['Invasion Fleet'],2:['Invasion Fleet']},
+    scores:{1:cp(0),2:cp(0)}});
+  await room(browser,baseURL!,s,async(a,b,live)=>{
+    await liveBlocked(b,live,{type:'request'},/Hyper-adaptation/);
+    await a.getByRole('button',{name:/^Swarming Instincts ·/}).click();
+    await expect.poll(()=>live.current().snapshot.hyperAdaptations?.[1]).toBe('Swarming Instincts');
+    await liveBlocked(a,live,adapt05('Hive Predators'),/Hyper-adaptations/);
+    await liveBlocked(b,live,{type:'request'},/Hyper-adaptation/);
+    await b.getByRole('button',{name:/^Hyper-aggression ·/}).click();
+    await expect.poll(()=>live.current().snapshot.hyperAdaptations).toEqual({1:'Swarming Instincts',2:'Hyper-aggression'});
+    await advanceAuditPhase(a,b,live);
+    expect(live.current().snapshot.phase).toBe(1);
+  });
+});
+
+for(const [mode,kw] of [['Swarming Instincts','INFANTRY'],['Swarming Instincts','SWARM'],['Swarming Instincts','VEHICLE'],
+  ['Hyper-aggression','VEHICLE'],['Hyper-aggression','MONSTER'],['Hyper-aggression','INFANTRY']] as const)
+test('ФРАКЦИЯ-05 КУБИКИ Hyper-adaptations | '+mode+' / '+kw,async({browser,baseURL})=>{
+  const gun=profile('Стрелок Tyranids',['TYRANIDS','INFANTRY'],{weapons:[{...shooter,attacks:2,ap:-6,strength:5}]});
+  const target=profile('Проверяемая цель',[kw],{wounds:60});
+  const s=seed([gun],[target],[16,24],{phase:2,round:2,armyFactions:{1:'Tyranids'},
+    rosterDetachments:{1:['Invasion Fleet']},hyperAdaptations:{1:mode}});
+  await room(browser,baseURL!,s,async(a,b,live)=>{
+    await liveOK(a,live,auditShotW(0));
+    await liveOK(b,live,{type:'approve'});
+    await finishAllocationsU(a,b,live);
+    const pool=live.current().snapshot.lastShot?.dicePools?.[0];
+    expect(pool?.hit.rolls).toEqual([6,6]);
+    const sustained=mode==='Swarming Instincts'&&(kw==='INFANTRY'||kw==='SWARM');
+    const lethal=mode==='Hyper-aggression'&&(kw==='VEHICLE'||kw==='MONSTER');
+    expect(pool?.wound.rolls).toHaveLength(sustained?4:lethal?0:2);
+    expect(live.current().snapshot.models![1].wounds).toBe(sustained?56:58);
+  });
+});
+
+test('ФРАКЦИЯ-05 КУБИКИ Hive Predators | Precision только на Critical Hit',async({browser,baseURL})=>{
+  const critical=process.env.QA_DICE_MODE!=='ordinary-hit';
+  const gun=profile('Tyranids',['TYRANIDS','INFANTRY'],{weapons:[{...shooter,attacks:1,ap:-6,strength:12}]});
+  const s=seed([gun],[auditGuard,auditLeader()],[15,25,28],{phase:2,round:2,armyFactions:{1:'Tyranids'},
+    rosterDetachments:{1:['Invasion Fleet']},hyperAdaptations:{1:'Hive Predators'}});
+  s.models![2].position!.y=21;
+  await room(browser,baseURL!,s,async(a,b,live)=>{
+    const [source,guard,hero]=s.models!;
+    await liveOK(a,live,{...auditShotW(0,guard.id,source.id),allocatePrecision:true});
+    await liveOK(b,live,{type:'approve'});
+    if(critical){
+      await expect.poll(()=>live.current().snapshot.attackRollWindow?.precisionTargets).toEqual([hero.id]);
+      await a.getByRole('button',{name:'Псайкер-командир · '+hero.id+' · видимая модель',exact:true}).click();
+      await expect.poll(()=>live.current().snapshot.attackRollWindow?.stage).not.toBe('precision');
+    }else expect(live.current().snapshot.attackRollWindow?.stage).not.toBe('precision');
+    await finishAllocationsU(a,b,live);
+    await expect.poll(()=>live.current().snapshot.lastShot?.losses?.[0].id).toBe(critical?hero.id:guard.id);
+    expect(live.current().snapshot.lastShot?.dicePools?.[0]?.hit?.rolls).toEqual([critical?6:5]);
+  });
+});
+
+test('ФРАКЦИЯ-05 Predatory Imperative | требует исходный выбор, запрещает дубликат',async({browser,baseURL})=>{
+  const s=seed([hiveFaction1,profile('Рой 1',['TYRANIDS','INFANTRY']),profile('Рой 2',['TYRANIDS','INFANTRY'])],[foe],
+    [20,27,35,45],{phase:0,round:1,armyFactions:{1:'Tyranids'},
+      rosterDetachments:{1:['Invasion Fleet']},scores:{1:cp(2),2:cp(0)}});
+  const pred=(units:string[],mode='Swarming Instincts')=>({type:'useRosterStratagem',rule:'Predatory Imperative',units,mode});
+  await room(browser,baseURL!,s,async(a,b,live)=>{
+    await liveBlocked(a,live,pred(['1-0','1-1']),/Predatory Imperative|Hyper-adaptation/);
+    expect(live.current().snapshot.scores?.[1]?.cp).toBe(2);
+    await a.getByRole('button',{name:/^Swarming Instincts ·/}).click();
+    await expect.poll(()=>live.current().snapshot.hyperAdaptations?.[1]).toBe('Swarming Instincts');
+    await liveBlocked(a,live,pred(['1-0','1-1']),/Hyper-adaptation/);
+    await liveBlocked(a,live,pred(['1-1','1-2'],'Hyper-aggression'),/Недопустим.*Predatory Imperative/);
+    await liveOK(a,live,pred(['1-0','1-1'],'Hyper-aggression'));
+    expect(live.current().snapshot.predatoryImperative).toEqual({
+      '1-0':{mode:'Hyper-aggression',turn:2},'1-1':{mode:'Hyper-aggression',turn:2}});
+    expect(live.current().snapshot.hyperAdaptations?.[1]).toBe('Swarming Instincts');
+    expect(live.current().snapshot.scores?.[1]?.cp).toBe(1);
+  });
+});
+
+test('ФРАКЦИЯ-05 Rapid Regeneration | окно ближнего боя',async({browser,baseURL})=>{
+  const knife={...blade,attacks:20,hit:2,strength:14,ap:-6};
+  const gunner=profile('Атакующий',['INFANTRY'],{weapons:[knife]});
+  const target=profile('Защищаемый отряд',['TYRANIDS','INFANTRY'],{wounds:90});
+  const s=seed([gunner],[target],[20,21],{phase:4,round:2,fightMovement:{...fightSteps,phase:'2:1:4'},
+    armyFactions:{2:'Tyranids'},rosterDetachments:{2:['Invasion Fleet']},scores:{1:cp(0),2:cp(1)}});
+  await room(browser,baseURL!,s,async(a,b,live)=>{
+    await liveOK(a,live,{...auditShotW(0),mode:'melee'});
+    await liveOK(b,live,rapid05());
+    expect(live.current().snapshot.scores?.[2]?.cp).toBe(0);
+    await liveOK(b,live,{type:'approve'});
+    await finishAllocationsU(a,b,live);
+    expect(live.current().snapshot.lastShot?.dicePools?.[0]?.feelNoPain).toEqual(expect.arrayContaining([
+      expect.objectContaining({id:'2-0-0-0',threshold:6})]));
+  });
+});
+
+const pred06=(units:string[],mode='Hyper-aggression')=>({type:'useRosterStratagem',rule:'Predatory Imperative',units,mode});
+const endless06=(...units:string[])=>({type:'useRosterStratagem',rule:'Endless Swarm',units});
+const surge06=(...units:string[])=>({type:'useAdrenalSurge',units});
+const invasion06={armyFactions:{1:'Tyranids'} as const,rosterDetachments:{1:['Invasion Fleet']},
+  hyperAdaptations:{1:'Swarming Instincts' as const}};
+
+test('ФРАКЦИЯ-06 КУБИКИ Predatory Imperative | один вне Synapse, атаки, истечение',async({browser,baseURL})=>{
+  test.setTimeout(100000);
+  const gun=profile('Без Synapse',['TYRANIDS','INFANTRY'],{weapons:[{...shooter,attacks:1,strength:12,ap:-6}]});
+  const tank=profile('Техника',['VEHICLE'],{wounds:99});
+  const foot=profile('Пехота',['INFANTRY'],{wounds:99});
+  const s=seed([gun,gun],[tank,foot],[20,20,29,24],{...invasion06,phase:0,round:2,scores:{1:cp(2),2:cp(1)}});
+  s.models![1].position!.y=22;s.models![3].position!.y=26;
+  await room(browser,baseURL!,s,async(a,b,live)=>{
+    await liveOK(a,live,pred06(['1-0']));
+    expect(live.current().snapshot.scores?.[1]?.cp).toBe(1);
+    const attack=async(source:string,target:string,wounds:number)=>{
+      const seq=(live.current().snapshot.lastShot?.sequence??0)+1;
+      await liveOK(a,live,auditShotW(0,target,source));await liveOK(b,live,{type:'approve'});
+      await finishAllocationsU(a,b,live,seq);
+      expect(live.current().snapshot.lastShot?.dicePools?.[0]?.hit.rolls).toEqual([6]);
+      expect(live.current().snapshot.lastShot?.dicePools?.[0]?.wound.rolls).toHaveLength(wounds);
+      await clearAttackResults(a,b);
+    };
+    await advanceAuditPhase(a,b,live);await advanceAuditPhase(a,b,live);
+    await attack('1-0-0-0','2-0-0-0',0); // Temporary Lethal Hits.
+    await attack('1-1-0-0','2-0-0-0',1); // Other unit has no temporary adaptation.
+    for(let i=0;i<12&&!(live.current().snapshot.round===3&&live.current().snapshot.phase===2);i++)
+      await advanceAuditPhase(a,b,live);
+    expect([live.current().snapshot.round,live.current().snapshot.active,live.current().snapshot.phase]).toEqual([3,1,2]);
+    await attack('1-0-0-0','2-0-0-0',1); // Has expired by next own Shooting.
+    await attack('1-1-0-0','2-1-0-0',2); // Permanent Sustained Hits still applies.
+  });
+});
+
+for(const paid of [false,true])test('ФРАКЦИЯ-06 КУБИКИ Adrenal Surge | WS 6+, unmodified 5, '+paid,async({browser,baseURL})=>{
+  const claw=profile('Коготь',['TYRANIDS','INFANTRY'],{weapons:[{...blade,hit:6,attacks:1,strength:12,ap:-6,
+    keywords:['Lethal Hits']}]});
+  const target=profile('Цель',['INFANTRY'],{wounds:99});
+  const s=seed([claw],[target],[20,21],{...invasion06,hyperAdaptations:{1:'Hive Predators'},phase:4,round:2,
+    fightMovement:{...fightSteps,phase:'2:1:4'},scores:{1:cp(2),2:cp(1)}});
+  await room(browser,baseURL!,s,async(a,b,live)=>{
+    if(paid){await liveOK(a,live,surge06('1-0'));expect(live.current().snapshot.scores?.[1]?.cp).toBe(0);}
+    await liveOK(a,live,{...auditShotW(0),mode:'melee'});
+    await liveOK(b,live,{type:'approve'});
+    await finishAllocationsU(a,b,live);
+    expect(live.current().snapshot.lastShot?.dicePools?.[0]?.hit.rolls).toEqual([5]);
+    expect(live.current().snapshot.lastShot?.dicePools?.[0]?.wound.rolls).toHaveLength(0);
+    expect(live.current().snapshot.models![1].wounds).toBe(paid?98:99);
+  });
+});
+
+test('ФРАКЦИЯ-06 Adrenal Surge | два в Synapse, нельзя добавить третьего и повторить',async({browser,baseURL})=>{
+  const beast=profile('Боец',['TYRANIDS','INFANTRY'],{weapons:[blade]});
+  const syn=profile('Synapse',['TYRANIDS','INFANTRY','SYNAPSE'],{weapons:[blade]});
+  const s=seed([syn,beast,beast],[foe,foe,foe],[20,27,36,21,28,37],{...invasion06,phase:4,round:2,
+    fightMovement:{...fightSteps,phase:'2:1:4'},scores:{1:cp(5),2:cp(1)}});
+  await room(browser,baseURL!,s,async(a,b,live)=>{
+    await liveBlocked(a,live,surge06('1-1','1-2'),/Adrenal Surge/);
+    expect(live.current().snapshot.scores?.[1]?.cp).toBe(5);
+    await liveOK(a,live,surge06('1-0','1-1'));
+    expect(live.current().snapshot.adrenalSurge).toEqual({'1-0':'2:1:4','1-1':'2:1:4'});
+    await liveBlocked(a,live,surge06('1-2'),/Adrenal Surge/);
+    expect(live.current().snapshot.scores?.[1]?.cp).toBe(3);
+  });
+});
+
+for(const outside of [true,false])test('ФРАКЦИЯ-06 Endless Swarm | полноценный возврат, без лечения, один вне Synapse '+outside,async({browser,baseURL})=>{
+  const swarm=profile('Модели роя',['TYRANIDS','INFANTRY','ENDLESS MULTITUDE'],{count:3});
+  const syn=profile('Synapse',['TYRANIDS','INFANTRY','SYNAPSE']);
+  const s=seed([swarm,swarm,syn],[foe],[20,20,20,outside?30:22,30,30,18,47],
+    {...invasion06,phase:0,round:2,scores:{1:cp(2),2:cp(1)}});
+  for(const idx of [1,4]){s.models![idx].wounds=0;s.models![idx].position=null;}
+  s.models![2].position!.y=20.25;s.models![2].wounds=3;s.models![5].position!.y=20.25;
+  if(!outside)s.models![5].position!.x=22;
+  await room(browser,baseURL!,s,async(a,b,live)=>{
+    await liveBlocked(a,live,endless06('1-2'),/Endless Swarm/);
+    if(outside)await liveBlocked(a,live,endless06('1-0','1-1'),/Endless Swarm/);
+    await liveOK(a,live,outside?endless06('1-1'):endless06('1-0','1-1'));
+    const before=live.current().snapshot;
+    expect(before.scores?.[1]?.cp).toBe(1);
+    expect(before.reanimation?.queue.map(r=>r.unit)).toEqual(outside?['1-1']:['1-0','1-1']);
+    expect(before.reanimation?.queue.every(r=>r.remaining>=4&&r.remaining<=6)).toBe(true);
+    if(!outside){
+      await liveBlocked(a,live,{type:'resolveReanimation',unit:'1-0',target:s.models![2].id},/выберите допустимую модель/i);
+      await liveOK(a,live,{type:'resolveReanimation',unit:'1-0',target:s.models![1].id,position:{x:20,y:21.5}});
+    }
+    await liveOK(a,live,{type:'resolveReanimation',unit:'1-1',target:s.models![4].id,position:{x:outside?30:22,y:21.5}});
+    const end=live.current().snapshot;
+    expect(end.models!.slice(0,6).map(m=>m.wounds)).toEqual([8,outside?0:8,3,8,8,8]);
+    expect(end.reanimation).toBeUndefined();
+    await liveBlocked(a,live,endless06('1-1'),/Endless Swarm/);
+  });
+});
+
+for(const mode of ['active','offboard','decline','retarget'] as const)
+test('ФРАКЦИЯ-06 КУБИКИ Hunting Grounds | Sigil без указания резервов, '+mode,async({browser,baseURL})=>{
+  const hunter={...profile('Носитель Hunting Grounds',['TYRANIDS','INFANTRY','CHARACTER'],{
+    weapons:[{...auditCarbine,range:36}]}),enhancements:['Hunting Grounds']};
+  const source=profile('Стрелок Tyranids',['TYRANIDS','INFANTRY'],{weapons:[{...auditCarbine,range:36},{...auditCarbine,name:'Второе оружие',range:36}]});
+  const sigil={...profile('Brotherhood Champion',['GREY KNIGHTS','INFANTRY','CHARACTER'],{wounds:75}),
+    enhancements:['Sigil of Exigence']};
+  const retarget=mode==='retarget';
+  const x=retarget?54:30;
+  const s=seed([source,hunter],retarget?[sigil,auditQTarget]:[sigil],retarget?[13,13,25,24]:[13,13,25],{phase:2,round:2,armyFactions:{1:'Tyranids',2:'Grey Knights'},
+    rosterDetachments:{1:['Vanguard Onslaught'],2:['Sanctic Spearhead']},scores:{1:cp(0),2:cp(0)}});
+  s.models![1].position=mode==='offboard'?null:{x:13,y:16};
+  if(retarget)s.models![3].position!.y=22;
+  await room(browser,baseURL!,s,async(a,b,live)=>{
+    await liveOK(a,live,{...auditShotW(0),...(retarget?{additionalWeapons:[{attacker:'1-0-0-0',target:'2-1-0-0',weapon:1}]}:{})});
+    const id=s.models![2].id;
+    await liveOK(b,live,{type:'resolveSigilOfExigence',id,...(mode==='decline'?{}:{placements:[{id,position:{x,y:19}}]})});
+    const after=live.current().snapshot;
+    const die=process.env.QA_DICE_MODE==='hunting-one'?1:process.env.QA_DICE_MODE==='hunting-two'?2:6;
+    const triggered=mode==='active'||retarget;
+    expect(after.models![2].position).toEqual({x:mode==='decline'?25:x,y:19});
+    const log=live.current().events.at(-1)?.label??'';
+    if(triggered)expect(log).toMatch(new RegExp('Hunting Grounds.*D6: '+die));
+    else expect(log).not.toContain('Hunting Grounds');
+    if(triggered&&die>=2){
+      if(after.forcedMoraleWindow)await liveOK(b,live,{type:'rollBattleShock',id,dice:die===2?[2,2]:[6,6]});
+      const tested=live.current().snapshot.battleShockResults?.some(r=>r.unit==='2-0') ||
+        live.current().events.at(-1)?.label?.includes('Battle-shock');
+      expect(tested).toBeTruthy();
+      expect(!!live.current().snapshot.models![2].battleShocked).toBe(die===2);
+    }else expect(after.forcedMoraleWindow).toBeUndefined();
+    if(retarget){
+      const {pending}=live.current().snapshot;
+      expect(pending?.type==='shot'&&pending.sigilRetarget?.slots[0]?.slot).toBe(0);
+      await liveOK(a,live,{type:'resolveSigilRetarget',targets:[]});
+    }
+    await liveOK(b,live,{type:'approve'});
+    await finishAllocationsU(a,b,live);
+  });
+});
+
+for(const fought of [false,true])test('ФРАКЦИЯ-06 КУБИКИ Death Frenzy | целевая модель уже билась '+fought,async({browser,baseURL})=>{
+  const knife={...blade,attacks:1,strength:15,ap:-6,hit:2};
+  const killer=profile('Атакующий',['INFANTRY'],{wounds:20,weapons:[knife]});
+  const tyranid=profile('Ответный удар',['TYRANIDS','INFANTRY'],{wounds:1,weapons:[knife]});
+  const s=seed([killer],[tyranid],[20,21],{phase:4,round:2,fightMovement:{...fightSteps,phase:'2:1:4'},
+    fighting:{phase:'2:1:4',eligible:['1-0','2-0'],used:fought?['2-0']:[]},
+    armyFactions:{2:'Tyranids'},rosterDetachments:{2:['Invasion Fleet']},hyperAdaptations:{2:'Hive Predators'},
+    scores:{1:cp(0),2:cp(1)}});
+  const strat={type:'useRosterStratagem',rule:'Death Frenzy',units:['2-0']};
+  await room(browser,baseURL!,s,async(a,b,live)=>{
+    await liveBlocked(b,live,strat,/Death Frenzy/);
+    await liveOK(a,live,{...auditShotW(0),mode:'melee'});
+    await liveOK(b,live,strat);
+    expect(live.current().snapshot.scores?.[2]?.cp).toBe(0);
+    await liveOK(b,live,{type:'approve'});
+    await finishAllocationsU(a,b,live);
+    const after=live.current().snapshot;
+    expect(after.models![1].wounds).toBe(0);
+    const retained=!fought&&process.env.QA_DICE_MODE!=='frenzy-three';
+    expect(after.fightOnDeath??[]).toEqual(retained?['2-0-0-0']:[]);
+    if(retained)expect(after.models![1].position).not.toBeNull();
+    if(retained){
+      await clearAttackResults(a,b);
+      await liveOK(b,live,{...auditShotW(0,'1-0-0-0','2-0-0-0'),mode:'melee'});
+      await liveOK(a,live,{type:'approve'});
+      await finishAllocationsU(b,a,live,2);
+      expect(live.current().snapshot.models!.map(m=>m.wounds)).toEqual([19,0]);
+      expect(live.current().snapshot.models![1].position).toBeNull();
+    }
+  });
+});
+
+const disruptionBearer06={...profile('Носитель Psychostatic Disruption',['TYRANIDS','INFANTRY','CHARACTER','SYNAPSE']),
+  enhancements:['Psychostatic Disruption']};
+const ownIngress06=profile('Подкрепление в стратегическом резерве',['INFANTRY']);
+const disruption06={armyFactions:{2:'Tyranids'} as const,rosterDetachments:{2:['Synaptic Nexus']},
+  layout:reserveBoard,setup:reserveForms([0]),scores:{1:cp(0),2:cp(0)}};
+
+for(const mode of ['exact 12','just outside 12'] as const)
+test('ФРАКЦИЯ-06 Psychostatic Disruption | пассивная зона '+mode,async({browser,baseURL})=>{
+  const s=seed([ownIngress06],[disruptionBearer06],[0,17],{...disruption06,phase:1,round:3});
+  s.models![0].position=null;
+  await room(browser,baseURL!,s,async(a,b,live)=>{
+    const action=reservesAct('1-0-0-0',mode==='exact 12'?4:3.95);
+    if(mode==='exact 12'){
+      await liveBlocked(a,live,action,/Psychostatic Disruption|12″/);
+      expect(live.current().snapshot.models![0].position).toBeNull();
+    }else{
+      await liveOK(a,live,action);
+      expect(live.current().snapshot.models![0].position).toEqual({x:3.95,y:19});
+      expect(live.current().snapshot.psychostaticDisruption).toBeUndefined();
+    }
+  });
+});
+
+for(const must of [true,false])test('ФРАКЦИЯ-06 КУБИКИ Psychostatic Disruption | 3/4 и обязательный Ingress '+must,async({browser,baseURL})=>{
+  test.setTimeout(100000);
+  const s=seed([ownIngress06],[disruptionBearer06],[0,25],{...disruption06,
+    phase:1,round:2,requiredReserveIngress:must?{'1-0':4}:undefined});
+  s.models![0].position=null;
+  await room(browser,baseURL!,s,async(a,b,live)=>{
+    const action=reservesAct('1-0-0-0',4);
+    if(must)await liveBlocked(a,live,{type:'request'},/завершите Ingress/i);
+    await liveOK(a,live,action);
+    expect(live.current().snapshot.psychostaticDisruption?.bearers).toEqual(['2-0-0-0']);
+    expect(live.current().snapshot.models![0].position).toBeNull();
+    await liveOK(b,live,{type:'resolvePsychostaticDisruption',bearer:'2-0-0-0'});
+    expect(live.current().snapshot.psychostaticDisruptionUses?.['2-0-0-0']).toBe(true);
+    if(process.env.QA_DICE_MODE==='disruption-three'){
+      expect(live.current().snapshot.models![0].position).toEqual({x:4,y:19});
+      expect(live.current().snapshot.psychostaticDisruptionBlocks?.['1-0']).toBeUndefined();
+      return;
+    }
+    await liveBlocked(a,live,action,/Arrival blocked this turn/);
+    expect(live.current().snapshot.models![0].position).toBeNull();
+    await advanceAuditPhase(a,b,live);
+    expect(live.current().snapshot.phase).toBe(2);
+    for(let i=0;i<12&&!(live.current().snapshot.round===3&&live.current().snapshot.active===1&&
+      live.current().snapshot.phase===1);i++)await advanceAuditPhase(a,b,live);
+    expect([live.current().snapshot.round,live.current().snapshot.active,live.current().snapshot.phase]).toEqual([3,1,1]);
+    expect(live.current().snapshot.models![0].position).toBeNull();
+    await advanceAuditPhase(a,b,live); // The next movement is not mandatory either.
+    expect(live.current().snapshot.phase).toBe(2);
+  });
+});
+
+for(const mode of ['synapse','within','outside'] as const)test('ФРАКЦИЯ-06 Overrun | 6″ и дистанция цели '+mode,async({browser,baseURL})=>{
+  const withSynapse=mode==='synapse';
+  const enemyX=withSynapse?27.5:mode==='within'?24:24.05;
+  const unit=profile('Консолидирующие Tyranids',['TYRANIDS','INFANTRY',...(withSynapse?['SYNAPSE']:[])],{weapons:[blade]});
+  const s=seed([unit],[foe],[20,enemyX],{...invasion06,phase:4,round:2,
+    fightMovement:{...fightSteps,phase:'2:1:4',initialEngagement:['1-0']},
+    fighting:{phase:'2:1:4',eligible:['1-0'],used:['1-0']},scores:{1:cp(2),2:cp(1)}});
+  const move=(x:number)=>({type:'reformUnit',fightMove:'consolidate',id:'1-0-0-0',
+    moves:[{id:'1-0-0-0',position:{x,y:19}}]});
+  await room(browser,baseURL!,s,async(a,b,live)=>{
+    await liveBlocked(a,live,move(14),/лимит|3|дистанц|Консолидация/i);
+    await liveOK(a,live,{type:'useRosterStratagem',rule:'Overrun',units:['1-0']});
+    expect(live.current().snapshot.scores?.[1]?.cp).toBe(1);
+    if(withSynapse){
+      await liveBlocked(a,live,move(13.95),/лимит|6|дистанц/i);
+      await liveOK(a,live,move(14));
+      expect(live.current().snapshot.models![0].position).toEqual({x:14,y:19});
+    }else{
+      await liveBlocked(a,live,move(14),/зоне боя|Overrun/);
+      const toward={...move(enemyX-1),pileInTargets:['2-0']};
+      if(mode==='outside'){
+        await liveBlocked(a,live,toward,/точку консолидации|допустим.*цел/i);
+        expect(live.current().snapshot.models![0].position?.x).toBe(20);
+      }else{
+        await liveOK(a,live,toward);
+        expect(live.current().snapshot.models![0].position).toEqual({x:23,y:19});
+      }
+    }
+  });
+});
+
+for(const kind of ['normal','deep'] as const)test('ФРАКЦИЯ-06 КУБИКИ Hunting Grounds | контроль '+kind,async({browser,baseURL})=>{
+  const hunter={...profile('Носитель Hunt',['TYRANIDS','INFANTRY','CHARACTER']),enhancements:['Hunting Grounds']};
+  const s=seed([dropper],[hunter],[15,38],{phase:1,round:2,layout:reserveBoard,
+    setup:reserveForms(kind==='deep'?[0]:[],kind==='deep'?[0]:[]),armyFactions:{2:'Tyranids'},
+    rosterDetachments:{2:['Vanguard Onslaught']},scores:{1:cp(0),2:cp(0)}});
+  if(kind==='deep')s.models![0].position=null;
+  await room(browser,baseURL!,s,async(a,b,live)=>{
+    const id='1-0-0-0';
+    if(kind==='normal')await liveOK(a,live,{type:'reformUnit',id,moves:[{id,position:{x:19,y:19}}]});
+    else await liveOK(a,live,reservesAct(id,19));
+    expect(live.current().snapshot.models![0].position).toEqual({x:19,y:19});
+    const log=live.current().events.at(-1)?.label??'';
+    if(kind==='deep')expect(log).toMatch(/Hunting Grounds.*D6: 6/);
+    else expect(log).not.toContain('Hunting Grounds');
+  });
+});
+
+test('ФРАКЦИЯ-06 КУБИКИ Psychostatic Disruption | FAQ: реальный Tunnelling Horrors в конце раунда 1',async({browser,baseURL})=>{
+  test.setTimeout(100000);
+  const ophydians=profile('Ophydian Destroyers',['NECRONS','INFANTRY'],{rules:['Tunnelling Horrors'],wounds:3});
+  const s=seed([ophydians],[disruptionBearer06],[20,37],{...disruption06,phase:4,round:1,active:2,
+    armyFactions:{1:'Necrons',2:'Tyranids'},setup:reserveForms([]),
+    fightMovement:{...fightSteps,phase:'1:2:4',consolidate:{passes:[1,2],moved:[]}}});
+  const leave={type:'returnToReserves',id:'1-0-0-0',mode:'reserve',source:{kind:'datasheet',rule:'Tunnelling Horrors'}};
+  await room(browser,baseURL!,s,async(a,b,live)=>{
+    await advanceAuditPhase(a,b,live);
+    expect(live.current().snapshot.pending).toMatchObject({endTurn:true});
+    await liveOK(a,live,leave);
+    expect(live.current().snapshot.models![0].position).toBeNull();
+    await advanceAuditPhase(a,b,live);
+    await advanceAuditPhase(a,b,live);
+    expect([live.current().snapshot.round,live.current().snapshot.active,live.current().snapshot.phase]).toEqual([2,1,1]);
+    await liveBlocked(a,live,{type:'request'},/завершите Ingress/i);
+    await liveOK(a,live,reservesAct('1-0-0-0',4));
+    await liveOK(b,live,{type:'resolvePsychostaticDisruption',bearer:'2-0-0-0'});
+    await liveBlocked(a,live,reservesAct('1-0-0-0',4),/Arrival blocked this turn/);
+    await advanceAuditPhase(a,b,live);
+    expect(live.current().snapshot.phase).toBe(2);
+    expect(live.current().snapshot.models![0].position).toBeNull();
+  });
+});
+
+const venom07=profile('Venomthropes',['TYRANIDS','INFANTRY','VENOMTHROPES'],{wounds:20,rules:['Foul Spores']});
+const rifle07=profile('Стрелок',['INFANTRY'],{weapons:[{...shooter,attacks:5,range:30}]});
+const gaunts07=profile('Neurogaunts',['TYRANIDS','INFANTRY','NEUROGAUNTS'],{wounds:30,rules:['Neurocytes']});
+const tyrant07=profile('Neurotyrant',['TYRANIDS','MONSTER','CHARACTER','SYNAPSE','PSYKER'],{wounds:12,rules:['Neuroloids']});
+
+for(const [aura,gap,kind,hit] of [[6,12.05,'infantry',4],[6,12,'infantry',3],[6.05,12.05,'infantry',3],
+  [6,12.05,'monster',3],[6,12.05,'attached',3]] as const)
+test('ФРАКЦИЯ-07 Foul Spores | '+[aura,gap,kind].join('/'),async({browser,baseURL})=>{
+  const target=kind==='monster'?profile('Hive Tyrant',['TYRANIDS','MONSTER','SYNAPSE'],{wounds:30}):kind==='attached'?
+    profile('Tyrant Guard',['TYRANIDS','INFANTRY','TYRANT GUARD'],{wounds:30}):gaunts07;
+  const leader={...profile('Hive Tyrant',['TYRANIDS','MONSTER','CHARACTER','SYNAPSE'],{wounds:30,rules:['Leader']}),attachedTo:0};
+  const x=13+gap;
+  const s=seed([rifle07],kind==='attached'?[target,leader,venom07]:[target,venom07],
+    kind==='attached'?[12,x,x+1.4,x+1+aura]:[12,x,x+1+aura],{phase:2,round:2,scores:{1:cp(0),2:cp(0)}});
+  // x is 12 + 1 for the pair of half-inch bases, plus the gap.
+  if(kind==='attached'){
+    s.models![2].position!.y=20.1;
+    expect(s.models![2].id).toMatch(/^2-0-/);
+  }
+  await room(browser,baseURL!,s,async(a,b,live)=>{
+    await liveOK(a,live,auditShotW(0,s.models![1].id));
+    await liveOK(b,live,{type:'approve'});
+    await finishAllocationsU(a,b,live);
+    expect(live.current().snapshot.lastShot?.dicePools?.[0]?.hit.threshold).toBe(hit);
+  });
+});
+
+for(const variant of ['neuroloid','natural','too far'] as const)
+test('ФРАКЦИЯ-07 Neuroloids/Neurocytes | '+variant,async({browser,baseURL})=>{
+  // In Synaptic Nexus, Synaptic Channelling requires the actual SYNAPSE keyword.
+  const x=variant==='natural'?23:variant==='too far'?35.05:35;
+  const s=seed([tyrant07,gaunts07],[foe],[16,x,48],{phase:0,round:2,
+    armyFactions:{1:'Tyranids'},rosterDetachments:{1:['Synaptic Nexus']},scores:{1:cp(3),2:cp(0)}});
+  const assign={type:'assignNeuroloids',id:'1-0-0-0',targets:['1-1']};
+  const channel=(unit:string)=>({type:'useRosterStratagem',rule:'Synaptic Channelling',units:[unit]});
+  await room(browser,baseURL!,s,async(a,b,live)=>{
+    if(variant==='too far'){
+      await liveBlocked(a,live,assign,/Neuroloids/);
+      expect(live.current().snapshot.neuroloids).toBeUndefined();
+      return;
+    }
+    if(variant==='neuroloid'){
+      await liveBlocked(a,live,channel('1-1'),/Synaptic Channelling/);
+      await liveOK(a,live,assign);
+      expect(live.current().snapshot.neuroloids?.['1-1']).toBe(2);
+      await liveBlocked(a,live,assign,/Neuroloids/);
+      await liveBlocked(a,live,channel('1-1'),/Synaptic Channelling/);
+      expect(live.current().snapshot.scores?.[1]?.cp).toBe(3);
+      await liveOK(a,live,channel('1-0'));
+    }else await liveOK(a,live,channel('1-1'));
+    expect(live.current().snapshot.scores?.[1]?.cp).toBe(2);
+  });
+});
+
+test('ФРАКЦИЯ-07 Reclaim Biomass | уничтоженный отряд нельзя вернуть этой стратагемой',async({browser,baseURL})=>{
+  const killer=profile('Стрелок',['INFANTRY'],{weapons:[{...shooter,range:36,hit:null,attacks:30,strength:20,ap:-6,damage:2,keywords:['Torrent']}]});
+  const dead=profile('Гибнущий отряд',['TYRANIDS','INFANTRY','ENDLESS MULTITUDE'],{count:2,wounds:2,save:6});
+  const harvester=profile('Haruspex',['TYRANIDS','MONSTER','HARVESTER'],{wounds:12});
+  const s=seed([killer],[dead,harvester],[12,23,24.25,27],{phase:2,round:2,rosterDetachments:{2:['Assimilation Swarm']},
+    armyFactions:{2:'Tyranids'},scores:{1:cp(0),2:cp(1)}});
+  s.models![3].wounds=6;s.models![3].position!.y=21;
+  await room(browser,baseURL!,s,async(a,b,live)=>{
+    await liveOK(a,live,auditShotW(0));
+    await liveOK(b,live,{type:'approve'});
+    await finishAllocationsU(a,b,live);
+    expect(live.current().snapshot.models!.slice(1,3).map(m=>m.wounds)).toEqual([0,0]);
+    const strat=(unit:string,heal?:string)=>({type:'useAssimilationRegeneration',rule:'Reclaim Biomass',source:'2-1',unit,heal});
+    await liveBlocked(b,live,strat('2-0'),/Reclaim Biomass/);
+    expect(live.current().snapshot.scores?.[2]?.cp).toBe(1);
+    await liveOK(b,live,strat('2-1','2-1-0-0'));
+    expect(live.current().snapshot.scores?.[2]?.cp).toBe(0);
+    expect(live.current().snapshot.models!.slice(1,3).map(m=>m.wounds)).toEqual([0,0]);
+    expect(live.current().snapshot.models![3].wounds).toBeGreaterThan(6);
+  });
+});
+
+for(const nearby of [true,false])test('ФРАКЦИЯ-07 Foul Spores | другой стрелок того же отряда в 12″ '+nearby,async({browser,baseURL})=>{
+  const ranged={name:rifle07.name,models:[{...rifle07.models[0],count:2}]};
+  const s=seed([ranged],[gaunts07,venom07],[12,nearby?13.3:12,26,32],{phase:2,round:2,scores:{1:cp(0),2:cp(0)}});
+  s.models![1].position!.y=20.2;
+  await room(browser,baseURL!,s,async(a,b,live)=>{
+    await liveOK(a,live,auditShotW(0));
+    await liveOK(b,live,{type:'approve'});
+    await finishAllocationsU(a,b,live);
+    expect(live.current().snapshot.lastShot?.dicePools?.[0]?.hit.threshold).toBe(nearby?3:4);
+  });
+});
+
+test('ФРАКЦИЯ-07 Foul Spores | split fire, первая атака убирает Venomthropes',async({browser,baseURL})=>{
+  const gun={...rifle07,models:[{...rifle07.models[0],weapons:[
+    {...shooter,name:'Первый залп',range:30,hit:null,attacks:20,strength:16,ap:-6,keywords:['Torrent']},
+    {...shooter,name:'Второй залп',range:30,attacks:12}
+  ]}]};
+  const venom={...venom07,models:[{...venom07.models[0],wounds:1}]};
+  const s=seed([gun],[venom,gaunts07],[12,27,28],{phase:2,round:2,scores:{1:cp(0),2:cp(0)}});
+  s.models![1].position!.y=23;
+  await room(browser,baseURL!,s,async(a,b,live)=>{
+    await liveOK(a,live,{...auditShotW(0),additionalWeapons:[{attacker:'1-0-0-0',weapon:1,target:'2-1-0-0'}]});
+    await liveOK(b,live,{type:'approve'});
+    await finishAllocationsU(a,b,live);
+    expect(live.current().snapshot.models![1].wounds).toBe(0);
+    expect(live.current().snapshot.lastShot?.dicePools?.[1]?.hit.threshold).toBe(4);
+  });
+});
+
+for(const mode of ['relay','out of range','no chain','token only'] as const)
+test('ФРАКЦИЯ-07 Neurocytes | перенос Synapse на соседей '+mode,async({browser,baseURL})=>{
+  const ally=profile('Hormagaunt',['TYRANIDS','INFANTRY'],{weapons:[{...blade,attacks:5,strength:4}]});
+  const x=mode==='out of range'?23.05:mode==='token only'?29:23;
+  const friendX=x+7+(mode==='no chain'?7:0);
+  const own=mode==='no chain'?[tyrant07,gaunts07,gaunts07,ally]:[tyrant07,gaunts07,ally];
+  const positions=mode==='no chain'?[16,x,x+7,friendX,friendX+1]:[16,x,friendX,friendX+1];
+  const s=seed(own,[foe],positions,{phase:4,round:2,fightMovement:{...fightSteps,phase:'2:1:4'},
+    ...(mode==='token only'?{neuroloids:{'1-1':2}}:{}),armyFactions:{1:'Tyranids'},scores:{1:cp(0),2:cp(0)}});
+  await room(browser,baseURL!,s,async(a,b,live)=>{
+    await liveOK(a,live,{...auditShotW(0,'2-0-0-0','1-'+(own.length-1)+'-0-0'),mode:'melee'});
+    await liveOK(b,live,{type:'approve'});
+    await finishAllocationsU(a,b,live);
+    expect(live.current().snapshot.lastShot?.dicePools?.[0]?.wound.threshold).toBe(mode==='relay'?4:5);
+  });
+});
+
+const darkstrider07=profile('Darkstrider',["T’AU EMPIRE",'INFANTRY','CHARACTER'],{wounds:4,rules:['Jammer Array']});
+for(const reserve of [true,false])test('ФРАКЦИЯ-07 Seed Spore Mines | Jammer Array и тип появления, резерв '+reserve,async({browser,baseURL})=>{
+  const bio=profile('Biovore',['TYRANIDS','INFANTRY'],{rules:['Seed Spore Mines'],weapons:[shooter]});
+  const s=seed([reserve?profile('Подкрепление',['TYRANIDS','INFANTRY'],{rules:['Deep Strike']}):bio],[darkstrider07],[12,34],
+    {phase:reserve?1:2,round:2,setup:reserveForms(reserve?[0]:[],reserve?[0]:[]),layout:reserveBoard,
+      armyFactions:{1:'Tyranids',2:"T’au Empire"},scores:{1:cp(0),2:cp(0)}});
+  if(reserve)s.models![0].position=null;
+  await room(browser,baseURL!,s,async(a,b,live)=>{
+    if(reserve){
+      await liveBlocked(a,live,reservesAct('1-0-0-0',23),/Jammer Array|12″/);
+      await liveOK(a,live,reservesAct('1-0-0-0',19));
+      expect(live.current().snapshot.models![0].position?.x).toBe(19);
+    }else{
+      const mines=(x:number)=>({type:'seedSporeMines',id:'1-0-0-0',positions:[{x,y:19}]});
+      await liveBlocked(a,live,mines(27),/8″/);
+      await liveOK(a,live,mines(23));
+      expect(live.current().snapshot.models!.find(m=>m.unit==='Spore Mines')?.position).toEqual({x:23,y:19});
+      expect(live.current().snapshot.lastRangedAttackTurn?.['1-0']).toBeUndefined();
+    }
+  });
+});
+
+test('ФРАКЦИЯ-07 Shadow in the Warp | Insane Bravery до Command соперника запрещена',async({browser,baseURL})=>{
+  const hivemind={...tyrant07,models:[{...tyrant07.models[0],rules:['Shadow in the Warp']}]};
+  const s=seed([hivemind],[foe],[13,39],{phase:0,round:2,armyFactions:{1:'Tyranids'},active:1,
+     externalForcedMorale:{2:true},scores:{1:cp(0),2:cp(2)}});
+  await room(browser,baseURL!,s,async(a,b,live)=>{
+    await liveOK(a,live,{type:'unleashShadowInTheWarp'});
+    expect(live.current().snapshot.forcedMoraleWindow?.owner).toBe(2);
+    await liveBlocked(b,live,{type:'useInsaneBravery',id:'2-0-0-0'},/Insane Bravery|Battle-shock|морал/i);
+    await liveOK(b,live,{type:'resolveForcedMorale',dice:[1,1]});
+    expect(live.current().snapshot.models![1].battleShocked).toBe(true);
+    expect(live.current().snapshot.scores?.[2]?.cp).toBe(2);
+  });
+});
+
+for(const gap of [9,9.05])test('ФРАКЦИЯ-07 Synaptic Linchpin | дальность '+gap,async({browser,baseURL})=>{
+  const bearer={...tyrant07,enhancements:['Synaptic Linchpin']};
+  const s=seed([bearer,gaunts07],[foe],[15,16+gap,44],{...invasion06,phase:0,round:2,scores:{1:cp(2),2:cp(0)}});
+  await room(browser,baseURL!,s,async(a,b,live)=>{
+    if(gap===9){
+      await liveOK(a,live,pred06(['1-0','1-1']));
+      expect(live.current().snapshot.predatoryImperative?.['1-1']?.mode).toBe('Hyper-aggression');
+      expect(live.current().snapshot.scores?.[1]?.cp).toBe(1);
+    }else{
+      await liveBlocked(a,live,pred06(['1-0','1-1']),/Predatory Imperative/);
+      expect(live.current().snapshot.scores?.[1]?.cp).toBe(2);
+    }
+  });
+});
+
+test('ФРАКЦИЯ-07 Adaptive Biology | 5+ до начала хода, затем 4+ в следующей атаке',async({browser,baseURL})=>{
+  test.setTimeout(105000);
+  const bearer={...profile('Носитель Adaptive Biology',['TYRANIDS','CHARACTER','MONSTER'],{wounds:100}),
+    enhancements:['Adaptive Biology']};
+  const bolt={...shooter,name:'Контрольный Torrent',hit:null,range:30,attacks:16,strength:14,ap:-6,keywords:['Torrent']};
+  const attacker=profile('Проверочный стрелок',['INFANTRY'],{weapons:[bolt]});
+  const s=seed([bearer],[attacker],[25,12],{...invasion06,phase:2,active:2,round:2,scores:{1:cp(0),2:cp(0)}});
+  s.models![0].wounds=90; // Became injured mid-turn; no upgrade yet.
+  await room(browser,baseURL!,s,async(a,b,live)=>{
+    for(const [seq,needed] of [[1,5],[2,4]] as const){
+      await liveOK(b,live,auditShotW(0,'1-0-0-0','2-0-0-0'));
+      await liveOK(a,live,{type:'approve'});
+      await finishAllocationsU(b,a,live,seq);
+      const pool=live.current().snapshot.lastShot?.dicePools?.[0];
+      expect(pool?.feelNoPain).toEqual(expect.arrayContaining([expect.objectContaining({id:'1-0-0-0',threshold:needed})]));
+      if(seq===2)break;
+      expect(live.current().snapshot.adaptiveBiologyUpgrades).toBeUndefined();
+      await clearAttackResults(a,b);
+      for(let i=0;i<16;i++){
+        const post=live.current().snapshot;
+        if(post.round===3&&post.active===2&&post.phase===2)break;
+        await advanceAuditPhase(a,b,live);
+      }
+      const post=live.current().snapshot;
+      expect([post.round,post.active,post.phase]).toEqual([3,2,2]);
+      expect(post.adaptiveBiologyUpgrades).toEqual(['1-0-0-0']);
+    }
+  });
+});
+
+test('ФРАКЦИЯ-07 Perfectly Adapted | бесплатный Advance носителя, повтор не принят',async({browser,baseURL})=>{
+  const adapted={...tyrant07,enhancements:['Perfectly Adapted']};
+  const s=seed([adapted,gaunts07],[foe],[17,25,45],{...invasion06,phase:1,round:2,scores:{1:cp(0),2:cp(0)}});
+  const advance=(id:string)=>({type:'rollAdvance',id});
+  const reroll=(id:string)=>({type:'rerollAdvance',id,perfectlyAdapted:true});
+  await room(browser,baseURL!,s,async(a,b,live)=>{
+    await liveOK(a,live,advance('1-1-0-0'));
+    await liveBlocked(a,live,reroll('1-1-0-0'),/Переброс Advance/);
+    await liveOK(a,live,advance('1-0-0-0'));
+    await liveOK(a,live,reroll('1-0-0-0'));
+    expect(live.current().events.at(-1)?.label).toMatch(/Perfectly Adapted.*D6/);
+    expect(live.current().snapshot.scores?.[1]?.cp).toBe(0);
+    expect(live.current().snapshot.diceStats?.[1]?.d6?.count).toBe(3);
+    await liveBlocked(a,live,reroll('1-0-0-0'),/Переброс Advance/);
+  });
+});
+
+test('ФРАКЦИЯ-07 Neuroloids | 3D6 цели, соседу без тега 2D6',async({browser,baseURL})=>{
+  const shadow={...tyrant07,models:[{...tyrant07.models[0],rules:['Shadow in the Warp']}]};
+  const third=profile('Сосед',['TYRANIDS','INFANTRY'],{leadership:7});
+  const s=seed([tyrant07,gaunts07,third],[shadow],[12,29,34,48],{phase:0,round:2,
+    armyFactions:{1:'Tyranids',2:'Tyranids'},externalForcedMorale:{1:true},scores:{1:cp(0),2:cp(0)}});
+  await room(browser,baseURL!,s,async(a,b,live)=>{
+    const tag={type:'assignNeuroloids',id:'1-0-0-0',targets:['1-1','1-1']};
+    await liveBlocked(a,live,tag,/Neuroloids/);
+    await liveOK(a,live,{...tag,targets:['1-1']});
+    await liveOK(b,live,{type:'unleashShadowInTheWarp'});
+    for(const [id,count] of [['1-0',3],['1-1',3],['1-2',2]] as const){
+      expect(live.current().snapshot.forcedMoraleWindow?.tests[0]?.unit).toBe(id);
+      await liveBlocked(a,live,{type:'resolveForcedMorale',dice:count===3?[4,4]:[4,4,4]},/куб|Dice|3D6|2D6/i);
+      await liveOK(a,live,{type:'resolveForcedMorale',dice:Array(count).fill(4)});
+      expect(live.current().snapshot.battleShockResults?.at(-1)?.dice).toHaveLength(count);
+    }
+  });
+});
+
+test('ФРАКЦИЯ-07 Alien Cunning | до трёх своих Tyranids, сверх обычного резерва',async({browser,baseURL})=>{
+  const bearer={...tyrant07,enhancements:['Alien Cunning']};
+  const troop={...gaunts07,points:200};
+  const reserveTroop={...gaunts07,points:100};
+  const s=seed([bearer,troop,troop,troop,reserveTroop,reserveTroop,foe],[foe],[8,9.25,10.5,11.75,0,0,6,51],
+    {firstPlayer:undefined,phase:0,armyFactions:{1:'Tyranids'},rosterDetachments:{1:['Invasion Fleet']},
+      layout:reserveBoard,setup:{...reserveForms([4,5]),redeployment:{next:1,passes:0}}});
+  s.models![4].position=null;s.models![5].position=null;
+  s.setup!.formations![1].pointLimit=1000;
+  await room(browser,baseURL!,s,async(a,b,live)=>{
+    const begin={type:'beginDatasheetRedeploy',id:'1-0-0-0',rule:'Alien Cunning'};
+    await liveBlocked(b,live,begin,/передислокац/i);
+    await liveOK(a,live,begin);
+    expect(live.current().snapshot.setup?.redeployment?.plan?.limit).toBe(3);
+    const reserve=(i:number)=>({type:'datasheetRedeployToReserves',id:'1-'+i+'-0-0'});
+    await liveBlocked(a,live,reserve(6),/допустим.*отряд/i);
+    for(const i of [1,2,3])await liveOK(a,live,reserve(i));
+    await liveBlocked(a,live,reserve(0),/допустим.*отряд/i);
+    expect(live.current().snapshot.setup?.formations?.[1]?.reserves).toEqual([4,5,1,2,3]);
+    await liveOK(a,live,{type:'finishDatasheetRedeploy'});
+    expect(live.current().snapshot.setup?.redeployment?.next).toBe(2);
+    expect(live.current().snapshot.setup?.redeployment?.used).toContain('1:Alien Cunning:1-0');
+  });
+});
+
+test('ФРАКЦИЯ-07 Reinforced Hive Node | ухудшает AP только первому атакующему',async({browser,baseURL})=>{
+  const gun=profile('Стрелок',['INFANTRY'],{weapons:[{...shooter,hit:null,range:30,attacks:25,
+    strength:15,ap:-2,keywords:['Torrent']}]});
+  const target=profile('Держатель SYNAPSE',['TYRANIDS','SYNAPSE','INFANTRY'],{wounds:90});
+  const s=seed([gun,gun],[target],[12,12,24],{phase:2,round:2,armyFactions:{2:'Tyranids'},
+    rosterDetachments:{2:['Synaptic Nexus']},scores:{1:cp(0),2:cp(2)}});
+  s.models![1].position!.y=22;
+  const strat={type:'useRosterStratagem',rule:'Reinforced Hive Node',units:['2-0']};
+  await room(browser,baseURL!,s,async(a,b,live)=>{
+    await liveBlocked(b,live,strat,/Reinforced Hive Node/);
+    for(const [seq,ap] of [[1,-1],[2,-2]] as const){
+      await liveOK(a,live,auditShotW(0,'2-0-0-0',s.models![seq-1].id));
+      if(seq===1)await liveOK(b,live,strat);
+      else await liveBlocked(b,live,strat,/Reinforced Hive Node/);
+      await liveOK(b,live,{type:'approve'});
+      await finishAllocationsU(a,b,live,seq);
+      const saves=live.current().snapshot.lastShot?.dicePools?.[0]?.saves??[];
+      expect(saves.length).toBeGreaterThan(4);
+      expect(saves.every(save=>save.ap===ap&&save.threshold===3-ap)).toBe(true);
+      await clearAttackResults(a,b);
+    }
+    expect(live.current().snapshot.scores?.[2]?.cp).toBe(1);
+  });
+});
+
+for(const range of [9,9.05])test('ФРАКЦИЯ-07 Synaptic Channelling | Synapse на '+range+'″',async({browser,baseURL})=>{
+  const challenger=profile('Tyranid Warriors',['TYRANIDS','INFANTRY'],{leadership:7});
+  const shadow={...tyrant07,models:[{...tyrant07.models[0],rules:['Shadow in the Warp']}]};
+  const s=seed([tyrant07,challenger],[shadow],[12,13+range,48],{phase:0,round:2,
+    armyFactions:{1:'Tyranids',2:'Tyranids'},rosterDetachments:{1:['Synaptic Nexus']},
+    externalForcedMorale:{1:true},scores:{1:cp(1),2:cp(0)}});
+  const use={type:'useRosterStratagem',rule:'Synaptic Channelling',units:['1-0']};
+  await room(browser,baseURL!,s,async(a,b,live)=>{
+    await liveOK(a,live,use);
+    expect(live.current().snapshot.scores?.[1]?.cp).toBe(0);
+    await liveOK(b,live,{type:'unleashShadowInTheWarp'});
+    await liveOK(a,live,{type:'resolveForcedMorale',dice:[4,4,4]});
+    expect(live.current().snapshot.forcedMoraleWindow?.tests[0]?.unit).toBe('1-1');
+    const dice=range===9?[4,4,4]:[4,4];
+    await liveBlocked(a,live,{type:'resolveForcedMorale',dice:range===9?[4,4]:[4,4,4]},/куб|Dice/i);
+    await liveOK(a,live,{type:'resolveForcedMorale',dice});
+    expect(live.current().snapshot.battleShockResults?.at(-1)?.dice).toEqual(dice);
+  });
+});
+
+const nexus08={armyFactions:{1:'Tyranids'} as const,rosterDetachments:{1:['Synaptic Nexus']}};
+const bearer08=(enhancement:string,weapon?:NonNullable<Roster[number]['models'][number]['weapons']>[number])=>({...profile('Носитель Nexus',['TYRANIDS','SYNAPSE','PSYKER','CHARACTER','INFANTRY'],
+  {rules:['Leader','Shadow in the Warp'],wounds:90,...(weapon?{weapons:[weapon]}:{})}),enhancements:[enhancement]});
+for(const [kind,expected] of [['психическое носителя',3],['обычное носителя',4],['психическое телохранителя',4]] as const)
+test('ФРАКЦИЯ-08 Power of the Hive Mind | '+kind,async({browser,baseURL})=>{
+  const weapon={...shooter,attacks:26,hit:null,strength:5,ap:-1,keywords:['Torrent',...(kind.startsWith('психическое')?['Psychic']:[])]};
+  const attached=kind.endsWith('телохранителя');
+  const bearer=bearer08('Power of the Hive Mind',weapon);
+  const guard=profile('Телохранитель Nexus',['TYRANIDS','INFANTRY'],{weapons:[weapon]});
+  const s=seed(attached?[guard,{...bearer,attachedTo:0}]:[bearer],[profile('Мишень',['INFANTRY'],{wounds:100,toughness:5})],
+    attached?[15,17,26]:[15,26],{...nexus08,round:2,phase:2,scores:{1:cp(0),2:cp(0)}});
+  await room(browser,baseURL!,s,async(a,b,live)=>{
+    await liveOK(a,live,auditShotW(0));
+    await liveOK(b,live,{type:'approve'});
+    await finishAllocationsU(a,b,live);
+    const pool=live.current().snapshot.lastShot!.dicePools![0];
+    expect(pool.wound.threshold).toBe(expected);
+    expect(pool.saves.length).toBeGreaterThan(0);
+    expect(pool.saves.every(save=>save.ap===(expected===3?-2:-1))).toBe(true);
+  });
+});
+
+for(const [allocation,damage,expected] of [['носитель',3,2],['носитель',1,1],['телохранитель',3,3]] as const)
+test('ФРАКЦИЯ-08 Synaptic Control | '+[allocation,damage].join('/'),async({browser,baseURL})=>{
+  const gun=profile('Проверочный стрелок',['INFANTRY'],{weapons:[{...shooter,attacks:20,hit:null,strength:15,ap:-6,damage,keywords:['Torrent']}]});
+  const attached=allocation==='телохранитель';
+  const bearer=bearer08('Synaptic Control');
+  const guard=profile('Телохранитель Nexus',['TYRANIDS','INFANTRY'],{wounds:90});
+  const s=seed([gun],attached?[guard,{...bearer,attachedTo:0}]:[bearer],attached?[15,25,27]:[15,25],{
+    phase:2,round:2,armyFactions:{2:'Tyranids'},rosterDetachments:{2:['Synaptic Nexus']},scores:{1:cp(0),2:cp(0)}});
+  await room(browser,baseURL!,s,async(a,b,live)=>{
+    await liveOK(a,live,auditShotW(0));
+    await liveOK(b,live,{type:'approve'});
+    await finishAllocationsU(a,b,live);
+    const dealt=live.current().snapshot.lastShot!.dicePools![0].damage;
+    expect(dealt.length).toBeGreaterThan(0);
+    expect(dealt.every(d=>d.id==='2-0-0-0'&&d.rolled===expected&&d.lost===expected)).toBe(true);
+  });
+});
+
+for(const gap of [9,9.05])for(const alive of gap===9?[true,false]:[true])
+test('ФРАКЦИЯ-08 Dirgeheart of Kharis | '+gap+'″, жив '+alive,async({browser,baseURL})=>{
+  const aura=bearer08('The Dirgeheart of Kharis (Aura)');
+  const source={...hiveFaction1,models:[{...hiveFaction1.models[0],rules:['Shadow in the Warp']}]};
+  const s=seed([aura,source],[profile('Цель ауры',['INFANTRY'],{leadership:7})],[20,42,21+gap],
+    {...nexus08,phase:0,round:2,externalForcedMorale:{2:true},scores:{1:cp(0),2:cp(0)}});
+  if(!alive)s.models![0].wounds=0;
+  await room(browser,baseURL!,s,async(a,b,live)=>{
+    await liveOK(a,live,{type:'unleashShadowInTheWarp'});
+    await liveOK(b,live,{type:'resolveForcedMorale',dice:[3,4]});
+    expect(live.current().snapshot.battleShockResults?.at(-1)?.passed).toBe(gap!==9||!alive);
+  });
+});
+
+for(const gap of [6,6.05])test('ФРАКЦИЯ-08 Surging Vitality | Advance на '+gap+'″ от Synapse',async({browser,baseURL})=>{
+  const s=seed([tyrant07,gaunts07],[foe],[13,14+gap,48],{...nexus08,phase:0,phaseOpening:'2:1:0',round:2,scores:{1:cp(0),2:cp(0)}});
+  const choose={type:'selectSynapticImperative',mode:'Surging Vitality'};
+  await room(browser,baseURL!,s,async(a,b,live)=>{
+    await liveOK(a,live,choose);
+    await liveBlocked(a,live,{...choose,mode:'Goaded to Slaughter'},/Synaptic Imperatives/);
+    await advanceAuditPhase(a,b,live);
+    expect(live.current().snapshot.phase).toBe(1);
+    await liveOK(a,live,{type:'rollAdvance',id:'1-1-0-0'});
+    expect(live.current().snapshot.advances?.['1-1']?.bonus??0).toBe(gap===6?1:0);
+  });
+});
+
+for(const [targetRange,allyRange,wrong] of [[24,6,false],[24.05,6,false],[22,6.05,false],[22,6,true]] as const)
+test('ФРАКЦИЯ-08 Irresistible Will | '+[targetRange,allyRange,wrong].join('/'),async({browser,baseURL})=>{
+  const source={...tyrant07,models:[{...tyrant07.models[0],weapons:[{...shooter,range:36,attacks:1}]}]};
+  const shooter08=profile('Сосед Synapse',['TYRANIDS','INFANTRY'],{weapons:[{...shooter,range:36,attacks:48,hit:3,strength:5,ap:-3}]});
+  const target=profile('Помеченная цель',['INFANTRY'],{wounds:120});
+  const s=seed([source,shooter08],[target,{...target,name:'Другая цель'}],[12,13+allyRange,13+targetRange,30],
+    {...nexus08,phase:2,round:2,scores:{1:cp(1),2:cp(0)}});
+  s.models![3].position!.y=30;
+  await room(browser,baseURL!,s,async(a,b,live)=>{
+    const use={type:'useIrresistibleWill',unit:'1-0',target:'2-0'};
+    await liveBlocked(a,live,{...use,unit:'1-1'},/Irresistible Will/);
+    if(targetRange>24){
+      await liveBlocked(a,live,use,/Irresistible Will/);
+      expect(live.current().snapshot.scores?.[1]?.cp).toBe(1);
+      return;
+    }
+    await liveOK(a,live,use);
+    await liveBlocked(a,live,use,/Irresistible Will/);
+    await liveOK(a,live,auditShotW(0,wrong?'2-1-0-0':'2-0-0-0','1-1-0-0'));
+    await liveOK(b,live,{type:'approve'});
+    await finishAllocationsU(a,b,live);
+    const p=live.current().snapshot.lastShot!.dicePools![0];
+    const ones=(rolls:number[])=>rolls.flatMap((v,i)=>v===1?[i]:[]);
+    const grant=allyRange===6&&!wrong;
+    expect((p.hitRerolls??[]).map(r=>r.index)).toEqual(grant?ones(p.hit.rolls):[]);
+    expect((p.woundRerolls??[]).map(r=>r.index)).toEqual(grant?ones(p.wound.rolls):[]);
+    if(grant) expect((p.hitRerolls?.length??0)+(p.woundRerolls?.length??0)).toBeGreaterThan(0);
+    expect(live.current().snapshot.scores?.[1]?.cp).toBe(0);
+  });
+});
+
+for(const [gap,use] of [[6,true],[6.05,true],[6,false]] as const)
+test('ФРАКЦИЯ-08 Override Instincts | '+gap+'″, применение '+use,async({browser,baseURL})=>{
+  const runner=profile('Отступающий Tyranid',['TYRANIDS','INFANTRY'],{weapons:[{...shooter,range:30}]});
+  const s=seed([runner,tyrant07],[foe],[24,12,26],{...nexus08,phase:1,round:2,scores:{1:cp(2),2:cp(0)}});
+  s.models![1].position!.x=19;s.models![1].position!.y=20+gap;
+  const strat={type:'useRosterStratagem',rule:'Override Instincts',units:['1-0']};
+  await room(browser,baseURL!,s,async(a,b,live)=>{
+    await liveBlocked(a,live,strat,/Override Instincts/);
+    await liveOK(a,live,{type:'declareFallBack',id:'1-0-0-0',mode:'ordered'});
+    await liveOK(a,live,{type:'finishFallBack',unit:'1-0',moves:[{id:'1-0-0-0',position:{x:19,y:19}}]});
+    const allowed=gap===6&&use;
+    if(use){
+      if(allowed) await liveOK(a,live,strat);
+      else await liveBlocked(a,live,strat,/Override Instincts/);
+    }
+    expect(live.current().snapshot.scores?.[1]?.cp).toBe(allowed?1:2);
+    if(allowed) await liveBlocked(a,live,strat,/Override Instincts/);
+    await advanceAuditPhase(a,b,live);
+    if(allowed){
+      await liveOK(a,live,auditShotW(0));
+      await liveOK(b,live,{type:'approve'});
+      await finishAllocationsU(a,b,live);
+      await clearAttackResults(a,b);
+    }else await liveBlocked(a,live,auditShotW(0),/Fall Back|отступал/);
+    await advanceAuditPhase(a,b,live);
+    expect(live.current().snapshot.phase).toBe(3);
+    const charge={type:'rollCharge',id:'1-0-0-0',targets:['2-0']};
+    if(allowed) await liveOK(a,live,charge);
+    else await liveBlocked(a,live,charge,/Fall Back|отступал/);
+  });
+});
+
+for(const [mode,near] of [['Synaptic Augmentation',true],['Synaptic Augmentation',false],['Goaded to Slaughter',true],['Goaded to Slaughter',false]] as const)
+test('ФРАКЦИЯ-08 Synaptic Imperatives | '+mode+' / '+near,async({browser,baseURL})=>{
+  const melee=mode==='Goaded to Slaughter';
+  const body=profile('Получатель Imperative',['TYRANIDS','INFANTRY'],
+    {wounds:90,weapons:[{...blade,attacks:25,hit:4}]});
+  const enemy=profile('Проверочный соперник',['INFANTRY'],
+    {wounds:90,weapons:[{...shooter,attacks:26,hit:null,ap:-3,keywords:['Torrent']}]});
+  const s=seed([tyrant07,body],[enemy],[12,near?19:19.05,melee?20.6:30],{
+    ...nexus08,phase:melee?4:2,active:melee?1:2,round:2,...(melee?{fightMovement:{...fightSteps,phase:'2:1:4'}}:{}),nexusImperatives:{1:{round:2,active:mode,used:[mode]}},scores:{1:cp(0),2:cp(0)}});
+  await room(browser,baseURL!,s,async(a,b,live)=>{
+    await liveOK(melee?a:b,live,{...auditShotW(0,melee?'2-0-0-0':'1-1-0-0',melee?'1-1-0-0':'2-0-0-0'),...(melee?{mode:'melee'}:{})});
+    await liveOK(melee?b:a,live,{type:'approve'});
+    await finishAllocationsU(a,b,live);
+    const pool=live.current().snapshot.lastShot!.dicePools![0];
+    if(melee) expect(pool.hit.threshold).toBe(near?3:4);
+    else {
+      expect(pool.saves.length).toBeGreaterThan(0);
+      expect(pool.saves.every(save=>save.threshold===(near?5:6))).toBe(true);
+    }
+  });
+});
+
+test('ФРАКЦИЯ-08 Imperative Dominance | местный выбор вместо общеармейского',async({browser,baseURL})=>{
+  const own=profile('Tyranid в Synapse',['TYRANIDS','INFANTRY'],{wounds:90});
+  const s=seed([tyrant07,own,own],[foe],[16,20,22,48],{...nexus08,phase:0,phaseOpening:'2:1:0',round:2,
+    nexusImperatives:{1:{round:2,active:'Surging Vitality',used:['Synaptic Augmentation','Surging Vitality']}},
+    scores:{1:cp(2),2:cp(0)}});
+  await room(browser,baseURL!,s,async(a,b,live)=>{
+    const strat={type:'useImperativeDominance',unit:'1-1',mode:'Synaptic Augmentation'};
+    await liveOK(a,live,strat);
+    expect(live.current().snapshot.scores?.[1]?.cp).toBe(1);
+    await liveBlocked(a,live,{...strat,unit:'1-2'},/Imperative Dominance/);
+    await advanceAuditPhase(a,b,live);
+    for(const unit of ['1-1','1-2'])await liveOK(a,live,{type:'rollAdvance',id:unit+'-0-0'});
+    const advances=live.current().snapshot.advances!;
+    expect(advances['1-2'].bonus??0).toBe(1);
+    expect(advances['1-1'].bonus??0).toBe(0);
+  });
+});
+
+for(const [gap,channelling] of [[6,false],[6.05,false],[9,true],[9.05,true]] as const)
+test('ФРАКЦИЯ-08 Synapse | дробные координаты, зазор '+gap+'″, Channelling '+channelling,async({browser,baseURL})=>{
+  const own=profile('Tyranid без SYNAPSE',['TYRANIDS','INFANTRY']);
+  const x=channelling?7.1:5.3;
+  // 12.3 − 5.3 and 17.1 − 7.1 can exceed their exact integer by 2e-15 in JS.
+  const s=seed([tyrant07,own],[foe],[x,x+1+gap,48],{...nexus08,phase:0,phaseOpening:'2:1:0',round:2,
+    scores:{1:cp(1),2:cp(0)}});
+  await room(browser,baseURL!,s,async(a,b,live)=>{
+    await liveOK(a,live,{type:'selectSynapticImperative',mode:'Surging Vitality'});
+    if(channelling) await liveOK(a,live,{type:'useRosterStratagem',rule:'Synaptic Channelling',units:['1-0']});
+    await advanceAuditPhase(a,b,live);
+    await liveOK(a,live,{type:'rollAdvance',id:'1-1-0-0'});
+    expect(live.current().snapshot.advances?.['1-1']?.bonus??0).toBe(Number(Number.isInteger(gap)));
+  });
+});
+
+test('ФРАКЦИЯ-09 Synaptic Imperatives | оба места, следующий раунд и запрет повторения',async({browser,baseURL})=>{
+  const s=seed([tyrant07],[tyrant07],[15,45],{round:2,active:1,phase:0,phaseOpening:'2:1:0',
+    armyFactions:{1:'Tyranids',2:'Tyranids'},rosterDetachments:{1:['Synaptic Nexus'],2:['Synaptic Nexus']},scores:{1:cp(0),2:cp(0)}});
+  const select=(mode:string)=>({type:'selectSynapticImperative',mode});
+  await room(browser,baseURL!,s,async(a,b,live)=>{
+    await liveOK(b,live,select('Synaptic Augmentation'));
+    await liveOK(a,live,select('Surging Vitality'));
+    await liveBlocked(b,live,select('Goaded to Slaughter'),/Synaptic Imperatives/);
+    for(let i=0;i<13;i++){
+      const now=live.current().snapshot;
+      if(now.round===3&&now.phase===0&&now.active===1)break;
+      await advanceAuditPhase(a,b,live);
+    }
+    expect(live.current().snapshot).toMatchObject({round:3,phase:0,active:1});
+    await liveBlocked(a,live,select('Surging Vitality'),/Synaptic Imperatives/);
+    await liveBlocked(b,live,select('Synaptic Augmentation'),/Synaptic Imperatives/);
+    await liveOK(a,live,select('Goaded to Slaughter'));
+    await liveOK(b,live,select('Surging Vitality'));
+    expect(live.current().snapshot.nexusImperatives).toMatchObject({1:{round:3,active:'Goaded to Slaughter'},2:{round:3,active:'Surging Vitality'}});
+  });
+});
+
+for(const gap of [6,6.05])test('ФРАКЦИЯ-09 Surging Vitality | настоящий Charge, расстояние '+gap+'″',async({browser,baseURL})=>{
+  const s=seed([tyrant07,gaunts07],[foe],[13,14+gap,24],{...nexus08,phase:0,phaseOpening:'2:1:0',round:2,scores:{1:cp(1),2:cp(0)}});
+  await room(browser,baseURL!,s,async(a,b,live)=>{
+    await liveOK(a,live,{type:'selectSynapticImperative',mode:'Surging Vitality'});
+    for(let i=0;i<3;i++)await advanceAuditPhase(a,b,live);
+    expect(live.current().snapshot.phase).toBe(3);
+    await liveOK(a,live,{type:'rollCharge',id:'1-1-0-0',targets:['2-0']});
+    const charge=live.current().snapshot.charges?.['1-1'];
+    expect(charge?.dice).toHaveLength(2);
+    expect(charge?.bonus??0).toBe(gap===6?1:0);
+  });
+});
+
+for(const [late,far,phase] of [[false,false,2],[true,false,2],[false,true,2],[false,false,4]] as const)
+test('ФРАКЦИЯ-09 Irresistible Will | поздно '+late+', стена '+far+', фаза '+phase,async({browser,baseURL})=>{
+  const melee=phase===4;
+  const w={...(melee?blade:shooter),attacks:42,hit:3,strength:5,ap:-2};
+  const t={...tyrant07,models:[{...tyrant07.models[0],weapons:[w],wounds:90}]};
+  const s=seed([t],[profile('Мишень',['INFANTRY'],{wounds:110})],[20,melee?21.5:30],{...nexus08,phase,round:2,
+    ...(melee?{fightMovement:{...fightSteps,phase:'2:1:4'}}:{}),
+    scores:{1:cp(1),2:cp(0)},...(far?{layout:{...plain,terrain:[{name:'Стена',category:'dense',height:8,polygon:rect(24,15,1,8),platforms:[]}]}}:{})});
+  await room(browser,baseURL!,s,async(a,b,live)=>{
+    const strat={type:'useIrresistibleWill',unit:'1-0',target:'2-0'};
+    if(far){await liveBlocked(a,live,strat,/Irresistible Will/);return;}
+    if(!late)await liveOK(a,live,strat);
+    await liveOK(a,live,{...auditShotW(0),...(melee?{mode:'melee'}:{})});
+    await liveOK(b,live,{type:'approve'});
+    await finishAllocationsU(a,b,live);
+    const p=live.current().snapshot.lastShot?.dicePools?.[0]!;
+    const ones=(dice:number[])=>dice.flatMap((n,j)=>n===1?[j]:[]);
+    expect((p.hitRerolls??[]).map(r=>r.index)).toEqual(late?[]:ones(p.hit.rolls));
+    expect((p.woundRerolls??[]).map(r=>r.index)).toEqual(late?[]:ones(p.wound.rolls));
+    if(late)await liveBlocked(a,live,strat,/Irresistible Will/);
+    expect(live.current().snapshot.scores?.[1]?.cp).toBe(late?1:0);
+  });
+});
+
+const assimilation09={armyFactions:{1:'Tyranids'} as const,rosterDetachments:{1:['Assimilation Swarm']}};
+const harvest09=profile('Haruspex',['TYRANIDS','MONSTER','HARVESTER'],{wounds:20});
+const regenerate09=(source:string,unit:string,heal?:string,rule='Feed the Swarm')=>({type:'useAssimilationRegeneration',rule,source,unit,heal});
+for(const [gap,dead] of [[6,false],[6.05,false],[6,true]] as const)
+test('ФРАКЦИЯ-09 Feed the Swarm | расстояние '+gap+'″, источник убит '+dead,async({browser,baseURL})=>{
+  const recipient=profile('Раненый Tyranid',['TYRANIDS','INFANTRY'],{wounds:10});
+  const s=seed([harvest09,recipient,recipient],[foe],[12,13+gap,16,41],{...assimilation09,phase:0,round:2,scores:{1:cp(0),2:cp(0)}});
+  s.models![2].position!.y=22;
+  s.models![1].wounds=4;s.models![2].wounds=4;
+  if(dead)s.models![0].wounds=0;
+  await room(browser,baseURL!,s,async(a,b,live)=>{
+    const use=regenerate09('1-0','1-1','1-1-0-0');
+    await liveBlocked(b,live,use,/Feed the Swarm/);
+    if(dead||gap>6){await liveBlocked(a,live,use,/Feed the Swarm/);return;}
+    await liveOK(a,live,use);
+    expect([6,7,8]).toContain(live.current().snapshot.models![1].wounds);
+    expect(live.current().snapshot.scores?.[1]?.cp).toBe(0);
+    await liveBlocked(a,live,regenerate09('1-0','1-2','1-2-0-0'),/Feed the Swarm/);
+  });
+});
+
+for(const endless of [false,true])test('ФРАКЦИЯ-09 Feed the Swarm | возврат моделей, Endless Multitude '+endless,async({browser,baseURL})=>{
+  const recipient=profile('Пехота на восстановление',['TYRANIDS','INFANTRY',...(endless?['ENDLESS MULTITUDE']:[])],{wounds:2,count:5});
+  const s=seed([harvest09,recipient],[foe],[12,17,0,0,0,0,45],{...assimilation09,phase:0,round:2,scores:{1:cp(0),2:cp(0)}});
+  for(const model of s.models!.slice(2,6)){model.wounds=0;model.position=null;}
+  await room(browser,baseURL!,s,async(a,b,live)=>{
+    await liveOK(a,live,regenerate09('1-0','1-1'));
+    expect(live.current().snapshot.reanimation?.queue?.[0]?.remaining).toBe(endless?3:1);
+    for(let i=1;i<=(endless?3:1);i++){
+      await liveOK(a,live,{type:'resolveReanimation',unit:'1-1',target:'1-1-0-'+i,position:i===3?{x:17,y:20.1}:{x:17+i*1.1,y:19}});
+    }
+    const restored=live.current().snapshot.models!.slice(1,6).filter(m=>m.wounds>0);
+    expect(restored).toHaveLength(endless?4:2);
+    expect(restored.every(m=>m.wounds===2)).toBe(true);
+    expect(live.current().snapshot.reanimation).toBeUndefined();
+    await liveBlocked(a,live,regenerate09('1-0','1-1'),/Feed the Swarm/);
+  });
+});
+
+for(const later of [true,false])test('ФРАКЦИЯ-09 Rapacious Hunger | прошёл следующий бой '+later,async({browser,baseURL})=>{
+  const hunter={...harvest09,models:[{...harvest09.models[0],weapons:[{...blade,attacks:32,hit:2,strength:15,ap:-6}]}]};
+  const foeHunter=profile('Следующий атакующий',['INFANTRY'],{wounds:90,weapons:[{...blade,hit:5,attacks:1,strength:3}]});
+  const victim=profile('Жертва',['INFANTRY'],{wounds:1,save:6});
+  const ownVictim=profile('Другой союзник',['TYRANIDS','INFANTRY'],{wounds:90});
+  const s=seed([hunter,ownVictim],[victim,foeHunter],[20,30,21.5,31.5],{...assimilation09,phase:4,round:2,
+    fightMovement:{...fightSteps,phase:'2:1:4'},scores:{1:cp(1),2:cp(0)}});
+  s.models![0].wounds=8;
+  await room(browser,baseURL!,s,async(a,b,live)=>{
+    const use=regenerate09('1-0','1-0','1-0-0-0','Rapacious Hunger');
+    await liveBlocked(a,live,use,/Rapacious Hunger/);
+    await liveOK(a,live,{...auditShotW(0),mode:'melee'});
+    await liveOK(b,live,{type:'approve'});
+    await finishAllocationsU(a,b,live);
+    expect(live.current().snapshot.models![2].wounds).toBe(0);
+    if(later){
+      await clearAttackResults(a,b);
+      await liveOK(b,live,{...auditShotW(0,'1-1-0-0','2-1-0-0'),mode:'melee'});
+      await liveOK(a,live,{type:'approve'});
+      await finishAllocationsU(b,a,live,2);
+      await liveBlocked(a,live,use,/Rapacious Hunger/);
+      expect(live.current().snapshot.models![0].wounds).toBe(8);
+    }else{
+      await liveOK(a,live,use);
+      expect(live.current().snapshot.models![0].wounds).toBe(11);
+      expect(live.current().snapshot.scores?.[1]?.cp).toBe(0);
+    }
+  });
+});
+
+test('ФРАКЦИЯ-09 GitHub main · каталог детачментов по фракции комнаты',async({browser,baseURL})=>{
+  const s=seed([tyrant07],[foe],[13,44],{...nexus08,round:2});
+  await room(browser,baseURL!,s,async(a,b,live)=>{
+    const url='/api/rooms/'+live.current().code+'/detachments';
+    for(const page of [a,b]){
+      const res=await page.request.get(url);
+      expect(res.ok()).toBe(true);
+      const json=await res.json();
+      expect(json[1]).toMatchObject({selected:['Synaptic Nexus'],invalid:[],ready:true});
+      expect(json[1].options).toContain('Assimilation Swarm');
+    }
+  });
+});
+
+for(const enhanced of [true,false])test('ФРАКЦИЯ-09 Regenerating Monstrosity | два источника, улучшение '+enhanced,async({browser,baseURL})=>{
+  const recipient={...profile('Раненый носитель',['TYRANIDS','CHARACTER','INFANTRY'],{wounds:35}),
+    ...(enhanced?{enhancements:['Regenerating Monstrosity']}:{})};
+  const s=seed([harvest09,harvest09,harvest09,recipient],[foe],[13,18,19,17,42],{
+    ...assimilation09,phase:0,round:2,scores:{1:cp(0),2:cp(0)}});
+  s.models![1].position!.y=22;s.models![2].position!.y=16;s.models![3].wounds=10;
+  await room(browser,baseURL!,s,async(a,b,live)=>{
+    const use=(n:number)=>regenerate09('1-'+n,'1-3','1-3-0-0');
+    await liveOK(a,live,use(0));
+    if(enhanced){
+      await liveOK(a,live,use(1));
+      expect(live.current().snapshot.models![3].wounds).toBeGreaterThanOrEqual(14);
+    }else await liveBlocked(a,live,use(1),/Feed the Swarm/);
+    await liveBlocked(a,live,use(2),/Feed the Swarm/);
+  });
+});
+
+test('ФРАКЦИЯ-09 Feed the Swarm | нельзя вернуть уничтоженного Character из присоединённого отряда',async({browser,baseURL})=>{
+  const guard=profile('Две пехотные модели',['TYRANIDS','INFANTRY'],{count:2,wounds:2});
+  const character={...profile('Погибший персонаж',['TYRANIDS','INFANTRY','CHARACTER'],{rules:['Leader']}),attachedTo:1};
+  const s=seed([harvest09,guard,character],[foe],[13,18,0,0,42],{...assimilation09,phase:0,round:2,scores:{1:cp(0),2:cp(0)}});
+  const member=s.models![2],hero=s.models![3];
+  for(const m of [member,hero]){m.wounds=0;m.position=null;}
+  await room(browser,baseURL!,s,async(a,b,live)=>{
+    await liveOK(a,live,regenerate09('1-0','1-1'));
+    await liveBlocked(a,live,{type:'resolveReanimation',unit:'1-1',target:hero.id,position:{x:19.1,y:19}},/Reanimation/);
+    await liveOK(a,live,{type:'resolveReanimation',unit:'1-1',target:member.id,position:{x:19.1,y:19}});
+    expect(live.current().snapshot.models!.find(m=>m.id===hero.id)?.wounds).toBe(0);
+    expect(live.current().snapshot.models!.find(m=>m.id===member.id)?.wounds).toBe(2);
+  });
+});
+
+for(const drift of [false,true])test('ФРАКЦИЯ-09 Imperative Dominance | защита в чужую Shooting, ушёл из Synapse '+drift,async({browser,baseURL})=>{
+  const own=profile('Подопечный',['TYRANIDS','INFANTRY'],{wounds:100});
+  const gun=profile('Стрелок',['INFANTRY'],{weapons:[{...shooter,attacks:24,hit:null,ap:-3,keywords:['Torrent']}]});
+  const s=seed([tyrant07,own],[gun],[13,20,36],{...nexus08,phase:0,phaseOpening:'2:1:0',round:2,scores:{1:cp(1),2:cp(0)}});
+  await room(browser,baseURL!,s,async(a,b,live)=>{
+    await liveOK(a,live,{type:'useImperativeDominance',unit:'1-1',mode:'Synaptic Augmentation'});
+    await advanceAuditPhase(a,b,live);
+    if(drift)await liveOK(a,live,{type:'reformUnit',id:'1-1-0-0',moves:[{id:'1-1-0-0',position:{x:20.05,y:19}}]});
+    for(let i=0;i<12;i++){
+      const n=live.current().snapshot;
+      if(n.active===2&&n.phase===2)break;
+      await advanceAuditPhase(a,b,live);
+    }
+    expect(live.current().snapshot).toMatchObject({round:2,active:2,phase:2});
+    await liveOK(b,live,auditShotW(0,'1-1-0-0','2-0-0-0'));
+    await liveOK(a,live,{type:'approve'});
+    await finishAllocationsU(b,a,live);
+    const saves=live.current().snapshot.lastShot?.dicePools?.[0]?.saves??[];
+    expect(saves.length).toBeGreaterThan(0);
+    expect(saves.every(d=>d.threshold===(drift?6:5))).toBe(true);
+  });
+});
+
+for(const mode of ['8″ дробные','8,05″','без CP','Battle-shock','до Shooting','после Advance'] as const)
+test('СТРАТ-01 [15.06] Explosives · '+mode,async({browser,baseURL})=>{
+  const source=profile('Пехота с EXPLOSIVES',['INFANTRY','EXPLOSIVES']);
+  const target=profile('Цель Explosives',['INFANTRY'],{wounds:20});
+  const s=seed([source],[target],[7.1,mode==='8,05″'?16.15:16.1],{
+    phase:mode==='до Shooting'?1:2,round:2,scores:{1:cp(mode==='без CP'?0:2),2:cp(0)},
+    ...(mode==='после Advance'?{advances:{'1-0':{turn:5,roll:2}}}:{})});
+  if(mode==='Battle-shock')s.models![0].battleShocked=true;
+  const use={type:'useExplosives',id:'1-0-0-0',target:'2-0',visible:true};
+  await room(browser,baseURL!,s,async(a,b,live)=>{
+    const before=live.current().snapshot;
+    if(mode==='8″ дробные'){
+      await liveOK(a,live,use);
+      const label=live.current().events.at(-1)?.label??'';
+      const dice=label.match(/D6: ([1-6](?:, [1-6]){5})/)?.[1]?.split(', ').map(Number);
+      expect(dice).toHaveLength(6);
+      expect(live.current().snapshot.models![1].wounds).toBe(20-dice!.filter(n=>n>=4).length);
+      expect(live.current().snapshot.scores?.[1]?.cp).toBe(1);
+      await liveBlocked(a,live,use,/Explosives/);
+    }else{
+      await liveBlocked(a,live,use,/Explosives|CP/i);
+      expect(live.current().snapshot.scores?.[1]?.cp).toBe(before.scores?.[1]?.cp);
+      expect(live.current().snapshot.models![1].wounds).toBe(20);
+    }
+  });
+});
+
+test('СТРАТ-01 [15.04] Insane Bravery · автоматический успех и один раз за бой',async({browser,baseURL})=>{
+  const s=seed([foe,foe],[foe],[16,23,42],{phase:0,round:2,active:1,scores:{1:cp(2),2:cp(0)}});
+  s.models![0].wounds=3;s.models![1].wounds=3;
+  await room(browser,baseURL!,s,async(a,b,live)=>{
+    const act=(id:string)=>({type:'useInsaneBravery',id});
+    await liveOK(a,live,act('1-0-0-0'));
+    const now=live.current().snapshot;
+    expect(now.insaneBraveryUsed).toEqual([1]);
+    expect(now.scores?.[1]?.cp).toBe(1);
+    expect(now.diceStats?.[1]?.d6?.count??0).toBe(0);
+    expect(now.models![0].battleShocked??false).toBe(false);
+    await liveBlocked(a,live,act('1-1-0-0'),/Insane Bravery|Battle-shock/i);
+  });
+});
+
+for(const mode of ['стена','ближний скрыт, дальний видит','ближний видит','нет ключевого слова','дальность и видимость до одного отряда'] as const)
+test('СТРАТ-02 [15.06] Explosives: '+mode,async({browser,baseURL})=>{
+  const grenade=profile('Метатель',['INFANTRY','GRENADES']);
+  const ordinary=profile('Без гранат',['INFANTRY']);
+  const target=profile('Цель за преградой',['INFANTRY'],{wounds:20});
+  const split=mode==='дальность и видимость до одного отряда';
+  const distant=mode==='ближний скрыт, дальний видит';
+  const wall=mode==='стена'||distant||split;
+  const sourceUnit={name:'Отряд метателя',models:[(mode==='нет ключевого слова'?ordinary:grenade).models[0],...(distant?[grenade.models[0]]:[])]};
+  const enemyUnit={name:'Цель',models:[target.models[0],...(split?[target.models[0]]:[])]};
+  const s=seed([sourceUnit],[enemyUnit],distant?[13,11.2,21.5]:split?[13,21.5,21.5]:[13,21.5],{
+    phase:2,scores:{1:cp(2),2:cp(0)},layout:{...plain,terrain:wall?[{name:'Сплошная стена',category:'dense',height:8,polygon:rect(16,16,.4,split||distant?4.1:7),platforms:[]}]:[]}});
+  if(distant)s.models![1].position!.y=21.7;
+  if(split)s.models![2].position!.y=23;
+  const use=(id:string)=>({type:'useExplosives',id,target:'2-0',visible:true});
+  await room(browser,baseURL!,s,async(a,b,live)=>{
+    if(mode==='ближний видит'||split){
+      await liveOK(a,live,use('1-0-0-0'));
+      expect(live.current().snapshot.scores?.[1]?.cp).toBe(1);
+      expect(live.current().events.at(-1)?.label).toMatch(/D6: [1-6](, [1-6]){5}/);
+    }else{
+      await liveBlocked(a,live,use('1-0-0-0'),/Explosives/);
+      if(distant)await liveBlocked(a,live,use('1-0-1-0'),/Explosives/);
+      expect(live.current().snapshot.scores?.[1]?.cp).toBe(2);
+      expect(live.current().snapshot.models!.find(m=>m.owner===2)!.wounds).toBe(20);
+    }
+  });
+});
+
+for(const [mode,gap] of [['defend',6],['defend',6.05],['fray',6],['fray',6.05]] as const)
+test('ФРАКЦИЯ-10 · СТРАТ-02 [15.11] Instinctive Defence '+mode+' · '+gap+'″',async({browser,baseURL})=>{
+  const prime=profile('Tyranid Prime with Lash Whip',['TYRANIDS','INFANTRY','CHARACTER'],{weapons:[blade]});
+  const bearer={...prime,enhancements:['Instinctive Defence']};
+  const harvester=profile('Psychophage',['TYRANIDS','MONSTER','HARVESTER'],{weapons:[blade]});
+  const guard=profile('Отряд, принявший чардж',['TYRANIDS','INFANTRY'],{weapons:[blade]});
+  const s=seed([foe],[bearer,harvester,guard],[20.45,16.9,15.9-gap,23.5],{
+    phase:3,armyFactions:{2:'Tyranids'},rosterDetachments:{2:['Assimilation Swarm']},scores:{1:cp(0),2:cp(2)}});
+  let completed=false;
+  for(let attempt=0;attempt<4&&!completed;attempt++)await room(browser,baseURL!,s,async(a,b,live)=>{
+    await liveOK(a,live,{type:'rollCharge',id:'1-0-0-0',targets:['2-2']});
+    if(live.current().snapshot.charges?.['1-0']?.failed)return; // Natural low roll: use another isolated game.
+    await liveOK(a,live,{type:'reformUnit',id:'1-0-0-0',moves:[{id:'1-0-0-0',position:{x:22,y:19}}]});
+    expect(live.current().snapshot.charges?.['1-0']).toMatchObject({moved:true,successful:true});
+    await liveOK(a,live,{type:'request'});
+    await liveOK(b,live,{type:'react'});
+    expect(live.current().snapshot.pending).toMatchObject({type:'transition',reaction:2});
+    await liveOK(b,live,{type:'rollCountercharge',id:'2-0-0-0',mode,targets:['1-0']});
+    expect(live.current().snapshot.scores?.[2]?.cp).toBe(2-(mode==='fray'?2:1)+Number(gap===6));
+    expect(live.current().snapshot.charges?.['2-0']?.dice).toHaveLength(2);
+    completed=true;
+  });
+  expect(completed).toBe(true);
+});
+
+for(const leapersFirst of [false,true])test('ФРАКЦИЯ-10 · СТРАТ-02 [15.11] Pouncing Leap '+(leapersFirst?'до':'после')+' обычной стратагемы',async({browser,baseURL})=>{
+  const ordinary=profile('Обычный отряд Tyranids',['TYRANIDS','INFANTRY']);
+  const leapers=profile("Von Ryan's Leapers",['TYRANIDS','INFANTRY'],{rules:['Pouncing Leap']});
+  const s=seed([foe],[ordinary,leapers,leapers,ordinary,ordinary],[20.45,16.9,18.5,20.5,23.1,23.5],{
+    phase:3,armyFactions:{2:'Tyranids'},rosterDetachments:{2:['Assimilation Swarm']},scores:{1:cp(0),2:cp(2)}});
+  for(const [i,y] of [[2,15.55],[3,15.8],[4,15.8]])s.models![i].position!.y=y;
+  let completed=false;
+  for(let attempt=0;attempt<4&&!completed;attempt++)await room(browser,baseURL!,s,async(a,b,live)=>{
+    await liveOK(a,live,{type:'rollCharge',id:'1-0-0-0',targets:['2-4']});
+    if(live.current().snapshot.charges?.['1-0']?.failed)return; // Natural low roll: use another isolated game.
+    await liveOK(a,live,{type:'reformUnit',id:'1-0-0-0',moves:[{id:'1-0-0-0',position:{x:22,y:19}}]});
+    expect(live.current().snapshot.charges?.['1-0']).toMatchObject({moved:true,successful:true});
+    await liveOK(a,live,{type:'request'});
+    await liveOK(b,live,{type:'react'});
+    const intervene=(i:number,discount=false)=>({type:'rollCountercharge',id:'2-'+i+'-0-0',mode:'defend',targets:['1-0'],
+      ...(discount?{discount:'2-'+i+'-0-0'}:{})});
+    for(const i of leapersFirst?[1,0,2]:[0,1,2]){
+      const cpBefore=live.current().snapshot.scores?.[2]?.cp??0;
+      await liveOK(b,live,intervene(i,i!==0));
+      const charge=live.current().snapshot.charges?.['2-'+i];
+      expect(charge?.independentCountercharge??false).toBe(i!==0);
+      expect(live.current().snapshot.scores?.[2]?.cp).toBe(cpBefore-Number(i===0));
+      if(!charge?.moved)await liveOK(b,live,{type:'finishCharge',id:'2-'+i+'-0-0'});
+    }
+    await liveBlocked(b,live,intervene(3),/уже использована/i);
+    await liveBlocked(b,live,intervene(1,true),/уже был целью|недоступна|уже использована/i);
+    completed=true;
+  });
+  expect(completed).toBe(true);
+});
+
+for(const [auraGap,recipientGap,alive] of [[12,9,true],[12.05,9,true],[12,9.05,true],[12,9,false],[12.05,6,true]] as const)
+test('ФРАКЦИЯ-10 Biophagic Flow · '+auraGap+'″ к источнику, '+recipientGap+'″ к цели, носитель жив '+alive,async({browser,baseURL})=>{
+  const prime={...profile('Tyranid Prime with Lash Whip',['TYRANIDS','CHARACTER','INFANTRY']),
+    enhancements:['Biophagic Flow (Aura)']};
+  const recipient=profile('Раненый получатель',['TYRANIDS','INFANTRY'],{wounds:12});
+  const s=seed([prime,harvest09,recipient],[foe],[20-1-auraGap,20,21+recipientGap,48],{
+    ...assimilation09,phase:0,round:2,scores:{1:cp(0),2:cp(0)}});
+  s.models![0].wounds=alive?8:0;
+  s.models![2].wounds=5;
+  await room(browser,baseURL!,s,async(a,b,live)=>{
+    const action=regenerate09('1-1','1-2','1-2-0-0');
+    const allowed=recipientGap<=6||alive&&auraGap<=12&&recipientGap<=9;
+    if(allowed){
+      await liveOK(a,live,action);
+      expect([7,8,9]).toContain(live.current().snapshot.models![2].wounds);
+    }else{
+      await liveBlocked(a,live,action,/Feed the Swarm/);
+      expect(live.current().snapshot.models![2].wounds).toBe(5);
+    }
+    expect(live.current().snapshot.scores?.[1]?.cp).toBe(0);
+  });
+});
+
+for(const harvester of [true,false])test('ФРАКЦИЯ-10 · СТРАТ-02 Broodguard Impulse · настоящее уничтожение, Harvester '+harvester,async({browser,baseURL})=>{
+  const killer=profile('Соперник, уничтоживший цель',['INFANTRY'],{wounds:110,weapons:[{...shooter,name:'Гарантированный залп',attacks:32,hit:null,keywords:['Torrent'],strength:12,ap:-6}]});
+  const bystander={...killer,name:'Другой противник'};
+  const victim=profile('Уничтоженная цель',['TYRANIDS',...(harvester?['HARVESTER','MONSTER']:['INFANTRY'])],{wounds:1,save:6});
+  const fighter=profile('Ответ Tyranids',['TYRANIDS','INFANTRY'],{wounds:40,weapons:[{...shooter,attacks:24,range:32,hit:null,keywords:['Torrent'],strength:5,ap:-2}]});
+  const s=seed([victim,fighter,fighter],[killer,bystander],[24,26,27,32,35],{
+    ...assimilation09,phase:2,active:2,round:2,scores:{1:cp(2),2:cp(0)}});
+  s.models![0].position!.y=15;s.models![2].position!.y=23;s.models![4].position!.y=23;
+  await room(browser,baseURL!,s,async(a,b,live)=>{
+    const use={type:'useBroodguardImpulse',unit:'1-0'};
+    await liveBlocked(a,live,use,/Broodguard Impulse/);
+    await liveOK(b,live,auditShotW(0,'1-0-0-0','2-0-0-0'));
+    await liveOK(a,live,{type:'approve'});
+    await finishAllocationsU(b,a,live);
+    expect(live.current().snapshot.models![0].wounds).toBe(0);
+    if(harvester){
+      await liveOK(a,live,use);
+      expect(live.current().snapshot.scores?.[1]?.cp).toBe(1);
+      expect(live.current().snapshot.broodguardPrey?.[1]).toEqual(['2-0']);
+      await liveBlocked(a,live,use,/Broodguard Impulse/);
+    }else{
+      await liveBlocked(a,live,use,/Broodguard Impulse/);
+      expect(live.current().snapshot.scores?.[1]?.cp).toBe(2);
+      return;
+    }
+    await clearAttackResults(a,b);
+    for(let i=0;i<5;i++)await advanceAuditPhase(a,b,live);
+    expect(live.current().snapshot).toMatchObject({round:3,active:1,phase:2});
+    for(const i of [0,1]){
+      await liveOK(a,live,auditShotW(0,'2-'+i+'-0-0','1-'+(i+1)+'-0-0'));
+      await liveOK(b,live,{type:'approve'});
+      await finishAllocationsU(a,b,live,i+2);
+      expect(live.current().snapshot.lastShot?.dicePools?.[0]?.wound.threshold).toBe(i===0?3:4);
+      await clearAttackResults(a,b);
+    }
+  });
+});
+
+test('СТРАТ-02 [15.06] меню Explosives: доступна только видимая цель',async({browser,baseURL})=>{
+  const source=profile('Метатель Explosives',['INFANTRY','EXPLOSIVES']);
+  const target=profile('Цель на виду',['INFANTRY'],{wounds:20});
+  const hidden=profile('Цель за стеной',['INFANTRY'],{wounds:20});
+  const s=seed([source],[target,hidden],[13,13,21.5],{phase:2,scores:{1:cp(2),2:cp(0)},
+    layout:{...plain,terrain:[{name:'Сплошная стена',category:'dense',height:8,polygon:rect(16,16,.4,7),platforms:[]}]}});
+  s.models![1].position!.y=24;
+  await room(browser,baseURL!,s,async(a,b,live)=>{
+    await a.locator('[data-board-model="1-0-0-0"]').click();
+    await a.getByRole('button',{name:'Explosives',exact:true}).click();
+    await expect(a.getByRole('button',{name:/видимый Цель за стеной/i})).toHaveCount(0);
+    await a.getByRole('button',{name:/видимый Цель на виду/i}).click();
+    await expect.poll(()=>live.current().snapshot.scores?.[1]?.cp).toBe(1);
+    await expect(b.getByText(/Explosives.*Цель на виду.*D6/).first()).toBeAttached();
+  });
+});
+
+for(const [gap,wall] of [[18,false],[18.05,false],[18,true]] as const)
+test('СТРАТ-02 [15.06] Gheistskull · '+gap+'″, стена '+wall,async({browser,baseURL})=>{
+  const source=profile('Imperial Navy Breachers',['AGENTS OF THE IMPERIUM','INFANTRY','GRENADES'],{rules:['Gheistskull']});
+  const target=profile('Удалённая цель',['INFANTRY'],{wounds:20});
+  const s=seed([source],[target],[12.1,13.1+gap],{phase:2,scores:{1:cp(2),2:cp(0)},
+    layout:{...plain,terrain:wall?[{name:'Стена',category:'dense',height:8,polygon:rect(21,16,.4,7),platforms:[]}]:[]}});
+  await room(browser,baseURL!,s,async(a,b,live)=>{
+    const use={type:'useExplosives',id:'1-0-0-0',target:'2-0',visible:true};
+    await liveBlocked(a,live,use,/Explosives/);
+    if(!wall&&gap===18){
+      await liveOK(a,live,{...use,option:'gheistskull'});
+      expect(live.current().snapshot.gheistskullUsed).toEqual(['1-0']);
+      expect(live.current().snapshot.scores?.[1]?.cp).toBe(1);
+      await liveBlocked(a,live,{...use,option:'gheistskull'},/Explosives/);
+    }else{
+      await liveBlocked(a,live,{...use,option:'gheistskull'},/Explosives/);
+      expect(live.current().snapshot.scores?.[1]?.cp).toBe(2);
+    }
+  });
+});
+
+for(const gap of [6,6.05])test('ФРАКЦИЯ-10 Instinctive Defence · реальная очерёдность Fight, Harvester '+gap+'″',async({browser,baseURL})=>{
+  const prime={...profile('Tyranid Prime with Lash Whip',['TYRANIDS','INFANTRY','CHARACTER'],{wounds:50,weapons:[blade]}),
+    enhancements:['Instinctive Defence']};
+  const harvester=profile('Psychophage',['TYRANIDS','MONSTER','HARVESTER']);
+  const neutral=profile('Обычный противник',['INFANTRY'],{wounds:80,weapons:[blade]});
+  const first=fighter('Другое столкновение Fights First',true);
+  const defenderFirst=fighter('Другой защитник Fights First',true);
+  const s=seed([neutral,first],[prime,harvester,defenderFirst],[23.5,36,22,21-gap,37.6],{
+    phase:4,armyFactions:{2:'Tyranids'},rosterDetachments:{2:['Assimilation Swarm']},
+    fightMovement:fightSteps,scores:{1:cp(0),2:cp(0)}});
+  await room(browser,baseURL!,s,async(a,b,live)=>{
+    const primary={...auditShotW(0,'2-2-0-0','1-1-0-0'),mode:'melee'};
+    const bearer={...auditShotW(0,'1-0-0-0','2-0-0-0'),mode:'melee'};
+    await liveBlocked(b,live,bearer,/очередь|сначала|активац|выберите|не может/i);
+    await liveOK(a,live,primary);
+    await liveOK(b,live,{type:'approve'});
+    await finishAllocationsU(a,b,live);
+    await clearAttackResults(a,b);
+    if(gap===6){
+      await liveOK(b,live,bearer);
+      await liveOK(a,live,{type:'approve'});
+      await finishAllocationsU(b,a,live,2);
+      expect(live.current().snapshot.fighting?.used).toContain('2-0');
+    }else{
+      await liveBlocked(b,live,bearer,/очередь|сначала|активац|выберите|не может/i);
+      await liveOK(b,live,{...auditShotW(0,'1-1-0-0','2-2-0-0'),mode:'melee'});
+      await liveOK(a,live,{type:'approve'});
+      await finishAllocationsU(b,a,live,2);
+      expect(live.current().snapshot.fighting?.used).toContain('2-2');
+    }
+  });
+});
+
+for(const [label,lossDistance,healDistance,shock,late] of [
+  ['две границы 6″',6,6,'none',false],
+  ['потеря в 6,05″',6.05,6,'none',false],
+  ['получатель в 6,05″',6,6.05,'none',false],
+  ['шок у Harvester',6,6,'source',false],
+  ['шок у получателя',6,6,'recipient',false],
+  ['после следующей нелетальной атаки',6,6,'none',true],
+] as const)test('ФРАКЦИЯ-11 · СТРАТ-03 Reclaim Biomass · '+label,async({browser,baseURL})=>{
+  const casualty=profile('Уязвимая модель Tyranids',['TYRANIDS','INFANTRY'],{wounds:1,save:6});
+  const harvest=profile('Psychophage',['TYRANIDS','MONSTER','HARVESTER'],{wounds:12});
+  const recipient=profile('Раненый получатель',['TYRANIDS','INFANTRY'],{wounds:12});
+  const attacker=profile('Вражеский стрелок',['INFANTRY'],{weapons:[{...shooter,hit:null,keywords:['Torrent'],attacks:28,strength:12,ap:-6}]});
+  const other=profile('Второй вражеский стрелок',['INFANTRY'],{weapons:[{...shooter,hit:null,keywords:['Torrent'],attacks:1,strength:8,ap:-3}]});
+  const s=seed([casualty,harvest,recipient,recipient],[attacker,other],[19-lossDistance,20,21+healDistance,38,19-lossDistance,38],{
+    ...assimilation09,phase:2,active:2,round:2,scores:{1:cp(2),2:cp(0)}});
+  s.models![2].wounds=5;
+  s.models![4].position!.y=28;s.models![5].position!.y=28;
+  if(shock!=='none')s.models![shock==='source'?1:2].battleShocked=true;
+  await room(browser,baseURL!,s,async(a,b,live)=>{
+    const use=regenerate09('1-1','1-2','1-2-0-0','Reclaim Biomass');
+    await liveBlocked(a,live,use,/Reclaim Biomass/);
+    await liveOK(b,live,auditShotW(0,'1-0-0-0','2-0-0-0'));
+    await liveOK(a,live,{type:'approve'});
+    await finishAllocationsU(b,a,live);
+    expect(live.current().snapshot.models![0].wounds).toBe(0);
+    if(late){
+      await clearAttackResults(a,b);
+      await liveOK(b,live,auditShotW(0,'1-3-0-0','2-1-0-0'));
+      await liveOK(a,live,{type:'approve'});
+      await finishAllocationsU(b,a,live,2);
+      expect(live.current().snapshot.models![3].wounds).toBeGreaterThanOrEqual(11);
+    }
+    if(late||lossDistance>6||healDistance>6||shock==='source'){
+      await liveBlocked(a,live,use,/Reclaim Biomass/);
+      expect(live.current().snapshot.models![2].wounds).toBe(5);
+      expect(live.current().snapshot.scores?.[1]?.cp).toBe(2);
+    }else{
+      await liveBlocked(a,live,regenerate09('1-1','1-0',undefined,'Reclaim Biomass'),/Reclaim Biomass/);
+      await liveOK(a,live,use);
+      expect([7,8,9]).toContain(live.current().snapshot.models![2].wounds);
+      expect(live.current().snapshot.models![2].battleShocked??false).toBe(shock==='recipient');
+      expect(live.current().snapshot.scores?.[1]?.cp).toBe(1);
+      await liveBlocked(a,live,use,/Reclaim Biomass/);
+    }
+  });
+});
+
+for(const status of ['своя точка','вражеская точка','вне точки'] as const)
+test('ФРАКЦИЯ-11 · СТРАТ-03 Ablative Carapace · '+status,async({browser,baseURL})=>{
+  const w={...shooter,attacks:16,range:28,hit:null,strength:14,ap:-6,damage:2,keywords:['Torrent']};
+  const gunner=profile('Стрелок с двумя профилями',['INFANTRY'],{weapons:[w,{...w,name:'Второй профиль'}]});
+  const enemyOC=profile('Контролирует точку противника',['INFANTRY'],{oc:8});
+  const pyro=profile('Pyrovores',['TYRANIDS','HARVESTER','INFANTRY'],{wounds:99,toughness:5,oc:2});
+  const other=profile('Обычная цель',['TYRANIDS','INFANTRY'],{wounds:99});
+  const s=seed([gunner,enemyOC],[pyro,pyro,other],[24,status==='вражеская точка'?18.6:10,24,28,31],{
+    phase:2,round:2,armyFactions:{2:'Tyranids'},rosterDetachments:{2:['Assimilation Swarm']},scores:{1:cp(0),2:cp(3)},
+    layout:{...plain,objectives:[{name:'Проверочная точка',marker:{x:status==='вне точки'?42:21,y:19}}]}});
+  s.models![0].position!.y=29;s.models![3].position!.y=22;
+  const use=(id:string)=>({type:'useRosterStratagem',rule:'Ablative Carapace',units:[id]});
+  await room(browser,baseURL!,s,async(a,b,live)=>{
+    await liveBlocked(b,live,use('2-0'),/Ablative Carapace/);
+    const shot=auditShotW(0,'2-0-0-0','1-0-0-0');
+    const extra={attacker:'1-0-0-0',target:'2-2-0-0',weapon:1};
+    await liveOK(a,live,{...shot,additionalWeapons:[extra]});
+    await liveBlocked(b,live,use('2-1'),/Ablative Carapace/);
+    await liveOK(b,live,use('2-0'));
+    expect(live.current().snapshot.scores?.[2]?.cp).toBe(1);
+    await liveOK(b,live,{type:'approve'});
+    await finishAllocationsU(a,b,live);
+    const threshold=status==='своя точка'?4:5;
+    const last=live.current().snapshot.lastShot!;
+    const rolls=last.feelNoPainRolls??[];
+    expect(rolls.length).toBeGreaterThan(0);
+    expect(rolls.every(r=>r.id==='2-0-0-0'&&r.threshold===threshold)).toBe(true);
+    expect(live.current().snapshot.models![2].wounds).toBe(99-rolls.filter(r=>r.rolled<threshold).length);
+    expect(last.dicePools?.[1]?.feelNoPain).toEqual([]);
+    await clearAttackResults(a,b);
+    await advanceAuditPhase(a,b,live);
+    expect(live.current().snapshot.phase).toBe(3);
+    const effects=live.current().snapshot.rosterStratagemEffects??{};
+    expect(effects['Ablative Carapace:2-0']).not.toBe('2:1:3');
+  });
+});
+
+for(const [tactical,alreadyShot] of [[false,false],[true,false],[true,true]] as const)
+test('СТРАТ-03 [15.06] Explosives после Fall Back · Tactical '+tactical+', уже стрелял '+alreadyShot,async({browser,baseURL})=>{
+  const marine=profile('Intercessor Squad',['ADEPTUS ASTARTES','INFANTRY','EXPLOSIVES'],{rules:['Combat Doctrines'],weapons:[shooter]});
+  const enemy=profile('Противник',['INFANTRY'],{wounds:22});
+  const s=seed([marine,marine],[enemy],[24,22,26],{
+    phase:0,phaseOpening:'2:1:0',round:2,armyFactions:{1:'Adeptus Astartes'},scores:{1:cp(3),2:cp(0)}});
+  s.models![1].position!.y=23;
+  const explosives=(id:string)=>({type:'useExplosives',id,target:'2-0',visible:true});
+  await room(browser,baseURL!,s,async(a,b,live)=>{
+    if(tactical)await liveOK(a,live,{type:'selectCombatDoctrine',mode:'tactical'});
+    else await liveOK(a,live,{type:'selectCombatDoctrine'});
+    await advanceAuditPhase(a,b,live);
+    expect(live.current().snapshot.phase).toBe(1);
+    await liveOK(a,live,{type:'declareFallBack',id:'1-0-0-0',mode:'ordered'});
+    await liveOK(a,live,{type:'finishFallBack',unit:'1-0',moves:[{id:'1-0-0-0',position:{x:19,y:19}}]});
+    expect(live.current().snapshot.fallBacks?.['1-0']?.moved).toBe(true);
+    await advanceAuditPhase(a,b,live);
+    const before=live.current().snapshot.scores?.[1]?.cp??0;
+    if(alreadyShot){
+      await liveOK(a,live,auditShotW(0));
+      await liveOK(b,live,{type:'approve'});
+      await finishAllocationsU(a,b,live);
+      await clearAttackResults(a,b);
+    }
+    if(tactical&&!alreadyShot){
+      await liveOK(a,live,explosives('1-0-0-0'));
+      expect(live.current().snapshot.scores?.[1]?.cp).toBe(before-1);
+      expect(live.current().events.at(-1)?.label).toMatch(/D6: [1-6](, [1-6]){5}/);
+      await liveBlocked(a,live,explosives('1-1-0-0'),/Explosives/);
+      await liveOK(a,live,auditShotW(0));
+      await liveOK(b,live,{type:'approve'});
+      await finishAllocationsU(a,b,live);
+    }else{
+      await liveBlocked(a,live,explosives('1-0-0-0'),/Explosives/);
+      expect(live.current().snapshot.scores?.[1]?.cp).toBe(before);
+    }
+  });
+});
+
+for(const mainstay of [false,true])test('СТРАТ-04 [15.06] Explosives во время Vital Link · Tactical Mainstay '+mainstay,async({browser,baseURL})=>{
+  const model=profile(mainstay?'Intercessor Squad':'Контрольный отряд без Tactical Mainstay',['ADEPTUS ASTARTES','INFANTRY','EXPLOSIVES'],{rules:mainstay?['Tactical Mainstay']:[],weapons:[shooter]});
+  const common={mode:'tactical' as const,active:[],spent:[],earned:{},replaced:false};
+  const s=seed([model],[profile('Цель за пределами маркера',['INFANTRY'],{wounds:24})],[20,28],{
+    phase:2,round:2,layout:{...plain,objectives:[{name:'Центральная цель 1',marker:{x:20,y:19}}]},
+    setup:{sideWinner:1,defender:1,ready:[1,2]},scores:{1:cp(2),2:cp(0)},armyFactions:{1:'Adeptus Astartes'},
+    missions:{pack:vitalPack,queued:[],players:{1:{...common,primary:'Vital Link'},2:{...common,primary:'Destroyer’s Wrath'}}}});
+  const use={type:'useExplosives',id:'1-0-0-0',target:'2-0',visible:true};
+  await room(browser,baseURL!,s,async(a,b,live)=>{
+    await liveOK(a,live,{type:'beginObjectiveMissionAction',unit:'1-0',objective:0});
+    expect(live.current().snapshot.unitActions?.['1-0']).toBe(5);
+    if(mainstay){
+      await liveOK(a,live,use);
+      expect(live.current().snapshot.scores?.[1]?.cp).toBe(1);
+      expect(live.current().snapshot.unitActions?.['1-0']).toBe(5);
+      expect(live.current().events.at(-1)?.label).toMatch(/D6: [1-6](, [1-6]){5}/);
+    }else{
+      await liveBlocked(a,live,use,/Explosives/);
+      expect(live.current().snapshot.scores?.[1]?.cp).toBe(2);
+    }
+  });
+});
+
+for(const [name,rule,faction,nativeFirst] of [
+  ['Krieg Combat Engineers','Grenadiers','ASTRA MILITARUM',true],
+  ['Krieg Combat Engineers','Grenadiers','ASTRA MILITARUM',false],
+  ['Reductus Saboteur','Primed and Ready','GENESTEALER CULTS',true],
+  ['Reductus Saboteur','Primed and Ready','GENESTEALER CULTS',false],
+] as const)test('ФРАКЦИЯ-12 · СТРАТ-04 Explosives '+rule+' · бесплатный сначала '+nativeFirst,async({browser,baseURL})=>{
+  const special=profile(name,[faction,'INFANTRY','GRENADES',...(rule==='Primed and Ready'?['CHARACTER']:['REGIMENT','SMOKE'])],{rules:[rule]});
+  const ordinary=profile('Другой метатель',[faction,'INFANTRY','EXPLOSIVES']);
+  const s=seed([special,ordinary],[profile('Цель',['INFANTRY'],{wounds:25})],[16,17,24],{
+    phase:2,round:2,scores:{1:cp(2),2:cp(0)}});
+  s.models![1].position!.y=21;
+  await room(browser,baseURL!,s,async(a,b,live)=>{
+    const native={type:'useExplosives',id:'1-0-0-0',target:'2-0',option:'native',visible:true};
+    const paid={type:'useExplosives',id:'1-1-0-0',target:'2-0',visible:true};
+    await liveBlocked(a,live,{...native,id:'1-1-0-0'},/Explosives/);
+    await liveOK(a,live,nativeFirst?native:paid);
+    const label=live.current().events.at(-1)?.label??'';
+    expect(label).toMatch(/D6: [1-6](, [1-6]){5}/);
+    if(nativeFirst)expect(label).toContain(rule);
+    expect(live.current().snapshot.scores?.[1]?.cp).toBe(nativeFirst?2:1);
+    await liveBlocked(a,live,nativeFirst?paid:native,/Explosives/);
+    await liveBlocked(a,live,nativeFirst?native:paid,/Explosives/);
+  });
+});
+
+for(const gap of [6,6.05])test('СТРАТ-04 [15.11] Into the Fray против не чарджившего · '+gap+'″',async({browser,baseURL})=>{
+  test.setTimeout(75000);
+  const fighter=profile('Контратакующий',['INFANTRY'],{weapons:[blade]});
+  const s=seed([foe,foe],[fighter],[21+gap,20,20],{phase:3,round:2,scores:{1:cp(0),2:cp(2)}});
+  s.models![1].position!.y=15;
+  let witnessed=false;
+  for(let attempt=0;attempt<6&&!witnessed;attempt++)await room(browser,baseURL!,s,async(a,b,live)=>{
+    await liveOK(a,live,{type:'request'});
+    await liveOK(b,live,{type:'react'});
+    const act=(mode:string,target='1-0')=>({type:'rollCountercharge',id:'2-0-0-0',mode,targets:[target]});
+    await liveBlocked(b,live,act('defend'),/нет подходящих целей|допустимые цели/i);
+    if(gap>6){
+      await liveBlocked(b,live,act('fray'),/допустимые цели|нет подходящих/i);
+      expect(live.current().snapshot.scores?.[2]?.cp).toBe(2);
+      witnessed=true;
+      return;
+    }
+    await liveOK(b,live,act('fray'));
+    const charge=live.current().snapshot.charges?.['2-0'];
+    expect(charge?.countercharge).toBe('fray');
+    expect(live.current().snapshot.scores?.[2]?.cp).toBe(0);
+    if(charge!.dice.reduce((a,b)=>a+b,0)<=6)return;
+    expect(live.current().events.at(-1)?.label).toMatch(/= 6″/);
+    const move=(x:number,y:number)=>({type:'reformUnit',id:'2-0-0-0',moves:[{id:'2-0-0-0',position:{x,y}}]});
+    await liveBlocked(b,live,move(26.1,19.65),/дальн|лимит|чардж/i);
+    await liveOK(b,live,move(26,19));
+    witnessed=true;
+  });
+  expect(witnessed).toBe(true);
+});
+
+for(const phase of [2,4])test('ФРАКЦИЯ-12 · СТРАТ-04 Subdermal Cysts · '+(phase===2?'Shooting':'Fight'),async({browser,baseURL})=>{
+  const shoot={...shooter,attacks:20,hit:null,keywords:['Torrent'],strength:13,ap:-6,damage:3};
+  const melee={...blade,attacks:26,hit:2,strength:13,ap:-6,damage:3};
+  const attacker=profile('Нападающий',['INFANTRY'],{weapons:[phase===2?shoot:melee]});
+  const monster=profile('Screamer-Killer',['TYRANIDS','MONSTER'],{wounds:200,save:6,weapons:[blade]});
+  const infantry=profile('Контрольная пехота',['TYRANIDS','INFANTRY'],{wounds:110,save:6,weapons:[blade]});
+  const s=seed(phase===2?[attacker,attacker]:[attacker],[monster,infantry],phase===2?[12,12,23,25]:[20,21.5,18.5],{
+    phase,round:2,armyFactions:{2:'Tyranids'},rosterDetachments:{2:['Crusher Stampede']},scores:{1:cp(0),2:cp(3)},
+    ...(phase===4?{fightMovement:{...fightSteps,phase:'2:1:4'}}:{})});
+  if(phase===2){s.models![1].position!.y=22;s.models![3].position!.y=23;}
+  const use=(u:string)=>({type:'useRosterStratagem',rule:'Subdermal Cysts',units:[u]});
+  await room(browser,baseURL!,s,async(a,b,live)=>{
+    await liveBlocked(b,live,use('2-0'),/Subdermal Cysts/);
+    await liveOK(a,live,{...auditShotW(0),...(phase===4?{mode:'melee'}:{})});
+    await liveBlocked(b,live,use('2-1'),/Subdermal Cysts/);
+    await liveOK(b,live,use('2-0'));
+    expect(live.current().snapshot.scores?.[2]?.cp).toBe(1);
+    await liveOK(b,live,{type:'approve'});
+    await finishAllocationsU(a,b,live);
+    const damage=live.current().snapshot.lastShot?.dicePools?.[0]?.damage??[];
+    expect(damage.length).toBeGreaterThan(0);
+    expect(damage.every(d=>d.lost===2)).toBe(true);
+    if(phase===2){
+      await clearAttackResults(a,b);
+      await liveOK(a,live,auditShotW(0,'2-0-0-0','1-1-0-0'));
+      await liveOK(b,live,{type:'approve'});
+      await finishAllocationsU(a,b,live,2);
+      const plainDamage=live.current().snapshot.lastShot?.dicePools?.[0]?.damage??[];
+      expect(plainDamage.length).toBeGreaterThan(0);
+      expect(plainDamage.every(d=>d.lost===3)).toBe(true);
+    }
+  });
+});
+
+for(const revive of [false,true])test('ФРАКЦИЯ-12 · СТРАТ-04 Rapacious Hunger без Harvester · '+(revive?'возврат':'лечение'),async({browser,baseURL})=>{
+  const hunter=profile('Не-Harvester атакующий',['TYRANIDS','INFANTRY'],{count:revive?2:1,
+    wounds:20,weapons:[{...blade,attacks:30,hit:2,strength:15,ap:-6}]});
+  const enemy=profile('Цель на одну рану',['INFANTRY'],{wounds:1,save:6});
+  const s=seed([hunter],[enemy],revive?[20,0,21.6]:[20,21.6],{...assimilation09,round:2,phase:4,
+    fightMovement:{...fightSteps,phase:'2:1:4'},scores:{1:cp(1),2:cp(0)}});
+  if(revive){
+    s.models![1].position=null;s.models![1].wounds=0;
+  }else s.models![0].wounds=10;
+  await room(browser,baseURL!,s,async(a,b,live)=>{
+    const use=regenerate09('1-0','1-0',revive?undefined:'1-0-0-0','Rapacious Hunger');
+    await liveBlocked(a,live,use,/Rapacious Hunger/);
+    await liveOK(a,live,{...auditShotW(0),mode:'melee'});
+    await liveOK(b,live,{type:'approve'});
+    await finishAllocationsU(a,b,live);
+    expect(live.current().snapshot.models!.at(-1)?.wounds).toBe(0);
+    await liveOK(a,live,use);
+    expect(live.current().snapshot.scores?.[1]?.cp).toBe(0);
+    if(revive){
+      expect(live.current().snapshot.reanimation?.queue?.[0]?.remaining).toBe(1);
+      await liveOK(a,live,{type:'resolveReanimation',unit:'1-0',target:'1-0-0-1',position:{x:18.9,y:19}});
+      expect(live.current().snapshot.models![1]).toMatchObject({wounds:20,position:{x:18.9,y:19}});
+    }else{
+      expect([12,13,14]).toContain(live.current().snapshot.models![0].wounds);
+      expect(live.current().events.at(-1)?.label).toMatch(/D3\+1/);
+    }
+  });
+});
+
+test('ФРАКЦИЯ-13 · СТРАТ-05 Biophagic Flow: 8″ для Feed the Swarm, но не для Reclaim Biomass',async({browser,baseURL})=>{
+  const victim=profile('Потеря Tyranids',['TYRANIDS','INFANTRY'],{wounds:1,save:6});
+  const harvest=profile('Psychophage',['TYRANIDS','MONSTER','HARVESTER']);
+  const prime={...profile('Tyranid Prime with Lash Whip',['TYRANIDS','INFANTRY','CHARACTER']),enhancements:['Biophagic Flow (Aura)']};
+  const body=profile('Получатель регенерации',['TYRANIDS','INFANTRY'],{wounds:14});
+  const attacker=profile('Стрелок',['INFANTRY'],{weapons:[{...shooter,hit:null,keywords:['Torrent'],attacks:28,strength:12,ap:-6}]});
+  const s=seed([victim,harvest,body,body,prime],[attacker],[13,20,27,29,20,13],{
+    ...assimilation09,phase:2,active:2,round:2,scores:{1:cp(2),2:cp(0)}});
+  s.models![2].wounds=5;s.models![3].wounds=5;s.models![4].position!.y=10;s.models![5].position!.y=29;
+  await room(browser,baseURL!,s,async(a,b,live)=>{
+    await liveOK(b,live,auditShotW(0,'1-0-0-0','2-0-0-0'));
+    await liveOK(a,live,{type:'approve'});
+    await finishAllocationsU(b,a,live);
+    expect(live.current().snapshot.models![0].wounds).toBe(0);
+    await liveBlocked(a,live,regenerate09('1-1','1-3','1-3-0-0','Reclaim Biomass'),/Reclaim Biomass/);
+    expect(live.current().snapshot.scores?.[1]?.cp).toBe(2);
+    await liveOK(a,live,regenerate09('1-1','1-2','1-2-0-0','Reclaim Biomass'));
+    expect(live.current().snapshot.scores?.[1]?.cp).toBe(1);
+    expect([7,8,9]).toContain(live.current().snapshot.models![2].wounds);
+    expect(live.current().snapshot.models![3].wounds).toBe(5);
+    await clearAttackResults(a,b);
+    for(let i=0;i<3;i++)await advanceAuditPhase(a,b,live);
+    expect(live.current().snapshot).toMatchObject({phase:0,active:1,round:3});
+    const cpBefore=live.current().snapshot.scores?.[1]?.cp;
+    await liveOK(a,live,regenerate09('1-1','1-3','1-3-0-0'));
+    expect(live.current().snapshot.scores?.[1]?.cp).toBe(cpBefore);
+    expect([7,8,9]).toContain(live.current().snapshot.models![3].wounds);
+  });
+});
+
+test('ФРАКЦИЯ-13 · СТРАТ-05 Reinforced Hive Node: два профиля первого стрелка, затем истечение',async({browser,baseURL})=>{
+  const w={...shooter,attacks:24,hit:null,keywords:['Torrent'],strength:12,ap:-1};
+  const gunner=profile('Первый стрелок',['INFANTRY'],{weapons:[w,{...w,name:'Второй профиль',attacks:36,strength:14}]});
+  const next=profile('Следующий стрелок',['INFANTRY'],{weapons:[w]});
+  const target=profile('Maleceptor',['TYRANIDS','MONSTER','SYNAPSE'],{save:3,wounds:130});
+  const neighbor=profile('Не выбранная цель SYNAPSE',['TYRANIDS','INFANTRY','SYNAPSE']);
+  const s=seed([gunner,next],[target,neighbor],[12,12,24,26],{
+    phase:2,round:2,armyFactions:{2:'Tyranids'},rosterDetachments:{2:['Synaptic Nexus']},scores:{1:cp(0),2:cp(2)}});
+  s.models![1].position!.y=22;s.models![3].position!.y=22;
+  const use=(u:string)=>({type:'useRosterStratagem',rule:'Reinforced Hive Node',units:[u]});
+  await room(browser,baseURL!,s,async(a,b,live)=>{
+    await liveBlocked(b,live,use('2-0'),/Reinforced Hive Node/);
+    await liveOK(a,live,{...auditShotW(0),additionalWeapons:[{attacker:'1-0-0-0',target:'2-0-0-0',weapon:1}]});
+    await liveBlocked(b,live,use('2-1'),/Reinforced Hive Node/);
+    await liveOK(b,live,use('2-0'));
+    expect(live.current().snapshot.scores?.[2]?.cp).toBe(1);
+    await liveOK(b,live,{type:'approve'});
+    await finishAllocationsU(a,b,live);
+    const first=live.current().snapshot.lastShot?.dicePools??[];
+    expect(first).toHaveLength(2);
+    expect(first.every(pool=>pool.saves.length>0&&pool.saves.every(s=>s.threshold===3&&s.ap===0&&s.saved===(s.final>=3)))).toBe(true);
+    await clearAttackResults(a,b);
+    await liveOK(a,live,auditShotW(0,'2-0-0-0','1-1-0-0'));
+    await liveOK(b,live,{type:'approve'});
+    await finishAllocationsU(a,b,live,2);
+    const saves=live.current().snapshot.lastShot?.dicePools?.[0]?.saves??[];
+    expect(saves.length).toBeGreaterThan(0);
+    console.log('HIVE-NODE-NATURAL-THREES', JSON.stringify({first:first.map(pool=>pool.saves.filter(s=>s.original===3).length),second:saves.filter(s=>s.original===3).length}));
+    expect(saves.every(s=>s.threshold===4&&s.ap===-1&&s.saved===(s.final>=4))).toBe(true);
+  });
+});
+
+test('ФРАКЦИЯ-14 · СТРАТ-06 Imperative Dominance истекает к следующей своей Command',async({browser,baseURL})=>{
+  const own=profile('Подопечный',['TYRANIDS','INFANTRY'],{wounds:100});
+  const s=seed([tyrant07,own],[foe],[13,20,43],{...nexus08,phase:0,phaseOpening:'2:1:0',round:2,scores:{1:cp(2),2:cp(0)}});
+  await room(browser,baseURL!,s,async(a,b,live)=>{
+    const use={type:'useImperativeDominance',unit:'1-1',mode:'Surging Vitality'};
+    await liveOK(a,live,use);
+    expect(live.current().snapshot.scores?.[1]?.cp).toBe(1);
+    await advanceAuditPhase(a,b,live);
+    await liveOK(a,live,{type:'rollAdvance',id:'1-1-0-0'});
+    expect(live.current().snapshot.advances?.['1-1']?.bonus).toBe(1);
+    for(let i=0;i<12;i++){
+      const n=live.current().snapshot;
+      if(n.active===1&&n.round===3&&n.phase===0)break;
+      await advanceAuditPhase(a,b,live);
+    }
+    expect(live.current().snapshot).toMatchObject({round:3,active:1,phase:0});
+    await advanceAuditPhase(a,b,live);
+    await liveBlocked(a,live,use,/Imperative Dominance/);
+    await liveOK(a,live,{type:'rollAdvance',id:'1-1-0-0'});
+    expect(live.current().snapshot.advances?.['1-1']?.bonus??0).toBe(0);
+  });
+});
+
+for(const harvester of [false,true])test('ФРАКЦИЯ-14 · СТРАТ-06 Secure Biomass Lethal Hits, Harvester '+harvester,async({browser,baseURL})=>{
+  const own=profile(harvester?'Haruspex':'Tyranid боец',['TYRANIDS','INFANTRY',...(harvester?['HARVESTER']:[])],
+    {wounds:100,weapons:[{...blade,hit:3,attacks:54,strength:5,ap:-1}]});
+  const target=profile('Мишень Secure Biomass',['INFANTRY'],{wounds:150});
+  const s=seed([own],[target],[20,21.5],{...assimilation09,phase:4,round:2,
+    fightMovement:{...fightSteps,phase:'2:1:4'},scores:{1:cp(2),2:cp(0)}});
+  await room(browser,baseURL!,s,async(a,b,live)=>{
+    const use={type:'useRosterStratagem',rule:'Secure Biomass',units:['1-0']};
+    await liveBlocked(b,live,{...use,units:['2-0']},/Secure Biomass|Недопустимые/);
+    await liveOK(a,live,use);
+    expect(live.current().snapshot.scores?.[1]?.cp).toBe(1);
+    await liveBlocked(a,live,use,/Secure Biomass|Недопустимые/);
+    await liveOK(a,live,{...auditShotW(0),mode:'melee'});
+    await liveOK(b,live,{type:'approve'});
+    await finishAllocationsU(a,b,live);
+    const shot=live.current().snapshot.lastShot!;
+    const natural=shot.dicePools![0].hit.rolls;
+    expect(natural).toContain(5);
+    expect(natural).toContain(6);
+    expect(shot.automaticWounds).toBe(natural.filter(x=>x>=(harvester?5:6)).length);
+  });
+});
+
+test('ФРАКЦИЯ-14 · СТРАТ-06 Irresistible Will не переносится из Shooting в Fight',async({browser,baseURL})=>{
+ const ally=profile('Tyranid рядом',['TYRANIDS','INFANTRY'],{wounds:100,weapons:[{...blade,hit:3,attacks:48,strength:5,ap:-2}]});
+ const target=profile('Помеченная цель Fight',['INFANTRY'],{wounds:150});
+ const s=seed([tyrant07,ally],[target],[15,20,21.5],{...nexus08,phase:2,round:2,scores:{1:cp(1),2:cp(0)}});
+ await room(browser,baseURL!,s,async(a,b,live)=>{
+   const use={type:'useIrresistibleWill',unit:'1-0',target:'2-0'};
+   await liveOK(a,live,use);
+   expect(live.current().snapshot.scores?.[1]?.cp).toBe(0);
+   await advanceAuditPhase(a,b,live);
+   await advanceAuditPhase(a,b,live);
+   expect(live.current().snapshot.phase).toBe(4);
+   await liveOK(a,live,{type:'passFightMovement',step:'pileIn'});
+   await liveOK(b,live,{type:'passFightMovement',step:'pileIn'});
+   await liveOK(a,live,{...auditShotW(0,'2-0-0-0','1-1-0-0'),mode:'melee'});
+   await liveOK(b,live,{type:'approve'});
+   await finishAllocationsU(a,b,live);
+   const p=live.current().snapshot.lastShot!.dicePools![0];
+   expect(p.hit.rolls).toContain(1);
+   expect(p.wound.rolls).toContain(1);
+   expect(p.hitRerolls??[]).toEqual([]);
+   expect(p.woundRerolls??[]).toEqual([]);
+ });
+});
+
+for(const payFirst of [false,true])test('ФРАКЦИЯ-15 · СТРАТ-07 Reclaim Biomass: второе уничтожение, первая покупка '+payFirst,async({browser,baseURL})=>{
+  const victim=profile('Уязвимый отряд Tyranids',['TYRANIDS','INFANTRY'],{wounds:1,save:6});
+  const harvest=profile('Psychophage',['TYRANIDS','MONSTER','HARVESTER'],{wounds:12});
+  const recipient=profile('Раненый получатель',['TYRANIDS','INFANTRY'],{wounds:24});
+  const attacker=profile('Вражеский стрелок',['INFANTRY'],{weapons:[{...shooter,hit:null,keywords:['Torrent'],attacks:28,strength:12,ap:-6}]});
+  const s=seed([victim,harvest,recipient,victim],[attacker,attacker],[13,20,27,16,13,16],{
+    ...assimilation09,phase:2,active:2,round:2,scores:{1:cp(2),2:cp(0)}});
+  s.models![2].wounds=5;
+  s.models![4].position!.y=28;s.models![5].position!.y=29;
+  await room(browser,baseURL!,s,async(a,b,live)=>{
+    const use=regenerate09('1-1','1-2','1-2-0-0','Reclaim Biomass');
+    const current=()=>live.current().snapshot;
+    await liveBlocked(a,live,use,/Reclaim Biomass/);
+    await liveOK(b,live,auditShotW(0,'1-0-0-0','2-0-0-0'));
+    await liveOK(a,live,{type:'approve'});
+    await finishAllocationsU(b,a,live);
+    expect(current().models![0].wounds).toBe(0);
+    if(payFirst)await liveOK(a,live,use);
+    const initialWounds=current().models![2].wounds;
+    expect(payFirst?[7,8,9]:[5]).toContain(initialWounds);
+    expect(current().scores?.[1]?.cp).toBe(payFirst?1:2);
+    await clearAttackResults(a,b);
+    await liveOK(b,live,auditShotW(0,'1-3-0-0','2-1-0-0'));
+    await liveOK(a,live,{type:'approve'});
+    await finishAllocationsU(b,a,live,2);
+    expect(current().models![3].wounds).toBe(0);
+    if(payFirst){
+      await liveBlocked(a,live,use,/Reclaim Biomass/);
+      expect(current().models![2].wounds).toBe(initialWounds);
+    }else{
+      await liveOK(a,live,use);
+      expect([7,8,9]).toContain(current().models![2].wounds);
+    }
+    expect(current().scores?.[1]?.cp).toBe(1);
+  });
+});
+
+test('ФРАКЦИЯ-15 Alien Cunning: передислокация на столе в своей зоне с общим лимитом',async({browser,baseURL})=>{
+  const bearer={...tyrant07,enhancements:['Alien Cunning']};
+  const s=seed([bearer,gaunts07,gaunts07,gaunts07],[foe],[4,6,8,10,54],{
+    firstPlayer:undefined,phase:0,armyFactions:{1:'Tyranids'},rosterDetachments:{1:['Invasion Fleet']},
+    layout:reserveBoard,setup:{...reserveForms([]),deployment:{next:null,skip:[],completed:['1-0','1-1','1-2','1-3','2-0']},redeployment:{next:1,passes:0}}});
+  await room(browser,baseURL!,s,async(a,b,live)=>{
+    const move=(id:string,x:number,y:number)=>({type:'placeModel',id,position:{x,y}});
+    const now=()=>live.current().snapshot;
+    const reserve=(i:number)=>({type:'datasheetRedeployToReserves',id:'1-'+i+'-0-0'});
+    await liveOK(a,live,{type:'beginDatasheetRedeploy',id:'1-0-0-0',rule:'Alien Cunning'});
+    await liveBlocked(a,live,move('1-1-0-0',16,21),/развёртывания|зон/i);
+    expect(now().setup?.redeployment?.plan?.selected).toEqual([]);
+    await liveOK(a,live,move('1-1-0-0',6,25));
+    await liveOK(a,live,move('1-1-0-0',7,26));
+    await liveOK(a,live,reserve(2));
+    await liveOK(a,live,reserve(3));
+    expect(now().setup?.redeployment?.plan?.selected).toEqual(['1-1','1-2','1-3']);
+    await liveBlocked(a,live,move('1-0-0-0',5,28),/Alien Cunning/);
+    await liveOK(a,live,{type:'finishDatasheetRedeploy'});
+    expect(now().models![1].position).toMatchObject({x:7,y:26});
+    expect(now().setup?.formations?.[1]?.reserves).toEqual([2,3]);
+  });
+});
+
+for(const stage of ['hit','wound','save','damage'] as const)test('ФРАКЦИЯ-15 Perfectly Adapted: реальный бесплатный переброс '+stage,async({browser,baseURL})=>{
+  const w={...shooter,name:'Контрольная винтовка Perfectly Adapted',attacks:16,hit:2,range:30,strength:12,ap:stage==='damage'?-6:0,damage:stage==='damage'?'2D6' as const:1};
+  const bearer={...profile('Носитель Perfectly Adapted',['TYRANIDS','CHARACTER','INFANTRY'],{wounds:50,weapons:[w]}),enhancements:['Perfectly Adapted']};
+  const foeGun=profile('Соперник',['INFANTRY'],{wounds:50,weapons:[{...w,hit:null,keywords:['Torrent']}]});
+  const defending=stage==='save';
+  const s=seed([bearer],[foeGun],[20,30],{...invasion06,phase:2,active:defending?2:1,round:2,scores:{1:cp(0),2:cp(0)}});
+  await room(browser,baseURL!,s,async(a,b,live)=>{
+    const now=()=>live.current().snapshot;
+    const win=()=>now().attackRollWindow;
+    await liveOK(defending?b:a,live,defending?auditShotW(0,'1-0-0-0','2-0-0-0'):auditShotW(0));
+    await liveOK(defending?a:b,live,{type:'approve'});
+    if(stage==='wound'||stage==='damage'){
+      expect(win()?.stage).toBe('hit');
+      await liveOK(a,live,{type:'resolveAttackRoll',choice:'pass'});
+      if(stage==='damage'){
+        expect(win()?.stage).toBe('wound');
+        await liveOK(a,live,{type:'resolveAttackRoll',choice:'pass'});
+      }
+    }
+    expect(win()).toMatchObject({owner:1,source:'1-0-0-0',rule:'Perfectly Adapted',stage});
+    const die=win()!.rerollDice![0];
+    await liveOK(a,live,{type:'resolveAttackRoll',choice:stage==='damage'?{rerollIndex:die.index}:{rerollIndex:die.index,commandReroll:'Perfectly Adapted'}});
+    await finishAllocationsU(a,b,live);
+    const pool=now().lastShot!.dicePools![0];
+    const rerolls=stage==='save'?pool.saves.map(x=>x.rerollSource):stage==='hit'?pool.hitRerolls.map(x=>x.source):stage==='wound'?pool.woundRerolls.map(x=>x.source):pool.damageDice.flatMap(x=>x.rerolls.map(y=>y.source));
+    expect(rerolls.filter(x=>x==='Perfectly Adapted')).toHaveLength(stage==='damage'?2:1);
+    expect(now().scores?.[1]?.cp).toBe(0);
+    expect(now().attackAbilityUses?.['1-0-0-0:Perfectly Adapted']).toBeTruthy();
+  });
+});
+
+test('ФРАКЦИЯ-15 Perfectly Adapted: Charge бесплатно, но не второй раз в том же ходу',async({browser,baseURL})=>{
+  const bearer={...profile('Носитель Perfectly Adapted',['TYRANIDS','CHARACTER','INFANTRY']),enhancements:['Perfectly Adapted']};
+  const s=seed([bearer,gaunts07],[foe],[20,20,24],{...invasion06,phase:3,round:2,scores:{1:cp(0),2:cp(0)}});
+  s.models![1].position!.y=21;
+  await room(browser,baseURL!,s,async(a,b,live)=>{
+    const reroll=(id:string)=>({type:'rerollCharge',id,perfectlyAdapted:true});
+    const now=()=>live.current().snapshot;
+    await liveBlocked(a,live,reroll('1-0-0-0'),/Переброс чарджа/);
+    await liveOK(a,live,{type:'rollCharge',id:'1-0-0-0',targets:['2-0']});
+    const draws=now().diceStats?.[1]?.d6?.count??0;
+    await liveOK(a,live,reroll('1-0-0-0'));
+    expect(now().charges?.['1-0']).toMatchObject({rerolled:true});
+    expect(now().diceStats?.[1]?.d6?.count).toBe(draws+2);
+    expect(now().scores?.[1]?.cp).toBe(0);
+    await liveBlocked(a,live,reroll('1-0-0-0'),/Переброс чарджа/);
+  });
+});
+
+const beast15=profile('Чудовище Crusher Stampede',['TYRANIDS','MONSTER'],{movement:8});
+const crusher15={armyFactions:{1:'Tyranids' as const},rosterDetachments:{1:['Crusher Stampede']},scores:{1:cp(2),2:cp(0)}};
+const ferocity15=(unit='1-0')=>({type:'useRosterStratagem',rule:'Untrammelled Ferocity',units:[unit]});
+test('ФРАКЦИЯ-15 · СТРАТ-07 Untrammelled Ferocity: окно при Charge и проход через стену',async({browser,baseURL})=>{
+  for(const buy of [true,false]){
+    const s=seed([beast15,gaunts07],[foe],[21,14,24.8],{...crusher15,phase:3,round:2,layout:wall17(5)});
+    await room(browser,baseURL!,s,async(a,b,live)=>{
+      const now=()=>live.current().snapshot;
+      await liveBlocked(a,live,ferocity15(),/Untrammelled Ferocity/);
+      await liveOK(a,live,{type:'rollCharge',id:'1-0-0-0',targets:['2-0']});
+      expect(now().pendingChargeDeclaration).toMatchObject({id:'1-0-0-0'});
+      await liveBlocked(b,live,ferocity15(),/чардж|Untrammelled Ferocity/i);
+      await liveBlocked(a,live,ferocity15('1-1'),/Untrammelled Ferocity/);
+      await expect(b.getByRole('button',{name:/^Untrammelled Ferocity · 1 CP$/})).toHaveCount(0);
+      if(buy)await a.getByRole('button',{name:/^Untrammelled Ferocity · 1 CP$/}).click();
+      else await a.getByRole('button',{name:'Пропустить',exact:true}).click();
+      await expect.poll(()=>now().pendingChargeDeclaration).toBeUndefined();
+      expect(now().charges?.['1-0']?.dice).toHaveLength(2);
+      expect(now().scores?.[1]?.cp).toBe(buy?1:2);
+      await liveBlocked(a,live,ferocity15(),/Untrammelled Ferocity/);
+      if(buy){
+        await liveOK(a,live,commandMove17(23));
+        expect(now().charges?.['1-0']).toMatchObject({successful:true,moved:true});
+        expect(now().models![0].position?.x).toBe(23);
+        expect(now().diceStats?.[1]?.d6?.count).toBe(2);
+      }else{
+        await liveBlocked(a,live,commandMove17(23),/препятств|террейн|лимит/i);
+        expect(now().models![0].position?.x).toBe(21);
+      }
+    });
+  }
+});
+
+test('ФРАКЦИЯ-15 · СТРАТ-07 Untrammelled Ferocity: движение через 5″, без лишнего кубика',async({browser,baseURL})=>{
+  const s=seed([beast15],[foe],[21,45],{...crusher15,phase:1,round:2,layout:wall17(5)});
+  await room(browser,baseURL!,s,async(a,b,live)=>{
+    const now=()=>live.current().snapshot;
+    await liveBlocked(a,live,commandMove17(24),/препятств|террейн|лимит/i);
+    await liveOK(a,live,ferocity15());
+    await liveOK(a,live,commandMove17(24));
+    expect(now().models![0].position?.x).toBe(24);
+    expect(now().scores?.[1]?.cp).toBe(1);
+    expect(now().diceStats?.[1]?.d6?.count??0).toBe(0);
+    expect(now().models![0].battleShocked??false).toBe(false);
+    await liveBlocked(a,live,ferocity15(),/Untrammelled Ferocity/);
+  });
+});
+
+const crusherName='Crusher Stampede';
+function withCrusher(s:Snapshot,seat:Seat=1){
+  s.rosterDetachments={[seat]:[crusherName]};
+  return s;
+}
+
+for(const [wounds,upgrade,threshold,skill,woundThreshold] of [
+  [8,false,4,4,4],[7,false,3,4,4],[8,true,3,3,4],[7,true,2,3,4],[4,true,2,3,4],[3,true,2,3,3],
+] as const)test('ФРАКЦИЯ-16 Enhanced Senses и Enraged Behemoths · '+wounds+'W · upgrade '+upgrade,async({browser,baseURL})=>{
+  const [own]=await enrichGdcRoster([profile('Carnifexes',['TYRANIDS','MONSTER','CARNIFEXES'],
+    {weapons:[{...shooter,name:'Stranglethorn cannon',hit:6}]})],true);
+  const cannon=own.models[0].weapons?.[0];
+  expect(cannon?.hit).toBe(4);
+  expect(cannon?.strength).toBe(8);
+  if(upgrade)own.enhancements=['Enhanced Senses (Upgrade)'];
+  const s=withCrusher(seed([own],[profile('Стрелковая цель',['INFANTRY'],{wounds:100,toughness:8})],[13,29],
+    {phase:2,scores:{1:cp(0),2:cp(0)}}));
+  s.models![0].wounds=wounds;
+  await room(browser,baseURL!,s,async(a,b,live)=>{
+    await liveOK(a,live,{type:'proposeShot',attacker:s.models![0].id,target:s.models![1].id,weapon:0});
+    await confirmAuditShotD(b);
+    await finishAllocationsU(a,b,live);
+    const pool=live.current().snapshot.lastShot!.dicePools![0];
+    expect(pool.hit.skill).toBe(skill);
+    expect(pool.hit.threshold).toBe(threshold);
+    expect(pool.hit.skillRule).toBe(upgrade?'Enhanced Senses':undefined);
+    expect(pool.wound.threshold).toBe(woundThreshold);
+    expect(pool.hit.successes).toEqual(pool.hit.rolls.map(r=>r>=threshold));
+  });
+});
+
+for(const support of [false,true])test('ФРАКЦИЯ-16 Singular Purpose · удержание под огнём, поддержка '+support,async({browser,baseURL})=>{
+  test.setTimeout(120000);
+  const norn=profile('Norn Emissary',['TYRANIDS','MONSTER'],{wounds:16,oc:5,toughness:11,save:2,
+    rules:['Singular Purpose'],footprint:{shape:'round',diameter:100}});
+  // The range and single damage isolate the official 5+ FNP on the selected marker.
+  const enemy=profile('Атакующий с 16 OC',['INFANTRY'],{oc:16,weapons:[{...shooter,attacks:1,hit:null,strength:30,ap:-6,keywords:['Torrent']}]});
+  const layout={...plain,objectives:[{name:'Relay',marker:{x:22,y:19}}]};
+  for(let i=0;i<8;i++){
+    let wounded=false;
+    const s=withCrusher(seed(support?[norn,profile('Союзник с 2 OC',['TYRANIDS','INFANTRY'])]:[norn],
+      [enemy],support?[20,22,25]:[20,25],{firstPlayer:2,active:2,phase:0,phaseOpening:'1:2:0',layout,scores:{1:cp(0),2:cp(0)}}));
+    if(support)s.models![1].position!.y=21.6;
+    await room(browser,baseURL!,s,async(a,b,live)=>{
+      const read=()=>live.current().snapshot;
+      await a.getByRole('region',{name:'Singular Purpose'}).getByLabel('Norn Emissary').selectOption('objective:0');
+      await expect.poll(()=>read().singularPurpose?.[s.models![0].id]).toEqual({objective:0});
+      await advanceAuditPhase(a,b,live);
+      await advanceAuditPhase(a,b,live);
+      expect(read().phase).toBe(2);
+      expect(read().objectiveState?.[0].controller).toBe(1);
+      expect(objectiveControlForState(read())[0].oc[1]).toBe(support?19:17);
+      expect(objectiveControlForState(read())[0].oc[2]).toBe(16);
+      await liveOK(b,live,{type:'proposeShot',attacker:s.models!.at(-1)!.id,target:s.models![0].id,weapon:0});
+      await confirmAuditShotD(a);
+      await finishAllocationsU(a,b,live);
+      await clearAttackResults(a,b);
+      wounded=read().models![0].wounds===15;
+      if(!wounded)return;
+      expect(objectiveControlForState(read())[0].oc[1]).toBe(support?17:15);
+      expect(objectiveControlForState(read())[0].oc[2]).toBe(16);
+      await advanceAuditPhase(a,b,live);
+      expect(read().phase).toBe(3);
+      expect(read().objectiveState?.[0].controller).toBe(support?1:2);
+    });
+    if(wounded)return;
+  }
+  throw new Error('Штатные кубики не дали ровно одну потерянную рану в восьми независимых комнатах');
+});
+
+for(const [mode,retained,used,melee] of [
+  ['crusher-one',false,false,true],['crusher-two',true,false,true],
+  ['crusher-two',false,true,true],['crusher-two',false,false,false],
+] as const)test('ФРАКЦИЯ-16 Enraged Reserves · '+mode+' · fought '+used+' · melee '+melee,async({browser,baseURL})=>{
+  test.skip(process.env.QA_DICE_MODE!==mode,'Отдельный тестовый сервер с явно заданным граничным кубиком');
+  const unit=profile('Carnifexes',['TYRANIDS','MONSTER','CARNIFEXES'],{wounds:1,weapons:[{...blade,ap:-6,strength:12}]});
+  unit.enhancements=['Enraged Reserves'];
+  const enemy=profile('Проверка уничтожения',['INFANTRY'],{weapons:[{...(melee?blade:shooter),attacks:1,hit:2,strength:12,ap:-6,damage:10}]});
+  const s=withCrusher(seed([unit],[enemy],melee?[20,21.5]:[20,29],
+    {phase:melee?4:2,active:2,firstPlayer:2,scores:{1:cp(0),2:cp(0)}}));
+  if(melee){
+    const phase='1:2:4';
+    s.fightMovement={...fightSteps,phase};
+    if(used)s.fighting={phase,used:['1-0']};
+  }
+  await room(browser,baseURL!,s,async(a,b,live)=>{
+    const read=()=>live.current().snapshot;
+    await liveOK(b,live,{type:'proposeShot',...(melee?{mode:'melee'}:{}),attacker:s.models![1].id,target:s.models![0].id,weapon:0});
+    await confirmAuditShotD(a);
+    await finishAllocationsU(a,b,live);
+    expect(read().models![0].wounds).toBe(0);
+    const id=s.models![0].id;
+    expect(read().fightOnDeathRules?.[id]).toBe(retained?'Enraged Reserves':undefined);
+    expect(read().retainedFighters?.[id]).toBeUndefined();
+    if(retained){
+      expect(read().models![0].position).not.toBeNull();
+      await clearAttackResults(a,b);
+      await liveBlocked(b,live,{type:'request'},/Сначала разыграйте Enraged Reserves/);
+      await liveOK(a,live,{type:'proposeShot',mode:'melee',attacker:id,target:s.models![1].id,weapon:0});
+      await confirmAuditShotD(b);
+      await finishAllocationsU(a,b,live,2);
+      expect(read().fightOnDeath).toBeUndefined();
+      expect(read().fightOnDeathRules?.[id]).toBeUndefined();
+      expect(read().lastShot?.dicePools?.[0]?.attacker).toBe(s.models![0].unit);
+      expect(read().models![1].wounds).toBeLessThan(s.models![1].wounds);
+    }
+    // Positions of lost models can remain in the replay snapshot. The model
+    // must no longer be selectable or appear as a live token for either seat.
+    for(const page of [a,b])await expect(page.locator('[data-board-model="'+id+'"]')).toHaveCount(0);
+  });
+});
+
+const card17=(rule:string,...units:string[])=>({type:'useRosterStratagem',rule,units});
+const salvo17='Swarm-guided Salvoes';
+const roar17='Savage Roar';
+const monster17=profile('Crusher Monster',['TYRANIDS','MONSTER'],{wounds:180,weapons:[{...auditCarbine,hit:4,attacks:32,strength:5}]});
+for(const mode of ['до выбора','после выбора','после пропуска','контроль эффекта','чужой ход','без CP'] as const)
+test('ФРАКЦИЯ-17 · СТРАТ-08 Swarm-guided Salvoes · '+mode,async({browser,baseURL})=>{
+  const target=profile('Цель Stealth в укрытии',['INFANTRY','STEALTH'],{wounds:150,save:4});
+  // A fixture-only selection hook makes the generic explicit selection reachable
+  // before any attack is proposed. No powers from this hook are used.
+  const shooterUnit=mode.startsWith('после')?{...monster17,models:[{...monster17.models[0],rules:['Unmasking Suite']}]}:monster17;
+  const s=withCrusher(seed([shooterUnit,rifle],[target],[13,13,24],
+    {phase:2,active:mode==='чужой ход'?2:1,round:2,scores:{1:cp(mode==='без CP'?0:2),2:cp(0)},
+      layout:{...plain,terrainAreas:[rect(22.4,15,7,11)],terrain:[{...lightFeature,polygon:rect(23,23,1,1)}]},
+      lastRangedAttackTurn:{'2-0':4}}));
+  s.models![1].position!.y=22;
+  await room(browser,baseURL!,s,async(a,b,live)=>{
+    const use=card17(salvo17,'1-0');
+    await liveBlocked(a,live,card17(salvo17,'1-1'),/Swarm-guided Salvoes/);
+    if(mode==='чужой ход'||mode==='без CP'){await liveBlocked(a,live,use,/Swarm-guided Salvoes/);return;}
+    if(mode==='после выбора'||mode==='после пропуска'){
+      await liveOK(a,live,{type:'selectShootingUnit',id:'1-0-0-0'});
+      expect(live.current().snapshot.shootingSelection?.unit).toBe('1-0');
+      if(mode==='после пропуска')await liveOK(a,live,{type:'selectShootingUnit',id:'1-0-0-0',finish:true});
+      if(mode==='после выбора'&&process.env.QA_EXPECT_FAC17_BUG==='1'){
+        await liveOK(a,live,use);
+        expect(live.current().snapshot.scores?.[1]?.cp).toBe(1);
+      }else{
+        await liveBlocked(a,live,use,/Swarm-guided Salvoes/);
+        expect(live.current().snapshot.scores?.[1]?.cp).toBe(2);
+      }
+      return;
+    }
+    if(mode==='до выбора'){
+      await liveOK(a,live,use);
+      expect(live.current().snapshot.scores?.[1]?.cp).toBe(1);
+      await liveBlocked(a,live,use,/Swarm-guided Salvoes/);
+    }
+    await liveOK(a,live,auditShotW(0));
+    await confirmAuditShotD(b);
+    await finishAllocationsU(a,b,live);
+    const result=live.current().snapshot.lastShot!.dicePools![0];
+    expect(result.hit.threshold).toBe(mode==='до выбора'?4:5);
+    expect(result.hit.successes).toEqual(result.hit.rolls.map(x=>x>=result.hit.threshold!));
+  });
+});
+
+for(const [leadership,pass] of [[2,true],[12,false]] as const)
+test('ФРАКЦИЯ-17 · СТРАТ-08 Savage Roar · тест Battle-shock '+(pass?'пройден':'провален'),async({browser,baseURL})=>{
+  test.setTimeout(75000);
+  const sword={...blade,hit:3,attacks:25,strength:5};
+  const attacker=profile('Атакующий',['INFANTRY'],{leadership,weapons:[sword,{...sword,name:'Второй клинок',keywords:['Extra Attacks']}]});
+  const prey=profile('Пехота вне защиты',['TYRANIDS','INFANTRY'],{wounds:140,weapons:[blade]});
+  for(let i=0;i<4;i++){
+    let exact=false;
+    const s=withCrusher(seed([attacker],[monster17,prey,monster17],[20,21.5,18.5,33],{phase:4,round:2,
+      fightMovement:{...fightSteps,phase:'2:1:4'},scores:{1:cp(0),2:cp(2)}}),2);
+    await room(browser,baseURL!,s,async(a,b,live)=>{
+      const use=card17(roar17,'2-0');
+      await liveBlocked(b,live,use,/Savage Roar/);
+      const shot={...auditShotW(0),mode:'melee',additionalWeapons:[{attacker:'1-0-0-0',target:'2-1-0-0',weapon:1}]};
+      await liveOK(a,live,shot);
+      await liveBlocked(b,live,card17(roar17,'2-1'),/Savage Roar/);
+      await liveBlocked(b,live,card17(roar17,'2-2'),/Savage Roar/);
+      await liveOK(b,live,use);
+      expect(live.current().snapshot.scores?.[2]?.cp).toBe(1);
+      const shock=a.getByRole('dialog',{name:'Проверка Battle-shock',exact:true});
+      const roll=shock.getByRole('button',{name:'Бросить 2D6',exact:true});
+      await expect.poll(async()=>!!live.current().snapshot.battleShockResults?.length || await roll.isVisible()).toBe(true);
+      if(!live.current().snapshot.battleShockResults?.length)await roll.click();
+      await expect.poll(()=>live.current().snapshot.battleShockResults?.at(-1)?.rule).toBe(roar17);
+      exact=live.current().snapshot.battleShockResults!.at(-1)!.passed===pass;
+      if(!exact)return;
+      for(const p of [a,b]){
+        const result=p.getByRole('dialog',{name:'Результат Battle-shock',exact:true});
+        if(await result.isVisible())await result.getByRole('button',{name:'Продолжить',exact:true}).click();
+      }
+      await liveBlocked(b,live,use,/Savage Roar/);
+      await confirmAuditShotD(b);
+      await finishAllocationsU(a,b,live);
+      const pools=live.current().snapshot.lastShot!.dicePools!;
+      const protectedPool=pools.find(p=>p.target===monster17.name)!;
+      const usual=pools.find(p=>p.target===prey.name)!;
+      expect([protectedPool.hit.threshold,protectedPool.wound.threshold]).toEqual([4,pass?4:5]);
+      expect([usual.hit.threshold,usual.wound.threshold]).toEqual([3,4]);
+    });
+    if(exact)return;
+  }
+  throw new Error('Штатные кубики не дали ожидаемую ветку Battle-shock');
+});
+
+test('ФРАКЦИЯ-17 Enraged Reserves · после всех пулов отвечает именно присоединённый носитель',async({browser,baseURL})=>{
+  test.skip(process.env.QA_DICE_MODE!=='crusher-two','Отдельный тестовый сервер: граничный бросок 2');
+  const guard=profile('Tyrant Guard',['TYRANIDS','INFANTRY'],{wounds:35,weapons:[{...blade,ap:-5,strength:12}]});
+  const leader={...profile('Hive Tyrant',['TYRANIDS','MONSTER','CHARACTER'],{wounds:1,
+    rules:['Leader'],footprint:{shape:'round',diameter:60},weapons:[{...blade,ap:-5,strength:12}]}),
+    attachedTo:0,enhancements:['Enraged Reserves']};
+  const blade1={...blade,hit:2,attacks:1,strength:12,ap:-6,damage:1,keywords:['Precision']};
+  const enemy=profile('Ближний противник',['INFANTRY'],{wounds:15,weapons:[blade1,{...blade1,name:'Второй клинок',keywords:['Extra Attacks']}]});
+  const s=withCrusher(seed([guard,leader],[enemy],[20,20,22],{phase:4,active:2,firstPlayer:2,
+    fightMovement:{...fightSteps,phase:'1:2:4'},scores:{1:cp(0),2:cp(0)}}));
+  s.models![0].position!.y=20.4;
+  const [body,hero,rival]=s.models!;
+  await room(browser,baseURL!,s,async(a,b,live)=>{
+    await liveOK(b,live,{type:'proposeShot',mode:'melee',attacker:rival.id,target:body.id,weapon:0,precisionTarget:hero.id,
+      additionalWeapons:[{attacker:rival.id,target:body.id,weapon:1}]});
+    await confirmAuditShotD(a);
+    await finishAllocationsU(a,b,live);
+    const read=()=>live.current().snapshot;
+    expect(read().models!.find(m=>m.id===hero.id)?.wounds).toBe(0);
+    expect(read().models!.find(m=>m.id===body.id)?.wounds).toBe(body.wounds-1);
+    expect(read().fightOnDeathRules?.[hero.id]).toBe('Enraged Reserves');
+    expect(read().lastShot?.dicePools).toHaveLength(2);
+    await clearAttackResults(a,b);
+    const answer={type:'proposeShot',mode:'melee',attacker:body.id,target:rival.id,weapon:0};
+    if(process.env.QA_EXPECT_FAC17_BUG==='1'){await liveOK(a,live,answer);return;}
+    await liveBlocked(a,live,answer,/ответной атаки.*Enraged Reserves/);
+    await liveOK(a,live,{...answer,attacker:hero.id});
+    await confirmAuditShotD(b);
+    await finishAllocationsU(a,b,live,2);
+    expect(read().fightOnDeath).toBeUndefined();
+    expect(read().models!.find(m=>m.id===rival.id)?.wounds).toBeLessThan(rival.wounds);
+    expect(read().fighting?.used).not.toContain('1-0');
+    for(const p of [a,b]){
+      await expect(p.locator('[data-board-model="'+hero.id+'"]')).toHaveCount(0);
+      await expect(p.locator('[data-board-model="'+body.id+'"]')).toBeVisible();
+    }
+  });
+});
+
+for(const [mode,buy] of [['Advance',true],['Advance',false],['Fall Back',true],['Fall Back',false]] as const)
+test('ФРАКЦИЯ-17 · СТРАТ-08 Untrammelled Ferocity · '+mode+' · покупка '+buy,async({browser,baseURL})=>{
+  const advance=mode==='Advance', id='1-0-0-0';
+  const s=seed([beast15],[foe],[21,advance?45:18.4],{...crusher15,phase:1,round:2,layout:wall17(5)});
+  await room(browser,baseURL!,s,async(a,b,live)=>{
+    const now=()=>live.current().snapshot;
+    await liveOK(a,live,advance?{type:'rollAdvance',id}:{type:'declareFallBack',id,mode:'ordered'});
+    if(advance){
+      expect(now().pendingAdvanceRoll?.id).toBe(id);
+      const offer=a.getByRole('dialog',{name:'Стратагема перед броском Advance',exact:true});
+      if(buy)await offer.getByRole('button',{name:/Untrammelled Ferocity.*1 CP/}).click();
+      else await offer.getByRole('button',{name:'Пропустить',exact:true}).click();
+      await expect.poll(()=>now().pendingAdvanceRoll).toBeUndefined();
+      expect(now().advances?.['1-0']?.roll).toBeGreaterThanOrEqual(1);
+    }else{
+      expect(now().fallBacks?.['1-0']?.moved).toBe(false);
+      const offer=a.getByRole('dialog',{name:'Untrammelled Ferocity',exact:true});
+      if(buy)await offer.getByRole('button',{name:/Untrammelled Ferocity · MOBILE · 1 CP/}).click();
+      else await offer.getByRole('button',{name:'Пропустить',exact:true}).click();
+      await expect.poll(()=>now().fallBackStratagemStart).toBeUndefined();
+    }
+    expect(now().scores?.[1]?.cp).toBe(buy?1:2);
+    const move=advance?commandMove17(25):{type:'finishFallBack',unit:'1-0',moves:[{id,position:{x:25,y:19}}]};
+    if(buy){
+      await liveOK(a,live,move);
+      expect(now().models![0].position?.x).toBe(25);
+      await expect(b.locator('[data-board-model="'+id+'"]')).toBeVisible();
+      expect(!!now().models![0].battleShocked).toBe(false);
+    }else{
+      await liveBlocked(a,live,move,/препятств|террейн|маршрут/i);
+      expect(now().models![0].position?.x).toBe(21);
+    }
+    expect(now().diceStats?.[1]?.d6?.count??0).toBe(advance?1:0);
+  });
+});
+
+for(const buy of [false,true])test('ФРАКЦИЯ-17 · СТРАТ-08 Swarm-guided Salvoes · отдельное укрытие '+buy,async({browser,baseURL})=>{
+  const ordinary=profile('Обычная пехота в Light',['INFANTRY'],{wounds:150});
+  const s=withCrusher(seed([monster17],[ordinary],[8,24],{phase:2,round:2,scores:{1:cp(1),2:cp(0)},
+    layout:{...plain,terrainAreas:[rect(22.4,15,7,11)],terrain:[lightFeature]}}));
+  await room(browser,baseURL!,s,async(a,b,live)=>{
+    if(buy)await liveOK(a,live,card17(salvo17,'1-0'));
+    await liveOK(a,live,auditShotW(0));
+    await confirmAuditShotD(b);
+    await finishAllocationsU(a,b,live);
+    expect(live.current().snapshot.lastShot?.dicePools?.[0].hit.threshold).toBe(buy?4:5);
+  });
+});
+
+const ramp18='Rampaging Monstrosities';
+const rampRule18='rampagingMonstrosities';
+for(const mode of ['выбор куба','отказ от переброса','чужой ход','нет CP','другая фаза','другой детачмент','после выбора'] as const)
+test('ФРАКЦИЯ-18 · СТРАТ-09 Rampaging Monstrosities · '+mode,async({browser,baseURL})=>{
+  const sword={...blade,attacks:24,hit:4};
+  const attacker=profile('Norn Emissary',['TYRANIDS','MONSTER'],{weapons:[sword],rules:['Fights First'],wounds:45});
+  const infantry=profile('Tyranids Infantry',['TYRANIDS','INFANTRY'],{weapons:[sword],wounds:45});
+  const prey=profile('Цель Rampaging',['INFANTRY'],{weapons:[blade],wounds:150});
+  const active=mode==='чужой ход'?2:1;
+  const phase=mode==='другая фаза'?2:4;
+  const s=withCrusher(seed([attacker,infantry],[prey],[20,30,21.5],{active,phase,
+    fightMovement:{...fightSteps,phase:'1:'+active+':4'},scores:{1:cp(mode==='нет CP'?0:2),2:cp(0)}}));
+  if(mode==='другой детачмент')s.rosterDetachments![1]=['Invasion Fleet'];
+  if(mode==='после выбора')s.fightActivation={phase:'1:1:4',unit:'1-0'};
+  await room(browser,baseURL!,s,async(a,b,live)=>{
+    const now=()=>live.current().snapshot;
+    const use=card17(ramp18,'1-0');
+    const shot={...auditShotW(0),mode:'melee'};
+    const token=a.locator('[data-board-model="1-0-0-0"]');
+    await token.click();
+    const button=a.getByRole('button',{name:/^Rampaging Monstrosities · /});
+    if(process.env.QA_FAC18_BASELINE==='1'){
+      await expect(button).toHaveCount(0);
+      const before=live.current().version;
+      expect((await gameCommand(a,live.current().code,use)).type).toBe('error');
+      expect(live.current().version).toBe(before);
+      expect(now().scores?.[1]?.cp).toBe(2);
+      return;
+    }
+    if(['нет CP','другая фаза','другой детачмент','после выбора'].includes(mode)){
+      await expect(button).toHaveCount(0);
+      await liveBlocked(a,live,use,/Rampaging Monstrosities/);return;
+    }
+    await liveBlocked(a,live,card17(ramp18,'1-1'),/Rampaging Monstrosities/);
+    await liveBlocked(b,live,use,/Rampaging Monstrosities/);
+    await button.click();
+    const buy=a.getByRole('dialog',{name:ramp18}).getByRole('button',{name:/Norn Emissary.*1 CP/});
+    if(await buy.isVisible())await buy.click();
+    await expect.poll(()=>now().scores?.[1]?.cp).toBe(1);
+    await liveBlocked(a,live,use,/Rampaging Monstrosities/);
+    await liveBlocked(a,live,{...shot,detachmentStratagem:rampRule18},/Стратагема детачмента/);
+    await liveOK(a,live,shot);
+    await confirmAuditShotD(b);
+    await expect.poll(()=>now().attackRollWindow?.rule).toBe(ramp18);
+    const w=now().attackRollWindow!;
+    expect(w.stage).toBe('hit');
+    const chosen=w.rerollDice!.find(d=>!d.failed)!.index;
+    const missed=w.rerollDice!.find(d=>d.failed)!.index;
+    await liveBlocked(b,live,{type:'resolveAttackRoll',choice:{rerollIndices:[chosen]}},/переброс|игрок|своего броска/i);
+    await liveBlocked(a,live,{type:'resolveAttackRoll',choice:{rerollIndices:[chosen,chosen]}},/куб|переброс/i);
+    const prompt=a.getByRole('dialog',{name:ramp18});
+    if(mode==='отказ от переброса') await prompt.getByRole('button',{name:'Оставить кубы',exact:true}).click();
+    else{
+      for(const box of await prompt.getByRole('checkbox').all())await box.uncheck();
+      await prompt.locator('input[name=hit][value="'+chosen+'"]').check();
+      await prompt.getByRole('button',{name:'Подтвердить выбор',exact:true}).click();
+    }
+    await expect.poll(()=>!!now().lastShot || now().attackRollWindow?.rule!==ramp18).toBe(true);
+    await finishAllocationsU(a,b,live);
+    const pool=now().lastShot!.dicePools![0];
+    expect(pool.hitRerolls?.map(r=>[r.index,r.source])??[]).toEqual(mode==='отказ от переброса'?[]:[[chosen,ramp18]]);
+    expect(pool.hit.successes?.[missed]).toBe(false);
+    expect(now().scores?.[1]?.cp).toBe(1);
+  });
+});
+
+for(const use of [true,false])test('ФРАКЦИЯ-18 · СТРАТ-09 Swarm-guided Salvoes · Heavy остаётся '+use,async({browser,baseURL})=>{
+  const weapon={...auditCarbine,hit:4,attacks:24,strength:5,keywords:['Heavy']};
+  const monster=profile('Монстр Heavy',['TYRANIDS','MONSTER'],{weapons:[weapon]});
+  const target=profile('Цель Stealth',['INFANTRY','STEALTH'],{wounds:100});
+  const s=withCrusher(seed([monster],[target],[14,24],{phase:2,scores:{1:cp(1),2:cp(0)}}));
+  await room(browser,baseURL!,s,async(a,b,live)=>{
+    if(use) await liveOK(a,live,card17(salvo17,'1-0'));
+    await liveOK(a,live,auditShotW(0));
+    await confirmAuditShotD(b);
+    await finishAllocationsU(a,b,live);
+    const pool=live.current().snapshot.lastShot!.dicePools![0];
+    expect(pool.hit.threshold).toBe(use?3:4);
+    expect(pool.hit.successes).toEqual(pool.hit.rolls.map(d=>d>=(use?3:4)));
+  });
+});
+
+for(const mode of ['гарантированный урон обеим сторонам','монстр с FLY','без CP'] as const)
+test('ФРАКЦИЯ-18 · СТРАТ-09 Corrosive Viscera · '+mode,async({browser,baseURL})=>{
+  const attacking=profile('Стрелок около монстра',['INFANTRY'],{wounds:20,weapons:[{...light19,attacks:16}]});
+  const victim=profile('Монстр Deadly Demise',['TYRANIDS','MONSTER',...(mode==='монстр с FLY'?['FLY']:[])],
+    {rules:['Deadly Demise 2'],wounds:1});
+  const ally=profile('Свой в пределах',['TYRANIDS','INFANTRY'],{wounds:20});
+  const far=profile('Свой вне предела',['TYRANIDS','INFANTRY'],{wounds:20});
+  const s=withCrusher(seed([attacking],[victim,ally,far],[21.6,25,25,32.05],{phase:2,scores:{1:cp(0),2:cp(mode==='без CP'?0:1)}}),2);
+  s.models![2].position!.y=26; // 6 inches base to base; the other ally is 6.05 inches away.
+  await room(browser,baseURL!,s,async(a,b,live)=>{
+    const snap=()=>live.current().snapshot;
+    const use={type:'resolveDeadlyDemise',id:'2-0-0-0',corrosiveViscera:true};
+    await liveBlocked(b,live,use,/Deadly Demise|Corrosive Viscera/);
+    await liveOK(a,live,auditShotW(0));
+    await confirmAuditShotD(b);
+    await finishAllocationsU(a,b,live);
+    expect(snap().models![1].wounds).toBe(0);
+    const prev=snap().scores?.[2]?.cp;
+    await liveBlocked(a,live,use,/Deadly Demise|Corrosive Viscera/);
+    if(mode!=='гарантированный урон обеим сторонам'){
+      await liveBlocked(b,live,use,/Deadly Demise|Corrosive Viscera/);
+      expect(snap().scores?.[2]?.cp).toBe(prev);
+      return;
+    }
+    const window=snap().diceStats?.[2]?.d6?.count??0;
+    await liveOK(b,live,use);
+    expect(snap().scores?.[2]?.cp).toBe(0);
+    expect(snap().diceStats?.[2]?.d6?.count??0).toBe(window);
+    expect(live.current().events.at(-1)?.label).toMatch(/автоматически · Corrosive Viscera/);
+    expect(snap().models!.map(m=>m.wounds)).toEqual([18,0,18,20]);
+    await liveBlocked(b,live,use,/Deadly Demise|Corrosive Viscera/);
+  });
+});
+
+for(const enhanced of [true,false])test('ФРАКЦИЯ-19 Ominous Presence · реальный контроль и потеря раны '+enhanced,async({browser,baseURL})=>{
+  const norn=profile('Hive Tyrant',['TYRANIDS','MONSTER','CHARACTER'],{wounds:8,toughness:4,oc:3,save:6});
+  if(enhanced)norn.enhancements=['Ominous Presence'];
+  const gun={...shooter,hit:null,strength:20,attacks:4,ap:-6,keywords:['Torrent','Anti-Monster 2+']};
+  const opponent=profile('Стрелок OC 7',['INFANTRY'],{oc:7,weapons:[gun]});
+  const s=withCrusher(seed([norn],[opponent],[20,24],{phase:2,active:2,firstPlayer:2,
+    layout:{...plain,objectives:[{name:'Релейная цель',marker:{x:22,y:19}}]},scores:{1:cp(0),2:cp(0)}}));
+  await room(browser,baseURL!,s,async(a,b,live)=>{
+    const hud=(page:Page)=>page.getByRole('img',{name:/Релейная цель/}).locator('[data-control]');
+    expect(objectiveControlForState(live.current().snapshot)[0].oc[1]).toBe(enhanced?8:5);
+    for(const p of [a,b])await expect(hud(p)).toHaveAttribute('data-control',enhanced?'1':'2');
+    await liveOK(b,live,auditShotW(0,'1-0-0-0','2-0-0-0'));
+    await confirmAuditShotD(a);
+    await finishAllocationsU(a,b,live);
+    const result=live.current().snapshot.lastShot!;
+    expect(result.dicePools![0].wound.rolls).toHaveLength(4);
+    expect(live.current().snapshot.models![0].wounds).toBeLessThan(8);
+    expect(live.current().snapshot.models![0].wounds).toBeGreaterThanOrEqual(4);
+    expect(objectiveControlForState(live.current().snapshot)[0].oc[1]).toBe(enhanced?6:3);
+    for(const p of [a,b])await expect(hud(p)).toHaveAttribute('data-control','2');
+    await clearAttackResults(a,b);
+    await advanceAuditPhase(a,b,live);
+    expect(live.current().snapshot.objectiveState?.[0].controller).toBe(2);
+  });
+});
+
+for(const [tag,melee,want] of [
+  ['VEHICLE',true,3],['MONSTER',true,3],['INFANTRY',true,4],['VEHICLE',false,4],
+] as const)test('ФРАКЦИЯ-19 Monstrous Nemesis · '+tag+' · '+(melee?'Fight':'Shooting'),async({browser,baseURL})=>{
+  const carnifex=profile('Hive Tyrant',['TYRANIDS','MONSTER','CHARACTER'],{wounds:8,
+    weapons:[{...(melee?blade:shooter),hit:4,strength:4,attacks:24}]});
+  carnifex.enhancements=['Monstrous Nemesis'];
+  const victim=profile('Цель '+tag,[tag],{wounds:100,toughness:4});
+  const s=withCrusher(seed([carnifex],[victim],[20,melee?21.5:27],{phase:melee?4:2,
+    ...(melee?{fightMovement:fightSteps}:{}),scores:{1:cp(0),2:cp(0)}}));
+  await room(browser,baseURL!,s,async(a,b,live)=>{
+    await liveOK(a,live,{...auditShotW(0),...(melee?{mode:'melee'}:{})});
+    await confirmAuditShotD(b);
+    await finishAllocationsU(a,b,live);
+    const pool=live.current().snapshot.lastShot!.dicePools![0];
+    expect(pool.wound.threshold).toBe(want);
+    expect(pool.wound.successes).toEqual(pool.wound.rolls.map(d=>d>=want));
+    for(const p of [a,b])await expect(p.getByRole('dialog',{name:'Результат атаки',exact:true})).toBeVisible();
+  });
+});
+
+for(const mode of ['свой Command','чужой Command','свой Movement','чужой детачмент'] as const)
+test('ФРАКЦИЯ-19 Protean Purpose · '+mode,async({browser,baseURL})=>{
+  const norn=(name:string)=>profile(name,['TYRANIDS','MONSTER'],{wounds:16,oc:5,rules:['Singular Purpose']});
+  const s=seed([norn('Norn Emissary'),norn('Norn Assimilator')],[foe],[20,22.5,24.5],{
+    active:mode==='чужой Command'?2:1,round:2,phase:mode==='свой Movement'?1:0,
+    rosterDetachments:{1:[mode==='чужой детачмент'?'Crusher Stampede':'Talons of the Norn Queen']},
+    singularPurpose:{'1-0-0-0':{objective:0},'1-1-0-0':{objective:0}},
+    layout:{...plain,objectives:[{name:'Исходная цель',marker:{x:21,y:19}}]},
+    scores:{1:cp(0),2:cp(0)},
+  });
+  await room(browser,baseURL!,s,async(a,b,live)=>{
+    const choice={type:'selectSingularPurpose',id:'1-0-0-0',purpose:{target:'2-0'}};
+    const panel=a.getByRole('region',{name:'Singular Purpose'});
+    if(mode!=='свой Command'){
+      await expect(panel).toHaveCount(0);
+      await liveBlocked(a,live,choice,/Singular Purpose/);
+      return;
+    }
+    expect(objectiveControlForState(live.current().snapshot)[0].oc[1]).toBe(30);
+    const select=panel.locator('label').filter({hasText:'Protean Purpose · Norn Emissary'}).locator('select');
+    await liveBlocked(b,live,choice,/Singular Purpose/);
+    await liveBlocked(a,live,{...choice,purpose:{target:'1-1'}},/вражеский/);
+    expect(live.current().snapshot.proteanPurposeUses??[]).toEqual([]);
+    await select.selectOption('enemy:2-0');
+    await expect.poll(()=>live.current().snapshot.singularPurpose?.['1-0-0-0']).toEqual({target:'2-0'});
+    expect(live.current().snapshot.proteanPurposeUses).toEqual(['1-0-0-0']);
+    expect(objectiveControlForState(live.current().snapshot)[0].oc[1]).toBe(20);
+    expect(live.current().snapshot.singularPurpose?.['1-1-0-0']).toEqual({objective:0});
+    await expect(select).toHaveCount(0);
+    await liveBlocked(a,live,{...choice,purpose:{objective:0}},/Singular Purpose/);
+    await liveOK(a,live,{...choice,id:'1-1-0-0'});
+    expect(live.current().snapshot.proteanPurposeUses).toEqual(['1-0-0-0','1-1-0-0']);
+    expect(objectiveControlForState(live.current().snapshot)[0].oc[1]).toBe(10);
+    expect(live.current().snapshot.scores?.[1]?.cp).toBe(0);
+  });
+});
+
+for(const [tag,melee,crit] of [['CHARACTER',false,2],['INFANTRY',false,6],['CHARACTER',true,6]] as const)
+test('ФРАКЦИЯ-19 Destabilising Predation · '+tag+' · '+(melee?'Fight':'Shooting'),async({browser,baseURL})=>{
+  const weapon={...(melee?blade:shooter),strength:4,attacks:24,keywords:[]};
+  const norn=profile('Norn Emissary',['TYRANIDS','MONSTER','CHARACTER'],{wounds:16,weapons:[weapon]});
+  norn.enhancements=['Destabilising Predation (Upgrade)'];
+  const victim=profile('Цель '+tag,[tag],{wounds:100,toughness:4});
+  const s=seed([norn],[victim],[20,melee?21.5:27],{phase:melee?4:2,
+    ...(melee?{fightMovement:fightSteps}:{}),rosterDetachments:{1:['Talons of the Norn Queen']},scores:{1:cp(0),2:cp(0)}});
+  await room(browser,baseURL!,s,async(a,b,live)=>{
+    await liveOK(a,live,{...auditShotW(0),...(melee?{mode:'melee'}:{})});
+    await confirmAuditShotD(b);
+    await finishAllocationsU(a,b,live);
+    const pool=live.current().snapshot.lastShot!.dicePools![0];
+    expect(pool.wound.threshold).toBe(4);
+    expect(pool.wound.critical).toBe(crit);
+    expect(pool.wound.successes).toEqual(pool.wound.rolls.map(d=>d>=Math.min(4,crit)));
+  });
+});
+
+for(const upgrade of [true,false])test('ФРАКЦИЯ-19 Synaptoprescience · спасбросок от AP -5 · '+upgrade,async({browser,baseURL})=>{
+  const norn=profile('Norn Assimilator',['TYRANIDS','MONSTER','CHARACTER'],{wounds:16,save:2,toughness:11});
+  if(upgrade)norn.enhancements=['Synaptoprescience (Upgrade)'];
+  const opponent=profile('Стрелок',['INFANTRY'],{weapons:[{...shooter,hit:null,strength:30,attacks:8,ap:-5,keywords:['Torrent']}]});
+  const s=seed([norn],[opponent],[20,28],{active:2,firstPlayer:2,phase:2,
+    rosterDetachments:{1:['Talons of the Norn Queen']},scores:{1:cp(0),2:cp(0)}});
+  await room(browser,baseURL!,s,async(a,b,live)=>{
+    await liveOK(b,live,auditShotW(0,'1-0-0-0','2-0-0-0'));
+    await confirmAuditShotD(a);
+    await finishAllocationsU(a,b,live);
+    const saves=live.current().snapshot.lastShot!.dicePools![0].saves;
+    expect(saves.length).toBeGreaterThan(0);
+    for(const save of saves){
+      expect(save.threshold).toBe(upgrade?4:7);
+      expect(save.saved).toBe(save.final>=(upgrade?4:7));
+    }
+  });
+});
+
+const ravenerChainPose=(x:number,y:number)=>[
+  {x,y},{x:x+2,y},{x:x+4,y},{x:x+1,y:y+2},{x:x+3,y:y+2},
+];
+
+test('РАВЕНЕРЫ-C: пять обычных Raveners открывают туннель для Psychophage',async({browser,baseURL})=>{
+  const [rav]=await enrichGdcRoster([profile('Raveners',['TYRANIDS','INFANTRY','BURROWERS'],{
+    count:5,wounds:3,footprint:{shape:'round',diameter:40},rules:['Deep Strike','Death From Below'],
+  })],true);
+  const psych=profile('Psychophage',['TYRANIDS','MONSTER','HARVESTER'],{wounds:12,footprint:{shape:'oval',width:120,length:92}});
+  const s=seed([rav,psych],[foe],[0,0,0,0,0,0,40],{
+    firstPlayer:1,active:2,round:1,phase:4,
+    rosterDetachments:subFaction2,armyFactions:{1:'Tyranids'},layout:reserveBoard,setup:reserveForms([1]),
+    fightMovement:{...fightSteps,phase:'1:2:4',consolidate:{passes:[1,2],moved:[]}},
+    scores:{1:cp(0),2:cp(0)},
+  });
+  const r=s.models!.slice(0,5);
+  expect(r).toHaveLength(5);
+  for(const [i,model] of r.entries()){
+    expect(model.keywords?.map(k=>k.toUpperCase())).toContain('BURROWERS');
+    model.position=ravenerChainPose(15,19)[i];
+  }
+  s.models![5].position=null;
+  await room(browser,baseURL!,s,async(a,b,live)=>{
+    const now=()=>live.current().snapshot;
+    const lift={type:'returnToReserves',id:r[0].id,mode:'reserve',source:{kind:'datasheet',rule:'Death From Below'}};
+    await liveBlocked(a,live,lift,/Death From Below/);
+    for(let i=0;i<2&&!isEndTurn(live.current().snapshot.pending);i++)await advanceAuditPhase(a,b,live);
+    expect(now().pending).toMatchObject({type:'transition',endTurn:true});
+    await liveOK(a,live,lift);
+    expect(now().scores?.[1]?.cp).toBe(0);
+    expect(now().models!.slice(0,5).every(m=>m.position===null)).toBe(true);
+    for(let i=0;i<5&&(now().active!==1||now().phase!==1||now().round!==2);i++)await advanceAuditPhase(a,b,live);
+    expect(now()).toMatchObject({phase:1,round:2,active:1});
+    const group=(x:number)=>({type:'arriveUnit',id:r[0].id,placements:r.map((m,i)=>({id:m.id,position:ravenerChainPose(x,19)[i]}))});
+    await liveBlocked(a,live,group(23),/6″.*края/i);
+    await liveBlocked(a,live,{...group(27),closeDeepStrike:'Standard Deep Strike'},/8″/i);
+    await liveBlocked(a,live,{...reservesAct('1-1-0-0',30,25),closeDeepStrike:'Standard Deep Strike'},/подходящем Deep Strike/);
+    await a.getByRole('group',{name:'Резервы',exact:true}).getByRole('button',{name:/1-0-0-0$/}).click();
+    await expect(a.getByLabel('Режим Deep Strike').getByRole('option',{name:/свыше 8″/})).toHaveCount(1);
+    await liveOK(a,live,{...group(23),closeDeepStrike:'Standard Deep Strike'});
+    expect(now().arrivals?.['1-0']).toMatchObject({deepStrike:true});
+    expect(now().pendingTunnelMarker).toMatchObject({owner:1,unit:'1-0'});
+    await liveOK(a,live,{type:'placeTunnelMarker',position:{x:28.7,y:19}});
+    const [id]=Object.keys(now().tunnelMarkers??{});
+    expect(now().tunnelMarkers?.[id]).toMatchObject({owner:1,position:{x:28.7,y:19}});
+    const placement=reservesAct('1-1-0-0',30,25);
+    const before=now().scores?.[1]?.cp;
+    await liveBlocked(a,live,placement,/6″.*края/i);
+    await liveBlocked(a,live,{...reservesAct('1-1-0-0',29,31),tunnelMarker:id},/целиком.*9″/);
+    await liveOK(a,live,{...placement,tunnelMarker:id});
+    expect(now().scores?.[1]?.cp).toBe(before);
+    expect(now().pendingTunnelMarker).toBeFalsy();
+    expect(Object.keys(now().tunnelMarkers??{})).toEqual([id]);
+    expect(now().models![5].position).toMatchObject({x:30,y:25});
+    await expect(b.locator('[data-board-model="1-1-0-0"]')).toBeVisible();
+    const replay=await b.request.get('/api/rooms/'+live.current().code+'/replay');
+    expect(replay.ok()).toBe(true);
+    expect((await replay.json()).events.at(-1).after.arrivals['1-1']).toEqual(now().arrivals?.['1-1']);
+  });
+});
+
+test('РАВЕНЕРЫ-C: Retreat Below выбирает два настоящих отряда BURROWERS',async({browser,baseURL})=>{
+  const [rav]=await enrichGdcRoster([profile('Raveners',['TYRANIDS','INFANTRY','BURROWERS'],{
+    count:5,wounds:3,footprint:{shape:'round',diameter:40},rules:['Deep Strike','Death From Below'],
+  })],true);
+  const psych=profile('Psychophage',['TYRANIDS','MONSTER'],{wounds:12,footprint:{shape:'oval',width:120,length:92}});
+  const s=seed([rav,rav,psych],[foe],[...Array(10).fill(0),28,40],{
+    firstPlayer:1,active:2,round:2,phase:4,
+    rosterDetachments:subFaction2,armyFactions:{1:'Tyranids'},layout:reserveBoard,setup:reserveForms([]),
+    fightMovement:{...fightSteps,phase:'2:2:4',consolidate:{passes:[1,2],moved:[]}},
+    scores:{1:cp(1),2:cp(0)},
+  });
+  [...ravenerChainPose(12,17),...ravenerChainPose(18,23)].forEach((position,i)=>s.models![i].position=position);
+  await room(browser,baseURL!,s,async(a,b,live)=>{
+    const use=(units:string[])=>({type:'useRetreatBelow',units});
+    await liveBlocked(a,live,use(['1-0','1-1']),/Retreat Below/);
+    for(let i=0;i<2&&!isEndTurn(live.current().snapshot.pending);i++)await advanceAuditPhase(a,b,live);
+    expect(live.current().snapshot.pending).toMatchObject({endTurn:true});
+    await liveBlocked(a,live,use(['1-0','1-2']),/Retreat Below/);
+    await liveOK(a,live,use(['1-0','1-1']));
+    const now=live.current().snapshot;
+    expect(now.setup?.formations?.[1]?.reserves).toEqual([0,1]);
+    expect(now.models!.slice(0,10).every(m=>m.position===null)).toBe(true);
+    expect(now.models![10].position).not.toBeNull();
+    expect(now.scores?.[1]?.cp).toBe(0);
+    await liveBlocked(a,live,use(['1-2']),/Retreat Below/);
+  });
+});
+
+const talons20={1:['Talons of the Norn Queen']};
+for(const mode of ['попадание','промах','не Assimilator','чужой детачмент'] as const)
+test('ФРАКЦИЯ-20 Tanglestrike Rounds · '+mode,async({browser,baseURL})=>{
+  const hit=mode!=='промах', legal=mode==='попадание';
+  const weapon={...shooter,range:24,attacks:hit?12:3,hit:hit?2:6,strength:1,keywords:[]};
+  const norn=profile(mode==='не Assimilator'?'Norn Emissary':'Norn Assimilator',['TYRANIDS','MONSTER'],{weapons:[weapon]});
+  const target=profile('Цель M8',['VEHICLE'],{wounds:80,movement:8});
+  const original=seed([norn],[target,target],[15,26,43],{phase:2,round:2,scores:{1:cp(2),2:cp(0)},
+    rosterDetachments:mode==='чужой детачмент'?{1:['Invasion Fleet']}:talons20});
+  for(let attempt=0;attempt<(hit?1:10);attempt++){
+    let replay=false;
+    await room(browser,baseURL!,structuredClone(original),async(a,b,live)=>{
+      const use={type:'useTanglestrikeRounds',target:'2-0'};
+      const now=()=>live.current().snapshot;
+      await liveBlocked(a,live,use,/попал|Tanglestrike/i);
+      await liveOK(a,live,auditShotW(0));
+      await confirmAuditShotD(b);
+      await finishAllocationsU(a,b,live);
+      const successes=now().lastShot?.dicePools?.[0].hit.successes;
+      if(!hit && successes?.some(Boolean)){replay=true;return;}
+      const panel=a.getByRole('dialog',{name:'Tanglestrike Rounds',exact:true});
+      if(!legal){
+        await expect(panel).toHaveCount(0);
+        await liveBlocked(a,live,use,/попал|Tanglestrike/i);
+        expect(now().scores?.[1]?.cp).toBe(2);return;
+      }
+      expect(successes?.some(Boolean)).toBe(true);
+      await clearAttackResults(a,b);
+      await liveBlocked(a,live,{...use,target:'2-1'},/попал|Tanglestrike/i);
+      await liveBlocked(b,live,use,/попал|Tanglestrike/i);
+      await panel.getByRole('button',{name:'Цель M8 · 1 CP',exact:true}).click();
+      await expect.poll(()=>now().scores?.[1]?.cp).toBe(1);
+      await liveBlocked(a,live,use,/попал|Tanglestrike/i);
+      for(let i=0;i<12 && !(now().active===2&&now().phase===1);i++)await advanceAuditPhase(a,b,live);
+      expect([now().active,now().phase]).toEqual([2,1]);
+      const move=(x:number)=>({type:'moveUnit',id:'2-0-0-0',position:{x,y:19}});
+      await liveBlocked(b,live,move(32.05),/лимит|дистанц|движен/i);
+      await liveOK(b,live,move(32));
+      await expect(a.locator('[data-board-model="2-0-0-0"]')).toBeVisible();
+      for(let i=0;i<12 && !(now().active===1&&now().phase===0);i++)await advanceAuditPhase(a,b,live);
+      expect([now().active,now().phase,now().round]).toEqual([1,0,3]);
+      expect(movementCharacteristic(now(),now().models!.find(m=>m.id==='2-0-0-0')!)).toBe(8);
+    });
+    if(!replay)return;
+  }
+  throw new Error('Не получен полный промах штатными кубиками');
+});
+
+for(const [name,mode] of [['Norn Emissary','бой'],['Norn Assimilator','бой'],['Norn Emissary','нет CP'],['Norn Emissary','другой детачмент'],['Norn Emissary','стрельба'],['Hive Tyrant','не Norn']] as const)
+test('ФРАКЦИЯ-20 Lesser Prey · '+name+' · '+mode,async({browser,baseURL})=>{
+  const melee=mode!=='стрельба', legal=mode==='бой';
+  const norn=profile(name,['TYRANIDS','MONSTER'],{rules:['Fights First'],wounds:45,
+    weapons:[{...(melee?blade:shooter),hit:2,strength:4,attacks:16}]});
+  const target=profile('Цель T5',['INFANTRY'],{weapons:[blade],toughness:5,wounds:85});
+  const s=seed([norn],[target],[20,melee?21.5:27],{phase:melee?4:2,
+    ...(melee?{fightMovement:fightSteps}:{}),scores:{1:cp(mode==='нет CP'?0:2),2:cp(0)},
+    rosterDetachments:mode==='другой детачмент'?{1:['Invasion Fleet']}:talons20});
+  await room(browser,baseURL!,s,async(a,b,live)=>{
+    const use=card17('Lesser Prey','1-0');
+    const now=()=>live.current().snapshot;
+    const shot={...auditShotW(0),...(melee?{mode:'melee'}:{})};
+    await a.locator('[data-board-model="1-0-0-0"]').click();
+    const button=a.getByRole('button',{name:/^Lesser Prey · /});
+    if(process.env.QA_OLD_LESSER==='1'){
+      await expect(button).toHaveCount(0);
+      expect(now().scores?.[1]?.cp).toBe(2);
+      return;
+    }
+    if(legal){
+      await liveBlocked(b,live,use,/Lesser Prey/);
+      await button.click();
+      const buy=a.getByRole('dialog',{name:'Lesser Prey'}).getByRole('button',{name:/Norn.*1 CP/});
+      if(await buy.isVisible())await buy.click();
+      await expect.poll(()=>now().scores?.[1]?.cp).toBe(1);
+      await liveBlocked(a,live,use,/Lesser Prey/);
+      await liveBlocked(a,live,{...shot,detachmentStratagem:'lesserPrey'},/Стратагема детачмента/);
+    }else{
+      await expect(button).toHaveCount(0);
+      await liveBlocked(a,live,use,/Lesser Prey/);
+    }
+    await liveOK(a,live,shot);
+    if(!legal)await liveBlocked(a,live,use,/Lesser Prey|Подтвердите|действие/i);
+    await confirmAuditShotD(b);
+    await finishAllocationsU(a,b,live);
+    expect(now().lastShot!.dicePools![0].wound.threshold).toBe(legal?3:5);
+  });
+});
+
+for(const mode of ['Assimilator: mortal','Emissary: mortal','Assimilator: обычный урон'] as const)
+test('ФРАКЦИЯ-20 Catalytic Biofortification · '+mode,async({browser,baseURL})=>{
+  const mortal=mode.endsWith(': mortal'), legal=mode==='Assimilator: mortal';
+  const defender=profile(mortal&&!legal?'Norn Emissary':'Norn Assimilator',['TYRANIDS','MONSTER'],{wounds:26,toughness:3,save:6});
+  const attacker=profile('Intercessor Squad',['ADEPTUS ASTARTES','INFANTRY','GRENADES','EXPLOSIVES'],{
+    weapons:[{...shooter,hit:2,strength:8,attacks:12,damage:1,ap:-6}]
+  });
+  await room(browser,baseURL!,seed([defender],[attacker],[20,24],{phase:2,active:2,firstPlayer:2,round:2,
+    scores:{1:cp(2),2:cp(2)},rosterDetachments:talons20}),async(a,b,live)=>{
+    const use=card17('Catalytic Biofortification','1-0');
+    const now=()=>live.current().snapshot;
+    await liveBlocked(a,live,use,/Catalytic Biofortification/);
+    if(!mortal){
+      await liveOK(b,live,auditShotW(0,'1-0-0-0','2-0-0-0'));
+      await liveBlocked(a,live,use,/Catalytic Biofortification/);
+      await confirmAuditShotD(a); await finishAllocationsU(b,a,live);
+      expect(now().models![0].wounds).toBeLessThan(26);
+      expect(now().scores?.[1]?.cp).toBe(2);
+      return;
+    }
+    await liveOK(b,live,{type:'useExplosives',id:'2-0-0-0',target:'1-0',visible:true});
+    const label=live.current().events.at(-1)!.label;
+    const rolled=label.match(/D6: ((?:[1-6], ){5}[1-6])/);
+    expect(rolled).toBeTruthy();
+    const inflicted=rolled![1].split(', ').filter(x=>Number(x)>=4).length;
+    if(inflicted===0)test.skip(true,'Штатный бросок Explosives не нанёс mortal wound, повторите прогон');
+    if(!legal){
+      await liveBlocked(a,live,use,/Catalytic Biofortification/);
+      expect(now().models![0].wounds).toBe(26-inflicted);
+      return;
+    }
+    expect(now().floatingDeathDamage?.wounds).toBe(inflicted);
+    expect(now().models![0].wounds).toBe(26);
+    await liveBlocked(b,live,use,/Catalytic Biofortification/);
+    const opt=a.getByRole('button',{name:/Catalytic Biofortification/}).first();
+    await opt.click();
+    await expect.poll(()=>now().scores?.[1]?.cp).toBe(1);
+    await liveBlocked(a,live,use,/Catalytic Biofortification/);
+    for(let i=0;i<inflicted&&now().floatingDeathDamage;i++)
+      await liveOK(a,live,{type:'allocateFloatingDeath',id:'1-0-0-0'});
+    expect(now().floatingDeathDamage).toBeUndefined();
+    expect(now().models![0].wounds).toBeGreaterThanOrEqual(26-inflicted);
+    expect(now().diceStats?.[1]?.d6?.count).toBe(inflicted);
+  });
+});
+
+for(const mode of ['Corrosive Viscera','обычный D6'] as const)
+test('ФРАКЦИЯ-21 · СТРАТ-12 Maleceptor в Fight · '+mode,async({browser,baseURL})=>{
+  test.skip(!/^viscera-(fail|trigger)$/.test(process.env.QA_DICE_MODE ?? ''),'Изолированный управляемый бросок');
+  const use=mode==='Corrosive Viscera';
+  const triggered=use||process.env.QA_DICE_MODE==='viscera-trigger';
+  const striker=profile('Боец — контрольный профиль',['INFANTRY'],{wounds:20,rules:['Fights First'],
+    weapons:[{...blade,hit:2,attacks:1,strength:24,damage:3,ap:-6}]});
+  const dead=profile('Maleceptor',['TYRANIDS','MONSTER','PSYKER','SYNAPSE'],{rules:['Deadly Demise D3','Encephalic Diffusion'],
+    weapons:[blade],wounds:14,toughness:11,save:3,invulnerable:4,oc:4,footprint:{shape:'oval',width:120,length:92}});
+  const near=profile('Два союзных бойца — контроль',['TYRANIDS','INFANTRY'],{count:2,wounds:20});
+  const far=profile('Вне радиуса',['TYRANIDS','INFANTRY'],{wounds:20});
+  const halfWidth=60/25.4, halfLength=46/25.4;
+  const s=withCrusher(seed([striker],[dead,near,far],[25-halfWidth-1,25,25,26.02,25+halfWidth+0.5+6.05],{phase:4,
+    fightMovement:fightSteps,scores:{1:cp(0),2:cp(1)}}),2);
+  s.models![1].wounds=1; // Initial scenario: printed monster arrived wounded, not yet destroyed.
+  s.models![2].position!.y=s.models![3].position!.y=19+halfLength+0.5+6;
+  s.models![2].wounds=19; // One wounded model receives all three wounds; one roll per unit.
+  await room(browser,baseURL!,s,async(a,b,live)=>{
+    const state=()=>live.current().snapshot;
+    const pay={type:'resolveDeadlyDemise',id:'2-0-0-0',corrosiveViscera:true};
+    const paidButton=(p:Page)=>p.getByRole('button',{name:'Corrosive Viscera · 1 CP',exact:true});
+    await expect(paidButton(b)).toHaveCount(0);
+    await liveOK(a,live,{...auditShotW(0),mode:'melee'});
+    await confirmAuditShotD(b);
+    await finishAllocationsU(a,b,live);
+    expect(state().models![1].wounds).toBe(0);
+    expect(state().deadlyDemise).toEqual(['2-0-0-0']);
+    await expect(paidButton(a)).toHaveCount(0);
+    await liveBlocked(a,live,pay,/Deadly Demise|Corrosive Viscera/);
+    const d6=state().diceStats?.[2]?.d6?.count??0;
+    const d3=state().diceStats?.[2]?.d3?.count??0;
+    const sum=state().diceStats?.[2]?.d3?.sum??0;
+    await clearAttackResults(a,b);
+    await expect(paidButton(b)).toBeVisible();
+    await (use?paidButton(b):b.getByRole('button',{name:'Бросить D6',exact:true})).click();
+    await expect.poll(()=>state().deadlyDemise?.length??0).toBe(0);
+    const label=live.current().events.at(-1)?.label;
+    expect(label).toMatch(use?/автоматически · Corrosive Viscera/:process.env.QA_DICE_MODE==='viscera-trigger'?/D6: 6/:/D6: 1/);
+    expect(state().scores?.[2]?.cp).toBe(use?0:1);
+    expect((state().diceStats?.[2]?.d6?.count??0)-d6).toBe(use?0:1);
+    expect((state().diceStats?.[2]?.d3?.count??0)-d3).toBe(triggered?2:0);
+    expect((state().diceStats?.[2]?.d3?.sum??0)-sum).toBe(triggered?4:0);
+    if(triggered) {
+      expect(label).toContain('1-0: 1 (D3: 1)');
+      expect(label).toContain('2-1: 3 (D3: 3)');
+    }
+    expect(state().models!.map(m=>m.wounds)).toEqual(triggered?[19,0,16,20,20]:[20,0,19,20,20]);
+    for(const p of [a,b]){
+      const replay=await p.request.get('/api/rooms/'+live.current().code+'/replay');
+      expect(replay.ok()).toBe(true);
+      expect((await replay.json()).events.at(-1).after.models.map((m:{wounds:number})=>m.wounds)).toEqual(state().models!.map(m=>m.wounds));
+    }
+    await liveBlocked(b,live,pay,/Deadly Demise|Corrosive Viscera/);
+  });
+});
+
+test('ФРАКЦИЯ-21 Adaptive Biology · остаётся 4+ после Spirit Leech',async({browser,baseURL})=>{
+  test.skip(!/^adaptive-(three|four)$/.test(process.env.QA_DICE_MODE ?? ''),'Изолированный управляемый бросок');
+  test.setTimeout(105000);
+  const rolled=process.env.QA_DICE_MODE==='adaptive-three'?3:4;
+  const squad=profile('Zoanthropes',['TYRANIDS','INFANTRY','PSYKER','SYNAPSE']);
+  squad.models=[
+    profile('Neurothrope',['TYRANIDS','INFANTRY','PSYKER','SYNAPSE'],{wounds:3,invulnerable:4,rules:['Spirit Leech']}).models[0],
+    profile('Zoanthrope',['TYRANIDS','INFANTRY','PSYKER','SYNAPSE'],{wounds:3,invulnerable:4,count:2}).models[0],
+  ];
+  const leader={...profile('Neurotyrant',['TYRANIDS','CHARACTER','MONSTER','PSYKER','SYNAPSE'],{
+    footprint:{shape:'round' as const,diameter:50},wounds:9,toughness:8,save:4,invulnerable:4,
+    rules:['Leader','Shadow in the Warp','Psychic Terror'],
+  }),attachedTo:0,enhancements:['Adaptive Biology']};
+  const sniper=profile('Стрелок Precision — контроль',['INFANTRY'],{leadership:7,wounds:10,
+    weapons:[{...auditPrecisionGun,name:'Один выстрел Precision',attacks:1,hit:2,strength:20,damage:1,keywords:['Precision']}]});
+  const s=seed([squad,leader],[sniper],[20,20,20,21.7,27],{...invasion06,phase:2,active:2,round:2,
+    externalForcedMorale:{2:true},scores:{1:cp(0),2:cp(0)}});
+  s.models![1].position!.y=17.99;
+  s.models![2].position!.y=20.01;
+  const hero=s.models!.find(m=>m.name==='Neurotyrant')!, foe=s.models!.find(m=>m.owner===2)!;
+  const body=s.models!.find(m=>m.name==='Neurothrope')!;
+  await room(browser,baseURL!,s,async(a,b,live)=>{
+    const now=()=>live.current().snapshot;
+    const wounds=(id:string)=>now().models!.find(model=>model.id===id)!.wounds;
+    const shoot=async(seq:number,threshold:number)=>{
+      await liveOK(b,live,{...auditShotW(0,body.id,foe.id),precisionTarget:hero.id});
+      await confirmAuditShotD(a);
+      await finishAllocationsU(a,b,live,seq);
+      const pool=now().lastShot!.dicePools![0];
+      expect(pool.saves).toEqual(expect.arrayContaining([expect.objectContaining({id:hero.id,final:1,saved:false})]));
+      expect(pool.feelNoPain).toEqual([{id:hero.id,threshold,rolled}]);
+      await clearAttackResults(a,b);
+    };
+    expect(wounds(hero.id)).toBe(9);
+    await shoot(1,5);
+    expect(wounds(hero.id)).toBe(8);
+    expect(wounds(body.id)).toBe(3);
+    expect(now().adaptiveBiologyUpgrades).toBeUndefined();
+    for(let i=0;i<12&&!(now().phase===0&&now().active===2&&now().round===3);i++)await advanceAuditPhase(a,b,live);
+    expect([now().phase,now().active,now().round]).toEqual([0,2,3]);
+    expect(now().adaptiveBiologyUpgrades).toEqual([hero.id]);
+    expect(wounds(hero.id)).toBe(8);
+    await liveOK(a,live,{type:'unleashShadowInTheWarp'});
+    await liveOK(b,live,{type:'resolveForcedMorale',dice:[2,2]});
+    expect(now().battleShockResults?.at(-1)).toMatchObject({unit:'2-0',passed:false});
+    expect(wounds(foe.id)).toBe(9);
+    expect(wounds(hero.id)).toBe(9);
+    expect(wounds(body.id)).toBe(3);
+    expect(live.current().events.at(-1)?.label).toMatch(/Spirit Leech.*восстановлено ран: 1/);
+    expect(now().adaptiveBiologyUpgrades).toEqual([hero.id]);
+    const dismissMorale=async()=>{
+      for(const p of [a,b]){
+        const dialog=p.getByRole('dialog',{name:'Результат Battle-shock',exact:true});
+        await dialog.getByRole('button',{name:'Продолжить',exact:true}).click();
+      }
+    };
+    await dismissMorale();
+    await liveOK(b,live,{type:'request'});
+    if(now().commandBattleShockStep){
+      // Some windows auto-roll once their prior result is dismissed. Either the
+      // browser or this seated command can win; the recorded new result is authoritative.
+      if(!now().battleShockResults?.at(-1)?.passed) await gameCommand(b,live.current().code,{type:'rollBattleShock',id:foe.id});
+      await expect.poll(()=>now().battleShockResults?.at(-1)?.passed).toBe(true);
+      await dismissMorale();
+    }
+    for(let i=0;i<4&&now().phase!==2;i++)await advanceAuditPhase(a,b,live);
+    expect([now().phase,now().active,now().round]).toEqual([2,2,3]);
+    await shoot(2,4);
+    expect(wounds(hero.id)).toBe(rolled===4?9:8);
+    const replay=await a.request.get('/api/rooms/'+live.current().code+'/replay');
+    expect(replay.ok()).toBe(true);
+    expect((await replay.json()).events.at(-1).after.adaptiveBiologyUpgrades).toEqual([hero.id]);
+  });
+});
+
+for(const mode of ['оставить оба','без Stealth','без Enhanced Senses','без обоих','все модификаторы','авто','укрытие снято','укрытие без карты','без карты'] as const)
+test('ФРАКЦИЯ-22 · СТРАТ-13 Swarm-guided Salvoes · '+mode,async({browser,baseURL})=>{
+  const bought=mode!=='без карты'&&mode!=='укрытие без карты';
+  const cover=mode.startsWith('укрытие');
+  const opts={...auditCarbine,name:'Deathspitters — контроль BS4+',hit:4,strength:6,ap:-1,attacks:64};
+  const source={...profile('Carnifexes',['TYRANIDS','MONSTER','CARNIFEXES'],{weapons:[opts],wounds:8,toughness:9,save:2}),enhancements:['Enhanced Senses']};
+  const target=profile(cover?'Цель в укрытии':'Lictor',['INFANTRY',...(cover?[]:['TYRANIDS','VANGUARD INVADER','STEALTH'])],
+    {rules:cover?[]:['Stealth'],wounds:170,toughness:5,save:3});
+  const area=rect(21,16,7,8);
+  const s=withCrusher(seed([source],[target],[14,24],{phase:2,scores:{1:cp(1),2:cp(0)},
+    layout:cover?{...plain,terrainAreas:[area],terrain:[{...lightFeature,polygon:rect(25,21.8,2,1)}]}:plain}));
+  await room(browser,baseURL!,s,async(a,b,live)=>{
+    const now=()=>live.current().snapshot;
+    const pay=card17('Swarm-guided Salvoes','1-0');
+    const section='Swarm-guided Salvoes · '+opts.name+' · модификаторы';
+    const auto=mode==='авто';
+    if(bought){
+      await liveOK(a,live,pay);
+      expect(now().scores?.[1]?.cp).toBe(0);
+      await liveBlocked(a,live,pay,/Swarm-guided Salvoes/);
+    }else{
+      const rejected={...auditShotW(0),salvoesIgnore:{allHit:true}};
+      await liveBlocked(a,live,rejected,/Swarm-guided Salvoes/);
+    }
+    if(cover&&(!bought))await liveOK(a,live,auditShotW(0));
+    else{
+      await drag(a,'1-0-0-0',24);
+      const whole=a.getByRole('button',{name:'Вся стрельба отряда',exact:true});
+      const add=a.getByRole('button',{name:'Добавить в атаку',exact:true});
+      const draft=a.getByRole('complementary',{name:'Черновик атаки'});
+      await expect(draft.or(whole).or(add).first()).toBeVisible();
+      if(await whole.isVisible())await whole.click();
+      else if(await add.isVisible()){
+        const weapon=a.getByRole('checkbox',{name:/Deathspitters — контроль/});
+        if(!await weapon.isChecked())await weapon.check();
+        await add.click();
+      }
+      await draft.getByRole('button',{name:/^(Настройки атаки|Выбрать способности и рассчитать)$/}).click();
+      const draftSettings=a.getByRole('button',{name:'Предложить стрельбу',exact:true});
+      await expect(draftSettings).toBeVisible();
+      const controls=a.getByText(section,{exact:true});
+      if(process.env.QA_OLD_SALVOES==='1'){
+        await expect(controls).toHaveCount(0);
+        expect(now().scores?.[1]?.cp).toBe(0);
+        return;
+      }
+      if(bought){
+        await expect(controls).toBeVisible();
+        if(!auto){
+          await controls.click();
+          await a.getByRole('checkbox',{name:'Выбирать модификаторы вручную',exact:true}).check();
+          if(mode==='без Enhanced Senses'||mode==='без обоих')await a.getByLabel('Какие модификаторы BS игнорировать',{exact:true}).selectOption('Enhanced Senses');
+          if(mode==='без Stealth'||mode==='без обоих')await a.getByLabel('Какие модификаторы Hit игнорировать',{exact:true}).selectOption('Stealth');
+          if(mode==='все модификаторы'){
+            await a.getByRole('checkbox',{name:'Игнорировать все модификаторы BS',exact:true}).check();
+            await a.getByRole('checkbox',{name:'Игнорировать все модификаторы Hit',exact:true}).check();
+          }
+        }
+      }else await expect(controls).toHaveCount(0);
+      await draftSettings.click();
+    }
+    await expect.poll(()=>now().pending?.type).toBe('shot');
+    await confirmAuditShotD(b);
+    await finishAllocationsU(a,b,live);
+    const hit=now().lastShot!.dicePools![0].hit;
+    const skill=['без Enhanced Senses','без обоих','все модификаторы'].includes(mode)?4:3;
+    const expected=({
+      'оставить оба':4,'без Stealth':3,'без Enhanced Senses':5,'без обоих':4,'все модификаторы':4,
+      'авто':3,'укрытие снято':3,'укрытие без карты':4,'без карты':4,
+    })[mode];
+    expect(hit.skill).toBe(skill);
+    if(bought&&!auto&&['оставить оба','без Enhanced Senses'].includes(mode)) expect(hit.modifier).toBe(-1);
+    if(bought&&!auto&&!['оставить оба','без Enhanced Senses'].includes(mode)) expect(hit.modifier??0).toBe(0);
+    expect(hit.threshold).toBe(expected);
+    for(const roll of [3,4])expect(hit.rolls).toContain(roll);
+    expect(hit.successes).toEqual(hit.rolls.map(d=>d>=expected));
+    for(const p of [a,b]){
+      const replay=await p.request.get('/api/rooms/'+live.current().code+'/replay');
+      expect(replay.ok()).toBe(true);
+      const data=await replay.json();
+      expect(data.events.at(-1).after.lastShot.dicePools[0].hit.threshold).toBe(expected);
+    }
+  });
+});
+
+test('ФРАКЦИЯ-22 · СТРАТ-13 Salvoes · два профиля и другой отряд без права',async({browser,baseURL})=>{
+  const gun={...auditCarbine,name:'Deathspitters — профиль 1',hit:4,attacks:30};
+  const monster={...profile('Carnifexes',['TYRANIDS','MONSTER','CARNIFEXES'],{
+    weapons:[gun,{...gun,name:'Devourers — профиль 2'}]}),enhancements:['Enhanced Senses']};
+  const other=profile('Другой монстр',['TYRANIDS','MONSTER'],{weapons:[gun]});
+  const defender=profile('Lictor',['INFANTRY','STEALTH'],{rules:['Stealth'],wounds:180});
+  const s=withCrusher(seed([monster,other],[defender],[14,15.3,24],{phase:2,scores:{1:cp(1),2:cp(0)}}));
+  await room(browser,baseURL!,s,async(a,b,live)=>{
+    const read=()=>live.current().snapshot;
+    await liveOK(a,live,card17('Swarm-guided Salvoes','1-0'));
+    await liveBlocked(a,live,{...auditShotW(0,'2-0-0-0','1-1-0-0'),salvoesIgnore:{allHit:true}},/Swarm-guided Salvoes/);
+    await liveBlocked(a,live,{...auditShotW(0),psychicIgnore:{allHit:true}},/Psychic/);
+    await liveOK(a,live,{...auditShotW(0),salvoesIgnore:{hit:['Stealth']},
+      additionalWeapons:[{attacker:'1-0-0-0',weapon:1,salvoesIgnore:{skill:['Enhanced Senses']}}]});
+    expect(read().pending).toMatchObject({salvoesIgnore:{hit:['Stealth']},additionalWeapons:[{weapon:1,salvoesIgnore:{skill:['Enhanced Senses']}}]});
+    await confirmAuditShotD(b);
+    await finishAllocationsU(a,b,live);
+    const hits=read().lastShot!.dicePools!.map(p=>({weapon:p.weapon,skill:p.hit.skill,modifier:p.hit.modifier??0,threshold:p.hit.threshold}));
+    expect(hits).toEqual([
+      {weapon:gun.name,skill:3,modifier:0,threshold:3},
+      {weapon:'Devourers — профиль 2',skill:4,modifier:-1,threshold:5},
+    ]);
+    expect(read().scores?.[1]?.cp).toBe(0);
+  });
+});
+
+const swarm23Gaunt=(count:number,gun:string)=>profile('Termagant',['TYRANIDS'],{count,weapons:[{
+  ...shooter,name:gun,count:1,
+}]}).models[0];
+const swarm23Unit=(special=false)=>({name:'Termagants',models:special?
+  [swarm23Gaunt(9,'Fleshborer'),swarm23Gaunt(1,'Strangleweb')]:[swarm23Gaunt(10,'Fleshborer')]});
+for(const mode of ['both-pass','second-fails'] as const)
+test('СТРАТ-14 Endless Swarm · реальные потери, тесты морали и Neuroloids · '+mode,async({browser,baseURL})=>{
+  test.setTimeout(120000);
+  const own=await enrichGdcRoster([swarm23Unit(true),swarm23Unit(),tyrant07],true);
+  const enemy=(name:string,n:number)=>profile(name,['INFANTRY'],{wounds:100,save:6,oc:name==='Стрелок A'?14:0,
+    weapons:[{...shooter,name:'Контрольный залп',hit:null,ap:-6,attacks:n,strength:20,keywords:['Torrent']}]});
+  const s=seed(own,[enemy('Стрелок A',5),enemy('Стрелок B',6)],[...Array(10).fill(17),...Array(10).fill(31),11.5,21.6,26],{
+    ...invasion06,phase:2,active:2,round:2,scores:{1:cp(2),2:cp(0)},
+    layout:{...plain,objectives:[{name:'Центральная цель 1',marker:{x:18,y:19}}]},
+  });
+  const members=(snapshot:Snapshot,unit:string)=>snapshot.models!.filter(m=>m.id.startsWith(unit+'-'));
+  const squads=['1-0','1-1'];
+  const aMembers=members(s,squads[0]),bMembers=members(s,squads[1]);
+  const ids=(models:typeof aMembers)=>models.map(m=>m.id);
+  expect(aMembers).toHaveLength(10);expect(bMembers).toHaveLength(10);
+  for(const [i,model] of [...aMembers,...bMembers].entries()){
+    const j=i%10;
+    model.position={x:(i<10?17:31)+Math.floor(j/5)*1.25,y:16+(j%5)*1.25};
+  }
+  const web=aMembers.find(m=>own[0].models[Number(m.id.split('-')[2])]?.weapons?.some(w=>w.name==='Strangleweb'))!;
+  expect(web).toBeDefined();
+  expect(web.maxWounds).toBe(1);
+  const revive=[aMembers.slice(5),bMembers.slice(4)];
+  expect(ids(revive[0])).toContain(web.id);
+  await room(browser,baseURL!,s,async(a,b,live)=>{
+    const now=()=>live.current().snapshot;
+    const alive=(unit:string)=>members(now(),unit).filter(m=>m.wounds>0);
+    const assign={type:'assignNeuroloids',id:'1-2-0-0',targets:['1-1']};
+    for(const i of [0,1]){
+      await liveOK(b,live,auditShotW(0,(i===0?aMembers:bMembers)[0].id,'2-'+i+'-0-0'));
+      await confirmAuditShotD(a);
+      const wanted=ids(revive[i]);
+      for(let k=0;k<60&&now().lastShot?.sequence!==i+1;k++){
+        await expect.poll(()=>now().attackRollWindow?.stage??(now().lastShot?.sequence===i+1?'done':undefined)).toBeTruthy();
+        const w=now().attackRollWindow;
+        if(!w)break;
+        const casualty=w.casualtyTargets?.find(id=>wanted.includes(id));
+        if(w.stage==='casualty')expect(casualty).toBeTruthy();
+        await liveOK(w.owner===1?a:b,live,{type:'resolveAttackRoll',choice:w.stage==='casualty'?{casualtyTarget:casualty}:'pass'});
+      }
+      expect(now().lastShot?.sequence).toBe(i+1);
+      expect(members(now(),squads[i]).filter(m=>m.wounds===0).map(m=>m.id)).toEqual(wanted);
+      await clearAttackResults(a,b);
+    }
+    for(let i=0;i<8&&!(now().active===1&&now().phase===0);i++)await advanceAuditPhase(a,b,live);
+    expect([now().active,now().phase,alive(squads[0]).length,alive(squads[1]).length]).toEqual([1,0,5,4]);
+    expect(objectiveControlForState(now())[0]).toMatchObject({oc:{1:10,2:14},controller:2});
+    const before=now().scores?.[1]?.cp;
+    const old=process.env.QA_OLD_ENDLESS==='1';
+    if(old){
+      await liveOK(a,live,endless06('1-0'));
+      expect(now().reanimation?.queue[0]?.unit).toBe('1-0');
+      expect(now().battleShockResults ?? []).toHaveLength(0);
+      return;
+    }
+    await liveBlocked(a,live,endless06('1-0'),/Endless Swarm/);
+    await liveBlocked(a,live,assign,/Neuroloids/);
+    await liveOK(a,live,{type:'request'});
+    for(const i of [0,1]){
+      const testId=alive(squads[i])[0].id;
+      await liveOK(a,live,{type:'rollBattleShock',id:testId,dice:i===0?[6,6,6]:mode==='both-pass'?[6,6]:[1,1]});
+      for(const p of [a,b]){
+        const result=p.getByRole('dialog',{name:'Результат Battle-shock',exact:true});
+        await result.getByRole('button',{name:'Продолжить',exact:true}).click();
+      }
+      expect(now().battleShockResults?.at(-1)).toMatchObject({unit:squads[i],passed:i===0||mode==='both-pass'});
+    }
+    await liveBlocked(a,live,endless06(...squads),/Endless Swarm/);
+    await liveOK(a,live,assign);
+    expect(now().neuroloids?.['1-1']).toBe(now().round);
+    if(mode==='second-fails'){
+      await liveBlocked(a,live,endless06('1-1'),/Endless Swarm/);
+      expect(alive('1-1').every(m=>m.battleShocked)).toBe(true);
+    }
+    expect(now().scores?.[1]?.cp).toBe(before);
+    await a.locator('[data-board-model="'+alive('1-0')[0].id+'"]').click();
+    await a.getByRole('button',{name:/^Endless Swarm · /}).click();
+    const buy=a.getByRole('dialog',{name:'Endless Swarm',exact:true});
+    await buy.getByRole('button',{name:mode==='both-pass'?/Termagants.*\+.*Termagants.*1 CP/i:/^Termagants · 1 CP$/i}).click();
+    await expect.poll(()=>now().scores?.[1]?.cp).toBe(before!-1);
+    expect(now().scores?.[1]?.cp).toBe(before!-1);
+    expect(now().reanimation?.queue.map(r=>[r.unit,r.remaining])).toEqual(mode==='both-pass'?[['1-0',4],['1-1',6]]:[['1-0',4]]);
+    const place=[ [web,...revive[0].filter(m=>m.id!==web.id)].slice(0,4), mode==='both-pass'?revive[1]:[] ];
+    for(const [i,placed] of place.entries())for(const model of placed)
+      await liveOK(a,live,{type:'resolveReanimation',unit:squads[i],target:model.id,position:model.position});
+    expect(now().reanimation).toBeUndefined();
+    expect(alive('1-0')).toHaveLength(9);
+    expect(alive('1-1')).toHaveLength(mode==='both-pass'?10:4);
+    expect(objectiveControlForState(now())[0]).toMatchObject({oc:{1:18,2:14},controller:1});
+    await expect(b.locator('[data-board-model="'+web.id+'"]')).toBeVisible();
+    for(let i=0;i<4&&now().phase!==2;i++)await advanceAuditPhase(a,b,live);
+    expect([now().active,now().phase]).toEqual([1,2]);
+    const armed=now().models!.find(m=>m.id===web.id)!;
+    const index=own[0].models[Number(web.id.split('-')[2])].weapons!.findIndex(w=>w.name==='Strangleweb');
+    expect(armed.wounds).toBe(1);
+    await liveOK(a,live,auditShotW(index,'2-0-0-0',web.id));
+    await confirmAuditShotD(b);
+    await finishAllocationsU(a,b,live,3);
+    const pool=now().lastShot!.dicePools![0];
+    expect(pool.weapon).toBe('Strangleweb');expect(pool.hit.rolls).toEqual([]);
+    const replay=await b.request.get('/api/rooms/'+live.current().code+'/replay');
+    expect(replay.ok()).toBeTruthy();
+    expect((await replay.json()).events.at(-1).after.models.find((m:{id:string})=>m.id===web.id).wounds).toBe(1);
+    await expect(b.getByRole('dialog',{name:'Результат атаки',exact:true})).toBeVisible();
+  });
+});
+
+for(const mode of ['alone','stack-once','in-reserve','destroyed'] as const)
+test('ФРАКЦИЯ-24 Psychic Terror · '+mode,async({browser,baseURL})=>{
+  const [neuro,wing]=await enrichGdcRoster([profile('Neurotyrant',['TYRANIDS','SYNAPSE','MONSTER','CHARACTER'],{
+    rules:['Neuroloids','Shadow in the Warp','Psychic Terror'],footprint:{shape:'round',diameter:50},
+  }),hiveFaction1],true);
+  expect(neuro.models[0].rules).toEqual(expect.arrayContaining(['Psychic Terror','Shadow in the Warp']));
+  const enemy=profile('Цель Ld7',['INFANTRY'],{leadership:7});
+  const alive=mode==='alone'||mode==='stack-once';
+  const team=mode==='alone'?[neuro]:mode==='stack-once'?[neuro,neuro,wing]:[neuro,wing];
+  const s=seed(team,[enemy,enemy,enemy,enemy],mode==='alone'?[20,0,0,48,52]:mode==='stack-once'?[20,36,20,0,0,48,52]:[20,20,0,0,48,52],
+    {phase:0,active:2,round:2,armyFactions:{1:'Tyranids'},externalForcedMorale:{2:true},scores:{1:cp(0),2:cp(2)}});
+  if(!alive){s.models![0].position=null;if(mode==='destroyed')s.models![0].wounds=0;}
+  if(mode==='stack-once')s.models![2].position!.y=15;
+  const anchor=s.models![mode==='alone'||mode==='stack-once'?0:1];
+  const enemies=s.models!.filter(m=>m.owner===2);
+  const width=anchor.width;
+  enemies[0].position={x:20-width/50.8-.5-(alive?6:4.5),y:19};
+  enemies[1].position={x:20+width/50.8+.5+(alive?6.05:9),y:19};
+  if(mode==='stack-once')s.models![1].position={x:39,y:34};
+  enemies[3].position=null;
+  await room(browser,baseURL!,s,async(a,b,live)=>{
+    const command=a.getByRole('button',{name:'Shadow in the Warp',exact:true});
+    await command.click();
+    const now=()=>live.current().snapshot;
+    const exp=[alive?2:1,alive?1:0,alive?1:0];
+    await expect.poll(()=>now().forcedMoraleWindow?.tests.map(t=>t.penalty)).toEqual(exp);
+    expect(now().forcedMoraleWindow?.tests.map(t=>t.unit)).toEqual(['2-0','2-1','2-2']);
+    for(const [i,penalty] of exp.entries()){
+      // Identical 2D6 total = 8 for all three targets; only a total -2 causes failure.
+      await liveOK(b,live,{type:'resolveForcedMorale',dice:[4,4]});
+      expect(now().battleShockResults?.at(-1)).toMatchObject({
+        unit:'2-'+i, leadership:7, penalty, dice:[4,4], passed:penalty<2,
+      });
+    }
+    expect(now().models?.filter(m=>m.owner===2).map(m=>!!m.battleShocked)).toEqual([alive,false,false,false]);
+    await expect(command).toHaveCount(0);
+    await liveBlocked(a,live,{type:'unleashShadowInTheWarp'},/Shadow in the Warp/);
+    for(const p of [a,b]){
+      const rr=await p.request.get('/api/rooms/'+live.current().code+'/replay');
+      expect(rr.ok()).toBe(true);
+      expect((await rr.json()).events.at(-1).after.battleShockResults.map((r:{penalty:number})=>r.penalty)).toEqual(exp);
+    }
+  });
+});
+
+for(const mode of ['inside','outside','full','dead'] as const)
+test('ФРАКЦИЯ-24 Deathleaper · Fear of the Unseen · '+mode,async({browser,baseURL})=>{
+  const [death]=await enrichGdcRoster([profile('Deathleaper',['TYRANIDS','INFANTRY','CHARACTER'],{
+    rules:['Fear of the Unseen'],footprint:{shape:'round',diameter:60},
+  })],true);
+  expect(death.models[0].rules).toContain('Fear of the Unseen');
+  const enemy=profile('Пятёрка Ld7',['INFANTRY'],{count:5,leadership:7});
+  const s=seed([death],[enemy],[16,0,0,0,0,0],{phase:0,active:2,round:2,scores:{1:cp(0),2:cp(2)}});
+  const anchor=s.models![0],width=anchor.width;
+  if(mode==='dead'){anchor.wounds=0;anchor.position=null;}
+  const nearest=16+width/50.8+.5+(mode==='outside'?6.05:6);
+  for(const [i,m] of s.models!.slice(1).entries())m.position={x:nearest,y:19+i*1.3};
+  if(mode!=='full'){s.models![5].wounds=0;s.models![5].position=null;}
+  await room(browser,baseURL!,s,async(a,b,live)=>{
+    const now=()=>live.current().snapshot;
+    await liveOK(b,live,{type:'request'});
+    const d=b.getByRole('dialog',{name:'Проверка Battle-shock',exact:true});
+    if(mode!=='inside'){
+      expect(now().commandBattleShockStep).toBeUndefined();
+      await expect(d).toHaveCount(0);
+      await liveBlocked(b,live,{type:'rollBattleShock',id:'2-0-0-0',dice:[3,4]},/Battle-shock|боевого шока|эффекты/i);
+      return;
+    }
+    expect(now().commandBattleShockStep).toBe('2:2:0');
+    await expect(d).toContainText('Ld 8+');
+    await liveOK(b,live,{type:'rollBattleShock',id:'2-0-0-0',dice:[3,4]});
+    expect(now().battleShockResults?.at(-1)).toMatchObject({unit:'2-0',leadership:8,penalty:0,dice:[3,4],passed:false});
+    await expect(a.getByRole('dialog',{name:'Результат Battle-shock',exact:true})).toContainText('Проверка провалена');
+    await liveBlocked(b,live,{type:'rollBattleShock',id:'2-0-0-0',dice:[6,6]},/боевого шока/i);
+  });
+});
+
+for(const [mode,ordered,failed] of [
+  ['приказ, Battle-shock провален',true,true],
+  ['приказ, Battle-shock пройден',true,false],
+  ['без приказа, Battle-shock провален',false,true],
+] as const)
+test('ФРАКЦИЯ-25 Voice of Command · '+mode,async({browser,baseURL})=>{
+  test.setTimeout(90000);
+  const mk=(name:string,count:number,keywords:string[],weapons:string[])=>profile(name,keywords,{
+    count,weapons:weapons.map(name=>({...shooter,name,range:name==='Close combat weapon'||name==='Chainsword'?null:24})),
+  }).models[0];
+  const keywords=['ASTRA MILITARUM','INFANTRY','REGIMENT','PLATOON'];
+  const [cadians,officer,lictor]=await enrichGdcRoster([
+    {name:'Cadian Shock Troops',models:[mk('Shock Trooper',9,keywords,['Lasgun','Close combat weapon']),
+      mk('Shock Trooper Sergeant',1,keywords,['Laspistol','Chainsword'])]},
+    {name:'Cadian Castellan',models:[mk('Cadian Castellan',1,['ASTRA MILITARUM','INFANTRY','OFFICER'],['Laspistol','Chainsword'])]},
+    profile('Lictor',['TYRANIDS','INFANTRY','VANGUARD INVADER'],{rules:['Fights First','Infiltrators','Lone Operative','Stealth'],footprint:{shape:'round',diameter:50},weapons:[{...blade,name:'Lictor claws and talons'}]}),
+  ],true);
+  const melee=cadians.models[0].weapons!.findIndex(w=>w.name==='Close combat weapon');
+  expect(cadians.models[0].weapons![melee]).toMatchObject({hit:4,attacks:1,range:null});
+  expect(officer.models[0].officerOrders?.limit).toBeGreaterThan(0);
+  const s=seed([cadians,officer],[lictor],[...Array(10).fill(38),34.9,36.23],{phase:0,round:2,
+    scores:{1:cp(2),2:cp(1)},setup:{sideWinner:1,defender:1,ready:[1,2]},armyFactions:{1:'Astra Militarum',2:'Tyranids'},
+    rosterDetachments:{1:['Combined Arms'],2:['Vanguard Onslaught']},externalForcedMorale:{1:true}});
+  s.models!.slice(0,10).forEach((m,i)=>m.position={x:38+(i%5)*1.27,y:19+Math.floor(i/5)*1.27});
+  s.models![10].position!.y=16.5;
+  s.models![11].position!.y=18.45;
+  await room(browser,baseURL!,s,async(a,b,live)=>{
+    const read=()=>live.current().snapshot;
+    const order='Fix Bayonets!';
+    if(ordered){
+      await a.locator('[data-board-model="1-1-0-0"]').click();
+      await a.getByRole('button',{name:/^Voice of Command · \d/}).click();
+      await a.getByRole('combobox',{name:'Приказ',exact:true}).selectOption(order);
+      await a.getByRole('region',{name:'Voice of Command',exact:true}).getByRole('button',{name:'Cadian Shock Troops',exact:true}).click();
+      await expect.poll(()=>read().guardOrders?.['1-0']).toEqual([order]);
+    }
+    for(let i=0;i<6&&read().phase!==4;i++)await advanceAuditPhase(a,b,live);
+    expect(read().phase).toBe(4);
+    await liveOK(a,live,{type:'passFightMovement',step:'pileIn'});
+    await liveOK(b,live,{type:'passFightMovement',step:'pileIn'});
+    await liveOK(b,live,{...auditShotW(0,'1-0-0-0','2-0-0-0'),mode:'melee'});
+    await b.getByRole('button',{name:/^Surprise Assault · Lictor → /}).click();
+    await expect.poll(()=>read().forcedMoraleWindow?.tests[0]?.unit).toBe('1-0');
+    await liveOK(a,live,{type:'resolveForcedMorale',dice:failed?[2,2]:[5,5]});
+    expect(read().battleShockResults?.at(-1)).toMatchObject({unit:'1-0',rule:'Surprise Assault',passed:!failed});
+    expect(read().models!.slice(0,10).every(m=>!!m.battleShocked===failed)).toBe(true);
+    const retained=ordered&&(!failed||process.env.QA_OLD_GUARD!=='1');
+    expect(read().guardOrders?.['1-0']??[]).toEqual(retained?[order]:[]);
+    const moraleVersion=live.current().version;
+    if(process.env.QA_OLD_GUARD!=='1'){
+      for(const p of [a,b]){
+        const morale=p.getByRole('dialog',{name:'Результат Battle-shock',exact:true});
+        if(await morale.isVisible()) await morale.getByRole('button',{name:'Продолжить',exact:true}).click();
+      }
+      await liveOK(a,live,{type:'approve'});
+      for(let i=0;i<25&&(read().lastShot?.sequence??0)<1;i++){
+        const w=read().attackRollWindow;
+        if(w?.stage==='casualty')await liveOK(w.owner===1?a:b,live,{type:'resolveAttackRoll',choice:{casualtyTarget:w.casualtyTargets!.at(-1)}});
+        else if(w)await liveOK(w.owner===1?a:b,live,{type:'resolveAttackRoll',choice:'pass'});
+        else break;
+      }
+      await expect.poll(()=>read().lastShot?.sequence).toBe(1);
+      await clearAttackResults(a,b);
+      await liveOK(a,live,{...auditShotW(melee,'2-0-0-0','1-0-0-0'),mode:'melee'});
+      await liveOK(b,live,{type:'approve'});
+      await finishAllocationsU(a,b,live,2);
+      const hit=read().lastShot?.dicePools?.[0]?.hit;
+      expect(hit?.threshold).toBe(ordered?3:4);
+      expect(hit?.successes).toEqual(hit?.rolls.map(d=>d>=(ordered?3:4)));
+    }
+    for(const p of [a,b]){
+      const replay=await p.request.get('/api/rooms/'+live.current().code+'/replay');
+      expect(replay.ok()).toBe(true);
+      const event=(await replay.json()).events.find((entry:{version:number})=>entry.version===moraleVersion);
+      expect(event.after.guardOrders?.['1-0']??[]).toEqual(retained?[order]:[]);
+    }
+  });
+});
+
+for(const selected of [0,1])test('ФРАКЦИЯ-26 Pyrovores Burning Spray · выбрана цель '+selected,async({browser,baseURL})=>{
+  test.setTimeout(90000);
+  const [pyros]=await enrichGdcRoster([profile('Pyrovores',['TYRANIDS','INFANTRY','HARVESTER'],{count:2,
+    footprint:{shape:'round',diameter:80},rules:['Burning Spray'],
+    weapons:[{...shooter,name:'Flamespurt',hit:null},{...blade,name:'Chitin-barbed limbs'}]})],true);
+  const flame=pyros.models[0].weapons!.findIndex(w=>w.name.toLowerCase()==='flamespurt');
+  expect(pyros.models[0]).toMatchObject({count:2,wounds:5,toughness:6,save:3,oc:1,footprint:{shape:'round',diameter:80}});
+  expect(pyros.models[0].weapons![flame]).toMatchObject({attacks:'D6+1',range:12,hit:null,
+    keywords:expect.arrayContaining(['Twin-linked','Torrent','Ignores Cover'])});
+  const rifle=profile('Контрольный стрелок BS4+',['TYRANIDS','INFANTRY'],{weapons:[{...shooter,hit:4,attacks:64}]});
+  const target=(n:string)=>profile(n,['INFANTRY'],{wounds:160,toughness:7,save:3,rules:['Stealth']});
+  const targets=[target('Альфа'),target('Браво'),target('Не обстрелян')];
+  const s=seed([pyros,rifle,rifle,rifle],[...targets],[14,14,12,12,12,23,23,23],{
+    round:2,phase:2,armyFactions:{1:'Tyranids'},rosterDetachments:{1:['Invasion Fleet']},scores:{1:cp(0),2:cp(0)},
+    layout:{...plain,terrainAreas:[rect(21,12,9,18)],terrain:[{...lightFeature,polygon:rect(26,26,2,1)}]}});
+  [17,22,15,20,26,16,22,27].forEach((y,i)=>s.models![i].position!.y=y);
+  await room(browser,baseURL!,s,async(a,b,live)=>{
+    const now=()=>live.current().snapshot;
+    const choose=(n:number)=>({type:'resolveBurningSpray',target:'2-'+n});
+    await liveBlocked(a,live,choose(selected),/Burning Spray/);
+    await liveOK(a,live,{...auditShotW(flame,'2-0-0-0','1-0-0-0'),
+      additionalWeapons:[{attacker:'1-0-0-1',weapon:flame,target:'2-1-0-0'}]});
+    await liveOK(b,live,{type:'approve'});
+    await finishAllocationsU(a,b,live);
+    expect(now().lastShot?.dicePools).toHaveLength(2);
+    for(const pool of now().lastShot!.dicePools!){
+      expect(pool.weapon).toBe('Flamespurt');
+      expect(pool.hit.rolls).toHaveLength(0);
+      expect(pool.attackCounts[0]).toBeGreaterThanOrEqual(2);
+      expect(pool.attackCounts[0]).toBeLessThanOrEqual(7);
+    }
+    expect(now().burningSpray).toMatchObject({player:1,targets:['2-0','2-1']});
+    await liveBlocked(a,live,choose(2),/Burning Spray/);
+    await liveBlocked(b,live,choose(selected),/Burning Spray/);
+    await clearAttackResults(a,b);
+    await a.getByRole('button',{name:(selected===0?'Альфа':'Браво')+' · 2-'+selected,exact:true}).click();
+    await expect.poll(()=>now().burningSpray).toBeUndefined();
+    await liveBlocked(a,live,choose(1-selected),/Burning Spray/);
+    for(const [i,n] of [selected,1-selected,2].entries()){
+      await liveOK(a,live,auditShotW(0,'2-'+n+'-0-0','1-'+(i+1)+'-0-0'));
+      await liveOK(b,live,{type:'approve'});
+      await finishAllocationsU(a,b,live,i+2);
+      const hit=now().lastShot!.dicePools![0].hit;
+      // Stealth grants Benefit of Cover (§24.33); it does not stack with terrain.
+      // The December exception is specifically for the [Ignores Cover] weapon ability.
+      const threshold=i===0?4:5;
+      expect(hit.threshold).toBe(threshold);
+      expect(hit.modifier??0).toBe(0);
+      expect(hit.successes).toEqual(hit.rolls.map(d=>d>=threshold));
+      const ver=live.current().version;
+      for(const p of [a,b]){
+        const reply=await p.request.get('/api/rooms/'+live.current().code+'/replay');
+        expect(reply.ok()).toBe(true);
+        const event=(await reply.json()).events.find((v:{version:number})=>v.version===ver);
+        expect(event.after.lastShot.dicePools[0].hit.threshold).toBe(threshold);
+      }
+      await clearAttackResults(a,b);
+    }
+    for(let i=0;i<14&&(now().round!==3||now().active!==1||now().phase!==2);i++) await advanceAuditPhase(a,b,live);
+    expect(now()).toMatchObject({round:3,active:1,phase:2});
+    await liveOK(a,live,auditShotW(0,'2-'+selected+'-0-0','1-1-0-0'));
+    await liveOK(b,live,{type:'approve'});
+    await finishAllocationsU(a,b,live,5);
+    expect(now().lastShot!.dicePools![0].hit.threshold).toBe(5);
+  });
+});
+
+for(const [label,gap,solid,allowed] of [
+  ['Hidden на 8″, виден',8,false,true],
+  ['Hidden на 8,05″, виден но далеко',8.05,false,false],
+  ['Hidden на 8″, сплошная стена',8,true,false],
+] as const)
+test('СТРАТ-15 [15.06] Explosives, Cadian Shock Troops · '+label,async({browser,baseURL})=>{
+  const keywords=['ASTRA MILITARUM','INFANTRY','PLATOON','REGIMENT'];
+  const mk=(name:string,count:number,weapons:string[])=>profile(name,keywords,{
+    count,weapons:weapons.map(name=>({...shooter,name,range:name==='Chainsword'||name==='Close combat weapon'?null:24}))}).models[0];
+  const [cadians]=await enrichGdcRoster([{name:'Cadian Shock Troops',models:[
+    mk('Shock Trooper Sergeant',1,['Laspistol','Chainsword']),mk('Shock Trooper',9,['Lasgun','Close combat weapon']),
+  ]}],true);
+  expect(cadians.models[0].keywords.map(k=>k.toUpperCase())).toEqual(expect.arrayContaining(['GRENADES']));
+  const victim=profile('Пехота в укрытии',['INFANTRY'],{wounds:40,footprint:{shape:'round',diameter:25.4}});
+  const area=rect(19.5,14,5.5,12);
+  const layout={...plain,terrainAreas:[area],terrain:[{...lightFeature,polygon:rect(22,24,1,1)},
+    ...(solid?[{name:'Сплошная стена',category:'dense' as const,height:8,polygon:rect(16,17,.4,5),platforms:[]}]:[])]};
+  const s=seed([cadians],[victim],[...Array(10).fill(12),21],{layout,phase:2,round:2,
+    scores:{1:cp(2),2:cp(0)},armyFactions:{1:'Astra Militarum'},rosterDetachments:{1:['Combined Arms']}});
+  const source=s.models![0], target=s.models![10];
+  s.models!.slice(1,10).forEach((m,i)=>m.position={x:i<5?10.8:9.6,y:16.6+(i%5)*1.2});
+  target.position!.x=source.position!.x+(source.width+target.width)/50.8+gap;
+  expect(isHidden(s,target)).toBe(true);
+  await room(browser,baseURL!,s,async(a,b,live)=>{
+    const use={type:'useExplosives',id:source.id,target:'2-0',visible:true};
+    await a.locator('[data-board-model="1-0-0-0"]').click();
+    const button=a.getByRole('button',{name:'Explosives',exact:true});
+    if(!allowed){
+      await expect(button).toHaveCount(0);
+      await liveBlocked(a,live,use,/Explosives/);
+      expect(live.current().snapshot.scores?.[1]?.cp).toBe(2);
+      return;
+    }
+    await button.click();
+    await a.getByRole('button',{name:/^Explosives · 1 CP · видимый Пехота в укрытии$/}).click();
+    await expect.poll(()=>live.current().snapshot.scores?.[1]?.cp).toBe(1);
+    const event=live.current().events.at(-1)!;
+    const rolls=event.label.match(/D6: ([1-6](?:, [1-6]){5})/)?.[1].split(', ').map(Number);
+    expect(rolls).toHaveLength(6);
+    expect(live.current().snapshot.models!.find(m=>m.id===target.id)?.wounds).toBe(40-rolls!.filter(d=>d>=4).length);
+    await liveBlocked(a,live,use,/Explosives/);
+    const reply=await b.request.get('/api/rooms/'+live.current().code+'/replay');
+    expect(reply.ok()).toBe(true);
+    expect((await reply.json()).events.at(-1).label).toBe(event.label);
+  });
+});
+
+for(const failed of [true,false])test('СТРАТ-15 Vanguard Onslaught Surprise Assault · Battle-shock '+(failed?'провален':'пройден'),
+async({browser,baseURL})=>{
+  const [brood]=await enrichGdcRoster([profile('Gargoyles',['TYRANIDS','INFANTRY','VANGUARD INVADER'],{count:10,
+    footprint:{shape:'round',diameter:32},weapons:[{...shooter,name:'Fleshborer'}]})],true);
+  const flesh=brood.models[0].weapons!.findIndex(w=>w.name.toLowerCase()==='fleshborer');
+  expect(brood.models[0].weapons![flesh]).toMatchObject({hit:4,strength:5});
+  expect(brood.models[0].keywords.map(k=>k.toUpperCase())).toContain('VANGUARD INVADER');
+  const infantry=(n:string)=>profile(n,['INFANTRY'],{wounds:45,toughness:5,save:4,leadership:7});
+  const s=seed([brood],[infantry('Цель первая'),infantry('Цель вторая'),infantry('Незаявленная цель')],
+    [...Array(10).fill(13),22,22,23],{phase:2,round:2,armyFactions:{1:'Tyranids'},
+      rosterDetachments:{1:['Vanguard Onslaught']},scores:{1:cp(2),2:cp(0)},externalForcedMorale:{2:true}});
+  s.models!.slice(0,10).forEach((m,i)=>m.position={x:13+(i%2)*1.45,y:16+Math.floor(i/2)*1.45});
+  for(const [j,y] of [17,22,26].entries())s.models![10+j].position!.y=y;
+  await room(browser,baseURL!,s,async(a,b,live)=>{
+    const read=()=>live.current().snapshot;
+    const buy=(target:string)=>({type:'useVanguardSurpriseAssault',target});
+    await liveBlocked(a,live,buy('2-1'),/Surprise Assault/);
+    await liveOK(a,live,{...auditShotW(flesh,'2-0-0-0','1-0-0-0'),
+      additionalWeapons:[{attacker:'1-0-0-1',weapon:flesh,target:'2-1-0-0'}]});
+    await liveBlocked(a,live,buy('2-2'),/Surprise Assault/);
+    await liveBlocked(b,live,buy('2-1'),/Surprise Assault/);
+    await a.getByRole('button',{name:/^Surprise Assault · Gargoyles → Цель вторая/}).click();
+    await expect.poll(()=>read().forcedMoraleWindow?.tests[0]?.unit).toBe('2-1');
+    expect(read().scores?.[1]?.cp).toBe(1);
+    await liveOK(b,live,{type:'resolveForcedMorale',dice:failed?[2,2]:[4,4]});
+    expect(read().battleShockResults?.at(-1)).toMatchObject({unit:'2-1',rule:'Surprise Assault',passed:!failed});
+    expect(!!read().models!.find(m=>m.id==='2-1-0-0')?.battleShocked).toBe(failed);
+    await liveBlocked(a,live,buy('2-0'),/Surprise Assault/);
+    for(const p of [a,b]){
+      const morale=p.getByRole('dialog',{name:'Результат Battle-shock',exact:true});
+      if(await morale.isVisible())await morale.getByRole('button',{name:'Продолжить',exact:true}).click();
+    }
+    await liveOK(b,live,{type:'approve'});
+    await finishAllocationsU(a,b,live);
+    const actual=read().lastShot!.dicePools!.map(p=>[p.target,p.hit.threshold,p.wound.threshold]);
+    expect(actual).toEqual([['Цель первая',4,4],['Цель вторая',3,failed?3:4]]);
+    for(const p of [a,b]){
+      const replay=await p.request.get('/api/rooms/'+live.current().code+'/replay');
+      expect(replay.ok()).toBe(true);
+      const event=(await replay.json()).events.at(-1);
+      expect(event.after.lastShot.dicePools.map((p:{target:string;hit:{threshold:number};wound:{threshold:number}})=>[p.target,p.hit.threshold,p.wound.threshold])).toEqual(actual);
+    }
+  });
+});
+
+for (const name of ['Neophyte Hybrids','Aberrants','Atalan Jackals'] as const)
+test('ПРЕДПРОГОН-GSC · Cult Ambush · '+name,async({browser,baseURL})=>{
+  test.setTimeout(120000);
+  const neos=name==='Neophyte Hybrids', bikes=name==='Atalan Jackals';
+  const count=neos?10:bikes?9:5, cost=neos?2:bikes?5:3;
+  const gun=(n:string)=>({...shooter,name:n,count:1});
+  const close={...blade,name:'Close combat weapon',count:1};
+  const model=(nm:string,count:number)=>profile(nm,['GENESTEALER CULTS',bikes?'MOUNTED':'INFANTRY'],{
+    count,weapons:neos?[gun('Autopistol'),gun('Hybrid firearm'),close]:
+      bikes?[gun('Atalan small arms'),...(nm==='Atalan Wolfquad'?[gun('Heavy stubber')]:[]),close]:
+      [{...blade,name:'Aberrant weapons',count:1}],
+  }).models[0];
+  const unit=()=>({name,models:[
+    model(neos?'Neophyte Leader':bikes?'Atalan Wolfquad':'Aberrant Hypermorph',1),
+    model(neos?'Neophyte Hybrid':bikes?'Atalan Jackal':'Aberrant',count-1),
+  ]});
+  const [target,reserve]=await enrichGdcRoster([unit(),unit()],true);
+  const foe=profile('Контрольный стрелок',['INFANTRY'],{weapons:[
+    {...shooter,name:'Контрольный залп',hit:null,ap:-6,attacks:count,strength:20,damage:8,keywords:['Torrent']},
+  ]});
+  const s=seed([target,reserve],[foe],[...Array(count*2).fill(25),32],{
+    phase:2,round:1,active:2,firstPlayer:2,armyFactions:{1:'Genestealer Cults'},
+    setup:{sideWinner:1,defender:1,ready:[1,2],formations:{
+      1:{pointLimit:1000,reserves:[1],passengers:[]},2:{pointLimit:1000,reserves:[],passengers:[]},
+    }},layout:auditZones,scores:{1:cp(1),2:cp(0)},
+  });
+  const members=(snapshot:Snapshot,unit:string)=>snapshot.models!.filter(m=>m.id.startsWith(unit+'-'));
+  expect(target.models.every(m=>m.rules?.includes('Cult Ambush'))).toBe(true);
+  expect(members(s,'1-0')).toHaveLength(count);
+  for (const [i,m] of members(s,'1-0').entries()) m.position={x:(bikes?20:25)+Math.floor(i/5)*(bikes?2.8:1.5),y:(bikes?13:16)+(i%5)*(bikes?2.8:1.5)};
+  for (const m of members(s,'1-1')) m.position=null;
+  await room(browser,baseURL!,s,async(a,b,live)=>{
+    const now=()=>live.current().snapshot;
+    await liveOK(b,live,auditShotW(0,'1-0-0-0','2-0-0-0'));
+    await confirmAuditShotD(a);
+    await finishAllocationsU(a,b,live);
+    console.log('GSC-CASUALTIES',JSON.stringify({name,remaining:members(now(),'1-0').filter(m=>m.wounds>0).length,offer:now().cultAmbush?.offers[0]?.cost}));
+    expect(members(now(),'1-0').every(m=>!m.wounds)).toBe(true);
+    const offer=now().cultAmbush?.offers.find(x=>x.unit==='1-0');
+    const displayed=offer?.cost;
+    expect(now().cultAmbush?.points[1]).toBe(6);
+    await expect(a.getByText(displayed+' / 6 Resurgence',{exact:true})).toBeVisible();
+    await expect(b.getByText('Соперник решает, применять ли Cult Ambush',{exact:true})).toBeVisible();
+    await expect(a.getByRole('dialog',{name:'Результат атаки',exact:true})).toBeVisible();
+    await clearAttackResults(a,b);
+    const choose=a.getByRole('button',{name:'Поставить маркер Cult Ambush',exact:true});
+    await choose.click();
+    await a.getByRole('button',{name:'Поставить в найденной позиции',exact:true}).click();
+    await expect.poll(()=>now().cultAmbush?.offers.length).toBe(0);
+    const replacement=Object.keys(now().cultAmbush!.units)[0];
+    expect(replacement).not.toBe('1-0');
+    const restored=members(now(),replacement);
+    expect(restored).toHaveLength(count);
+    expect(restored.every(m=>!m.position&&m.wounds===m.maxWounds)).toBe(true);
+    for(const [i,m] of restored.entries()){
+      const source=target.models[Number(members(s,'1-0')[i].id.split('-')[2])];
+      expect(now().spawnedProfiles?.[m.id].weapons).toEqual(source.weapons);
+    }
+    console.log('GSC-DECEMBER-OFFER',JSON.stringify({name,count,displayed,remaining:now().cultAmbush?.points[1]}));
+    expect(displayed).toBe(cost);
+    expect(now().cultAmbush?.points[1]).toBe(6-cost);
+    if(!neos)return;
+    await clearAttackResults(a,b);
+    const arrive=(models:typeof restored,x:number)=>({type:'arriveUnit',id:models[0].id,placements:models.map((m,i)=>({
+      id:m.id,position:{x:x+(i%2)*1.3,y:13+Math.floor(i/2)*1.3},
+    }))});
+    await liveBlocked(a,live,arrive(restored,3),/выставлен|разрешён|резерв|фаз/i);
+    for(let i=0;i<10&&!(now().active===1&&now().phase===1);i++)await advanceAuditPhase(a,b,live);
+    expect([now().round,now().active,now().phase]).toEqual([1,1,1]);
+    await liveBlocked(a,live,arrive(members(now(),'1-1'),3),/второго раунда|резерв/i);
+    await liveBlocked(a,live,arrive(restored,20),/6″ от края/);
+    const before=now().scores?.[1]?.cp;
+    const reg=new RegExp(restored[0].id+'$');
+    await a.getByRole('button',{name:reg}).first().click();
+    const field=a.getByLabel('Игровое поле');
+    const box=(await field.boundingBox())!;
+    for(const pt of arrive(restored,3).placements)
+      await field.click({position:{x:box.width*pt.position.x/60,y:box.height*pt.position.y/44}});
+    await a.getByRole('button',{name:'Подтвердить выход из резерва',exact:true}).click();
+    await expect.poll(()=>now().arrivals?.[replacement]?.method).toBe('reserve');
+    expect(now().arrivals?.[replacement]?.method).toBe('reserve');
+    expect(now().cultAmbush?.points[1]).toBe(4);
+    expect(now().scores?.[1]?.cp).toBe(before);
+    await expect(b.getByLabel('Игровое поле').locator('[data-board-model="'+restored[0].id+'"]')).toBeVisible();
+    console.log('GSC-DECEMBER-ARRIVAL',JSON.stringify({round:now().round,remaining:now().cultAmbush?.points[1],enemyFirst:true,method:now().arrivals?.[replacement]?.method}));
+  });
+});
+
+const seeded28Profiles=(legacy=false)=>enrichGdcRoster([
+  profile('Lictor',['TYRANIDS','INFANTRY'],{footprint:{shape:'round',diameter:50},weapons:[{...blade,name:'Lictor claws and talons'}]}),
+  profile('Deathleaper',['TYRANIDS','INFANTRY','CHARACTER'],{footprint:{shape:'round',diameter:60},weapons:[{...blade,name:'Lictor claws and talons'}]}),
+  profile('Pyrovores',['TYRANIDS','INFANTRY'],{footprint:{shape:'round',diameter:80},
+    weapons:[{...shooter,name:'Flamespurt',hit:null},{...blade,name:'Chitin-barbed limbs'}]}),
+  profile('Winged Hive Tyrant',['TYRANIDS','MONSTER','CHARACTER'],{footprint:{shape:'round',diameter:60},
+    ...(legacy?{rules:['Will of the Hive Mind']}:{}),
+    weapons:[{...blade,name:'Monstrous bonesword and lash whip'},{...blade,name:'Tyrant talons'}]}),
+],true);
+const seeded28Card=(...units:string[])=>({type:'useSeededBroods',units});
+async function seeded28Arrive(p:Page,live:Awaited<ReturnType<typeof connect>>,id:string,x:number,y:number){
+  await p.getByRole('button',{name:new RegExp(id+'$')}).first().click();
+  const field=p.getByLabel('Игровое поле'), box=(await field.boundingBox())!;
+  await field.click({position:{x:box.width*x/60,y:box.height*y/44}});
+  await p.getByRole('button',{name:'Подтвердить выход из резерва',exact:true}).click();
+  await expect.poll(()=>live.current().snapshot.arrivals?.[id.split('-').slice(0,2).join('-')]?.method).toBe('reserve');
+}
+for(const mode of ['пара в R1','пара в R2','один не Vanguard'] as const)
+test('СТРАТ-16 Seeded Broods · '+mode,async({browser,baseURL})=>{
+  test.setTimeout(120000);
+  const own=await seeded28Profiles();
+  const round=mode==='пара в R2'?2:1, single=mode==='один не Vanguard';
+  expect(own[0].models[0].keywords).toContain('VANGUARD INVADER');
+  expect(own[1].models[0].keywords).toContain('VANGUARD INVADER');
+  expect(own[2].models[0].keywords).not.toContain('VANGUARD INVADER');
+  const s=seed(own,[profile('Контрольный часовой',['INFANTRY'])],[0,0,0,15,36],
+    {round,phase:1,layout:reserveBoard,setup:{...reserveForms([0,1,2],[])},
+    armyFactions:{1:'Tyranids'},rosterDetachments:{1:['Vanguard Onslaught']},scores:{1:cp(2),2:cp(1)}});
+  for(const m of s.models!.slice(0,3))m.position=null;
+  s.models!.at(-1)!.position={x:36,y:3};
+  await room(browser,baseURL!,s,async(a,b,live)=>{
+    const now=()=>live.current().snapshot;
+    const use=single?seeded28Card('1-2'):seeded28Card('1-0','1-1');
+    if(round===1)await liveBlocked(a,live,reservesAct('1-0-0-0',3,18),/резерв|второго/i);
+    else await liveBlocked(a,live,reservesAct('1-0-0-0',56,19),/зоне противника/i);
+    await liveBlocked(a,live,seeded28Card('1-0','1-2'),/Vanguard Invader/i);
+    await liveBlocked(a,live,seeded28Card('1-0','1-0'),/Vanguard Invader/i);
+    await liveBlocked(a,live,seeded28Card('1-3'),/в резерве/i);
+    await liveBlocked(a,live,seeded28Card('2-0'),/в резерве/i);
+    await liveBlocked(b,live,use,/в резерве/i);
+    await a.getByRole('button',{name:'Seeded Broods',exact:true}).click();
+    const menu=a.getByRole('dialog',{name:'Seeded Broods',exact:true});
+    for(const unit of single?['Pyrovores']:['Lictor','Deathleaper'])
+      await menu.getByRole('button',{name:unit,exact:true}).click();
+    await menu.getByRole('button',{name:'Применить · 1 CP',exact:true}).click();
+    await expect.poll(()=>now().scores?.[1]?.cp).toBe(1);
+    expect(now().round).toBe(round);
+    const grant=Object.keys(now().rosterStratagemEffects??{}).filter(k=>k.startsWith('Seeded Broods:')).sort();
+    expect(grant).toEqual(use.units.map(id=>'Seeded Broods:'+id).sort());
+    await liveBlocked(a,live,seeded28Card(single?'1-0':'1-2'),/в резерве/i);
+    const primary=single?'1-2-0-0':'1-0-0-0';
+    if(round===1){
+      await liveBlocked(a,live,reservesAct(primary,56,19),/зоне противника/i);
+      await liveBlocked(a,live,reservesAct(single?'1-0-0-0':'1-2-0-0',3,30),/резерв|второго/i);
+    }else await liveBlocked(a,live,reservesAct('1-2-0-0',56,25),/зоне противника/i);
+    await liveBlocked(a,live,reservesAct(primary,18,19),/6″ от края/i);
+    await liveBlocked(a,live,reservesAct(primary,39,3),/больше 8″/i);
+    await seeded28Arrive(a,live,primary,round===2?56:3,16);
+    if(!single)await liveOK(a,live,reservesAct('1-1-0-0',round===2?56:3,23));
+    if(round===2)await liveOK(a,live,reservesAct('1-2-0-0',3,25));
+    expect(now().round).toBe(round);
+    expect(now().scores?.[1]?.cp).toBe(1);
+    await expect(b.getByLabel('Игровое поле').locator('[data-board-model="'+primary+'"]')).toBeVisible();
+    for(const p of [a,b]){
+      const rr=await p.request.get('/api/rooms/'+live.current().code+'/replay');
+      expect(rr.ok()).toBe(true);
+      const final=(await rr.json()).events.at(-1).after;
+      expect(final.arrivals[primary.slice(0,3)].method).toBe('reserve');
+      expect(final.scores[1].cp).toBe(1);
+    }
+    console.log('SEEDED28',JSON.stringify({mode,round,selected:use.units,grant,cp:now().scores?.[1]?.cp,arrived:Object.keys(now().arrivals??{})}));
+  });
+});
+
+for(const variant of ['текущая карточка','старый экспорт','сохранение с двумя правилами'] as const)
+test('СТРАТ-16 Seeded Broods · без CP, '+variant,async({browser,baseURL})=>{
+  const legacy=variant==='старый экспорт';
+  const [lictor,,pyro,tyrant]=await seeded28Profiles(legacy);
+  if(variant==='сохранение с двумя правилами')tyrant.models[0].rules!.push('Will of the Hive Mind');
+  expect(tyrant.models[0].rules?.some(x=>x.startsWith('Tactical Leader'))).toBe(true);
+  const s=seed([tyrant,lictor,pyro],[profile('Часовой',['INFANTRY'])],[0,0,14,36],
+    {phase:1,round:1,layout:reserveBoard,setup:reserveForms([0,1],[0]),armyFactions:{1:'Tyranids'},
+    rosterDetachments:{1:['Vanguard Onslaught']},scores:{1:cp(0),2:cp(0)}});
+  s.models![0].position=null;s.models![1].position=null;
+  await room(browser,baseURL!,s,async(a,b,live)=>{
+    const button=a.getByRole('button',{name:'Seeded Broods',exact:true});
+    if(legacy&&process.env.QA_OLD_SEEDED==='1'){
+      expect(tyrant.models[0].rules).toContain('Will of the Hive Mind');
+      await button.click();
+      const menu=a.getByRole('dialog',{name:'Seeded Broods',exact:true});
+      await menu.getByRole('button',{name:'Winged Hive Tyrant',exact:true}).click();
+      await menu.getByRole('button',{name:/Применить · 0 CP · Will of the Hive Mind/}).click();
+      const now=()=>live.current().snapshot;
+      await expect.poll(()=>now().rosterStratagemEffects?.['Seeded Broods:1-0']).toBeTruthy();
+      await liveOK(a,live,reservesAct('1-0-0-0',21,12));
+      expect(now().arrivals?.['1-0']?.method).toBe('reserve');
+      console.log('SEEDED28-LEGACY',JSON.stringify({offeredFree:true,arrivedR1:true,cp:now().scores?.[1]?.cp}));
+      return;
+    }
+    if(legacy)expect(tyrant.models[0].rules).not.toContain('Will of the Hive Mind');
+    await expect(button).toHaveCount(0);
+    await liveBlocked(a,live,{...seeded28Card('1-0'),discount:'1-0-0-0'},/в резерве|Скидка/i);
+    await liveBlocked(a,live,{...seeded28Card('1-0'),discount:'tacticalLeader:1-0'},/в резерве|Скидка/i);
+    await liveBlocked(a,live,reservesAct('1-0-0-0',21,12),/резерв|второго/i);
+    expect(live.current().snapshot.scores?.[1]?.cp).toBe(0);
+    console.log('SEEDED28-COST',JSON.stringify({variant,free:false}));
+  });
+});
+
+test('СТРАТ-16 Seeded Broods · Tactical Leader сохраняет скидку на Rapid Ingress',async({browser,baseURL})=>{
+  const [lictor,,,tyrant]=await seeded28Profiles(true);
+  expect(tyrant.models[0].rules?.some(x=>x.startsWith('Tactical Leader'))).toBe(true);
+  expect(tyrant.models[0].rules).not.toContain('Will of the Hive Mind');
+  const s=seed([tyrant,lictor],[profile('Контрольный часовой',['INFANTRY'])],[0,14,40],{
+    round:2,phase:1,active:2,layout:reserveBoard,setup:reserveForms([0],[0]),
+    pending:{type:'transition',reaction:1,approvals:[]},armyFactions:{1:'Tyranids'},
+    rosterDetachments:{1:['Vanguard Onslaught']},scores:{1:cp(0),2:cp(0)},
+  });
+  s.models![0].position=null;
+  await room(browser,baseURL!,s,async(a,b,live)=>{
+    const now=()=>live.current().snapshot;
+    await liveBlocked(a,live,seeded28Card('1-0'),/в резерве/i);
+    await a.getByRole('button',{name:/Winged Hive Tyrant.*1-0-0-0$/}).first().click();
+    const select=a.getByLabel('Rapid Ingress');
+    await expect(select.getByRole('option',{name:/0 CP.*Tactical Leader/})).toHaveCount(1);
+    await select.selectOption({label:(await select.getByRole('option',{name:/0 CP.*Tactical Leader/}).textContent())!});
+    const field=a.getByLabel('Игровое поле'), box=(await field.boundingBox())!;
+    await field.click({position:{x:box.width*21/60,y:box.height*12/44}});
+    await a.getByRole('button',{name:'Подтвердить выход из резерва',exact:true}).click();
+    await expect.poll(()=>now().arrivals?.['1-0']?.method).toBe('reserve');
+    expect(now().stratagemDiscountUses?.['1:Tactical Leader']).toBe(2);
+    expect(now().scores?.[1]?.cp).toBe(0);
+    await expect(b.locator('[data-board-model="1-0-0-0"]')).toBeVisible();
+    console.log('SEEDED28-CORE',JSON.stringify({rule:'Rapid Ingress',round:2,cp:0,discount:'Tactical Leader'}));
+  });
+});
+
+for(const [unitName,gap,redirect,initialCP] of [
+  ['Lictor',6,false,2],['Lictor',6.05,true,2],['Gargoyles',18,false,2],['Gargoyles',18.05,true,2],
+  ['Lictor',6,true,2],['Gargoyles',18.05,false,0],
+] as const)test('СТРАТ-17 Unseen Lurkers · '+[unitName,gap,redirect?'смена':'исходная',initialCP?'CP':'без CP'].join(' · '),async({browser,baseURL})=>{
+  const lone=unitName==='Lictor', limit=lone?6:18;
+  const [,replacement]=await seeded28Profiles();
+  const [brood]=lone?await seeded28Profiles():await enrichGdcRoster([profile('Gargoyles',['TYRANIDS','INFANTRY','VANGUARD INVADER'],{
+    count:10,footprint:{shape:'round',diameter:32},weapons:[{...shooter,name:'Fleshborer'}],
+  })],true);
+  expect(brood.models[0].keywords).toContain('VANGUARD INVADER');
+  const guard=['ASTRA MILITARUM','INFANTRY','PLATOON','REGIMENT'];
+  const mk=(name:string,count:number,names:string[])=>profile(name,guard,{count,footprint:{shape:'round',diameter:25},
+    weapons:names.map(name=>({...shooter,name,range:['Chainsword','Close combat weapon'].includes(name)?null:24}))}).models[0];
+  const [cadians]=await enrichGdcRoster([{name:'Cadian Shock Troops',models:[mk('Shock Trooper Sergeant',1,['Laspistol','Chainsword']),
+    mk('Shock Trooper',9,['Lasgun','Close combat weapon'])]}],true);
+  const weapon=cadians.models[1].weapons!.findIndex(w=>w.name.toLowerCase()==='lasgun');
+  expect(cadians.models[1].weapons![weapon].range).toBe(24);
+  const s=seed([cadians],[brood,replacement],[...Array(10).fill(16),...Array(lone?1:10).fill(22),22],{phase:2,round:2,
+    rosterDetachments:{2:['Vanguard Onslaught']},armyFactions:{1:'Astra Militarum',2:'Tyranids'},scores:{1:cp(0),2:cp(initialCP)}});
+  const src=s.models!.find(m=>m.id==='1-0-1-0')!;
+  s.models!.slice(0,10).filter(m=>m!==src).forEach((m,i)=>m.position={x:14.8-Math.floor(i/5)*1.25,y:16.6+(i%5)*1.2});
+  const t=s.models![10], r=s.models!.at(-1)!;
+  const center=16+(src.width+t.width)/50.8+gap;
+  t.position={x:center,y:19};
+  s.models!.slice(11,-1).forEach((m,i)=>m.position={x:center+1.35+(i%2)*1.35,y:16.3+Math.floor(i/2)*1.35});
+  r.position={x:22,y:25};
+  await room(browser,baseURL!,s,async(a,b,live)=>{
+    const now=()=>live.current().snapshot;
+    const card={type:'useRosterStratagem',rule:'Unseen Lurkers',units:['2-0']};
+    const shot=(id:string)=>({type:'proposeShot',attacker:src.id,target:id,weapon});
+    const control=b.getByRole('button',{name:new RegExp('^Unseen Lurkers · '+unitName+' · 1 CP')});
+    await liveBlocked(b,live,card,/Unseen Lurkers/);
+    await liveOK(a,live,shot(t.id));
+    await liveBlocked(a,live,card,/Unseen Lurkers/);
+    await liveBlocked(b,live,{...card,units:['2-1']},/Unseen Lurkers/);
+    if(!initialCP){
+      await expect(control).toHaveCount(0);
+      await liveBlocked(b,live,card,/CP|Unseen Lurkers/);
+    }else{
+      await control.click();
+      await expect.poll(()=>now().scores?.[2]?.cp).toBe(initialCP-1);
+      expect(now().lastRangedAttackTurn?.['1-0']).toBeUndefined();
+      if(gap>limit){
+        expect(now().pending).toBeNull();
+        await liveBlocked(a,live,shot(t.id),/Unseen Lurkers/);
+      }else{
+        expect(now().pending?.type).toBe('shot');
+        await liveBlocked(b,live,card,/Unseen Lurkers/);
+        if(redirect){
+          await a.getByRole('button',{name:'Отменить предложение',exact:true}).click();
+          await expect.poll(()=>now().pending).toBeNull();
+          expect(now().scores?.[2]?.cp).toBe(initialCP-1);
+        }
+      }
+    }
+    const final=redirect?r:t;
+    if(redirect)await liveOK(a,live,shot(final.id));
+    await confirmAuditShotD(b);
+    await expect.poll(()=>!!now().attackRollWindow||!!now().lastShot).toBe(true);
+    await finishAllocationsU(a,b,live);
+    expect(now().shooting?.targets?.['1-0']).toEqual([redirect?'2-1':'2-0']);
+    expect(now().lastShot!.dicePools![0].hit.rolls.length).toBeGreaterThan(0);
+    for(const p of [a,b]){
+      await expect(p.getByRole('dialog',{name:'Результат атаки'})).toBeVisible();
+      const reply=await p.request.get('/api/rooms/'+live.current().code+'/replay');
+      expect(reply.ok()).toBe(true);
+      expect((await reply.json()).events.at(-1).after.shooting.targets['1-0']).toEqual([redirect?'2-1':'2-0']);
+    }
+    console.log('LURKERS-29',JSON.stringify({unitName,gap,redirect,paid:initialCP?1:0,newTarget:redirect?'Deathleaper':unitName,
+      dice:now().lastShot!.dicePools![0].hit.rolls.length}));
+  });
+});
+
+for(const mode of ['15 Shooting','14 Shooting','15 Fight','0 CP','ручной выбор','ручной Fight','карта до ручного','без карты'] as const)
+test('СТРАТ-18 Swarming Masses · '+mode,async({browser,baseURL})=>{
+  const melee=mode==='15 Fight'||mode==='ручной Fight', count=mode==='14 Shooting'?14:15, purchase=mode!=='0 CP'&&mode!=='без карты';
+  const claws={...blade,name:'Chitinous claws and teeth'};
+  const [gaunts]=await enrichGdcRoster([{name:'Termagants',models:[{...swarm23Gaunt(20,'Fleshborer'),
+    footprint:{shape:'round',diameter:28.5},weapons:[{...shooter,name:'Fleshborer'},claws]}]}],true);
+  const [foeTank]=await enrichGdcRoster([profile('Land Raider',['ADEPTUS ASTARTES','VEHICLE','TRANSPORT','FRAME'],{
+    footprint:{shape:'hull',width:150,length:90},wounds:16
+  })],true);
+  const [pyro]= (await seeded28Profiles()).slice(2,3);
+  const w=gaunts.models[0].weapons!;
+  const weapon=w.findIndex(x=>x.name.toLowerCase()===(melee?'chitinous claws and teeth':'fleshborer'));
+  expect(weapon).toBeGreaterThanOrEqual(0);
+  expect(w[weapon].attacks).toBe(1);
+  expect(gaunts.models[0].keywords).toContain('ENDLESS MULTITUDE');
+  const s=seed([gaunts,pyro],[foeTank],[...Array(20).fill(20),12,melee?24.05:29],
+    {phase:melee?4:2,round:2,scores:{1:cp(mode==='0 CP'?0:2),2:cp(0)},
+      fightMovement:melee?{...fightSteps,phase:'2:1:4'}:undefined,armyFactions:{1:'Tyranids'},rosterDetachments:{1:['Unending Swarm']}});
+  s.models!.slice(0,20).forEach((m,i)=>{
+    if(i>=count){m.position=null;m.wounds=0;return;}
+    m.position={x:20-Math.floor(i/5)*1.26,y:16.45+(i%5)*1.26};
+  });
+  const anchor=s.models![2], target=s.models!.at(-1)!;
+  if(melee)target.position!.x=23.2;
+  await room(browser,baseURL!,s,async(a,b,live)=>{
+    const read=()=>live.current().snapshot;
+    const use={type:'useRosterStratagem',rule:'Swarming Masses',units:['1-0']};
+    const btn=a.getByRole('button',{name:'Swarming Masses',exact:true});
+    await liveBlocked(b,live,use,/Swarming Masses/);
+    await liveBlocked(a,live,{...use,units:['1-1']},/Swarming Masses/);
+    if(mode==='ручной выбор'||mode==='ручной Fight'){
+      await liveOK(a,live,{type:'declareManualAttack',id:anchor.id,targets:['2-0'],...(melee?{melee:true}:{})});
+      expect(read().manualAttack?.unit).toBe('1-0');
+      if(process.env.QA_EXPECT_SWARM_LATE==='1'&&!melee){
+        await liveOK(a,live,use);
+        expect(read().scores?.[1]?.cp).toBe(1);
+        expect(read().rosterStratagemEffects?.['Swarming Masses:1-0']).toBe('2:1:2');
+        console.log('SWARM-30-LATE',JSON.stringify({allowed:true,paid:1}));
+      }else{
+        await liveBlocked(a,live,use,/Swarming Masses/);
+        expect(read().scores?.[1]?.cp).toBe(2);
+      }
+      return;
+    }
+    if(mode==='0 CP'){
+      await expect(btn).toHaveCount(0);
+      await liveBlocked(a,live,use,/CP|Swarming Masses/);
+    }
+    if(purchase){
+      await btn.click();
+      await a.getByRole('dialog',{name:'Swarming Masses',exact:true}).getByRole('button',{name:'Termagants',exact:true}).click();
+      await a.getByRole('dialog',{name:'Swarming Masses',exact:true}).getByRole('button',{name:/^Termagants · 1 CP$/}).click();
+      await expect.poll(()=>read().scores?.[1]?.cp).toBe(1);
+      await liveBlocked(a,live,use,/Swarming Masses/);
+    }
+    if(mode==='карта до ручного'){
+      await liveOK(a,live,{type:'declareManualAttack',id:anchor.id,targets:['2-0']});
+      expect(read().manualAttack?.unit).toBe('1-0');
+      expect(read().rosterStratagemEffects?.['Swarming Masses:1-0']).toBe('2:1:2');
+      return;
+    }
+    const additionalWeapons=s.models!.slice(0,5).filter(m=>m!==anchor && (!melee||(m.position!.y>17.5&&m.position!.y<21.7)))
+      .map(m=>({attacker:m.id,weapon}));
+    await liveOK(a,live,{type:'proposeShot',attacker:anchor.id,target:target.id,weapon,
+      ...(melee?{mode:'melee'}:{}),additionalWeapons});
+    if(!purchase)await liveBlocked(a,live,use,/Swarming Masses|CP/);
+    await confirmAuditShotD(b);
+    for(let i=0;i<22;i++){
+      await expect.poll(()=>!!read().attackRollWindow||!!read().lastShot).toBe(true);
+      if(read().lastShot)break;
+      const w=read().attackRollWindow!;
+      await liveOK(w.owner===1?a:b,live,{type:'resolveAttackRoll',choice:w.stage==='casualty'?{casualtyTarget:w.casualtyTargets![0]}:'pass'});
+    }
+    const pools=read().lastShot!.dicePools!;
+    const rolls=pools.flatMap(p=>p.hit.rolls), extras=pools.reduce((n,p)=>n+(p.extraHits??0),0);
+    expect(rolls).toContain(5); expect(rolls).toContain(6);
+    expect(extras).toBe(purchase?rolls.filter(x=>x>=(count>=15?5:6)).length:0);
+    expect(read().models?.filter(m=>m.id.startsWith('1-0-')&&m.wounds>0)).toHaveLength(count);
+    await liveBlocked(a,live,use,/Swarming Masses|CP/);
+    for(const seat of [a,b]){
+      await expect(seat.getByRole('dialog',{name:'Результат атаки'})).toBeVisible();
+      const rr=await seat.request.get('/api/rooms/'+live.current().code+'/replay');
+      expect(rr.ok()).toBe(true);
+      expect((await rr.json()).events.at(-1).after.lastShot.dicePools.reduce((n:number,p:{extraHits?:number})=>n+(p.extraHits??0),0)).toBe(extras);
+    }
+    console.log('SWARM-30',JSON.stringify({mode,count,purchase,rolls,extras}));
+  });
+});
+
+for(const mode of ['покупка и граница','карта без Advance','обычный Advance','нет CP','чужой ход','другая фаза','уже двигался'] as const)
+test('СТРАТ-19 Bounding Advance · '+mode,async({browser,baseURL})=>{
+  const [gaunts]=await enrichGdcRoster([{name:'Termagants',models:[{...swarm23Gaunt(10,'Fleshborer'),
+    footprint:{shape:'round',diameter:28.5},weapons:[{...shooter,name:'Fleshborer'},{...blade,name:'Chitinous claws and teeth'}]}]}],true);
+  const [pyro]=(await seeded28Profiles()).slice(2,3);
+  const [foe]=await seeded28Profiles();
+  expect(gaunts.models[0].keywords).toContain('ENDLESS MULTITUDE');
+  const M=gaunts.models[0].movement!;
+  expect(M).toBe(6);
+  const score=mode==='нет CP'?0:2;
+  const s=seed([gaunts,pyro],[foe],[...Array(10).fill(10),10,50],{
+    phase:mode==='другая фаза'?2:1,round:2,active:mode==='чужой ход'?2:1,
+    armyFactions:{1:'Tyranids',2:'Tyranids'},scores:{1:cp(score),2:cp(0)},rosterDetachments:{1:['Unending Swarm']}});
+  s.models!.slice(0,10).forEach((m,i)=>m.position={x:10+1.35*Math.floor(i/5),y:15+1.35*(i%5)});
+  s.models![10].position={x:10,y:28};
+  const models=s.models!.slice(0,10), id=models[0].id;
+  const move=(distance:number,over=0)=>({type:'reformUnit',id,moves:models.map((m,i)=>({id:m.id,
+    position:{x:m.position!.x+distance+(i===4?over:0),y:m.position!.y}}))});
+  await room(browser,baseURL!,s,async(a,b,live)=>{
+    const read=()=>live.current().snapshot;
+    const rule='Bounding Advance', key=rule+':1-0';
+    const use={type:'useRosterStratagem',rule,units:['1-0']};
+    const card=a.getByRole('button',{name:rule,exact:true});
+    const dice=()=>read().diceStats?.[1]?.d6?.count??0;
+    const fixed=mode==='покупка и граница';
+    if(mode==='чужой ход'||mode==='другая фаза'||!score){
+      await expect(card).toHaveCount(0);
+      await liveBlocked(a,live,use,/Bounding Advance|CP/);
+      expect(read().scores?.[1]?.cp).toBe(score);
+      if(score)return;
+    }
+    if(mode==='уже двигался'){
+      await liveOK(a,live,move(1));
+      await expect(card).toHaveCount(0);
+      await liveBlocked(a,live,use,/Bounding Advance/);
+      expect(read().scores?.[1]?.cp).toBe(score);
+      return;
+    }
+    if(fixed||mode==='карта без Advance'){
+      await liveBlocked(b,live,use,/Bounding Advance/);
+      await liveBlocked(a,live,{...use,units:['1-1']},/Bounding Advance/);
+      await card.click();
+      const menu=a.getByRole('dialog',{name:rule,exact:true});
+      await menu.getByRole('button',{name:'Termagants',exact:true}).click();
+      await menu.getByRole('button',{name:'Termagants · 1 CP',exact:true}).click();
+      await expect.poll(()=>read().scores?.[1]?.cp).toBe(1);
+      expect(read().rosterStratagemEffects?.[key]).toBe('2:1:1');
+      await liveBlocked(a,live,use,/Bounding Advance/);
+      if(!fixed){
+        await liveBlocked(a,live,move(M,0.05),/лимит|дистанц|движен/i);
+        await liveOK(a,live,move(M));
+        expect(read().advances?.['1-0']).toBeUndefined();
+        expect(dice()).toBe(0);
+        console.log('BOUND-31',JSON.stringify({mode,models:10,base:M,allowance:0,d6:0,cp:read().scores?.[1]?.cp}));
+        return;
+      }
+    }
+    const before=dice();
+    await a.locator('[data-board-model="'+id+'"]').click();
+    await a.getByRole('button',{name:fixed?'Advance · +6″ · Bounding Advance':'Advance · D6',exact:true}).click();
+    await expect.poll(()=>read().advances?.['1-0']?.roll).toBeGreaterThanOrEqual(1);
+    const roll=read().advances!['1-0'].roll;
+    expect(dice()-before).toBe(fixed?0:1);
+    expect(!!read().advances!['1-0'].fixed).toBe(fixed);
+    if(fixed){
+      expect(roll).toBe(6);
+      await liveBlocked(a,live,{type:'rerollAdvance',id},/Переброс Advance/i);
+    }else if(score)await liveBlocked(a,live,use,/Bounding Advance/);
+    await liveBlocked(a,live,move(M+roll,0.05),/лимит|дистанц|движен/i);
+    await liveOK(a,live,move(M+roll));
+    for(const m of models){
+      expect(read().models!.find(n=>n.id===m.id)!.position!.x-m.position!.x).toBeCloseTo(M+roll,4);
+    }
+    for(const p of [a,b]){
+      await expect(p.locator('[data-board-model="'+id+'"]')).toBeVisible();
+      const rr=await p.request.get('/api/rooms/'+live.current().code+'/replay');
+      expect(rr.ok()).toBe(true);
+      const after=(await rr.json()).events.at(-1).after;
+      expect(after.models.filter((m:{id:string})=>m.id.startsWith('1-0-')).map((m:{position:{x:number}})=>m.position.x))
+        .toEqual(models.map(m=>m.position!.x+M+roll));
+    }
+    if(fixed){
+      await advanceAuditPhase(a,b,live);
+      expect(read().phase).toBe(2);
+      await expect(card).toHaveCount(0);
+      await liveBlocked(a,live,use,/Bounding Advance/);
+      for(let i=0;i<12;i++){
+        const snap=read();
+        if(snap.active===1&&snap.round===3&&snap.phase===1)break;
+        await advanceAuditPhase(a,b,live);
+      }
+      expect(read()).toMatchObject({round:3,active:1,phase:1});
+      const nextDice=dice();
+      await liveOK(a,live,{type:'rollAdvance',id});
+      await expect.poll(()=>read().advanceRerollWindow).toBe('1-0');
+      expect(read().advances!['1-0'].fixed).toBeUndefined();
+      expect(dice()-nextDice).toBe(1);
+    }
+    console.log('BOUND-31',JSON.stringify({mode,models:10,base:M,allowance:roll,d6:fixed?0:1,nextRoundOrdinary:fixed}));
+  });
+});
+
+for(const [alive,mode] of [[4,'без карты'],[5,'без карты'],[10,'без CP'],[5,'карта'],[10,'две цели'],[10,'вторая цель'],[20,'две активации']] as const)
+test('СТРАТ-20 Preservation Imperative · '+[alive,mode].join(' · '),async({browser,baseURL})=>{
+  const [dread]=await enrichGdcRoster([profile('Dreadnought',['ADEPTUS ASTARTES','VEHICLE','WALKER'],{
+    footprint:{shape:'round',diameter:60},weapons:[
+      ...['Heavy plasma cannon – Standard','Heavy plasma cannon – Supercharge','Missile launcher – Frag','Missile launcher – Krak'].map(name=>({...shooter,name})),
+      {...blade,name:'Close combat weapon'}],
+  })],true);
+  const plasma=dread.models[0].weapons!.findIndex(w=>/heavy plasma cannon.*standard/i.test(w.name));
+  const frag=dread.models[0].weapons!.findIndex(w=>/missile launcher.*frag/i.test(w.name));
+  expect(dread.models[0].weapons![plasma]).toMatchObject({attacks:3});
+  expect(dread.models[0].weapons![frag]).toMatchObject({attacks:4});
+  for(const w of [plasma,frag])expect(dread.models[0].weapons![w].keywords.map(x=>x.toLowerCase())).toContain('blast 1');
+  const [gaunts,other]=await enrichGdcRoster([alive===20?{name:'Termagants',models:[swarm23Gaunt(20,'Fleshborer')]}:swarm23Unit(false),
+    swarm23Unit(false)],true);
+  const [pyro]=(await seeded28Profiles()).slice(2,3);
+  for(const u of [gaunts,other])expect(u.models[0].keywords).toContain('ENDLESS MULTITUDE');
+  const original=alive===20?20:10;
+  const cpStart=mode==='без CP'?0:2, dual=mode==='две цели'||mode==='вторая цель', repeated=mode==='две активации';
+  const buy=dual||repeated||mode==='карта';
+  const s=seed([dread,dread],[gaunts,other,pyro],[15,15,...Array(original+10).fill(26),35],
+    {phase:2,round:2,scores:{1:cp(0),2:cp(cpStart)},armyFactions:{1:'Adeptus Astartes',2:'Tyranids'},rosterDetachments:{2:['Unending Swarm']}});
+  s.models![0].position={x:15,y:17};s.models![1].position={x:15,y:24};
+  s.models!.slice(2,2+original).forEach((m,i)=>{
+    if(i>=alive){m.position=null;m.wounds=0;return;}
+    m.position={x:25+1.35*Math.floor(i/5),y:13+1.35*(i%5)};
+  });
+  s.models!.slice(2+original,12+original).forEach((m,i)=>m.position={x:26+1.35*Math.floor(i/5),y:24+1.35*(i%5)});
+  s.models!.at(-1)!.position={x:33,y:29};
+  await room(browser,baseURL!,s,async(a,b,live)=>{
+    const read=()=>live.current().snapshot;
+    const rule='Preservation Imperative', id='2-0';
+    const use={type:'useRosterStratagem',rule,units:[id]};
+    const numbered=(n:number)=>b.getByRole('button',{name:rule+' · Termagants №'+n+' · 1 CP',exact:true});
+    const original=b.getByRole('button',{name:rule+' · Termagants · 1 CP',exact:true});
+    const target=(unit:string)=>read().models!.find(m=>m.id.startsWith(unit+'-')&&m.position&&m.wounds>0)!.id;
+    const attack=(source:string,weapon=plasma)=>({type:'proposeShot',attacker:source,target:target(id),weapon});
+    const assertCounts=async(seq:number,expected:number[])=>{
+      await confirmAuditShotD(b);
+      await finishAllocationsU(a,b,live,seq);
+      expect(read().lastShot!.dicePools!.map(p=>p.attackCounts[0])).toEqual(expected);
+      for(const p of [a,b]){
+        await expect(p.getByRole('dialog',{name:'Результат атаки',exact:true})).toBeVisible();
+        const rr=await p.request.get('/api/rooms/'+live.current().code+'/replay');
+        expect(rr.ok()).toBe(true);
+        expect((await rr.json()).events.at(-1).after.lastShot.dicePools.map((p:{attackCounts:number[]})=>p.attackCounts[0])).toEqual(expected);
+      }
+      await clearAttackResults(a,b);
+      for(let i=0;i<8&&read().proximityMove;i++){
+        const move=read().proximityMove!;
+        await liveOK(move.owner===1?a:b,live,{type:'skipProximityMove',unit:move.options[0].unit});
+      }
+      expect(read().proximityMove).toBeUndefined();
+    };
+    await liveBlocked(b,live,use,/Preservation Imperative/);
+    const src='1-0-0-0';
+    await liveOK(a,live,{...attack(src),...(dual?{additionalWeapons:[{attacker:src,target:target('2-1'),weapon:frag}]}:{})});
+    await liveBlocked(a,live,use,/Preservation Imperative/);
+    await liveBlocked(b,live,{...use,units:['2-2']},/Preservation Imperative/);
+    if(!dual)await liveBlocked(b,live,{...use,units:['2-1']},/Preservation Imperative/);
+    if(buy){
+      if(dual&&process.env.QA_OLD_PRESERVATION_LABELS==='1'){
+        await expect(original).toHaveCount(2);
+        expect(await original.allTextContents()).toEqual([rule+' · Termagants · 1 CP',rule+' · Termagants · 1 CP']);
+        console.log('PRESERVE32-AMBIGUITY',JSON.stringify({count:2,label:rule+' · Termagants · 1 CP'}));
+        return;
+      }
+      await expect(original).toHaveCount(0);
+      if(dual)for(const n of [1,2]){
+        await expect(numbered(n)).toHaveCount(1);
+        for(const p of [a,b])await expect(p.getByLabel('Участники атаки')).toContainText('Termagants №'+n+' · моделей: 10');
+      }
+      await numbered(mode==='вторая цель'?2:1).click();
+      await expect.poll(()=>read().scores?.[2]?.cp).toBe(1);
+      expect(read().rosterStratagemEffects?.[rule+(mode==='вторая цель'?':2-1':':2-0')]).toBe('2:1:2');
+      await liveBlocked(b,live,use,/Preservation Imperative/);
+    }else if(!cpStart){
+      await expect(numbered(1)).toHaveCount(0);
+      await liveBlocked(b,live,use,/CP|Preservation Imperative/);
+    }
+    const first=dual?(mode==='вторая цель'?[5,4]:[3,6]):[3+(buy?0:Math.floor(alive/5))];
+    await assertCounts(1,first);
+    if(!buy)await liveBlocked(b,live,use,/Preservation Imperative/);
+    if(repeated){
+      expect(read().models!.filter(m=>m.id.startsWith('2-0-')&&m.wounds>0).length).toBeGreaterThanOrEqual(17);
+      await liveOK(a,live,attack('1-1-0-0'));
+      await liveBlocked(b,live,use,/Preservation Imperative/);
+      await assertCounts(2,[3]);
+      for(let i=0;i<12;i++){
+        if(read().phase===2&&read().round===3&&read().active===1)break;
+        if(read().phase===2&&read().active===2){
+          await a.getByRole('button',{name:'Пропустить · Smokescreen',exact:true}).click();
+          await expect.poll(()=>read().smokescreenClosed).toBe('2:2:2');
+        }
+        await advanceAuditPhase(a,b,live);
+      }
+      expect(read()).toMatchObject({phase:2,round:3,active:1});
+      const size=read().models!.filter(m=>m.id.startsWith('2-0-')&&m.wounds>0).length;
+      await liveOK(a,live,attack('1-0-0-0'));
+      await assertCounts(3,[3+Math.floor(size/5)]);
+      console.log('PRESERVE32-EXPIRY',JSON.stringify({remaining:size,afterExpiry:3+Math.floor(size/5)}));
+    }
+    console.log('PRESERVE32',JSON.stringify({alive,mode,bought:buy,first}));
+  });
+});
+
+for(const mode of ['Shooting выбор','Shooting без CP','Shooting вторая активация','Fight свой ход','Fight ход противника'] as const)
+test('СТРАТ-21 Teeming Masses · '+mode,async({browser,baseURL})=>{
+  const fight=mode.startsWith('Fight'), mine=mode.endsWith('свой ход');
+  const guard=['ASTRA MILITARUM','INFANTRY','PLATOON','REGIMENT'];
+  const soldier=(name:string,count:number,names:string[])=>profile(name,guard,{count,footprint:{shape:'round',diameter:25},
+    weapons:names.map(name=>({...shooter,name,range:['Chainsword','Close combat weapon'].includes(name)?null:24}))}).models[0];
+  const [cad]=await enrichGdcRoster([{name:'Cadian Shock Troops',models:[soldier('Shock Trooper Sergeant',1,['Laspistol','Chainsword']),
+    soldier('Shock Trooper',9,['Lasgun','Close combat weapon'])]}],true);
+  const weapon=cad.models[1].weapons!.findIndex(w=>w.name.toLowerCase()===(fight?'close combat weapon':'lasgun'));
+  expect(cad.models[1].weapons![weapon].hit).toBe(4);
+  const gaunt=swarm23Unit();
+  gaunt.models[0].weapons!.push({...blade,name:'Chitinous claws and teeth'});
+  const [g,other]=await enrichGdcRoster([gaunt,swarm23Unit()],true);
+  const [pyro]=(await seeded28Profiles()).slice(2,3);
+  expect(g.models[0].keywords).toContain('ENDLESS MULTITUDE');
+  const cpStart=mode==='Shooting без CP'?0:2, dual=mode==='Shooting выбор', second=mode==='Shooting вторая активация';
+  const s=seed([cad,cad],[g,other,pyro],[...Array(20).fill(15),...Array(20).fill(26),35],{
+    phase:fight?4:2,round:2,active:mine?2:1,
+    ...(fight?{fightMovement:{...fightSteps,phase:'2:'+(mine?'2':'1')+':4'}}:{}),
+    ...(fight&&!mine?{charges:{'1-0':{phase:'2:1:3',dice:[3,3],moved:true,successful:true,target:'2-0'}}}:{}),
+    scores:{1:cp(0),2:cp(cpStart)},armyFactions:{1:'Astra Militarum',2:'Tyranids'},rosterDetachments:{2:['Unending Swarm']}});
+  s.models!.slice(0,10).forEach((m,i)=>m.position={x:(fight?20:15)-1.25*Math.floor(i/5),y:17.75+1.25*(i%5)});
+  s.models!.slice(10,20).forEach((m,i)=>m.position={x:15-1.25*Math.floor(i/5),y:25+1.25*(i%5)});
+  s.models!.slice(20,30).forEach((m,i)=>m.position={x:(fight?21.8:26)+1.35*Math.floor(i/5),y:16.4+1.35*(i%5)});
+  s.models!.slice(30,40).forEach((m,i)=>m.position={x:26+1.35*Math.floor(i/5),y:25+1.35*(i%5)});
+  s.models!.at(-1)!.position={x:33,y:30};
+  await room(browser,baseURL!,s,async(a,b,live)=>{
+    const read=()=>live.current().snapshot;
+    const rule='Teeming Masses',use={type:'useRosterStratagem',rule,units:['2-0']};
+    const target=(id:string)=>read().models!.find(m=>m.id.startsWith(id+'-')&&m.position&&m.wounds>0)!.id;
+    if(mine){
+      const claws=g.models[0].weapons!.findIndex(w=>w.name.toLowerCase()==='chitinous claws and teeth');
+      expect(claws).toBeGreaterThanOrEqual(0);
+      await liveOK(b,live,{...auditShotW(claws,'1-0-1-0','2-0-0-2'),mode:'melee'});
+      await confirmAuditShotD(a);
+      await finishAllocationsU(a,b,live);
+      expect(read().fighting?.used).toContain('2-0');
+      await clearAttackResults(a,b);
+    }
+    const src=['1-0-1-0','1-0-1-1'].find(id=>read().models!.some(m=>m.id===id&&m.position&&m.wounds>0))!, tar=target('2-0');
+    const shot={...auditShotW(weapon,tar,src),...(fight?{mode:'melee'}:{}),
+      ...(dual?{additionalWeapons:[{attacker:'1-0-1-1',target:target('2-1'),weapon}]}:{})};
+    const button=(n:number)=>b.getByRole('button',{name:rule+' · Termagants №'+n+' · 1 CP',exact:true});
+    await liveBlocked(b,live,use,/Teeming Masses/);
+    await liveOK(a,live,shot);
+    await liveBlocked(a,live,use,/Teeming Masses/);
+    await liveBlocked(b,live,{...use,units:['2-2']},/Teeming Masses/);
+    if(!dual)await liveBlocked(b,live,{...use,units:['2-1']},/Teeming Masses/);
+    if(cpStart){
+      if(dual)await expect(button(2)).toBeVisible();
+      await button(1).click();
+      await expect.poll(()=>read().scores?.[2]?.cp).toBe(1);
+      await liveBlocked(b,live,{...use,units:[dual?'2-1':'2-0']},/Teeming Masses/);
+    }else{
+      await expect(button(1)).toHaveCount(0);
+      await liveBlocked(b,live,use,/Teeming Masses|CP/);
+    }
+    const result=async(seq:number,thresholds:number[])=>{
+      await confirmAuditShotD(b);
+      await finishAllocationsU(a,b,live,seq);
+      const pools=read().lastShot!.dicePools!;
+      expect(pools.map(p=>p.hit.threshold)).toEqual(thresholds);
+      for(const p of pools){
+        expect(p.hit.rolls.length).toBeGreaterThan(0);
+        expect(p.hit.successes).toEqual(p.hit.rolls.map(d=>d>=p.hit.threshold!));
+      }
+      for(const p of [a,b]){
+        await expect(p.getByRole('dialog',{name:'Результат атаки',exact:true})).toBeVisible();
+        const rr=await p.request.get('/api/rooms/'+live.current().code+'/replay');
+        expect(rr.ok()).toBeTruthy();
+        expect((await rr.json()).events.at(-1).after.lastShot.dicePools.map((d:{hit:{threshold:number}})=>d.hit.threshold)).toEqual(thresholds);
+      }
+      await clearAttackResults(a,b);
+      for(let i=0;i<8&&read().proximityMove;i++){
+        const move=read().proximityMove!;
+        await liveOK(move.owner===1?a:b,live,{type:'skipProximityMove',unit:move.options[0].unit});
+      }
+      expect(read().proximityMove).toBeUndefined();
+    };
+    const first=dual?[5,4]:[cpStart?5:4];
+    await result(mine?2:1,first);
+    if(second){
+      await liveOK(a,live,auditShotW(weapon,target('2-0'),'1-1-1-0'));
+      await liveBlocked(b,live,use,/Teeming Masses/);
+      await result(2,[5]);
+      for(let i=0;i<12;i++){
+        if(read().phase===2&&read().active===1&&read().round===3)break;
+        await advanceAuditPhase(a,b,live);
+      }
+      expect(read()).toMatchObject({phase:2,active:1,round:3});
+      await liveOK(a,live,auditShotW(weapon,target('2-0'),src));
+      await result(3,[4]);
+    }
+    console.log('TEEM33',JSON.stringify({mode,first,second:second?5:undefined,next:second?4:undefined}));
+  });
+});
+
+for(const mode of ['восстановление и выход','мало CP','просрочено другим залпом','повтор после второго уничтожения'] as const)
+test('СТРАТ-22 Unending Waves · '+mode,async({browser,baseURL})=>{
+  test.skip(process.env.QA_DICE_MODE!=='gsc-ambush','Изолированные кубы для подтверждения гибели последней модели');
+  test.setTimeout(65000);
+  const guard=['ASTRA MILITARUM','INFANTRY','PLATOON','REGIMENT'];
+  const soldier=(name:string,count:number,arms:string[])=>profile(name,guard,{count,weapons:arms.map(name=>({...shooter,name}))}).models[0];
+  const [cad]=await enrichGdcRoster([{name:'Cadian Shock Troops',models:[soldier('Shock Trooper Sergeant',1,['Laspistol','Chainsword']),
+    soldier('Shock Trooper',9,['Lasgun','Close combat weapon'])]}],true);
+  const gun=cad.models[1].weapons!.findIndex(w=>w.name.toLowerCase()==='lasgun');
+  expect(cad.models[1].weapons![gun].hit).toBe(4);
+  const [gaunts,other]=await enrichGdcRoster([swarm23Unit(true),swarm23Unit()],true);
+  expect(gaunts.models.map(m=>m.count)).toEqual([9,1]);
+  expect(gaunts.models.every(m=>m.keywords.includes('ENDLESS MULTITUDE'))).toBe(true);
+  const low=mode==='мало CP', arrive=mode==='восстановление и выход', stale=mode==='просрочено другим залпом';
+  const startCP=low?1:4;
+  const s=seed([gaunts,other],[cad,cad],[...Array(20).fill(20),...Array(20).fill(26)],{
+    phase:2,round:2,active:2,armyFactions:{1:'Tyranids',2:'Astra Militarum'},
+    rosterDetachments:{1:['Unending Swarm']},scores:{1:cp(startCP),2:cp(0)},layout:reserveBoard,setup:reserveForms([]),
+  });
+  const members=(n:Snapshot,id:string)=>n.models!.filter(m=>m.id.startsWith(id+'-'));
+  for(const [id,x,y] of [['1-0',20,16],['1-1',20,25],['2-0',26,16],['2-1',26,25]] as const)
+    members(s,id).forEach((m,i)=>{
+      m.position={x:x+1.35*Math.floor(i/5),y:y+1.35*(i%5)};
+      if(id.startsWith('1-')&&!(arrive&&id==='1-1')&&i!==(id==='1-0'?9:0)){m.wounds=0;m.position=null;}
+    });
+  await room(browser,baseURL!,s,async(a,b,live)=>{
+    const now=()=>live.current().snapshot, use=(unit:string)=>({type:'useUnendingWaves',unit});
+    const prompt=a.getByRole('dialog',{name:'Unending Waves',exact:true});
+    const select=prompt.getByRole('button',{name:'Termagants · 2 CP',exact:true});
+    const last=(id:string)=>members(now(),id).find(m=>m.wounds>0)!.id;
+    await expect(prompt).toHaveCount(0);
+    await liveBlocked(a,live,use('1-0'),/Unending Waves/);
+    const kill=async(which:0|1,seq:number)=>{
+      const victim=last('1-'+which);
+      await liveOK(b,live,auditShotW(gun,victim,'2-'+which+'-1-0'));
+      if(seq===2)await liveOK(a,live,{type:'approve'});
+      else await confirmAuditShotD(a);
+      await expect.poll(()=>!!now().attackRollWindow||!!now().lastShot).toBe(true);
+      await finishAllocationsU(a,b,live,seq);
+      expect(members(now(),'1-'+which).every(m=>m.wounds===0)).toBe(true);
+      await clearAttackResults(a,b);
+    };
+    await kill(0,1);
+    await liveBlocked(a,live,use('1-1'),/Unending Waves/);
+    await liveBlocked(b,live,use('1-0'),/Unending Waves/);
+    if(low){await expect(prompt).toHaveCount(0); await liveBlocked(a,live,use('1-0'),/Unending Waves/);}
+    else if(stale){
+      await expect(select).toBeVisible();
+      const collapse=prompt.getByRole('button',{name:'Свернуть',exact:true});
+      if(await collapse.isVisible())await collapse.click();
+      await kill(1,2);
+      await liveBlocked(a,live,use('1-0'),/Unending Waves/);
+    }else{
+      await select.click();
+      await expect.poll(()=>now().scores?.[1]?.cp).toBe(2);
+      const newMembers=members(now(),'1-2');
+      expect(newMembers).toHaveLength(10);
+      expect(newMembers.every(m=>m.wounds===1&&m.position===null)).toBe(true);
+      expect(now().armies?.[1]?.[2].models).toEqual(now().armies?.[1]?.[0].models);
+      expect(now().armies?.[1]?.[2].models[1].weapons?.some(w=>w.name.toLowerCase()==='strangleweb')).toBe(true);
+      expect(now().setup?.formations?.[1]?.reserves).toContain(2);
+      expect(members(now(),'1-0').every(m=>m.wounds===0)).toBe(true);
+      for(const p of [a,b]){
+        const replay=await p.request.get('/api/rooms/'+live.current().code+'/replay');
+        expect(replay.ok()).toBe(true);
+        const event=(await replay.json()).events.at(-1);
+        expect(event.after.setup.formations[1].reserves).toContain(2);
+        expect(event.after.scores[1].cp).toBe(2);
+      }
+      if(arrive){
+        for(let i=0;i<10&&!(now().phase===1&&now().active===1);i++)await advanceAuditPhase(a,b,live);
+        expect(now()).toMatchObject({active:1,phase:1,round:3});
+        const coords=(x:number,y:number)=>({type:'arriveUnit',id:newMembers[0].id,
+          placements:newMembers.map((m,i)=>({id:m.id,position:{x:x+1.35*Math.floor(i/5),y:y+1.35*(i%5)}}))});
+        await liveBlocked(a,live,coords(18,29),/6″ от края/i);
+        await liveOK(a,live,coords(2,28));
+        expect(now().arrivals?.['1-2']?.method).toBe('reserve');
+        expect(members(now(),'1-2').filter(m=>m.position)).toHaveLength(10);
+        await expect(b.locator('[data-board-model="'+newMembers.at(-1)!.id+'"]')).toBeVisible();
+      }else{
+        await kill(1,2);
+        expect(now().scores?.[1]?.cp).toBe(2);
+        await expect(prompt).toHaveCount(0);
+        await liveBlocked(a,live,use('1-1'),/Unending Waves/);
+      }
+    }
+    console.log('WAVE34',JSON.stringify({mode,cp:now().scores?.[1]?.cp,round:now().round,army:now().armies?.[1]?.length,
+      casualty:now().manualStratagemCasualties?.models.map(m=>m.id),arrival:now().arrivals?.['1-2']?.method??null}));
+  });
+});
+
+for(const mode of ['равный OC в конце','перехват в конце','пустая закреплена','пустая без карты','нет CP','соперник уже держит'] as const)
+test('СТРАТ-23 Tyrannoformed · '+mode,async({browser,baseURL})=>{
+  const empty=mode.startsWith('пустая'), low=mode==='нет CP', hostile=mode==='соперник уже держит';
+  const tie=mode==='равный OC в конце', paid=!low&&!hostile&&mode!=='пустая без карты';
+  const raw=profile('Psychophage',['TYRANIDS','MONSTER','HARVESTER'],{footprint:{shape:'oval',width:120,length:92}});
+  const [psych,lictor]=await enrichGdcRoster([raw,profile('Lictor',['TYRANIDS','INFANTRY'],{footprint:{shape:'round',diameter:50}})],true);
+  expect(psych.models[0]).toMatchObject({oc:3,movement:12,wounds:10});
+  expect(psych.models[0].keywords).toContain('HARVESTER');
+  expect(lictor.models[0].oc).toBe(1);
+  const objective={name:'Маяк 35',marker:{x:30,y:19}};
+  const sub={...plain,objectives:[objective,{name:'Пустой дальний',marker:{x:43,y:32}}]};
+  const s=seed([psych,lictor],[psych,lictor],[26.7,43,hostile?33.9:40,31],{
+    phase:0,round:2,active:empty?1:2,scores:{1:cp(low?0:2),2:cp(0)},layout:sub,
+    armyFactions:{1:'Tyranids',2:'Tyranids'},rosterDetachments:{1:['Assimilation Swarm']},
+  });
+  s.models![1].position!.y=32;
+  s.models![2].position!.y=17;
+  s.models![3].position!.y=empty?31:22;
+  await room(browser,baseURL!,s,async(a,b,live)=>{
+    const now=()=>live.current().snapshot, actual=()=>objectiveControlForState(now(),false)[0];
+    const oc=(x:number,y:number)=>expect(actual().oc).toEqual({1:x,2:y});
+    const use=(unit='1-0',index=0)=>({type:'useTyrannoformed',unit,objective:index});
+    const card=a.getByRole('button',{name:'Tyrannoformed · 1 CP',exact:true});
+    const move=(id:string,x:number,y:number)=>({type:'reformUnit',id,moves:[{id,position:{x,y}}]});
+    oc(3,empty?0:hostile?4:1);
+    if(hostile||low){
+      await expect(card).toHaveCount(0);
+      await liveBlocked(a,live,use(),/Tyrannoformed/);
+      return;
+    }
+    await liveBlocked(a,live,use('1-1',1),/Tyrannoformed/);
+    await liveBlocked(a,live,use('1-0',1),/Tyrannoformed/);
+    await liveBlocked(b,live,use(),/Tyrannoformed/);
+    if(paid){
+      await card.click();
+      await a.getByRole('dialog',{name:'Tyrannoformed',exact:true}).getByRole('button',{name:'Psychophage · Маяк 35 · 1 CP',exact:true}).click();
+      await expect.poll(()=>now().scores?.[1]?.cp).toBe(1);
+      expect(now().objectiveState?.[0]).toMatchObject({controller:1,secured:1});
+      await liveBlocked(a,live,use(),/Tyrannoformed/);
+    }
+    await advanceAuditPhase(a,b,live);
+    expect(now().phase).toBe(1);
+    await liveBlocked(a,live,use(),/Tyrannoformed/);
+    if(empty){
+      await liveOK(a,live,move('1-0-0-0',21,18));
+      oc(0,0);
+    }else{
+      await liveOK(b,live,move('2-0-0-0',32.9,16.7));
+      oc(3,4);
+      expect(now().objectiveState?.[0]).toMatchObject({controller:1,secured:1});
+      for(const p of [a,b])await expect(p.getByRole('img',{name:/^Маяк 35 .*Закреплена: Игрок 1/})).toBeVisible();
+      if(tie){await liveOK(b,live,move('2-1-0-0',32,28));oc(3,3);}
+    }
+    await advanceAuditPhase(a,b,live);
+    expect(now().phase).toBe(2);
+    const owner=empty?(paid?1:null):tie?1:2;
+    expect(now().objectiveState?.[0].controller).toBe(owner);
+    expect(now().objectiveState?.[0].secured).toBe(paid&&(empty||tie)?1:undefined);
+    expect(now().objectiveState?.[1].secured).toBeUndefined();
+    for(const p of [a,b]){
+      const rr=await p.request.get('/api/rooms/'+live.current().code+'/replay');
+      expect(rr.ok()).toBe(true);
+      expect((await rr.json()).events.at(-1).after.objectiveState[0].controller).toBe(owner);
+    }
+    console.log('TYR35',JSON.stringify({mode,paid,oc:actual().oc,owner,secured:now().objectiveState?.[0].secured??null}));
+  });
+});
+
+test('СТРАТ-23 Tyrannoformed · Harvester с OC 0 при поддержке',async({browser,baseURL})=>{
+  const [ripper,lictor]=await enrichGdcRoster([
+    profile('Ripper Swarms',['TYRANIDS','SWARM','HARVESTER'],{footprint:{shape:'round',diameter:40}}),
+    profile('Lictor',['TYRANIDS','INFANTRY'],{footprint:{shape:'round',diameter:50}})
+  ],true);
+  const s=seed([ripper,lictor],[lictor],[27,32,47],{
+    ...assimilation09,round:2,phase:0,scores:{1:cp(1),2:cp(0)},
+    layout:{...plain,objectives:[{name:'Маяк поддержки',marker:{x:30,y:19}}]},
+  });
+  await room(browser,baseURL!,s,async(a,b,live)=>{
+    const now=()=>live.current().snapshot;
+    const current=objectiveControlForState(now(),false)[0];
+    expect(current.oc).toEqual({1:1,2:0});
+    expect(current.contributing).toEqual(['1-1-0-0']);
+    expect(now().models![0].oc).toBe(0);
+    await a.getByRole('button',{name:'Tyrannoformed · 1 CP',exact:true}).click();
+    await a.getByRole('dialog',{name:'Tyrannoformed',exact:true}).getByRole('button',{name:'Ripper Swarms · Маяк поддержки · 1 CP',exact:true}).click();
+    await expect.poll(()=>now().scores?.[1]?.cp).toBe(0);
+    expect(now().objectiveState?.[0]).toMatchObject({controller:1,secured:1});
+    await expect(b.getByRole('img',{name:/^Маяк поддержки .*Закреплена: Игрок 1/})).toBeVisible();
+    console.log('TYR35',JSON.stringify({mode:'OC 0',contributing:current.contributing,owner:now().objectiveState?.[0].controller}));
+  });
+});
+
+for(const mode of ['видимый лидер','скрытый лидер','нет CP','уже атаковал','чужой ход'] as const)
+test('СТРАТ-24 Assassin Beasts · '+mode,async({browser,baseURL})=>{
+  test.skip(process.env.QA_DICE_MODE!=='gsc-ambush','Изолированный результат попаданий, ранений и спасбросков');
+  const [gen,psy]=await enrichGdcRoster([profile('Genestealers',['TYRANIDS','INFANTRY','VANGUARD INVADER'],{count:5,wounds:2,toughness:4,save:5,oc:1,footprint:{shape:'round',diameter:32},
+    weapons:[{...blade,name:'Genestealer claws and talons',attacks:4,hit:2,strength:6,ap:-2}]}),profile('Psychophage',['TYRANIDS','MONSTER','HARVESTER'])],true);
+  const sisters=['ADEPTA SORORITAS','INFANTRY'];
+  const soldier=(name:string,count:number,names:string[])=>profile(name,sisters,{count,wounds:1,toughness:3,save:3,oc:2,footprint:{shape:'round',diameter:32},
+    weapons:names.map(name=>({...blade,name}))}).models[0];
+  const [bss,canon]=await enrichGdcRoster([{name:'Battle Sisters Squad',models:[soldier('Sister Superior',1,['Bolt pistol','Boltgun','Close combat weapon']),
+    soldier('Battle Sister',9,['Bolt pistol','Boltgun','Close combat weapon'])]},{
+    ...profile('Canoness',[...sisters,'CHARACTER'],{wounds:4,toughness:3,save:3,oc:1,footprint:{shape:'round',diameter:32},rules:['Leader','Invulnerable save 4+'],weapons:[{...blade,name:'Bolt pistol'},{...blade,name:'Hallowed chainsword'}]}),attachedTo:0,
+  }],true);
+  const w=gen.models[0].weapons!.findIndex(w=>w.name.toLowerCase()==='genestealer claws and talons');
+  expect(gen.models[0].weapons![w]).toMatchObject({hit:2,attacks:4,strength:6,ap:-2});
+  expect(gen.models[0].weapons![w].keywords).not.toContain('Precision');
+  const hidden=mode==='скрытый лидер', late=mode==='уже атаковал', enemy=mode==='чужой ход', buy=!late&&mode!=='нет CP';
+  const phase='2:'+(enemy?'2':'1')+':4';
+  const s=seed([gen,psy],[bss,{...canon,attachedTo:0}],[...Array(5).fill(20),12,...Array(10).fill(22.6),24.9],{
+    phase:4,active:enemy?2:1,round:2,fightMovement:{...fightSteps,phase},
+    ...(enemy?{fighting:{phase,eligible:['1-0','2-0'],used:['2-0']}}:{}),
+    ...(late?{fighting:{phase,eligible:['1-0','2-0'],used:['1-0']}}:{}),
+    scores:{1:cp(mode==='нет CP'?0:enemy?1:2),2:cp(0)},
+    rosterDetachments:{1:['Vanguard Onslaught']},armyFactions:{1:'Tyranids',2:'Adepta Sororitas'},
+    ...(hidden?{layout:{...plain,terrain:[{name:'Сплошная перегородка',category:'dense',height:6,
+      polygon:rect(23.25,16.1,.15,3.8),platforms:[]}]}}:{}),
+  });
+  s.models!.slice(0,5).forEach((m,i)=>{m.position!.y=17.7+1.35*i;});
+  const foes=s.models!.filter(m=>m.owner===2), hero=foes.find(m=>m.name==='Canoness')!;
+  for(const [i,m] of foes.filter(m=>m!==hero).entries())m.position={x:22.1+1.35*Math.floor(i/5),y:17.7+1.35*(i%5)};
+  hero.position={x:hidden?25.2:24.85,y:hidden?17.1:21.2};
+  expect(hero.id).toBeTruthy();
+  await room(browser,baseURL!,s,async(a,b,live)=>{
+    const now=()=>live.current().snapshot, rule='Assassin Beasts', use=(unit='1-0')=>({type:'useRosterStratagem',rule,units:[unit]});
+    const btn=a.getByRole('button',{name:rule,exact:true});
+    await liveBlocked(b,live,use(),/Assassin Beasts/);
+    await liveBlocked(a,live,use('1-1'),/Assassin Beasts/);
+    if(buy){
+      await btn.click();
+      const d=a.getByRole('dialog',{name:rule,exact:true});
+      await d.getByRole('button',{name:'Genestealers',exact:true}).click();
+      await d.getByRole('button',{name:'Genestealers · 1 CP',exact:true}).click();
+      await expect.poll(()=>now().scores?.[1]?.cp).toBe(enemy?0:1);
+      await liveBlocked(a,live,use(),/Assassin Beasts/);
+    }else{
+      await expect(btn).toHaveCount(0);
+      await liveBlocked(a,live,use(),/Assassin Beasts|CP/);
+      if(late)return;
+    }
+    const [m1,m2]=now().models!.slice(0,2);
+    const target=foes[0].id;
+    await liveOK(a,live,{type:'proposeShot',mode:'melee',attacker:m1.id,target,weapon:w,allocatePrecision:true,
+      additionalWeapons:[{attacker:m2.id,weapon:w}]});
+    await confirmAuditShotD(b);
+    await expect.poll(()=>!!now().attackRollWindow||!!now().lastShot).toBe(true);
+    if(buy&&!hidden){
+      expect(now().attackRollWindow?.precisionTargets).toEqual([hero.id]);
+      const before=live.current().version;
+      await a.getByRole('button',{name:/^Canoness.*видимая модель/}).click();
+      await expect.poll(()=>live.current().version).toBeGreaterThan(before);
+    }else expect(now().attackRollWindow?.precisionTargets??[]).not.toContain(hero.id);
+    await finishAllocationsU(a,b,live);
+    const pool=now().lastShot!.dicePools![0];
+    const alive=now().models!.find(m=>m.id===hero.id)!.wounds;
+    const expected=buy&&!hidden;
+    expect(pool.hit.rolls.length).toBe(8);
+    expect(alive).toBe(expected?0:4);
+    expect(now().lastShot!.losses.some(m=>m.id===hero.id)).toBe(expected);
+    for(const p of [a,b]){
+      await expect(p.getByRole('dialog',{name:'Результат атаки',exact:true})).toBeVisible();
+      const rr=await p.request.get('/api/rooms/'+live.current().code+'/replay');
+      expect(rr.ok()).toBe(true);
+      expect((await rr.json()).events.at(-1).after.models.find((m:{id:string})=>m.id===hero.id).wounds).toBe(alive);
+    }
+    console.log('ASSASSIN36',JSON.stringify({mode,buy,enemy,canoness:alive,dice:pool.hit.rolls.length,loss:now().lastShot!.losses.map(m=>m.id)}));
+  });
+});
+
+for(const scenario of ['точно 12″ и повтор','12,05″','0 CP','успешный тест','пропуск','не Synapse','чужой детачмент','за стеной'] as const)
+test('ФРАКЦИЯ-37 The Smothering Shadow · '+scenario,async({browser,baseURL})=>{
+  test.skip(process.env.QA_DICE_MODE!=='smothering-faces','Изолированные кубы Battle-shock и шесть граней стратагемы');
+  const {prepareRoster}=await import('../apps/server/roster.ts');
+  const {baseDistance}=await import("@techlab/protocol");
+  const {visibleToShooter}=await import("../packages/protocol/sight.ts");
+  const imported=async(name:string,weapon:string)=>(await prepareRoster({armyData:{card:{name,models:{models:{
+    bearer:{name,number:1,weapons:[{name:weapon,number:1}]},
+  }}}}}))[0];
+  const [source,knight]=await Promise.all([
+    scenario==='не Synapse'?imported('Lictor','Lictor claws and talons'):imported('Hive Tyrant','Monstrous bonesword and lash whip'),
+    imported('Knight Destrier','Frag bombard'),
+  ]);
+  expect(source.models[0].keywords?.includes('SYNAPSE')).toBe(scenario!=='не Synapse');
+  expect(knight.models[0]).toMatchObject({leadership:6,wounds:18});
+  const repeat=scenario==='точно 12″ и повтор', paid=repeat||scenario==='за стеной';
+  const points=scenario==='0 CP'?0:2;
+  const s=seed([source],repeat?[knight,knight]:[knight],repeat?[16,33,33]:[16,33],{
+    phase:0,active:2,round:2,scores:{1:cp(points),2:cp(1)},
+    armyFactions:{1:'Tyranids',2:'Imperial Knights'},rosterDetachments:{1:[scenario==='чужой детачмент'?'Invasion Fleet':'Synaptic Nexus']},
+    ...(scenario==='за стеной'?{layout:wall17(8)}:{}),
+  });
+  const [own,first,second]=s.models!;
+  for(const [i,m] of s.models!.slice(1).entries()){
+    m.wounds=8;
+    if(i)m.position!.y=26;
+    const gap=scenario==='12,05″'?12.05:12;
+    let lo=17,hi=46;
+    for(let k=0;k<50;k++){
+      m.position!.x=(lo+hi)/2;
+      if(baseDistance(own,m)<gap)lo=m.position!.x;else hi=m.position!.x;
+    }
+    expect(baseDistance(own,m)).toBeCloseTo(gap,6);
+  }
+  if(scenario==='за стеной')expect(visibleToShooter(s,own,first)).toBe(false);
+  await room(browser,baseURL!,s,async(a,b,live)=>{
+    const read=()=>live.current().snapshot;
+    const hp=(id:string)=>read().models!.find(m=>m.id===id)!.wounds;
+    const act=(target='2-0')=>({type:'useSmotheringShadow',unit:'1-0',target});
+    const smother=a.getByRole('dialog',{name:'The Smothering Shadow',exact:true});
+    const roll=b.getByRole('dialog',{name:'Проверка Battle-shock',exact:true});
+    await liveBlocked(a,live,act(),/только что провалил Battle-shock/);
+    await liveOK(b,live,{type:'request'});
+    const resolve=async(id:string,passed=false,seq=1)=>{
+      if(passed)await liveOK(b,live,{type:'rollBattleShock',id,dice:[6,6]});
+      else await roll.getByRole('button',{name:'Бросить 2D6',exact:true}).first().click();
+      await expect.poll(()=>read().battleShockResults?.at(-1)?.sequence).toBe(seq);
+      expect(read().battleShockResults!.at(-1)).toMatchObject({unit:id.slice(0,3),dice:passed?[6,6]:[2,2],passed,leadership:6});
+    };
+    await resolve(first.id,scenario==='успешный тест');
+    if(!paid&&scenario!=='пропуск'){
+      await expect(smother).toHaveCount(0);
+      await liveBlocked(a,live,act(),/только что провалил Battle-shock/);
+      expect(hp(first.id)).toBe(8);
+      expect(read().scores?.[1]?.cp).toBe(points);
+      console.log('SHADOW37',JSON.stringify({scenario,result:read().battleShockResults?.at(-1),hp:hp(first.id),cp:points}));
+      return;
+    }
+    const button=smother.getByRole('button',{name:'Hive Tyrant → Knight Destrier · 1 CP',exact:true});
+    // The opponent's battle-shock result may overlay the optional reaction; close it in both seats.
+    for(const seat of [a,b]){
+      const result=seat.getByRole('dialog',{name:'Результат Battle-shock',exact:true});
+      if(await result.isVisible()){
+        const close=result.getByRole('button',{name:/^(Понятно|Закрыть|Продолжить)$/});
+        if(await close.isVisible())await close.click();
+      }
+    }
+    await expect(button).toBeVisible();
+    await liveBlocked(b,live,act(),/только что провалил Battle-shock/);
+    if(scenario==='пропуск'){
+      await smother.getByRole('button',{name:'Пропустить',exact:true}).click();
+      await expect(smother).toHaveCount(0);
+      await liveBlocked(a,live,act(),/только что провалил Battle-shock/);
+      expect(hp(first.id)).toBe(8);
+      expect(read().scores?.[1]?.cp).toBe(points);
+      console.log('SHADOW37',JSON.stringify({scenario,hp:hp(first.id),cp:points}));
+      return;
+    }
+    await button.click();
+    await expect.poll(()=>hp(first.id)).toBe(4);
+    expect(read().scores?.[1]?.cp).toBe(points-1);
+    expect(read().detachmentStratagemUses?.['1:The Smothering Shadow']).toBe('2:2:0');
+    const event=live.current().events.slice().reverse().find(e=>/The Smothering Shadow · Hive Tyrant →/.test(e.label))!;
+    expect(event.label).toMatch(/6D6: 1, 2, 3, 4, 5, 6 · смертельных ран: 4/);
+    await liveBlocked(a,live,act(),/только что провалил Battle-shock/);
+    if(repeat){
+      await resolve(second.id,false,2);
+      expect(read().smotheringShadow?.targets).toContain('2-1');
+      await expect(smother).toHaveCount(0);
+      await liveBlocked(a,live,act('2-1'),/только что провалил Battle-shock/);
+      expect(hp(second.id)).toBe(8);
+    }
+    for(const seat of [a,b]){
+      const rr=await seat.request.get('/api/rooms/'+live.current().code+'/replay');
+      expect(rr.ok()).toBe(true);
+      const game=(await rr.json()).events;
+      expect(game.find((e:{label:string})=>e.label===event.label)?.after.models.find((m:{id:string})=>m.id===first.id).wounds).toBe(4);
+      expect(game.at(-1).after.scores[1].cp).toBe(points-1);
+    }
+    console.log('SHADOW37',JSON.stringify({scenario,rolls:event.label,hp:hp(first.id),cp:read().scores?.[1]?.cp,repeatHP:second&&hp(second.id)}));
   });
 });

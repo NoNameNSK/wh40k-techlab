@@ -100,7 +100,7 @@ test('Ominous Presence stacks with Enraged Behemoths and Monstrous Nemesis wound
   }
 });
 
-test('Enraged Reserves retains a slain bearer on 3+ after a melee attack', () => {
+test('Enraged Reserves offers an immediate retaliation on 2+ after a melee attack', () => {
   const { state, bearer, enemy } = crusherBattle('Enraged Reserves');
   state.active = 2;
   state.fightMovement!.phase = movementPhaseKey(state);
@@ -109,9 +109,10 @@ test('Enraged Reserves retains a slain bearer on 3+ after a melee attack', () =>
     const pending = applyAction(current, [], 2, action).state;
     return snapshot.parse(withRecordedMatchRandom([6, 6, 1, roll], () => applyAction(pending, [], 1, { type: 'approve' })).state);
   }
-  assert.equal(kill(3).retainedFighters?.[bearer.id], 'Enraged Reserves');
+  assert.equal(kill(2).fightOnDeathRules?.[bearer.id], 'Enraged Reserves');
   assert.equal(kill(2).retainedFighters, undefined);
-  assert.equal(kill(6, { ...state, fighting: { phase: movementPhaseKey(state), used: ['1-0'] } }).retainedFighters, undefined);
+  assert.equal(kill(1).fightOnDeath, undefined);
+  assert.equal(kill(6, { ...state, fighting: { phase: movementPhaseKey(state), used: ['1-0'] } }).fightOnDeath, undefined);
 });
 
 test('Null Nodules opens at Psychic allocation and lasts for that phase once per battle', () => {

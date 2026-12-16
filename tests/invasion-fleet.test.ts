@@ -272,9 +272,12 @@ test('Endless Swarm queues only destroyed Bodyguard models for placement', () =>
   state.models!.push(fallen);
   leader.position = null;
   leader.wounds = 0;
-  const result = withRecordedMatchRandom([3], () => applyAction(state, [], 1, {
-    type: 'useRosterStratagem', rule: 'Endless Swarm', units: ['1-0'],
-  })).state;
+  const stratagem = { type: 'useRosterStratagem', rule: 'Endless Swarm', units: ['1-0'] } as const;
+  assert.throws(() => applyAction(state, [], 1, { ...stratagem, units: ['1-0'] }), /Endless Swarm/);
+  const adapted = applyAction(state, [], 1, { type: 'selectHyperAdaptation', mode: 'Swarming Instincts' }).state;
+  const command = applyAction(adapted, [], 1, { type: 'request' }).state;
+  const tested = applyAction(command, [], 1, { type: 'rollBattleShock', id: front.id, dice: [6, 6] }).state;
+  const result = withRecordedMatchRandom([3], () => applyAction(tested, [], 1, { ...stratagem, units: ['1-0'] })).state;
   assert.deepEqual(result.reanimation?.queue[0]?.eligibleModels, [fallen.id]);
   assert.equal(result.reanimation?.queue[0]?.remaining, 5);
   const [decision] = candidates({ state: result, turnStart: state, actor: 1, layouts: [] });
@@ -965,7 +968,7 @@ test('Swarm-guided Salvoes ignores the ranged Hit penalty for a selected Tyranid
   assert.equal(result.lastShot?.dicePools?.[0]?.hit.threshold, 3);
 });
 
-test('Untrammelled Ferocity crosses tall terrain and rolls only once for the whole unit', () => {
+test('Untrammelled Ferocity grants MOBILE without an extra Battle-shock die', () => {
   const state = commandState();
   const [front, leader, second, enemy] = state.models!;
   front.keywords = [...(front.keywords ?? []), 'Monster'];
@@ -985,10 +988,10 @@ test('Untrammelled Ferocity crosses tall terrain and rolls only once for the who
   ] };
   assert.throws(() => applyAction(state, [], 1, movement), /твёрдое препятствие/);
   const prepared = applyAction(state, [], 1, use).state;
-  const moved = withRecordedMatchRandom([1], () => applyAction(prepared, [], 1, movement), true).state;
+  const moved = withRecordedMatchRandom([], () => applyAction(prepared, [], 1, movement), true).state;
   assert.equal(moved.scores?.[1]?.cp, 1);
-  assert.equal(moved.diceStats?.[1]?.d6?.count, 1);
-  assert.deepEqual(moved.models?.slice(0, 2).map(model => model.battleShocked), [true, true]);
+  assert.equal(moved.diceStats?.[1]?.d6?.count ?? 0, 0);
+  assert.deepEqual(moved.models?.slice(0, 2).map(model => model.battleShocked ?? false), [false, false]);
 });
 
 test('Synaptic Goading redirects a Surge to the closest objective and rerolls its D6 once', () => {

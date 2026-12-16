@@ -3,6 +3,8 @@ import { phases } from '@techlab/protocol';
 import { BoardNote, BoardNotes } from './board-note';
 import { attachImportedLeaders } from './imported-leaders';
 import { RosterAttachment } from './roster-attachment';
+import { fightMoveTargetRange } from '@techlab/protocol';
+import { canPassFight } from '@techlab/protocol';
 import { reserveArrivalMenuOptions } from './reserve-arrival-menu';
 import { attackHudUnits, hudPresets, hudUnit, objectiveBadge, type HudPreset } from './battle-hud';
 import type { MovementPreview, TemplateAction, TemplateToken } from '@techlab/protocol';
@@ -42,7 +44,7 @@ import { drakolitheRemaining, hasUnspentReductusMine, isRiledUp, makariBannerTar
   fallBackInterruptionStratagemPayments, hiddenAmongstTheDeadOptions, isFallBackInterruptionStratagem, reactiveMovementReserveAllowed, reactiveMovementStratagemPayments,
   reactiveMovementStratagems, rileMovementOptions, scoutDraftIssues, scoutRange, transportDisembarkBlocksCharge } from '@techlab/protocol';
 import { canUnleashShadowInTheWarp, canUseInsaneBravery, commandBattleShockTest, cystTargets, eligibleCystModels, floatingDeathTargets, harbingerOfDespairTargets, mortalWoundTargets, neuralDisruptionTargets, neuroloidActive, neuroloidTargets, parasiticInfectionOption, parasiticInfectionPlacementIssue, ripperSwarmTokens, seedSporeMinesIssue, seedSporeMinesModels, sporeMinePlacementIssue, sporeMineTokens, trappedPassengerUnits, emergencyCircularLanding, emergencyDisembarkPlacementIssue } from '@techlab/protocol';
-import { canRerollAdvance, selectedShootingUnit, shootingSelectionOption } from '@techlab/protocol';
+import { canRerollAdvance, selectedShootingUnit, shootingSelectionOption, unitHasNoAttackWeapons } from '@techlab/protocol';
 import { choiceSamplesOptions, destructionRevivalWounds, nartheciumOptions, nartheciumVariant, neocapacitorTargets, reanimationTargets, repairOptions, resurrectionOrbLoadout, resurrectionOrbTargets, revivalPlacementIssue, tearsOfIshaOptions, willOfIronPlacementIssue } from '@techlab/protocol';
 import { airRaidOptions, beastscentOption, canSelectArchonsWill, canSelectFulgrimMode, canSelectRaiderMode, closeDeepStrikeRegionIssue, closeDeepStrikeStopsCharge, crushingImpactOptions, datasheetRedeployTarget, embarkOptions, explosivesOptions, fallBackDraftIssues, fallBackFor, fallBackOptions, firingDeckSelections, fixedAdvance, fulgrimModeNames, goldenLightPayments, groundMineOptions, guardOrderOptions, paidCloseDeepStrikeStratagem, veilOfTimeOption,
   activePostShotChoice, advancedTransportDisembarkIssue, canEmpowerLitheCharge, canEmpowerPain, canEmpowerTalos, fleshcraftOptions, miracleOptions, movementCharacteristic, objectiveControlForState, overwatchBlocked, overwatchBlockOptions, painAdvanceRule, painChargeReroll, postShotImpactRules, raiderDisembarkDistance, raiderModes, raiderPassengerCount,
@@ -60,12 +62,12 @@ import { createPortal } from 'react-dom';
 import { Fragment, useContext, useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode, type Dispatch, type SetStateAction } from 'react';
 import { secondaryAreas, SecondaryAreaOverlay, TemptingTargetOverlay, TerritoryControls, TerritoryOverlay,
   type SecondaryAreaSelection, type TerritorySelection } from './secondary-areas';
-import { objectiveMissionActions } from '@techlab/protocol';
+import { deathTrapOptions, objectiveMissionActions, vanguardOperationOptions } from '@techlab/protocol';
 import { MissionObjectiveTokenOverlay, MissionObjectiveTokenToolbar } from './mission-objective-tokens';
 import { beaconDesignationOptions, cleanseOptions, plunderOptions, temptingTargetChoices } from '@techlab/protocol';
 import { ammoRuntsRule, attackAbilityKey, boardModelProfile, incoherentUnits, invalidMovementPositions, deploymentZoneIssue, disembarkDistance, disembarkIssues, fitsBattlefield, gridPositions,
   hasDeepStrike, hasInfiltrators, hasKeyword, infiltratorClearance, maximumCharge, nearestFootprintPoint, nearestFootprintSegment, overlapsAt, solidTerrainAt, transportArrival,
-  touchesZone, withinChargeDistance, withinTableEdge } from '@techlab/protocol';
+  touchesZone, withinChargeDistance, strategicReserveEdgePlacement, inheritedIngressPlacement } from '@techlab/protocol';
 import { activeSpecialAdvance, advanceFor, advanceIssue, attackBoostChargeTargetIssue, availableOverwatchAbilities, boardMovementMode, brutalExampleCasualties, canDeclareOverwatch, canOverrunFight, canRerollCharge, canScuttle, chargeFor, cpTurn, currentFightMovement, harpoonedChargeTargets, helbruteFrenzyOptions, movementCountercharge, movementPhaseKey, movementSpent, overwatchAbilityRules, raidersDueChargeTargets, scuttlingMoveIssue, specialAdvanceOptions, unleashWrathOptions } from '@techlab/protocol';
 import { canReadyMartialKatah, martialKatahOptions, sallyForthOptions } from '@techlab/protocol';
 import { afterShootingMoves, canRerollBloodSurge, commanderModeOptions, counterstrategistOptions, cultChargeSupportTargets, freeChargeRerollRule, shootingReactionMoves,
@@ -2297,7 +2299,7 @@ export function Battlefield({ room, me, strategy, packDispositions, templates = 
     hasModelRule(boardModelProfile(room.snapshot, model) ?? { keywords: [] }, 'Pious Fervour')) : undefined;
   const pileDistanceFor = (model: BoardModels[number]) => fightMoveDistance(room.snapshot, model, fightMove === 'overrun' ? 3 : undefined);
   const pileDistance = Math.max(0, ...pileMembers.map(pileDistanceFor));
-  const pileOptions = pileStep ? pileInTargets(room.snapshot, pileMembers, pileDistance + (consolidating ? 0 : 2)) : undefined;
+  const pileOptions = pileStep ? pileInTargets(room.snapshot, pileMembers, consolidating) : undefined;
   const objectives = consolidating ? consolidationObjectives(room.snapshot, pileMembers) : [];
   const normalOverrun = consolidating && !!currentUnit && !pileOptions?.mandatory &&
     rosterStratagemActive(room.snapshot, 'Overrun', currentUnit) && unitInSynapseRange(room.snapshot, me, currentUnit);
@@ -2450,14 +2452,15 @@ export function Battlefield({ room, me, strategy, packDispositions, templates = 
       if (gate) return eternityGatePlacementIssue(room.snapshot, model, position, facing, gate);
       const prescient = index === currentIndex && rapidIngress?.rule === 'prescient';
       const imposing = index === currentIndex && closeEntryRule === 'Imposing Arrival';
-      const edgeLimit = imposing ? 8 : 6;
-      if ((imposing || !deepStrike && !openIngress && !prescient) && !withinTableEdge(model, position, facing, edgeLimit)) {
-        return 'Поставьте модель целиком в пределах ' + edgeLimit + '″ от края поля';
+      const inherited = !reserve && carrier ? inheritedIngressPlacement(room.snapshot, carrier) : undefined;
+      const edgeLimit = inherited ? inherited.edge : imposing ? 8 : !deepStrike && !openIngress && !prescient ? 6 : undefined;
+      if (edgeLimit !== undefined && !strategicReserveEdgePlacement(model, position, facing, edgeLimit)) {
+        return 'Поставьте модель целиком в пределах ' + edgeLimit + '″ от края поля; крупная база должна касаться края';
       }
-      const distance = closeDeepStrikeClearance(room.snapshot, index === currentIndex ? closeEntryRule : undefined,
+      const distance = inherited?.enemy ?? closeDeepStrikeClearance(room.snapshot, index === currentIndex ? closeEntryRule : undefined,
         index === currentIndex && (closeEntryRule === 'Through The Veil' || closeEntryRule === 'Twisted Mirage') ?
           models.filter(member => member.id.startsWith(me + '-' + index + '-') && member.wounds > 0) : [model], prescient);
-      if (deepStrike && hasModelRule(boardModelProfile(room.snapshot, model) ?? { keywords: [] }, 'Death Approaches')) {
+      if (reserve && deepStrike && hasModelRule(boardModelProfile(room.snapshot, model) ?? { keywords: [] }, 'Death Approaches')) {
         const issue = deathApproachesIssue(room.snapshot, model, position, facing);
         if (issue) return issue;
       } else if (enemyWithin(model, position, facing, models, distance)) {
@@ -2465,7 +2468,8 @@ export function Battlefield({ room, me, strategy, packDispositions, templates = 
       }
       const enemyZone = setup?.defender === me ? activeLayout?.zones?.attacker : activeLayout?.zones?.defender;
       const outflank = reserve && canOutflankIntoEnemyZone(room.snapshot, model.id);
-      if (!deepStrike && !openIngress && !prescient && !imposing && !outflank && round < 3 && enemyZone && touchesZone(model, position, facing, enemyZone)) {
+      if ((inherited?.avoidEnemyZone ?? (!deepStrike && !openIngress && !prescient && !imposing && !outflank && round < 3)) &&
+          enemyZone && touchesZone(model, position, facing, enemyZone)) {
         return 'До третьего раунда нельзя выставляться в зоне противника';
       }
     }
@@ -3495,10 +3499,12 @@ export function Battlefield({ room, me, strategy, packDispositions, templates = 
     if (!template && !damagePending && radialTarget.owner === me && room.snapshot.phase === 4 &&
         !room.snapshot.pending && !fightMovement) {
       const unit = radialTarget.id.split('-').slice(0, 2).join('-');
-      if (fightOrder(room.snapshot).selectable.some(option => option.id === unit) && !engagedFightUnits(room.snapshot).has(unit)) {
+      const noWeapons = unitHasNoAttackWeapons(room.snapshot, unit, true);
+      if (fightOrder(room.snapshot).selectable.some(option => option.id === unit) && (noWeapons || !engagedFightUnits(room.snapshot).has(unit))) {
         radialActions.push({
           label: 'Завершить бой без атак', disabled: !connected,
-          run: () => act({ type: 'recordFight', id: radialTarget.id, note: 'Без атак · противников в Engagement Range нет' }),
+          run: () => act({ type: 'recordFight', id: radialTarget.id, note: noWeapons ?
+            'Без атак · нет оружия ближнего боя' : 'Без атак · противников в Engagement Range нет' }),
         });
       }
     }
@@ -4598,6 +4604,14 @@ export function Battlefield({ room, me, strategy, packDispositions, templates = 
         label: option.name + ' · ' + room.snapshot.layout?.objectives[option.objective]?.name, disabled: !connected,
         run: () => act({ type: 'beginObjectiveMissionAction', unit: option.unit, objective: option.objective }),
       });
+      for (const area of deathTrapOptions(room.snapshot, me, radialTarget.id)) radialActions.push({
+        label: 'Booby Trap · Область ' + (area + 1), disabled: !connected,
+        run: () => act({ type: 'beginDeathTrap', unit: statusUnit, area }),
+      });
+      for (const area of vanguardOperationOptions(room.snapshot, me, radialTarget.id)) radialActions.push({
+        label: 'Vanguard Operation · Область ' + (area + 1), disabled: !connected,
+        run: () => act({ type: 'beginVanguardOperation', unit: statusUnit, area }),
+      });
       if (!preBattle && phase === 2 && active === me && !alreadyShot) radialActions.push({
         label: 'Экшен', pressed: performing,
         run: () => act({ type: 'setUnitAction', id: radialTarget.id, performing: !performing }),
@@ -4630,7 +4644,7 @@ export function Battlefield({ room, me, strategy, packDispositions, templates = 
       const rule = proximityMoveRules.get(proximityMoveRuleKey(proximityOption.rule));
       const disabled = !!accepted && accepted.unit !== proximityOption.unit;
       const goading = synapticGoadingOptions(room.snapshot, me, proximityOption.unit);
-      if (goading) for (const objective of [undefined, ...goading.objectives]) radialActions.push({
+      if (goading) for (const objective of [...(goading.requiresObjective ? [] : [undefined]), ...goading.objectives]) radialActions.push({
         label: 'Synaptic Goading · ' + (objective?.name ?? 'к врагу') + ' · 1 CP', disabled: disabled || proximityPending,
         run: () => act({ type: 'useSynapticGoading', unit: proximityOption.unit, objective: objective?.index }),
       });
@@ -5042,6 +5056,7 @@ export function Battlefield({ room, me, strategy, packDispositions, templates = 
         <button type="button" key={[rule, ...units, payment.discount, mode].join(':')}
           onClick={() => act({ type: 'useRosterStratagem', rule, units, discount: payment.discount, weaponMode: mode })}>
           {rule} · {partner && partner.name + ' · '}{mode ? attackBoostWeaponModeLabels[mode] :
+            attackBoostProfile(room.snapshot.rosterDetachments?.[me], rule)?.terrain?.grantsMobile ? 'MOBILE' :
             target.fallBackGrant === 'both' ? 'Стрельба и чардж' : target.fallBackGrant === 'charge' ? 'Чардж' :
               target.fallBackGrant === 'action' ? 'Действия миссий' : 'Стрельба'} · {payment.label}
         </button>)}
@@ -6114,7 +6129,7 @@ export function Battlefield({ room, me, strategy, packDispositions, templates = 
       {!damagePending && surgeTargets.length > 0 && <button type="button" disabled={!connected}
         onClick={() => setActiveStratagemPicker('Adrenal Surge')}>Adrenal Surge · 2 CP</button>}
       {!damagePending && (['Secure Biomass', 'Synaptic Channelling', 'Override Instincts', 'Assassin Beasts',
-        'Swarming Masses', 'Bounding Advance', 'Swarm-guided Salvoes', 'Untrammelled Ferocity', 'Parasitic Payload', 'Counterpredation',
+        'Swarming Masses', 'Bounding Advance', 'Swarm-guided Salvoes', 'Parasitic Payload', 'Counterpredation',
         'Absolute Sensory Overload', 'Honour Is for Fools', ...attackBoostStratagemNames,
         ...attackDefenceStratagemNames.filter(rule => attackDefenceProfile(room.snapshot.rosterDetachments?.[me], rule)?.proactive)] as const).filter(rule =>
         rosterStratagemTargets(room.snapshot, me, rule, true).some(target =>
@@ -6219,7 +6234,7 @@ export function Battlefield({ room, me, strategy, packDispositions, templates = 
           const goading = synapticGoadingOptions(room.snapshot, me, option.unit);
           if (!goading) return [];
           const name = own.find(model => model.id.startsWith(option.unit + '-'))?.unit ?? option.unit;
-          return [undefined, ...goading.objectives].map(objective => <button type="button" disabled={!connected}
+          return [...(goading.requiresObjective ? [] : [undefined]), ...goading.objectives].map(objective => <button type="button" disabled={!connected}
             key={option.unit + ':' + objective?.index} onClick={() =>
               act({ type: 'useSynapticGoading', unit: option.unit, objective: objective?.index })}>
             Synaptic Goading · {name} → {objective?.name ?? 'к врагу'} · 1 CP
@@ -6245,6 +6260,7 @@ export function Battlefield({ room, me, strategy, packDispositions, templates = 
       {strategy && <>
         <button type="button" aria-expanded={dock === 'journal'} onClick={() => setDock(dock === 'journal' ? undefined : 'journal')}>Журнал партии</button>
       </>}
+      {connected && canPassFight(room.snapshot, me) && <button type="button" onClick={() => act({ type: 'passFight' })}>Пас в бою</button>}
       <TableDrawers key={room.code}>
         {!strategy && <MatchJournal room={room} connected={connected} act={act} />}
         {referenceControls}
@@ -8263,8 +8279,8 @@ export function Battlefield({ room, me, strategy, packDispositions, templates = 
           .map(model => model.id)) : pileCandidates ?? highlightedChargeTargets}
         selectedChargeTargets={retreatSelecting ? new Set(own.filter(model => retreatUnits.some(unit => model.id.startsWith(unit + '-')))
           .map(model => model.id)) : pileSelecting || pileStaging ? pileSelectedModels : highlightedSelectedTargets}
-        chargeNotice={pileSelecting ? (consolidating ? 'Консолидация · выберите ' + (objectives.length ? 'точку' : 'цели в пределах ' + pileDistance + '″') :
-          'Pile In · выберите цели в пределах ' + (pileDistance + 2) + '″') :
+        chargeNotice={pileSelecting ? (consolidating ? 'Консолидация · выберите ' + (objectives.length ? 'точку' : 'цели в пределах ' + fightMoveTargetRange(true) + '″') :
+          'Pile In · выберите цели в пределах ' + fightMoveTargetRange(false) + '″') :
           pileStaging ? (retreatStaging ? 'Fall Back' : proximityStaging ? proximityOption.rule + ' ' + proximityOption.limit + '″' : scoutStaging ? 'Scouts ' + scoutLimit + '″' : consolidating ? 'Консолидация' : 'Pile In') +
             ' · ' + current?.unit + ' · переместите модели' : chargeNotice}
         chargeMoveUnit={freeEdit ? undefined : pileStaging ? currentUnit : chargeMoveUnit}

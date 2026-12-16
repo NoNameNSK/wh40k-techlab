@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { cpTurn, missionTokenLabels, objectiveAreas, objectiveMissionActions, objectiveMissionRules, objectiveMissionTokenKind,
+import { cpTurn, deathTrapAreas, inside, missionTokenLabels, objectiveAreas, objectiveMissionActions, objectiveMissionRules, objectiveMissionTokenKind,
   type Command, type Seat, type Snapshot } from '@techlab/protocol';
 
 export function MissionObjectiveTokenToolbar({ snapshot, seat, connected, act }: {
@@ -12,7 +12,7 @@ export function MissionObjectiveTokenToolbar({ snapshot, seat, connected, act }:
   const kind = objectiveMissionTokenKind(snapshot, seat);
   const count = snapshot.missionObjectiveTokens?.filter(token => token.owner === seat && token.objective === objective && token.kind === kind).length ?? 0;
   const options = objectiveMissionActions(snapshot, seat).filter(option => option.objective === objective);
-  const locked = !connected || !!snapshot.finished || !!snapshot.finalScoring ||
+  const locked = kind === 'trap' && objectiveAreas(points[objective]).length > 0 || !connected || !!snapshot.finished || !!snapshot.finalScoring ||
     !!snapshot.pending && (snapshot.pending.type !== 'transition' || !!snapshot.pending.endTurn);
   return <details className="mission-token-controls">
     <summary>Токены миссии</summary>
@@ -38,8 +38,21 @@ export function MissionObjectiveTokenOverlay({ snapshot }: { snapshot?: Snapshot
     ...(snapshot.missionObjectiveTokens ?? []).map(token => ({ ...token, pending: false, label: missionTokenLabels[token.kind] })),
     ...pending.map(action => ({ ...action, pending: true, label: objectiveMissionRules[action.mission].action })),
   ];
-  if (!tokens.length) return null;
+  const traps = snapshot.deathTraps ?? [];
+  const trapAreas = traps.length ? deathTrapAreas(snapshot.layout) : [];
+  if (!tokens.length && !traps.length) return null;
   return <svg className="mission-objective-tokens" viewBox="0 0 60 44" preserveAspectRatio="none" role="img" aria-label="Токены миссии на карте">
+    {traps.map(({ area, owner }) => {
+      const zone = trapAreas[area]?.area;
+      if (!zone?.length) return null;
+      const center = zone.reduce((p, q) => ({ x: p.x + q.x / zone.length, y: p.y + q.y / zone.length }), { x: 0, y: 0 });
+      const point = inside(center, zone) ? center : zone[0];
+      return <g key={'trap:'+area+':'+owner} className={'mission-token-side-' + owner}
+        transform={'translate(' + point.x + ' ' + point.y + ')'} aria-label={'Область ' + (area + 1) + ' · Booby Trap'}>
+        <title>Область {area + 1} · Игрок {owner} · Booby Trap</title>
+        <circle r={.86} /><text textAnchor="middle" dominantBaseline="central">1</text>
+      </g>;
+    })}
     {snapshot.layout.objectives.flatMap((objective, index) => {
       const marks = tokens.filter(token => token.objective === index);
       const points = objectiveAreas(objective).flat();

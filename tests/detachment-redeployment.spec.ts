@@ -2875,7 +2875,7 @@ for (const [rule, detachment, name, keywords, enhancement] of [
       const pending = applyAction(state, [], 2, { type: 'proposeShot', mode: 'melee', attacker: rival.id, target: source.id, weapon: 0 }).state;
       return applyAction(pending, [], 1, { type: 'approve' }).state;
     }) : withRecordedMatchRandom([6], () => applyAction(state, [], 1, { type: 'setWounds', id: source.id, wounds: 0 })).state;
-    expect(retained.retainedFighters?.[source.id]).toBe(rule);
+    expect(rule === 'Enraged Reserves' ? retained.fightOnDeathRules?.[source.id] : retained.retainedFighters?.[source.id]).toBe(rule);
     await pool.query('UPDATE rooms SET snapshot=$2 WHERE code=$1', [code, retained]);
     await owner.addInitScript(session => localStorage.setItem('techlab-session', JSON.stringify(session)), first);
     const page = await owner.newPage();
@@ -2885,8 +2885,13 @@ for (const [rule, detachment, name, keywords, enhancement] of [
       const token = page.locator('[data-board-model="' + source.id + '"]');
       await expect(token).toBeVisible();
       if (rule === 'Enraged Reserves') await page.getByRole('dialog', { name: 'Результат атаки' }).getByRole('button', { name: 'Закрыть', exact: true }).click();
-      await page.getByText('Прочие настройки', { exact: true }).click();
-      await page.getByRole('button', { name: rule + ' · пропустить атаку ' + name, exact: true }).click();
+      if (rule === 'Enraged Reserves') {
+        await page.getByRole('button', { name: 'Пропустить · ' + name, exact: true }).click();
+      } else {
+        await page.locator('.strategy-options > summary').click();
+        await page.getByText('Прочие настройки', { exact: true }).click();
+        await page.getByRole('button', { name: rule + ' · пропустить атаку ' + name, exact: true }).click();
+      }
       await expect.poll(() => observer.current().snapshot.models?.find(model => model.id === source.id)?.position).toBeNull();
       const version = observer.current().version;
       const record = replay.parse(await (await enemy.request.get('/api/rooms/' + code + '/replay')).json());

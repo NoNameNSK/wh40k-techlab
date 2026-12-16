@@ -16,13 +16,23 @@ import { airRaidOptions, airRaidRules, boardModelProfile, enemyWithin, guardOrde
 
 type Pending = NonNullable<Snapshot['pending']>;
 
+function attackUnitLabel(snapshot: Snapshot, unit: string, fallback = unit) {
+  const models = snapshot.models ?? [];
+  const model = models.find(entry => hudUnit(entry.id) === unit);
+  if (!model) return fallback;
+  const index = Number(unit.split('-')[1]);
+  return Number.isInteger(index) && models.some(other =>
+    other.owner === model.owner && other.unit === model.unit && hudUnit(other.id) !== unit)
+    ? model.unit + ' №' + (index + 1) : model.unit;
+}
+
 function attackParticipants(snapshot: Snapshot, pending: Pending) {
   if (pending.type !== 'shot' && pending.type !== 'manualShooting' && pending.type !== 'manualFight') return;
   const models = snapshot.models ?? [];
   const units = pending.type === 'shot' ? attackHudUnits(pending) : {
     attackers: [hudUnit(pending.attacker)], targets: [...new Set(pending.targets.map(target => hudUnit(target.unit)))],
   };
-  const name = (unit: string) => models.find(model => hudUnit(model.id) === unit)?.unit ?? unit;
+  const name = (unit: string) => attackUnitLabel(snapshot, unit);
   const targets = units.targets.map(unit => {
     const living = models.filter(model => hudUnit(model.id) === unit && model.position && model.wounds > 0);
     return { unit, name: name(unit), count: living.length };
@@ -241,7 +251,7 @@ export function Approval({ room, pending, me, connected, error, act, missionScor
         return rosterStratagemPayments(room.snapshot, me, units, rule).map(payment => <button
         key={[rule, ...units, payment.discount].join(':')} type="button" disabled={!connected}
         onClick={() => act({ type: 'useRosterStratagem', rule, units, discount: payment.discount })}>
-        {rule} · {target.name}{partner ? ' + ' + partner.name : ''} · {payment.label}{rule === 'Ablative Carapace' ? ' · FNP ' + (target.fortified ? '4+' : '5+') : ''}
+        {rule} · {attackUnitLabel(room.snapshot, target.unit, target.name)}{partner ? ' + ' + attackUnitLabel(room.snapshot, partner.unit, partner.name) : ''} · {payment.label}{rule === 'Ablative Carapace' ? ' · FNP ' + (target.fortified ? '4+' : '5+') : ''}
         {attackDefenceStratagem(rule)?.feelNoPain ? ' · FNP ' + attackDefenceStratagem(rule)!.feelNoPain + '+' +
           (attackDefenceStratagem(rule)?.feelNoPainUnitKeyword ? ' для ' + attackDefenceStratagem(rule)!.feelNoPainUnitKeyword : '') : ''}
         {target.invulnerable ? ' · Invulnerable ' + target.invulnerable + '+' : ''}

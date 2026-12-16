@@ -80,7 +80,7 @@ function stat(name: 'm' | 'w' | 'oc', ...values: unknown[]) {
 
 const key = (value: string) => value.normalize('NFKC').trim().toLowerCase();
 const equippedRadialRules = new Set(['accelerator mandible', 'cult icon', 'healing serum', 'salvationist medikit', 'arbites medi-kit',
-  'death korps medi-pack', 'medi-pack', 'alchemicus familiar', 'banner of macragge', 'tome-skull', 'battlesuit support system', 'grav-chutes', 'teleport crest',
+  'death korps medi-pack', 'medi-pack', 'regimental standard', 'alchemicus familiar', 'banner of macragge', 'tome-skull', 'battlesuit support system', 'grav-chutes', 'teleport crest',
   'vox-relay beacon', 'survey augur', 'pulsa rokkit', 'homing beacon', "ancient's banner", 'pulse accelerator drone', 'flare launcher', 'denuncia oratory',
   'broad spectrum data-tether', 'grapnel launchers']);
 
@@ -576,7 +576,7 @@ function supportedModelRules(cards: NonNullable<ReturnType<Catalogue['get']>>) {
     'prioritised efficiency', 'computational mastermind', 'ancestral fortune', 'resource transmutation', 'seized opportunity',
     'using sir hekhtur',
     'watcher in the dark (once per battle, per unit)',
-    'rod of the war forge', 'mechanicus bodyguard', 'repulsor grid', 'flickerjump', 'empyric ambush', 'psychic barrier', 'airborne insertion',
+    'rod of the war forge', 'mechanicus bodyguard', 'repulsor grid', 'flickerjump', 'empyric ambush', 'psychic barrier', 'malign wardings', 'airborne insertion',
     'deff from the shadows (first battle round onwards)',
     'quickening (psychic level 1)', 'transfixing gaze (psychic level 2)', 'unstable energies', 'daemonic patrons', 'exploding horrors',
     'ammo runts (once per battle, per unit)', 'biological warfare', 'twisted science',
@@ -912,7 +912,11 @@ export async function enrichGdcRoster(units: Roster, preferGdc = false): Promise
         .replace(/^(firing deck|scouts|deep strike|deadly demise|feel no pain) [\dD+]+(?:["″])?$/i, '$1');
       const importedRules = preferGdc ? model.rules?.filter(rule =>
         !catalogueRules.some(canonical => ruleFamily(canonical) === ruleFamily(rule))) : model.rules;
-      const roleRules = attachmentRoles.size === 1 ? importedRules?.filter(rule => !['leader', 'support'].includes(key(rule))) : importedRules;
+      // December Tyrant datasheets replace the old aura rather than adding a second discount.
+      const replacedHiveMind = ['hive tyrant', 'winged hive tyrant'].includes(key(model.sourceUnit ?? unit.name)) &&
+        catalogueRules.some(rule => key(rule) === 'tactical leader (once per battle round, per army)');
+      const currentRules = replacedHiveMind ? importedRules?.filter(rule => key(rule) !== 'will of the hive mind') : importedRules;
+      const roleRules = attachmentRoles.size === 1 ? currentRules?.filter(rule => !['leader', 'support'].includes(key(rule))) : currentRules;
       const additionalRules = catalogueRules
         .filter(rule => !(model.cherubRemoved && ['cherub', 'cherubs'].includes(key(rule))) &&
           !roleRules?.some(existing => key(existing) === key(rule)));
@@ -966,7 +970,10 @@ export async function enrichGdcRoster(units: Roster, preferGdc = false): Promise
           defenceStat(2, 6, row?.insv, row?.invsv, row?.inv, candidates[index].abilities?.invul?.value))) ?? model.invulnerable ?? 7,
         ...modifiers.flatMap(effect => effect.invulnerable ?? []),
       ));
-      const footprint = preferGdc ? consensus(candidates.map(card =>
+      // For FRAME the catalogue may report its stand, not the model's measured
+      // outline. Preserve an explicit hull for a catalogue-confirmed FRAME.
+      const measuredFrame = catalogueKeywords.includes('FRAME') && model.footprint?.shape === 'hull';
+      const footprint = preferGdc && !measuredFrame ? consensus(candidates.map(card =>
         namedBase(card.baseSize?.en ?? '', model.name) ??
         (card.stats?.length === 1 ? base(card.baseSize?.en ?? '') : null))) : null;
       const weapons = model.weapons?.map(weapon => {
@@ -1007,6 +1014,62 @@ export async function enrichGdcRoster(units: Roster, preferGdc = false): Promise
         guardianDrone, markerDrone, shieldDrones };
     }),
   }; });
+}
+
+// This audit covers the ordinary Tyranids datasheet only, not Combat Patrol or custom profiles.
+const termagantsDatasheet = '00fb3f2f-b6be-50ac-935d-eed391fe6ac1';
+const termagantRangedWeapons = ['Fleshborer', 'Termagant devourer', 'Termagant spinefists', 'Shardlauncher', 'Spike rifle', 'Strangleweb'];
+const termagantClaws = 'Chitinous claws and teeth';
+
+export async function enrichRegisteredRoster(units: Roster): Promise<Roster> {
+  const enriched = await enrichGdcRoster(units, true);
+  const catalogue = await getCatalogue();
+  return enriched.map(unit => {
+    if (!unit.models.length || !unit.models.every(model =>
+      key(model.sourceUnit ?? unit.name) === 'termagants' && hasKeyword(model.keywords, 'TYRANIDS') &&
+      hasKeyword(model.keywords, 'TERMAGANTS'))) return unit;
+    const card = catalogue.get('termagants')?.find(candidate => candidate.id === termagantsDatasheet);
+    if (!card) return unit;
+    const count = unit.models.reduce((total, model) => total + model.count, 0);
+    if (count < 10 || count > 20) throw new MatchError('Termagants · допустимо от 10 до 20 моделей');
+    const canonicalName = (label: string) => {
+      const normalized = key(label).replace(/^(devourer|spinefists)$/, 'termagant $1');
+      return [...termagantRangedWeapons, termagantClaws].find(name => key(name) === normalized);
+    };
+    const profiles = new Map([...card.rangedWeapons ?? [], ...card.meleeWeapons ?? []]
+      .flatMap(group => group.profiles.flatMap(raw => {
+        const parsed = weaponStats.safeParse(raw);
+        if (!parsed.success || !parsed.data.name) return [];
+        const label = typeof parsed.data.name === 'string' ? parsed.data.name : parsed.data.name.en;
+        const name = canonicalName(label);
+        const weapon = name && weaponFromStats(raw, name, 1);
+        return name && weapon ? [[name, weapon] as const] : [];
+      })));
+    // Do not overwrite any gear if the chosen catalogue is incomplete.
+    if (profiles.size !== termagantRangedWeapons.length + 1) return unit;
+    const specialCounts = new Map<string, number>();
+    const models = unit.models.map(model => {
+      const ranged: string[] = [];
+      let claws = 0;
+      for (const { name, count } of [...(model.weapons ?? []), ...(model.unresolvedWeapons ?? []).map(name => ({ name, count: 1 }))]) {
+        const canonical = canonicalName(name);
+        if (!canonical) throw new MatchError('Termagants · недопустимое оружие: ' + name);
+        if (canonical === termagantClaws) claws += count;
+        else if (count !== 1) throw new MatchError('Termagants · у каждой модели одно стрелковое оружие');
+        else ranged.push(canonical);
+      }
+      if (ranged.length > 1) throw new MatchError('Termagants · у каждой модели одно стрелковое оружие');
+      if (claws > 1) throw new MatchError('Termagants · только один комплект ' + termagantClaws + ' у каждой модели');
+      const choice = ranged[0] ?? termagantRangedWeapons[0];
+      if (termagantRangedWeapons.indexOf(choice) >= 3) specialCounts.set(choice, (specialCounts.get(choice) ?? 0) + model.count);
+      return { ...model, weapons: [profiles.get(choice)!, profiles.get(termagantClaws)!], unresolvedWeapons: undefined };
+    });
+    const limit = Math.floor(count / 10);
+    for (const [name, used] of specialCounts) {
+      if (used > limit) throw new MatchError('Termagants · ' + name + ': не более ' + limit + ' для ' + count + ' моделей');
+    }
+    return { ...unit, models };
+  });
 }
 
 export async function shadowAssignmentRoster(units: Roster, choices: NonNullable<Extract<Command['action'], { type: 'declareFormation' }>['formation']['shadowAssignments']>,

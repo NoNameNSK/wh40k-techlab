@@ -1,3 +1,6 @@
+import { readFile } from 'node:fs/promises';
+import { gunzipSync } from 'node:zlib';
+import type { MatchEvent } from '@techlab/protocol';
 import { test, expect } from '@playwright/test';
 import { connect } from './room-client';
 
@@ -324,22 +327,45 @@ test('Архив на диске и серверные диапазоны даю
   await Promise.all(pending);
   expect(sizes.length).toBe(1);
   expect(Math.max(...sizes)).toBeLessThanOrEqual(8);
-  const compare = async () => ({
-    panels: await Promise.all(
+  // The local viewer keeps private setup labels and AI annotations. Check both versions explicitly.
+  const bytes = await readFile(path!);
+  const { events }: { events: MatchEvent[] } = JSON.parse(
+    (path!.endsWith('.gz') ? gunzipSync(bytes) : bytes).toString('utf8')
+  );
+  const publicLabels = events.map(({ after, actor, label }) =>
+    after.missions?.privateChoices || after.missions?.privateDispositions ||
+    after.setup?.privateFormations || after.privateFormationSplits
+      ? 'Игрок ' + actor + ' · подготовка к матчу'
+      : label.split(' · ИИ: ')[0]
+  );
+  const compare = async (local: boolean) => {
+    const labels = events.map(({ label, voided }, i) =>
+      (i + 1) + '. ' + (local ? label : publicLabels[i]) + (voided ? ' · отменено' : '')
+    );
+    expect(await page.locator('.replay-log button').allTextContents()).toEqual(labels);
+    const panels = await Promise.all(
       ['.replay-event', '.replay-scoring', '.replay-formations', '.replay-board-details summary'].map((s) =>
         page.locator(s).allTextContents()
       )
-    ),
-    labels: (await page.locator('.replay-log button').allTextContents()).map((s) => s.split(' · ИИ: ')[0]),
-  });
-  const expected = await compare();
+    );
+    if (local) {
+      events.forEach(({ label }, i) => {
+        if (label !== publicLabels[i]) {
+          for (const panel of panels.slice(0, 2))
+            panel.forEach((text, j) => { panel[j] = text.replaceAll(label, () => publicLabels[i]); });
+        }
+      });
+    }
+    return panels;
+  };
+  const expected = await compare(false);
   await expect(page.locator('.replay-log')).not.toContainText(' · ИИ: ');
   await page.screenshot({ path: info.outputPath('final.png') });
   await page.goto('/');
   await page.getByLabel('Открыть файл повтора').setInputFiles(path!);
   await slider.press('End');
   await expect(page.locator('.replay-result')).toBeVisible();
-  expect(await compare()).toEqual(expected);
+  expect(await compare(true)).toEqual(expected);
 });
 
 test('Прямая ссылка на симулятор сохраняет локальный расчёт', async ({ page }) => {

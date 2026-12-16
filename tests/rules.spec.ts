@@ -1,3 +1,4 @@
+import { stratagemBlockedByBattleShock } from '@techlab/protocol';
 import { expect, test } from '@playwright/test';
 import { advanceFor, boardModelProfile, chargeDistance, coherence, fightOrder, fitsZone, hasSecondaryTarget, inMeleeRange, initial, layout, missionPack, objectiveControl, resultLabel, validateTerrain, withinChargeDistance, type Command, type MatchEvent, type Piece, type Seat, type Snapshot } from '@techlab/protocol';
 import { applyAction } from '../apps/server/match.ts';
@@ -10440,7 +10441,7 @@ for (const officer of [
   { name: 'Cadian Command Squad', model: 'Cadian Commander', limit: 1, targets: ['REGIMENT'] },
   { name: 'Catachan Command Squad', model: 'Catachan Commander', limit: 1, targets: ['REGIMENT'] },
   { name: 'Commissar', limit: 1, targets: ['REGIMENT'], limited: 2 },
-  { name: 'Commissar Graves', limit: 1, targets: ['REGIMENT', 'SQUADRON'], limited: 3 },
+  { name: 'Commissar Graves', limit: 1, range: 12, targets: ['REGIMENT', 'SQUADRON'], limited: 3 },
   { name: 'Commissar Graves on Foot', limit: 1, targets: ['REGIMENT'], limited: 3 },
   { name: 'Commissar Yarrick', limit: 2, targets: ['REGIMENT', 'SQUADRON', 'TITANIC'] },
   { name: 'Gaunt’s Ghosts', model: 'Ibram Gaunt', limit: 2, targets: ['REGIMENT', 'GAUNT’S GHOSTS'] },
@@ -11205,7 +11206,11 @@ test('Voice of Command enforces issuer limits, round timing, recipient and expir
   expect(() => action(duty, 1, { ...order, order: 'Take Aim!' })).toThrow(/допустимый приказ/);
   const shocked = structuredClone(duty);
   shocked.models![1].battleShocked = true;
-  expect(action(shocked, 1, { type: 'request' }).guardOrders?.['1-1']).toBeUndefined();
+  const notYetOrdered = structuredClone(state);
+  notYetOrdered.models![1].battleShocked = true;
+  expect(() => action(notYetOrdered, 1, { ...order, order: 'Take Aim!' })).toThrow(/допустимый приказ/);
+  expect(stratagemBlockedByBattleShock(shocked, [shocked.models![1]])).toBe(true);
+  expect(action(shocked, 1, { type: 'request' }).guardOrders?.['1-1']).toEqual(['Duty and Honour!']);
   const next = action({ ...duty, active: 2, phase: 4, pending: { type: 'transition', approvals: [2], reaction: null } }, 1, { type: 'approve' });
   expect(next.guardOrders?.['1-1']).toBeUndefined();
   expect(action(next, 1, { ...order, order: 'Take Cover!' }).guardOrders?.['1-1']).toEqual(['Take Cover!']);
@@ -18905,7 +18910,7 @@ for (const [name, detachment, faction, type, threshold] of [
   if (name === 'Putrid Detonation') expect(result.state.postShotEffects?.['2-0']).toContainEqual({ rule: name, owner: 1 });
 });
 
-test('Seeded Broods and Synaptic Channelling can use a Hive Tyrant’s own discount while in reserves', async () => {
+test('Tyrant discounts distinguish the December datasheet and historical reserve profiles', async () => {
   const { manualStratagemAllowsOffBoard, manualStratagemCards, seededBroodsTargets } = await import('@techlab/protocol');
   const { armyReference } = await import('../apps/server/army-reference.ts');
   const [base] = profiles('TYRANIDS');
@@ -18918,16 +18923,26 @@ test('Seeded Broods and Synaptic Channelling can use a Hive Tyrant’s own disco
     rosterDetachments: { 1: ['Vanguard Onslaught'] }, setup: { sideWinner: 1, defender: 1, ready: [], formations: {
       1: { reserves: [0], deepStrike: [0], passengers: [] }, 2: { reserves: [], passengers: [] },
     } } };
-  expect(seededBroodsTargets(state, 1).map(target => target.unit)).toEqual(['1-0']);
+  expect(tyrant.models[0].rules).toContain('Tactical Leader (Once per battle round, per army)');
+  expect(seededBroodsTargets(state, 1)).toEqual([]);
   const declare = { type: 'useSeededBroods' as const, units: ['1-0'], discount: reserved.id };
-  expect(() => action(state, 1, { ...declare, discount: deployed.id })).toThrow(/Скидка/);
-  const used = applyAction(state, [], 1, declare);
+  expect(() => action(state, 1, declare)).toThrow(/Seeded Broods/);
+  // Explicitly model a historical save with no December replacement, not a fresh import.
+  const historical = structuredClone(state);
+  for (const old of historical.armies![1]!.slice(0, 2)) {
+    old.models[0].rules = [...(old.models[0].rules ?? []).filter(rule => !rule.startsWith('Tactical Leader')), 'Will of the Hive Mind'];
+  }
+  expect(seededBroodsTargets(historical, 1).map(target => target.unit)).toEqual(['1-0']);
+  expect(() => action(historical, 1, { ...declare, discount: deployed.id })).toThrow(/Скидка/);
+  const used = applyAction(historical, [], 1, declare);
   expect(used.label).toContain('0 CP · Will of the Hive Mind');
   expect(used.state.stratagemTargetsUsed?.['1-0']).toBe(movementPhaseKey(state));
   const contagion = await armyReference(profiles('DEATH GUARD'), ['Tallyband Summoners']);
-  const allIsRot = manualStratagemCards(contagion, { ...state, phase: 2 }, 1).find(card => card.name === 'All Is Rot');
+  const allIsRot = contagion.factions.flatMap(faction => faction.detachments)
+    .flatMap(detachment => detachment.stratagems).find(card => card.name === 'All Is Rot');
   expect(allIsRot && manualStratagemAllowsOffBoard(allIsRot)).toBe(false);
-  const fromOffTable = applyAction({ ...state, phase: 0, rosterDetachments: { 1: ['Synaptic Nexus'] } }, [], 1,
+  expect(manualStratagemCards(contagion, { ...state, phase: 2 }, 1).some(card => card.name === 'All Is Rot')).toBe(false);
+  const fromOffTable = applyAction({ ...historical, phase: 0, rosterDetachments: { 1: ['Synaptic Nexus'] } }, [], 1,
     { type: 'useRosterStratagem', rule: 'Synaptic Channelling', units: ['1-0'], discount: reserved.id });
   expect(fromOffTable.label).toContain('0 CP · Will of the Hive Mind');
 });

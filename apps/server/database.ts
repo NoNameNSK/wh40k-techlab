@@ -8,7 +8,7 @@ import { initial, manualStratagemAllowsOffBoard, manualStratagemCards, manualStr
 import { applyAction, MatchError } from './match.ts';
 import { withCurrentTerrain } from './configuration.ts';
 import { isRedoEvent, isRollbackEvent } from '@techlab/protocol';
-import { enrichGdcRoster, shadowAssignmentRoster } from './roster.ts';
+import { enrichGdcRoster, enrichRegisteredRoster, shadowAssignmentRoster } from './roster.ts';
 import { armyReference, detachmentSelection } from './army-reference.ts';
 import { awardMissionsAtTransition, type MissionAward } from './mission-scoring.ts';
 import { withMissionScoring } from './mission-scoring-hook.ts';
@@ -304,7 +304,7 @@ export class Database {
         if (issue) throw new MatchError(issue);
         action = { ...action, allowOffBoard: allowOffBoard ? true : undefined };
       }
-      if (action.type === 'setRoster') action = { ...action, roster: await enrichGdcRoster(action.roster, true) };
+      if (action.type === 'setRoster') action = { ...action, roster: await enrichRegisteredRoster(action.roster) };
       if (action.type === 'setRosterDetachments' && !current.firstPlayer) {
         const selection = await detachmentSelection(current.armies?.[actor], action.detachments, current.armyFactions?.[actor]);
         if (!selection.ready) {

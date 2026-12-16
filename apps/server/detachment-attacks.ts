@@ -57,6 +57,11 @@ export function detachmentAttackOptions(state: Snapshot, player: Seat, id: strin
   const phase = movementPhaseKey(state);
   return (Object.keys(attackStratagems) as Stratagem[]).filter(key => {
     const rule = attackStratagems[key];
+    if (key === 'rampagingMonstrosities' && (state.detachmentStratagemUses?.[player + ':Rampaging Monstrosities'] === phase ||
+        state.manualStratagemUses?.[player + ':rampaging monstrosities'] === phase ||
+        state.fightActivation?.phase === phase && state.fightActivation.unit === unit ||
+        state.fighting?.phase === phase && state.fighting.used.includes(unit))) return false;
+    if (key === 'lesserPrey' && state.detachmentStratagemUses?.[player + ':Lesser Prey'] === phase) return false;
     return (rule.mode === 'either' || rule.mode === (melee ? 'melee' : 'ranged')) &&
       hasKeyword(selected, rule.detachment) && state.detachmentStratagemUses?.[detachmentAttackKey(player, key)] !== phase &&
       members.some(model => {

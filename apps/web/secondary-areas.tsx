@@ -1,6 +1,6 @@
 import { BoardNote } from './board-note';
 import { useId } from 'react';
-import { missionTerritory, neutralMissionObjectives, objectiveAreas, plunderTerrainAreas, type Layout, type Seat, type Snapshot } from '@techlab/protocol';
+import { missionTerritory, neutralMissionObjectives, objectiveAreas, plunderTerrainAreas, tableQuarterBounds, type Layout, type Seat, type Snapshot } from '@techlab/protocol';
 
 type Point = { x: number; y: number };
 type Area = readonly Point[] | { center: Point; radius: number };
@@ -14,7 +14,7 @@ const center = { x: 30, y: 22 };
 const field = rect(0, 0, 60, 44);
 const centerArea = (radius: number) => ({ center, radius });
 const edgeBands = [[0, 0, 6, 44], [54, 0, 60, 44], [0, 0, 60, 6], [0, 38, 60, 44]] as const;
-const quarters = [rect(0, 0, 30, 22), rect(30, 0, 60, 22), rect(0, 22, 30, 44), rect(30, 22, 60, 44)];
+const quarters = tableQuarterBounds.map(([x1, y1, x2, y2]) => rect(x1, y1, x2, y2));
 
 function territoryGuides(snapshot: Snapshot, seat?: Seat) {
   const viewer = seat ?? 1;

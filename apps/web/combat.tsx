@@ -8,7 +8,7 @@ import { righteousRageOption, triptychModifierNames, triptychOfJudgementApplies 
 import { armyOfFaithBearer } from '@techlab/protocol';
 import { drukhariDetachmentBearer } from '@techlab/protocol';
 import { AttackReport } from './attack-dice';
-import { psychicSkillModifierNames, psychicHitModifierNames, type PsychicIgnore, blackCrusadeWoundsRemaining, remainingOneShotCopies, epicChallengeActive, extendedMeleeTarget, fightOnDeathParticipants, mortalThrallsAlly, rosterStratagemActive } from '@techlab/protocol';
+import { psychicSkillModifierNames, psychicHitModifierNames, salvoesSkillModifierNames, salvoesHitModifierNames, type SalvoesIgnore, type PsychicIgnore, blackCrusadeWoundsRemaining, remainingOneShotCopies, epicChallengeActive, extendedMeleeTarget, fightOnDeathParticipants, mortalThrallsAlly, rosterStratagemActive } from '@techlab/protocol';
 import type { AttackPair } from './attack-arrows';
 import { playerLabel } from './player-label';
 import { acceleratedWeaponSkill, activeAttackAbility, activeDanceOfDeath, activeEversorOverkill, activeKastelanProtocol, ammoRuntsRule, attackAbilityKey, attackAbilityOptions, canActAsFighter, closeQuartersFireRule, closeQuartersNoBlastIssue, coldAndCalculatingOptions, crushAllMeleeTarget, daemonicPatronsUnit, helbruteFrenzyOptions, huntedUnitEffects, legacyDemolisherFire, rangedEngagementIssue,
@@ -160,6 +160,7 @@ export function Shooting({ snapshot, me, connected, act, mapAttackRequest, overw
   const [target, setTarget] = useState('');
   const [additional, setAdditional] = useState<string[]>([]);
   const [psychicIgnores, setPsychicIgnores] = useState<Record<string, PsychicIgnore>>({});
+  const [salvoesIgnores, setSalvoesIgnores] = useState<Record<string, SalvoesIgnore | undefined>>({});
   const [weaponCounts, setWeaponCounts] = useState<Record<string, number>>({});
   const [weaponTargets, setWeaponTargets] = useState<Record<string, string>>({});
   const [splitAllocations, setSplitAllocations] = useState<Record<string, Record<string, number>>>({});
@@ -688,6 +689,44 @@ export function Shooting({ snapshot, me, connected, act, mapAttackRequest, overw
       </label>
     </details>;
   }
+  const salvoesKey = (entry: typeof choices[number]) => movementPhaseKey(snapshot) + ':' + entry.id;
+  const canChooseSalvoes = (entry: typeof choices[number]) => !melee && !overwatch && !reaction && !entry.passenger &&
+    entry.weapon.hit !== null && rosterStratagemActive(snapshot, 'Swarm-guided Salvoes', entry.attacker);
+  const salvoesFor = (entry: typeof choices[number]) => canChooseSalvoes(entry) ? salvoesIgnores[salvoesKey(entry)] : undefined;
+  function salvoesModifierField(entry: typeof choices[number]) {
+    if (!canChooseSalvoes(entry)) return null;
+    const key = salvoesKey(entry);
+    const current = salvoesFor(entry);
+    const set = (next: SalvoesIgnore | undefined) =>
+      setSalvoesIgnores(values => ({ ...values, [key]: next }));
+    return <details className="salvoes-modifiers">
+      <summary>Swarm-guided Salvoes · {entry.weapon.name} · модификаторы</summary>
+      <label><input type="checkbox" checked={current !== undefined}
+        onChange={e => set(e.target.checked ? {} : undefined)} />Выбирать модификаторы вручную</label>
+      {current !== undefined && <div className="salvoes-modifier-grid">
+        <div>
+        <label><input type="checkbox" checked={!!current.allSkill} onChange={e =>
+          set({ ...current, allSkill: e.target.checked ? true : undefined })} />Игнорировать все модификаторы BS</label>
+        <label>Какие модификаторы BS игнорировать
+          <select multiple size={4} aria-label="Какие модификаторы BS игнорировать" disabled={current.allSkill} value={current.skill ?? []} onChange={e =>
+            set({ ...current, skill: [...e.currentTarget.selectedOptions].map(o => o.value as NonNullable<SalvoesIgnore['skill']>[number]) })}>
+            {salvoesSkillModifierNames.map(name => <option key={name}>{name}</option>)}
+          </select>
+        </label>
+        </div>
+        <div>
+        <label><input type="checkbox" checked={!!current.allHit} onChange={e =>
+          set({ ...current, allHit: e.target.checked ? true : undefined })} />Игнорировать все модификаторы Hit</label>
+        <label>Какие модификаторы Hit игнорировать
+          <select multiple size={4} aria-label="Какие модификаторы Hit игнорировать" disabled={current.allHit} value={current.hit ?? []} onChange={e =>
+            set({ ...current, hit: [...e.currentTarget.selectedOptions].map(o => o.value as NonNullable<SalvoesIgnore['hit']>[number]) })}>
+            {salvoesHitModifierNames.map(name => <option key={name}>{name}</option>)}
+          </select>
+        </label>
+        </div>
+      </div>}
+    </details>;
+  }
   function weaponCountField(entry: typeof choices[number]) {
     if (!canSelectWeaponCount(entry)) return null;
     return <label>Экземпляров · {entry.weapon.name}
@@ -849,7 +888,7 @@ export function Shooting({ snapshot, me, connected, act, mapAttackRequest, overw
   const needsOrder = groups.some(group => group.profiles.length > 1) || groups.length > 1;
   const hasAbilitySettings = !!(attackOptions.length || activeWeaponModes.length || attackMiracleOptions.length ||
     selectedWeapons.some(entry => {
-      if (automaticWeaponAbilities(entry.weapon)?.psychic && entry.weapon.hit !== null) return true;
+      if (canChooseSalvoes(entry) || automaticWeaponAbilities(entry.weapon)?.psychic && entry.weapon.hit !== null) return true;
       const variants = duplicateOptionsFor(entry);
       return variants.sustained.length > 1 || variants.anti.size > 1;
     }) ||
@@ -1020,7 +1059,7 @@ export function Shooting({ snapshot, me, connected, act, mapAttackRequest, overw
         }
         const declarationFor = (entry: typeof choices[number], main: string, weaponCount?: number) =>
           ({ attacker: entry.attacker, weapon: entry.index, passenger: entry.passenger, target: !overwatch ? main : undefined,
-            weaponCount, duplicateWeaponChoice: duplicateFor(entry), psychicIgnore: psychicFor(entry),
+            weaponCount, duplicateWeaponChoice: duplicateFor(entry), psychicIgnore: psychicFor(entry), salvoesIgnore: salvoesFor(entry),
             precisionTarget: precisionFor(entry, main),
             spotter: spotterFor(entry), closeQuartersOverride: closeOverrideFor(entry),
             smokeCover: smokeFor(entry, main) });
@@ -1059,7 +1098,7 @@ export function Shooting({ snapshot, me, connected, act, mapAttackRequest, overw
           commandReroll: offerCommandReroll ? true : undefined,
           indirect: indirectShooting || undefined, spotter: spotterFor(choice),
           splitTargets: melee ? splitsFor(choice, target) : undefined,
-          duplicateWeaponChoice: duplicateFor(choice), psychicIgnore: psychicFor(choice),
+          duplicateWeaponChoice: duplicateFor(choice), psychicIgnore: psychicFor(choice), salvoesIgnore: salvoesFor(choice),
           attackOrder: ordered ? attackOrder?.flatMap(group => group.profiles.flatMap(profile => profile.members)) : undefined,
           additionalWeapons: weapons.length ? weapons : undefined });
         setAttackOrder(undefined);
@@ -1069,6 +1108,7 @@ export function Shooting({ snapshot, me, connected, act, mapAttackRequest, overw
         setWeaponModes({});
         setExtraWeaponModes({});
         setDuplicateWeaponModes({});
+        setSalvoesIgnores({});
         setCloseQuarters({});
         setConfirmedNearest({});
         setSmokeCover({});
@@ -1101,6 +1141,7 @@ export function Shooting({ snapshot, me, connected, act, mapAttackRequest, overw
       </select></label>
       {choice && weaponCountField(choice)}
       {choice && psychicModifierField(choice)}
+      {choice && salvoesModifierField(choice)}
       {choice && duplicateFields(choice)}
       {closeRangeChoices.map(option => <label key={option.id}>
         <input type="checkbox" checked={!!confirmedNearest[option.id]} onChange={event =>
@@ -1145,6 +1186,7 @@ export function Shooting({ snapshot, me, connected, act, mapAttackRequest, overw
         {additional.includes(entry.id) && closeFields(entry)}
         {additional.includes(entry.id) && weaponCountField(entry)}
         {additional.includes(entry.id) && psychicModifierField(entry)}
+        {additional.includes(entry.id) && salvoesModifierField(entry)}
         {additional.includes(entry.id) && duplicateFields(entry)}
         {additional.includes(entry.id) && smokeField(entry, weaponTargets[entry.id] || target)}
         {additional.includes(entry.id) && !overwatch && targets.length > 1 && <label>Цель для {entry.label}
