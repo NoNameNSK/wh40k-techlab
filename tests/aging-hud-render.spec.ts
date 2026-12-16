@@ -42,7 +42,7 @@ test('Strategy · состав, выбор и панели рядом со ст�
       const x = 8 + index % 3 * 4;
       const name = (owner === 1 ? 'Гвардеец' : 'Дозорный') + ' ' + (index + 1) +
         (owner === 2 && index === 0 ? ' · ОченьДлинноеНазваниеПодразделенияБезПробелов' : '');
-      models.push({ id: [owner, index, 0, 0].join('-'), name, owner, unit: owner === 1 ? 'Гвардия' : 'Дозор',
+      models.push({ id: [owner, Math.floor(index / 4), 0, index % 4].join('-'), name, owner, unit: owner === 1 ? 'Гвардия' : 'Дозор',
         position: { x: owner === 1 ? x : 60 - x, y: 6 + index * 4 }, movement: 6,
         diameter: 60, width: 60, length: 60, shape: 'round', wounds: 4 - index % 3, maxWounds: 4, oc: 2, keywords: ['INFANTRY'] });
     }
@@ -60,7 +60,32 @@ test('Strategy · состав, выбор и панели рядом со ст�
   await expect(page.locator('.strategy-phases [aria-current]')).toHaveText('Фаза стрельбы');
   const roster = page.getByLabel('Состав на поле');
   const summary = page.getByLabel('Сводка выбора');
-  await roster.getByRole('button').first().click({ timeout: 6000 });
+  const squads = roster.locator('.strategy-group');
+  await expect(squads).toHaveCount(2);
+  await squads.first().click();
+  await expect(roster.locator('[data-side]')).toHaveCount(4);
+  await roster.getByLabel('Поиск в составе').fill('Гвардеец 2');
+  await expect(roster.locator('[data-side]')).toHaveCount(1);
+  await roster.getByLabel('Поиск в составе').clear();
+  await squads.first().click();
+  await squads.first().hover();
+  await expect(page.locator('.model-token.is-unit-hovered')).toHaveCount(4);
+  await expect(page.locator('.token-health').first()).toBeVisible();
+  const divider = page.getByRole('separator', { name: 'Ширина состава' });
+  await divider.press('ArrowRight');
+  await expect(divider).toHaveAttribute('aria-valuenow', '244');
+  await page.reload();
+  await expect(divider).toHaveAttribute('aria-valuenow', '244');
+  await page.locator('.strategy-options summary').click();
+  await page.getByLabel('Масштаб интерфейса').press('ArrowRight');
+  await expect(page.getByLabel('Масштаб интерфейса')).toHaveValue('105');
+  await page.getByRole('button', { name: 'Сбросить компоновку' }).click();
+  await expect(divider).toHaveAttribute('aria-valuenow', '232');
+  await page.locator('.strategy-options summary').click();
+  await page.getByRole('button', { name: 'Во весь экран' }).click();
+  await expect(roster).toBeHidden();
+  await page.getByRole('button', { name: 'Вернуть панели' }).click();
+  await roster.locator('[data-side]').first().click();
   await expect(summary).toContainText('Гвардеец');
   await expect(summary.getByRole('button', { name: 'Профиль', exact: true })).toBeVisible();
   await expect(page.locator('.battlefield .unit-radial')).toHaveCount(0);
@@ -81,7 +106,7 @@ test('Strategy · состав, выбор и панели рядом со ст�
   await expect(roster).toBeHidden();
   await page.getByRole('button', { name: '☰ Состав' }).click();
   await page.getByLabel('Сторона на поле').selectOption('enemy');
-  await roster.getByRole('button').first().click();
+  await roster.locator('[data-side]').first().click();
   await expect(summary).toContainText('Дозорный');
   await page.getByRole('button', { name: 'Кубики', exact: true }).click();
   await expect(page.getByLabel('Панель кубов')).toBeVisible();

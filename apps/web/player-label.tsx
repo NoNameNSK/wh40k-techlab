@@ -7,7 +7,7 @@ export function playerLabel(player: Seat, me?: Seat) {
 }
 
 export function roundHalfLabel({ active, firstPlayer }: Pick<Snapshot, 'active' | 'firstPlayer'>) {
-  return firstPlayer === undefined ? '' : active === firstPlayer ? ' · Топ' : ' · Бот';
+  return firstPlayer === undefined ? '' : active === firstPlayer ? ' · 1-й ход' : ' · 2-й ход';
 }
 
 const Factions = createContext<Partial<Record<Seat, string>>>({});

@@ -13,7 +13,7 @@ import type { MovementPreview, TemplateAction, TemplateToken } from '@techlab/pr
 import { useEffect, useMemo, useRef, useState, type FormEvent } from 'react';
 import { createPortal } from 'react-dom';
 import { createRoot } from 'react-dom/client';
-import { bloodTitheBlessings, bloodTitheOptions, bloodTitheStratagemOptions, canWarCry, combatDoctrineOptions, doctrinaImperatives, imperativeWindow, kindredSorceryOptions, khorneBlessingOptions, khorneBlessingWindow, khorneIdolOptions, matchesMissionPair, phases, primaryPair, rebornInBloodOptions, replay, resultLabel, rosterStratagemPayments, type Command, type Layout, type MissionPack, type Room, type Seat, type Snapshot } from '@techlab/protocol';
+import { canSelectHyperAdaptation, bloodTitheBlessings, bloodTitheOptions, bloodTitheStratagemOptions, canWarCry, combatDoctrineOptions, doctrinaImperatives, imperativeWindow, kindredSorceryOptions, khorneBlessingOptions, khorneBlessingWindow, khorneIdolOptions, matchesMissionPair, phases, primaryPair, rebornInBloodOptions, replay, resultLabel, rosterStratagemPayments, type Command, type Layout, type MissionPack, type Room, type Seat, type Snapshot } from '@techlab/protocol';
 import { dreadAbilities, dreadChoiceWindow, forcedMoraleDecision, miracleOptions, moraleAbilityOptions, unitInSynapseRange } from '@techlab/protocol';
 import { adamantineAvalancheWindow, worldEatersEnhancementOptions } from '@techlab/protocol';
 import { coherenceCasualtyUnits, commanderModeOptions, currentFightMovement, fightOrder, khorneBlessingRerollOptions, minimumCoherenceLosses, smokescreenOptions, temptingTargetChoices } from '@techlab/protocol';
@@ -646,6 +646,9 @@ function App() {
   const active = room?.snapshot.active === me;
   const [strategy, setStrategy] = useState(true);
   const battleStarted = !!room?.snapshot.firstPlayer;
+  const adaptationRequired = room && ([1, 2] as const).find(owner => canSelectHyperAdaptation(room.snapshot, owner));
+  const transitionIssue = !connected ? 'Нет связи с сервером' : adaptationRequired
+    ? (adaptationRequired === me ? 'Выберите Hyper-adaptation' : 'Соперник выбирает Hyper-adaptation') : undefined;
   const mySmokescreen = (room?.practice || room?.codexOpponent) && me === 1 && room.snapshot.active === 2 && room.snapshot.phaseOpening && !pending
     ? room.snapshot.models?.find(model => model.owner === me && smokescreenOptions(room.snapshot, me, model.id))
     : undefined;
@@ -755,6 +758,10 @@ function App() {
         <aside className="replay-sidebar" aria-label="Управление повтором">
           <div className="replay-controls">
             <h1>Повтор партии</h1>
+            <div className="replay-bookends">
+              <button type="button" disabled={!frame} onClick={() => setFrame(0)}>К началу</button>
+              <button type="button" disabled={frame === record.events.length} onClick={() => setFrame(record.events.length)}>К итогу</button>
+            </div>
             <p>{frame} / {record.events.length} · Раунд {current.round}{roundHalfLabel(current)} · <span title={officialPhaseNames[current.phase]}>{phases[current.phase]}</span></p>
             <p className="replay-event">{frame ? record.events[frame - 1].label + (record.events[frame - 1].voided ? ' · отменено' : '') : 'Начало партии'}</p>
             <label>Событие повтора <input type="range" min="0" max={record.events.length} value={frame}
@@ -924,7 +931,12 @@ function App() {
         {strategy && battleStarted && room.seats === 2 && me && <div className="match-score-panel">
           <Scoreboard snapshot={room.snapshot} events={room.events} controls={{ me, connected, act }} compact />
         </div>}
-        {battleStarted && <div className="turn-panel room-turn-panel">
+        {battleStarted && room.snapshot.finished && <div className="match-outcome" role="status">
+          <strong>{resultLabel(room.snapshot)}</strong>
+          <span>Партия завершена · {room.snapshot.finished}</span>
+          <a href={'/api/rooms/' + room.code + '/replay'} download>Сохранить повтор</a>
+        </div>}
+        {battleStarted && !room.snapshot.finished && <div className="turn-panel room-turn-panel">
           {battleStarted && <>
             {strategy && !room.snapshot.preBattle && <ol className="strategy-phases" aria-label="Фазы хода">
               {phases.map((name, index) => <li key={name} aria-current={room.snapshot.phase === index ? 'step' : undefined}>{name}</li>)}
@@ -1073,7 +1085,10 @@ function App() {
               </div></DecisionPrompt>;
             })()}
             {!pending && active && !room.snapshot.finished && !room.snapshot.finalScoring && !room.snapshot.preBattle && (!room.snapshot.setup || room.snapshot.firstPlayer) &&
-              <button disabled={!connected} onClick={() => act({ type: 'request' })}>Завершить фазу</button>}
+              <>
+                {transitionIssue && <span role="status">{transitionIssue}</span>}
+                <button disabled={!!transitionIssue} title={transitionIssue} onClick={() => act({ type: 'request' })}>Завершить фазу</button>
+              </>}
           </div>
         </div>}
         {me && room.snapshot.stratagemTaxWindow && pending?.type !== 'rollback' && <StratagemTaxNotice room={room} me={me} connected={connected} act={act} />}

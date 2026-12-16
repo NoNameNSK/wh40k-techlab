@@ -37,7 +37,7 @@ test('два одноимённых отряда сохраняют свои п�
   ]);
 });
 
-async function enterRoster(page: Page, name: string) {
+async function enterRoster(page: Page, name: string, faction?: string) {
   if (process.env.TECHLAB_IMPORT_TEST === '1') {
     await page.getByLabel('Код YellowScribe').fill(name === 'Разведчик' ? '11aa0001' : '11aa0002');
     await page.getByRole('button', { name: 'Загрузить ростер' }).click();
@@ -53,12 +53,17 @@ async function enterRoster(page: Page, name: string) {
   await page.getByLabel('Название отряда').fill('Патруль');
   await page.getByRole('button', { name: 'Добавить профиль' }).click();
   await page.getByLabel('Модель', { exact: true }).fill(name);
+  if (faction) await page.getByLabel('Ключевые слова').fill(faction);
   await page.getByLabel('Движение, ″').fill('6');
   await page.getByLabel('Раны', { exact: true }).fill('2');
   await page.getByLabel('OC', { exact: true }).fill('1');
   await page.getByLabel('Контур').selectOption('round');
   await page.getByLabel('Диаметр, мм').fill('32');
   await page.getByRole('button', { name: 'Подтвердить ростер' }).click();
+  if (faction) {
+    await page.getByRole('checkbox', { name: 'Invasion Fleet', exact: true }).check();
+    await page.getByRole('button', { name: 'Сохранить детачменты' }).click();
+  }
   await expect(page.getByLabel('Мой ростер')).toBeVisible();
 }
 
@@ -424,5 +429,86 @@ test('синхронизирует ростеры, развёртывание, �
     await expect(a.getByText('Партия завершена · По согласию игроков')).toBeVisible();
   } finally {
     await Promise.all([first.close(), second.close()]);
+  }
+});
+
+test('Strategy · два игрока проходят пять раундов без миссий', async ({ browser, baseURL }) => {
+  test.skip(process.env.TECHLAB_FULL_TEST !== '1' || !!process.env.TECHLAB_CONFIGURED_TEST, 'Нужен свободный стол');
+  test.setTimeout(150000);
+  const contexts = await Promise.all([1, 2].map(() => browser.newContext({ baseURL })));
+  const pages = await Promise.all(contexts.map(c => c.newPage()));
+  const [a, b] = pages;
+  const errors: string[] = [];
+  for (const page of pages) {
+    page.setDefaultTimeout(5000);
+    page.on('pageerror', e => errors.push(e.message));
+  }
+  const click = (page: Page, name: string) => page.getByRole('button', { name, exact: true }).click();
+  try {
+    await a.goto('/');
+    await a.screenshot({ path: 'test-results/strategy-lobby.png' });
+    await click(a, 'Играть против человека');
+    const code = (await a.getByRole('heading', { name: /^Комната [A-F0-9]{10}$/ }).innerText()).split(' ')[1];
+    await b.goto('/');
+    await b.getByLabel('Код комнаты').fill(code);
+    await click(b, 'Присоединиться');
+    await enterRoster(a, 'Разведчик', 'TYRANIDS');
+    await enterRoster(b, 'Страж', 'TYRANIDS');
+    await click(a, 'Ролл-офф за стороны');
+    await expect(a.getByText(/^Выбор стороны/)).toBeVisible();
+    const winner = (await a.getByText(/^Выбор стороны/).innerText()).endsWith('Я') ? a : b;
+    await click(winner, 'Выбрать защитника');
+    for (const [index, page] of pages.entries()) {
+      await page.getByRole('dialog', { name: 'Подтвердите расстановку' }).getByRole('button', { name: 'Свернуть' }).click();
+      await page.getByLabel('Модели вне поля').getByRole('button', { name: new RegExp((index + 1) + '-0-0-0$') }).click();
+      const field = page.getByLabel('Игровое поле');
+      const box = (await field.boundingBox())!;
+      await field.click({ position: { x: box.width * (index ? .8 : .2), y: box.height / 2 } });
+    }
+    for (const page of pages) {
+      await expect(page.getByLabel('Игровое поле').locator('[data-board-model]')).toHaveCount(2);
+      await click(page, 'Открыть окно выбора');
+      await click(page, 'Подтвердить расстановку');
+    }
+    // На свободном столе нет отдельного этапа расстановки по зонам.
+    await expect(a.locator('.strategy-stage')).toBeVisible();
+    for (const page of pages) {
+      const choice = page.getByRole('button', { name: /^Swarming Instincts/ });
+      await choice.click();
+      await expect(choice).toHaveCount(0);
+    }
+    await a.screenshot({ path: 'test-results/strategy-live.png' });
+    for (let i = 0; i < 50; i++) {
+      await expect(a.locator('.room-turn-panel p')).toContainText('Раунд ' + (1 + Math.floor(i / 10)));
+      const actor = (await a.locator('.room-turn-panel p').innerText()).includes('Мой ход') ? a : b;
+      await click(actor, 'Завершить фазу');
+      await click(actor, 'Подтвердить');
+      await click(actor === a ? b : a, 'Подтвердить');
+      if (i < 49) await expect(a.locator('.strategy-phases [aria-current]')).toHaveText(
+        ['Командная фаза', 'Фаза движения', 'Фаза стрельбы', 'Фаза чарджа', 'Фаза боя'][(i + 1) % 5]);
+    }
+    for (const page of pages) {
+      await expect(page.locator('.match-outcome')).toContainText('Завершено пять раундов');
+      await expect(page.locator('.room-turn-panel')).toHaveCount(0);
+    }
+    const download = a.waitForEvent('download');
+    await a.getByRole('link', { name: 'Сохранить повтор' }).click();
+    const replay = await download;
+    const viewer = await browser.newPage({ baseURL });
+    contexts.push(viewer.context());
+    viewer.setDefaultTimeout(7000);
+    viewer.on('pageerror', e => errors.push(e.message));
+    await viewer.goto('/');
+    await viewer.getByLabel('Открыть файл повтора').setInputFiles((await replay.path())!);
+    await click(viewer, 'К итогу');
+    await expect(viewer.locator('.replay-result')).toContainText('Ничья');
+    await expect(viewer.locator('.replay-map .model-token.side-1')).toHaveCSS('background-color', 'rgb(212, 165, 116)');
+    await expect(viewer.locator('.replay-map .model-token.side-2')).toHaveCSS('background-color', 'rgb(131, 182, 216)');
+    await viewer.screenshot({ path: 'test-results/strategy-replay.png' });
+    await click(viewer, 'К началу');
+    await expect(viewer.locator('.replay-event')).toContainText('Начало');
+    expect(errors).toEqual([]);
+  } finally {
+    await Promise.all(contexts.map(context => context.close()));
   }
 });

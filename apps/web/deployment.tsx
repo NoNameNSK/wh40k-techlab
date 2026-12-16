@@ -72,6 +72,8 @@ export function Deployment({ room, me, connected, act }: {
       hasKeyword(model.keywords, 'TRANSPORT', 'DEDICATED TRANSPORT');
   });
 
+  // The server closes hidden formations as soon as any model is placed.
+  if (!setup.formations && room.snapshot.models?.some(model => model.position)) return null;
   if (setup.formations) return <div>
     <aside className="board-decision deployment-phase" role="status" aria-label="Состояние развёртывания">
       <h2>{setup.redeployment?.next ? 'Передислокация' : 'Развёртывание'}</h2>

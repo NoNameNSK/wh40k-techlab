@@ -1,3 +1,5 @@
+import { StrategyRoster, useStrategyLayout } from './strategy-workspace';
+import { phases } from '@techlab/protocol';
 import { BoardNote, BoardNotes } from './board-note';
 import { reserveArrivalMenuOptions } from './reserve-arrival-menu';
 import { attackHudUnits, hudPresets, hudUnit, objectiveBadge, type HudPreset } from './battle-hud';
@@ -236,7 +238,7 @@ function AegisSectionsEditor({ model, connected, act }: {
 
 export function Board({ models = [], templates = noTemplates, onPasteTemplates, onDeleteModels, layout, level, selected, inspected, waypoints, onSelect, onToggleProfile, onPlace, pointPlacement, dragOwner, arrivalDraft, destination, onDrop, onAttackDrop, attackOwner, onTrayDrop, draftMoves, zoom = 100,
   marked, onMark, onRotate, onRotateTemplate, placementPreview, disembarkGuide, movementAngle, movementGuide, movementGuideForDrag, markOwner, weaponRanges, chargeGuide, snapshot,
-  rotationGroup, followPivot, deploymentIssue, radial, onZoom, auras, onEscape, threatIds, sight,
+  rotationGroup, followPivot, deploymentIssue, rosterHover, strategyView, radial, onZoom, auras, onEscape, threatIds, sight,
   chargeTargets, selectedChargeTargets, chargeNotice, chargeMoveUnit, chargeControls, chargeDraft,
   onMovementPreview, remoteMoves, chargeIssues, movementError, legalPilePositions, fightReadyModels, showFightIssues, showChargeRoute, missionOverlay, coherenceRemoval, woundAllocation, attackDraft,
   placeOnSelectedToken, engagementGuide, showLastSight, viewer, hud = 'tactics', painted, limitDrag, previewFormation }: {
@@ -250,7 +252,8 @@ export function Board({ models = [], templates = noTemplates, onPasteTemplates, 
   attackDraft?: AttackPair[];
   coherenceRemoval?: Pick<NonNullable<Props['coherenceRemoval']>, 'eligible' | 'marked'>;
   woundAllocation?: { eligible: ReadonlySet<string>; resolved: ReadonlySet<string>; select: (id: string) => void };
-  radial?: { id: string; actions: RadialAction[]; dock?: HTMLDivElement | null };
+  rosterHover?: string; strategyView?: boolean;
+  radial?: { id: string; actions: RadialAction[]; unavailable?: string; dock?: HTMLDivElement | null };
   auras?: ModelAuras;
   templates?: TemplateToken[];
   onDeleteModels?: (hoveredId?: string) => boolean;
@@ -532,8 +535,8 @@ export function Board({ models = [], templates = noTemplates, onPasteTemplates, 
       unit, `hsl(${(index * 137.508 + 265) % 360} 85% ${index % 2 === 0 ? 32 : 39}%)`,
     ]));
   }, [models]);
-  const hoveredUnit = nameplate?.id.split('-').slice(0, 2).join('-');
-  const highlightedUnit = hoveredUnit && unitBorders.has(hoveredUnit) ? hoveredUnit + '-' : undefined;
+  const hoveredUnit = rosterHover ?? nameplate?.id.split('-').slice(0, 2).join('-');
+  const highlightedUnit = hoveredUnit && (rosterHover || unitBorders.has(hoveredUnit)) ? hoveredUnit + '-' : undefined;
   const markers = useMemo(() => snapshot ? unitActionMarkers(snapshot, level) : [], [snapshot, level]);
   const markerLabels = useMemo(() => new Map(markers.map(marker =>
     [marker.id, marker.icons.map(icon => icon.label).join(' · ')])), [markers]);
@@ -724,9 +727,11 @@ export function Board({ models = [], templates = noTemplates, onPasteTemplates, 
       style={radial.dock ? undefined : { left: `clamp(var(--radial-half), ${radialModel.position.x / 60 * 100}%, 100% - var(--radial-half))`,
         top: `clamp(4rem, ${radialModel.position.y / 44 * 100}%, 100% - 4rem)` }}>
       {radial.actions.map(({ label, run, pressed, disabled, title }) => <button key={label} type="button" aria-pressed={pressed}
-        disabled={disabled} title={title}
+        disabled={disabled} title={disabled ? radial.unavailable ?? title ?? 'Завершите текущее действие отряда' : title}
         onPointerDown={event => event.stopPropagation()} onPointerUp={event => event.stopPropagation()}
         onDoubleClick={event => event.stopPropagation()} onClick={event => { event.stopPropagation(); run(); }}>{label}</button>)}
+      {radial.dock && radial.actions.some(action => action.disabled) && radial.unavailable &&
+        <small role="status">{radial.unavailable}</small>}
     </div>;
   return <div ref={field} className={'battlefield hud-' + hud + (painted ? ' board-painted' : '') + (onMark ? ' has-marquee' : '') + (draggingToken || rectangle ? ' is-dragging' : '')} style={{ width: zoom + '%' }} aria-label="Игровое поле"
     onPointerDown={event => {
@@ -1144,7 +1149,7 @@ export function Board({ models = [], templates = noTemplates, onPasteTemplates, 
       data-template={model.id.startsWith('template-') || undefined}
       aria-label={model.name + ' ' + model.id} aria-pressed={(inspected ?? selected) === model.id}
       data-movement-invalid={movementError?.modelId === model.id || undefined}
-      aria-description={[model.maxWounds > model.wounds ? 'Потеряно ран: ' + (model.maxWounds - model.wounds) : undefined, model.battleShocked ? 'Боевой шок, 0 OC' : undefined, actionLabels(model.id), movementError?.modelId === model.id ? movementError.message : undefined, ...(chargeIssues?.get(model.id) ?? [])].filter(Boolean).join(' · ') || undefined}
+      aria-description={[strategyView ? 'Осталось ран: ' + model.wounds + '/' + model.maxWounds : undefined, model.maxWounds > model.wounds ? 'Потеряно ран: ' + (model.maxWounds - model.wounds) : undefined, model.battleShocked ? 'Боевой шок, 0 OC' : undefined, actionLabels(model.id), movementError?.modelId === model.id ? movementError.message : undefined, ...(chargeIssues?.get(model.id) ?? [])].filter(Boolean).join(' · ') || undefined}
       className={'model-token ' + (model.id.startsWith('template-') ? 'is-template' : 'side-' + model.owner) + ' ' + model.shape + (occupants.has(model.id) ? ' counts-oc' : '') +
         (model.parts?.length ? ' aegis-origin' : '') +
         (model.battleShocked ? ' battle-shocked' : '') + (marked?.includes(model.id) ? ' is-marked' : '') +
@@ -1249,9 +1254,16 @@ export function Board({ models = [], templates = noTemplates, onPasteTemplates, 
           const position = boardPoint(event.clientX, event.clientY);
           if (position) onPlace?.(position);
         } else onSelect?.(model.id);
-      }}><span className={model.maxWounds > model.wounds ? 'token-wounds' : 'token-mark'} aria-hidden="true"
+      }}>
+      {strategyView && model.wounds > 0 && model.wounds < model.maxWounds &&
+        <svg className="token-health" viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true">
+          <rect x="5" y="5" width="90" height="90" rx={model.shape === 'hull' ? 5 : 45} />
+          <rect x="5" y="5" width="90" height="90" rx={model.shape === 'hull' ? 5 : 45} pathLength="100"
+            strokeDasharray={100 * model.wounds / model.maxWounds + ' 100'} />
+        </svg>}
+      <span className={model.maxWounds > model.wounds ? 'token-wounds' : 'token-mark'} aria-hidden="true"
         style={{ rotate: `${-(model.angle ?? 0)}deg` }}>
-        {model.maxWounds > model.wounds ? model.maxWounds - model.wounds :
+        {model.maxWounds > model.wounds ? (strategyView ? model.wounds : model.maxWounds - model.wounds) :
           model.name.split(/[\s-]+/).slice(0, 2).map(word => word[0]).join('').toUpperCase()}
       </span></button>)}
     {radial?.dock ? createPortal(commands, radial.dock) : commands}
@@ -1503,8 +1515,8 @@ export function Battlefield({ room, me, strategy, templates = noTemplates, actOn
   const [dock, setDock] = useState<'journal' | 'dice'>();
   const [notes, setNotes] = useState<HTMLDivElement | null>(null);
   const [commandDock, setCommandDock] = useState<HTMLDivElement | null>(null);
-  const [armyVisible, setArmyVisible] = useState(true);
-  const [opposing, setOpposing] = useState(false);
+  const workspace = useStrategyLayout(!!strategy);
+  const [hoveredSquad, highlightSquad] = useState<string>();
   const [firingDeckSource, setFiringDeckSource] = useState<string>();
   const firingDeckPhase = room.code + ':' + movementPhaseKey(room.snapshot);
   const [selectedTemplate, setSelectedTemplate] = useState<string>();
@@ -4097,11 +4109,11 @@ export function Battlefield({ room, me, strategy, templates = noTemplates, actOn
         room.snapshot.overwatchTargets?.[statusUnit] !== movementPhaseKey(room.snapshot);
       const cp = room.snapshot.scores?.[me]?.cp ?? 0;
       if (standard) radialActions.push({ label: 'Fire Overwatch', disabled: !connected || !eligible || cp < 1,
-        title: blockedBy ?? (eligible ? 'Разыграть за 1 CP' : 'Этот отряд сейчас не может использовать стратагему'),
+        title: blockedBy ?? (!eligible ? 'Этот отряд сейчас не может использовать стратагему' : cp < 1 ? 'Недостаточно CP · требуется 1' : 'Разыграть за 1 CP'),
         run: () => onPlanOverwatch(radialTarget.id, 'regular') });
       if (standard) for (const [discount, source] of stratagemDiscounts(room.snapshot, me, radialTarget.id, 'fireOverwatch')) radialActions.push({
         label: 'Fire Overwatch · ' + source.name, disabled: !connected || !eligible,
-        title: 'Разыграть за 0 CP', run: () => onPlanOverwatch(radialTarget.id, 'discount:' + discount),
+        title: blockedBy ?? (!eligible ? 'Отряд не соответствует условиям Fire Overwatch' : 'Разыграть за 0 CP'), run: () => onPlanOverwatch(radialTarget.id, 'discount:' + discount),
       });
       for (const overwatchAbility of availableOverwatchAbilities(room.snapshot, me, radialTarget.id)) {
         const rule = overwatchAbilityRules[overwatchAbility];
@@ -4114,7 +4126,7 @@ export function Battlefield({ room, me, strategy, templates = noTemplates, actOn
           continue;
         }
         radialActions.push({ label: rule.name, disabled: !connected || !eligible || cp < rule.cost,
-          title: blockedBy ?? 'Fire Overwatch · ' + rule.cost + ' CP · попадание на ' + rule.snapHit + '+',
+          title: blockedBy ?? (!eligible ? 'Этот отряд сейчас не может использовать стратагему' : cp < rule.cost ? 'Недостаточно CP · требуется ' + rule.cost : 'Fire Overwatch · ' + rule.cost + ' CP · попадание на ' + rule.snapHit + '+'),
           run: () => onPlanOverwatch(radialTarget.id, overwatchAbility) });
       }
     }
@@ -5427,9 +5439,10 @@ export function Battlefield({ room, me, strategy, templates = noTemplates, actOn
     </div>}
     {!showField && downloadRoster}
     {(!showField || !models.length) && <MatchJournal key={room.code} room={room} connected={connected} act={act} />}
-    {showField && models.length > 0 && <div className={strategy ? 'strategy-stage' : 'classic-stage'}>
+    {showField && models.length > 0 && <div ref={workspace.root} style={strategy ? workspace.style : undefined}
+      className={strategy ? 'strategy-stage' + (workspace.focus ? ' strategy-focus' : '') : 'classic-stage'}>
       <div className="map-toolbar">
-      {strategy && <button type="button" aria-expanded={armyVisible} onClick={() => setArmyVisible(!armyVisible)}>☰ Состав</button>}
+      {strategy && workspace.controls}
       <div className="map-title">
         <h2>Поле 60 × 44″</h2>
         {activeLayout?.source ? <a className="board-layout-name" href={activeLayout.source.url} target="_blank" rel="noreferrer">
@@ -7835,17 +7848,10 @@ export function Battlefield({ room, me, strategy, templates = noTemplates, actOn
         {overwatchActive && <span role="status">Fire Overwatch · броски в панели кубов</span>}
       </div>}
       <div className={strategy ? 'strategy-table' : 'classic-table'}>
-      {strategy && armyVisible && <aside className="strategy-roster" aria-label="Состав на поле">
-        <select aria-label="Сторона на поле" value={opposing ? 'enemy' : 'own'} onChange={e => setOpposing(e.target.value === 'enemy')}>
-          <option value="own">Мои модели</option><option value="enemy">Соперник</option>
-        </select>
-        {models.filter(m => m.position && m.wounds > 0 && (m.owner !== me) === opposing).map(m =>
-          <button key={m.id} type="button" data-side={m.owner} aria-pressed={selection.some(v => v.id === m.id)}
-            title={m.unit + ' · ' + m.name} onClick={() => strategy.select(m.id)}>
-            <span>{m.name}</span><small>{m.wounds}/{m.maxWounds}</small>
-            <small>{m.unit}</small><i><b style={{width: (100 * m.wounds / m.maxWounds) + '%'}} /></i>
-          </button>)}
-      </aside>}
+      {strategy && workspace.army && <>
+        <StrategyRoster snapshot={room.snapshot} me={me} selected={selection} select={strategy.select} highlight={highlightSquad} />
+        {workspace.divider('left')}
+      </>}
       <BoardNotes.Provider value={strategy ? notes : null}>
       <div className={showDeploymentCards ? 'deployment-map-layout' + (verticalDeployment ? ' is-vertical' : '') : undefined}>
       {showDeploymentCards && deploymentCards(nearSeat)}
@@ -7922,7 +7928,10 @@ export function Battlefield({ room, me, strategy, templates = noTemplates, actOn
         }
       }} threatIds={threatIds} sight={sightId ? { id: sightId, roomCode: room.code } : undefined}
         auras={Object.keys(auras).length ? auras : undefined}
-        radial={!stratagemMapTargets && radialTarget && radialActions.length ? { id: radialTarget.id, actions: radialActions, dock: strategy ? commandDock : null } : undefined}
+        strategyView={!!strategy} rosterHover={strategy && workspace.army ? hoveredSquad : undefined}
+        radial={!stratagemMapTargets && radialTarget && radialActions.length ? { id: radialTarget.id, actions: radialActions, dock: strategy ? commandDock : null,
+          unavailable: !online ? 'Нет соединения с сервером' : room.snapshot.finished ? 'Партия завершена' :
+            room.snapshot.pending ? 'Сначала завершите текущее решение' : !connected ? 'Ожидается ход соперника' : undefined } : undefined}
         snapshot={room.snapshot} viewer={me} hud={hud} painted={painted} zoom={zoom} onZoom={setZoom}
         showLastSight={room.snapshot.phase === 2 && !room.snapshot.pending &&
           !!room.events.at(-1)?.label.includes(' · потеряно ран: ')}
@@ -8419,7 +8428,8 @@ export function Battlefield({ room, me, strategy, templates = noTemplates, actOn
       {showDeploymentCards && deploymentCards(farSeat)}
       </div>
       </BoardNotes.Provider>
-      {strategy && <aside className="strategy-notes" aria-label="Подсказки и контроль целей">
+      {strategy && workspace.notes && workspace.divider('right')}
+      {strategy && <aside data-compact={!workspace.notes || undefined} className="strategy-notes" aria-label="Подсказки и контроль целей">
         <div ref={setNotes} className="strategy-note-list" />
       </aside>}
       {strategy && dock === 'journal' && <aside className="strategy-journal">
@@ -8439,7 +8449,11 @@ export function Battlefield({ room, me, strategy, templates = noTemplates, actOn
           <div><small>Движение</small>{Math.min(...selection.map(m => m.movement))}″</div>
           <div title="Базовая сумма без модификаторов"><small>Базовый OC</small>{selection.reduce((n,m) => n + m.oc, 0)}</div>
         </>}
-        <div ref={setCommandDock} className="strategy-command-slot" />
+        <div className="strategy-command-slot">
+          <small>{room.snapshot.finished ? 'Партия завершена' : room.snapshot.preBattle ? 'Предбоевые действия' :
+            phases[room.snapshot.phase] + (room.snapshot.active === me ? ' · Мой ход' : ' · Ход соперника')}</small>
+          <div ref={setCommandDock} />
+        </div>
         {!!selection.length && <button type="button" onClick={clearSelection}>Снять выбор</button>}
         <div><small>Миссия</small>{strategy.mission ?? activeLayout?.name ?? 'Свободная партия'}</div>
       </div>}
