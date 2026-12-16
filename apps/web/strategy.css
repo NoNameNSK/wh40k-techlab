@@ -104,7 +104,14 @@ main.match-shell:has(.strategy-stage) { padding: .4rem .75rem; }
   overflow-wrap: anywhere;
   scrollbar-width: thin;
 }
-.strategy-table > .strategy-roster { flex-basis: min(var(--army-width), 25%); }
+.strategy-table > .strategy-roster { flex-basis: min(var(--army-width), 22%); }
+.roster-heading { display: block; margin-bottom: .55rem; font-size: .9rem; font-weight: 600; }
+@container (width > 960px) {
+  .strategy-table:has(.strategy-roster) { flex-wrap: wrap; }
+  .strategy-table:has(.strategy-roster) > :is(.strategy-journal, .strategy-dice) {
+    flex-basis: 100%; height: auto; max-height: 18rem;
+  }
+}
 .strategy-roster select { width: 100%; margin-bottom: .4rem; font: inherit; }
 .strategy-roster button {
   display: grid;
@@ -208,6 +215,7 @@ main.match-shell:has(.strategy-stage) { padding: .4rem .75rem; }
   .strategy-table { flex-wrap: wrap; gap: .45rem; }
   .strategy-divider { display: none; }
   .strategy-table > div { order: -2; flex-basis: 100%; }
+  .strategy-table > .strategy-roster { flex: 1 1 14rem; }
   .strategy-table > aside { flex: 1 1 16rem; height: auto; max-height: 15rem; }
 }
 .strategy-stage .map-toolbar > .table-drawer {

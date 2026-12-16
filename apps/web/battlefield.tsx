@@ -8472,6 +8472,8 @@ export function Battlefield({ room, me, strategy, templates = noTemplates, actOn
       </div>
       </div>
       </BoardNotes.Provider>
+      {strategy && workspace.army && <StrategyRoster enemy snapshot={room.snapshot} me={me} selected={selection}
+        select={strategy.select} highlight={highlightSquad} />}
       {strategy && dock === 'journal' && <aside className="strategy-journal">
         <button type="button" onClick={() => setDock(undefined)}>Закрыть журнал</button>
         <MatchJournal room={room} connected={connected} act={act} inline />

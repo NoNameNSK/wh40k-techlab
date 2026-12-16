@@ -74,10 +74,11 @@ export function useStrategyLayout(active: boolean) {
   const controls = <>
     {!focus && <>
       <button type="button" aria-expanded={layout.army} onClick={() => update({ ...layout, army: !layout.army })}>☰ Состав</button>
-      <button type="button" aria-expanded={layout.notes} onClick={() => update({ ...layout, notes: !layout.notes })}>Подсказки</button>
     </>}
     <button type="button" aria-pressed={focus} onClick={toggleFocus}>{focus ? 'Вернуть панели' : 'Во весь экран'}</button>
     <details className="strategy-options"><summary>Интерфейс</summary>
+      <label><input type="checkbox" checked={layout.notes}
+        onChange={e => update({ ...layout, notes: e.target.checked })} /> Подсказки под полем</label>
       <label>Масштаб интерфейса <input type="range" min="90" max="130" step="5" value={layout.scale}
         onChange={e => update({ ...layout, scale: e.target.valueAsNumber })} /> {layout.scale}%</label>
       <button type="button" onClick={() => { update(defaults); if (focus) toggleFocus(); }}>Сбросить компоновку</button>
@@ -89,11 +90,11 @@ export function useStrategyLayout(active: boolean) {
 type Model = NonNullable<Snapshot['models']>[number];
 const unitId = (m: Model) => m.id.split('-').slice(0, 2).join('-');
 
-export function StrategyRoster({ snapshot, me, selected, select, highlight }: {
-  snapshot: Snapshot; me: Seat; selected: Model[]; select: (id: string) => void;
+export function StrategyRoster({ snapshot, me, enemy = false, selected, select, highlight }: {
+  snapshot: Snapshot; me: Seat; enemy?: boolean; selected: Model[]; select: (id: string) => void;
   highlight: (id?: string) => void;
 }) {
-  const [enemy, setEnemy] = useState(false);
+  const title = enemy ? 'Армия соперника' : 'Моя армия';
   const [query, setQuery] = useState('');
   const [filter, setFilter] = useState('field');
   const [collapsed, setCollapsed] = useState<Set<string>>(new Set());
@@ -105,9 +106,8 @@ export function StrategyRoster({ snapshot, me, selected, select, highlight }: {
   const selectedId = selected.length === 1 ? selected[0].id : undefined;
   const selectedOwner = selected.length === 1 ? selected[0].owner : undefined;
   useEffect(() => {
-    if (!selectedId || !selectedOwner) return;
+    if (!selectedId || !selectedOwner || (selectedOwner !== me) !== enemy) return;
     reveal.current = true;
-    setEnemy(selectedOwner !== me);
     if (selected[0].position && selected[0].wounds > 0) {
       if (filter !== 'all') setFilter('field');
       if (!matches(selected[0])) setQuery('');
@@ -117,7 +117,7 @@ export function StrategyRoster({ snapshot, me, selected, select, highlight }: {
       next.delete(unitId(selected[0]));
       return next;
     });
-  }, [selectedId, selectedOwner, me]);
+  }, [selectedId, selectedOwner, me, enemy]);
   useLayoutEffect(() => {
     const panel = roster.current;
     if (!panel || !reveal.current) return;
@@ -164,13 +164,9 @@ export function StrategyRoster({ snapshot, me, selected, select, highlight }: {
   });
   const groups = visible.filter(group => group.members.length > 1);
   const fold = groups.some(group => !collapsed.has(group.id));
-  return <aside ref={roster} className="strategy-roster" aria-label="Состав на поле" onMouseLeave={() => highlight()}>
+  return <aside ref={roster} className="strategy-roster" aria-label={title} onMouseLeave={() => highlight()}>
     <div className="roster-filters">
-      <select aria-label="Сторона на поле" value={enemy ? 'enemy' : 'own'} onChange={e => {
-        setEnemy(e.target.value === 'enemy'); setQuery(''); setFilter('field'); highlight();
-      }}>
-        <option value="own">Мои модели</option><option value="enemy">Соперник</option>
-      </select>
+      <strong className="roster-heading">{title}</strong>
       <input type="search" placeholder="Найти модель или отряд" aria-label="Поиск в составе"
         value={query} onChange={e => setQuery(e.target.value)} />
       <select aria-label="Статус отряда" value={filter} onChange={e => setFilter(e.target.value)}>

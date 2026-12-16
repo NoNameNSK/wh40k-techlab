@@ -48,7 +48,7 @@ test('Strategy · выбор модели в длинном составе', asy
   const seed: Snapshot = JSON.parse(gunzipSync(readFileSync('tests/fixtures/ai-gather-intel-noncontributor.json.gz')).toString()).state;
   await page.setViewportSize({ width: 1366, height: 768 });
   await openStrategy(page, seed);
-  const roster = page.getByLabel('Состав на поле');
+  const roster = page.getByRole('complementary', { name: 'Моя армия' });
   await page.getByRole('dialog', { name: 'Результат атаки' }).getByRole('button', { name: 'Свернуть' }).click();
   const search = roster.getByLabel('Поиск в составе');
   await expect(roster.getByText('Noise Marines №2', { exact: false }).first()).toBeVisible();
@@ -94,7 +94,7 @@ test('Strategy · состав, выбор и панели рядом со ст�
   const seed: Snapshot = { ...initial, layout: field, models, firstPlayer: 1, active: 1, round: 2, phase: 2 };
   await openStrategy(page, seed);
   await expect(page.locator('.strategy-phases [aria-current]')).toHaveText('Фаза стрельбы');
-  const roster = page.getByLabel('Состав на поле');
+  const roster = page.getByRole('complementary', { name: 'Моя армия' });
   const summary = page.getByLabel('Сводка выбора');
   const token = page.locator('[data-board-model="2-0-0-0"]');
   await token.hover();
@@ -118,6 +118,9 @@ test('Strategy · состав, выбор и панели рядом со ст�
         rect.bottom <= area.y || rect.top >= area.y + area.height;
     }), placed)).toBeTruthy();
   await roster.hover();
+  const opponent = page.getByRole('complementary', { name: 'Армия соперника' });
+  await expect(opponent.locator('[data-side="2"]')).toHaveCount(8);
+  await expect(roster.locator('[data-side="2"]')).toHaveCount(0);
   const squads = roster.locator('.strategy-group');
   await expect(squads).toHaveCount(2);
   await squads.first().click();
@@ -130,6 +133,7 @@ test('Strategy · состав, выбор и панели рядом со ст�
   await expect(page.locator('.model-token.is-unit-hovered')).toHaveCount(4);
   await expect(page.locator('.token-health')).toHaveCount(0);
   await expect(page.locator('.token-wounds').first()).toHaveText('1/4');
+  await expect(page.getByRole('button', { name: 'Подсказки', exact: true })).toHaveCount(0);
   const extra = page.getByText('Прочие настройки', { exact: true });
   await expect(extra).toBeHidden();
   await page.locator('.strategy-options summary').click();
@@ -175,9 +179,16 @@ test('Strategy · состав, выбор и панели рядом со ст�
   expect(bar.y + bar.height).toBeLessThanOrEqual((await page.locator('.board-scroll').boundingBox())!.y);
   await page.getByRole('button', { name: '☰ Состав' }).click();
   await expect(roster).toBeHidden();
+  await expect(opponent).toBeHidden();
   await page.getByRole('button', { name: '☰ Состав' }).click();
-  await page.getByLabel('Сторона на поле').selectOption('enemy');
-  await roster.locator('[data-side]').first().click();
+  await expect(roster).toBeVisible();
+  await expect(opponent).toBeVisible();
+  const fieldBox = (await page.locator('.board-scroll').boundingBox())!;
+  const left = (await roster.boundingBox())!;
+  const right = (await opponent.boundingBox())!;
+  expect(left.x + left.width).toBeLessThanOrEqual(fieldBox.x);
+  expect(right.x).toBeGreaterThanOrEqual(fieldBox.x + fieldBox.width - 1);
+  await opponent.locator('[data-side]').first().click();
   await expect(summary).toContainText('Дозорный');
   await expect(page.locator('[data-board-model]:focus')).toHaveCount(1);
   await page.getByRole('button', { name: 'Кубики', exact: true }).click();
