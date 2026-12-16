@@ -59,6 +59,18 @@ main.match-shell:has(.strategy-stage) { padding: .4rem .75rem; }
   padding: .45rem .65rem;
 }
 .strategy-stage > .map-toolbar { order: 1; font-size: .82rem; }
+.strategy-stage .decision-dialog.in-flow {
+  position: static; order: 8; flex: 1 0 100%; width: 100%; min-width: 0; max-width: 100%;
+  margin: 0; padding: .35rem .55rem; box-shadow: none; border-color: var(--line);
+  font-size: .85rem; overflow-wrap: anywhere;
+}
+.strategy-stage .decision-dialog.in-flow[open],
+.strategy-stage .decision-dialog.in-flow :is(header, div:not([hidden])) {
+  display: flex; flex-wrap: wrap; align-items: center; gap: .45rem;
+}
+.strategy-stage .decision-dialog.in-flow h2 { font-size: .88rem; }
+.strategy-stage .decision-dialog.in-flow > div:not([hidden]) { flex: 1 1 24rem; }
+.strategy-stage .decision-dialog.in-flow [role=status] { flex: 1 1 16rem; }
 .strategy-stage .map-title { margin-right: auto; }
 .strategy-stage :is(.map-toolbar, .strategy-selection) > button:not([data-drawer-edge]),
 .strategy-roster select, .strategy-journal > button, .strategy-dice > button {

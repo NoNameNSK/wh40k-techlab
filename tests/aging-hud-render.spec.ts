@@ -32,24 +32,50 @@ test('панель атаки, раздельные OC и закрепление
   await expect(board.getByRole('img', { name: /Центр.*Спорная/ })).toBeVisible();
 });
 
-async function openStrategy(page: Page, seed: Snapshot) {
+async function openStrategy(page: Page, seed: Snapshot, attackReview?: number) {
+  const acknowledgements: number[] = [];
   await page.addInitScript(() => localStorage.setItem('techlab-session', JSON.stringify({ code: 'HUDTEST', seat: 1 })));
   await page.route('**/api/rooms/HUDTEST/layouts', route => route.fulfill({ json: [] }));
   await page.route('**/api/rooms/HUDTEST/mission-pack', route => route.fulfill({ json: {} }));
   await page.route('**/api/rooms/HUDTEST/army-reference/*', route =>
     route.fulfill({ json: { profiles: [], core: [], factions: [], detachments: [], unmatchedDetachments: [] } }));
   await page.routeWebSocket('**/api/rooms/HUDTEST/live', ws => {
-    ws.send(JSON.stringify({ type: 'state', room: { code: 'HUDTEST', version: 1, seats: 2, events: [], snapshot: seed } }));
+    ws.onMessage(raw => {
+      const message = JSON.parse(raw.toString());
+      if (message.type === 'acknowledgeAttackReview') acknowledgements.push(message.review);
+    });
+    ws.send(JSON.stringify({ type: 'state', room: { code: 'HUDTEST', version: 1, seats: 2, events: [], snapshot: seed, attackReview } }));
   });
   await page.goto('/');
+  return acknowledgements;
 }
+
+test('Strategy · бот ждёт подтверждения итогов атаки', async ({ page }) => {
+  const seed: Snapshot = JSON.parse(gunzipSync(readFileSync('tests/fixtures/ai-gather-intel-noncontributor.json.gz')).toString()).state;
+  const acknowledgements = await openStrategy(page, seed, 7);
+  const report = page.getByRole('dialog', { name: 'Результат атаки' });
+  await expect(report.locator('.attack-report')).toBeVisible();
+  expect(await report.evaluate(el => el.matches(':modal'))).toBe(true);
+  expect(acknowledgements).toEqual([]);
+  await report.getByRole('button', { name: 'Продолжить', exact: true }).click();
+  await expect.poll(() => acknowledgements).toEqual([7]);
+  await expect(report).toBeHidden();
+});
 
 test('Strategy · выбор модели в длинном составе', async ({ page }) => {
   const seed: Snapshot = JSON.parse(gunzipSync(readFileSync('tests/fixtures/ai-gather-intel-noncontributor.json.gz')).toString()).state;
   await page.setViewportSize({ width: 1366, height: 768 });
   await openStrategy(page, seed);
   const roster = page.getByRole('complementary', { name: 'Моя армия' });
-  await page.getByRole('dialog', { name: 'Результат атаки' }).getByRole('button', { name: 'Свернуть' }).click();
+  const report = page.getByRole('dialog', { name: 'Результат атаки' });
+  await expect(report.getByRole('status')).toContainText('потеряно ран 5');
+  await expect(report).toHaveCSS('position', 'static');
+  expect(await report.evaluate(el => el.matches(':modal'))).toBe(false);
+  await report.scrollIntoViewIfNeeded();
+  await page.screenshot({ path: 'test-results/strategy-result.png' });
+  await report.getByRole('button', { name: 'Подробнее' }).click();
+  await expect(report.locator('.attack-report')).toBeVisible();
+  await report.getByRole('button', { name: 'Закрыть', exact: true }).click();
   const search = roster.getByLabel('Поиск в составе');
   await expect(roster.getByText('Noise Marines №2', { exact: false }).first()).toBeVisible();
   await roster.getByRole('button', { name: 'Свернуть отряды' }).click();

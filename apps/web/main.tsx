@@ -1194,7 +1194,7 @@ function App() {
                     }} />}
                 </TableDrawer>}
 
-                <LatestAttackReport key={room.code} roomCode={room.code} shot={room.snapshot.lastShot} models={room.snapshot.models}
+                <LatestAttackReport compact={strategy && battleStarted} key={room.code} roomCode={room.code} shot={room.snapshot.lastShot} models={room.snapshot.models}
                   rollback={latestRollback} review={me === 1 ? room.attackReview : undefined}
                   choosingModel={room.snapshot.attackRollWindow?.stage === 'casualty' && room.snapshot.attackRollWindow.owner === me}
                   connected={connected} onContinue={continueAfterAttack} />
