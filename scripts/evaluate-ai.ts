@@ -26,7 +26,7 @@ import { applyAction, MatchError } from '../apps/server/match.ts';
 import { withEvaluationSeed, withRecordedMatchRandom } from '../apps/server/match-random.ts';
 import { analyzeReplay, renderAnalysis } from './replay-analysis.ts';
 import { activeTacticalPolicy, tacticalPolicySchema } from '../apps/server/ai-tactical-policy.ts';
-import { transferScenario } from './ai-transfer.ts';
+import { replayScenario } from './ai-transfer.ts';
 import type { Decision } from '../apps/server/ai-policy.ts';
 import { writeFailure, type Refusal } from './training/failure.ts';
 import { analyzePlanEvidence, type PlanEvidenceRow } from './ai-plan-evidence.ts';
@@ -542,7 +542,7 @@ async function play(game: number) {
     setupReached: result.setupReached,
     score: [totalPoints(result.state.scores?.[1]), totalPoints(result.state.scores?.[2])],
     balanced: result.balanced, tyranids: game % 2 === 0 ? 1 : 2, holdout, testedSeat,
-    scenario: transferScenario(result.state), rulesFingerprint, runFingerprint,
+    scenario: replayScenario(events), rulesFingerprint, runFingerprint,
     configuration: { ...packEvidence,
       ...(exactFormation && { exactFormation: true }),
       ...(engineScoring && { engineMissionScoring: true }),

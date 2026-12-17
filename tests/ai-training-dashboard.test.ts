@@ -59,7 +59,18 @@ browserTest('authenticated local viewer and persistent controls, no game writes'
     assert.equal((await context.request.post(url.origin+path,{headers:{origin:url.origin,'x-open':url.hash.slice(1)}})).status(),403);
   }
   const task:Task={cycle:1,stage:'tournament',scenario:'a',seed:1717,army:0,seat:1};
-  j.schedule('rules',{base,current:base,group:'movementWeights'},[task,{...task,seat:2}]);
+  j.schedule('rules',{base,current:base,group:'shootingWeights'},[{...task,stage:'fit'},task,{...task,seat:2}]);
+  const fit=j.claim(1,'rules')!;
+  j.set('fit-progress:'+fit.id,{phase:'train',completed:1,total:2,event:63,computed:3,reused:6,
+    skipped:5,perMinute:1.5,remainingMs:125000});
+  await page.getByText(/просмотрено 50%/).waitFor();
+  await page.getByText(/3 новых · 6 из кэша/).waitFor();
+  await page.getByText(/1.50 сим.*3 мин/).waitFor();
+  await page.getByText('Выбор стрелка и цели',{exact:true}).waitFor();
+  j.finish(fit.id,{candidate:base,accepted:true,samples:[{replay:'example',event:63,horizon:'shot',
+    preferred:0,baseline:0,verdict:'best',options:[{decision:{action:{type:'proposeShot',attacker:'1-0-0-0',
+      target:'2-0-0-0'}},reward:1,outcomes:[{vp:0,materialDelta:100}]}]}],independent:[]});
+  j.stage(1,'tournament');
   const first=j.claim(1,'rules')!;
   const replay=gzipSync(JSON.stringify({events:[{after:initial,label:'Начало'},{after:initial,label:'Финиш'}]}));
   j.finish(first.id,{match:series().matches[0]},replay);
@@ -70,7 +81,11 @@ browserTest('authenticated local viewer and persistent controls, no game writes'
   j.set('offline',true);
   j.log('tournament',{cycle:1,elo:{candidate:1020,baseline:980}});
   j.log('transition',{kind:'critical',active:'abc123'});
+  j.log('repair',{cycle:1,game:2,reason:'retry-scheduled'});
+  await page.getByText(/Проверка исправлений · Назначена повторная партия · Цикл 1 · Партия №2/).waitFor();
   await page.getByText(/Предварительно · 1 \/ 100/).waitFor();
+  await page.getByText(/Событие 63 · Одна атака/).click();
+  await page.getByText(/1-0-0-0 → 2-0-0-0/).waitFor();
   await page.getByText(/Всего завершено партий · 1/).waitFor();
   await page.locator('.games').getByText(/Событие 6/).waitFor();
   await page.getByText('Нет связи').waitFor();
@@ -84,7 +99,7 @@ browserTest('authenticated local viewer and persistent controls, no game writes'
   await page.getByText('Сохранение…').first().waitFor();
   assert.equal(j.get('manual',false),true);
   await page.close();
-  assert.equal(j.jobs(1)[1].status,'running');
+  assert.equal(j.jobs(1).find(row=>row.id===second.id)?.status,'running');
   j.interrupt(second.id,'manual');
   j.set('saving',false);
   j.stage(1,'rejected');

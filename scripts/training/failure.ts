@@ -26,7 +26,7 @@ export function writeFailure(directory: URL, failure: Failure) {
 }
 
 const frame = z.object({ event: z.int().nonnegative(), state: snapshot });
-const exactFrame = frame.extend({
+export const exactFrame = frame.extend({
   format: z.literal(1), game: z.int().positive(), seed: z.int(), runFingerprint: z.string(),
   rulesFingerprint: z.string(), candidateSeat: z.union([z.literal(1), z.literal(2)]),
   candidatePolicy: z.string(), baselinePolicy: z.string(), firstRoster: z.string(), secondRoster: z.string(),

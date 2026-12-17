@@ -10,9 +10,10 @@ import { matchEnvironment } from './executor.ts';
 import type { Fit, MatchTask, Plan } from './cycle.ts';
 import type { Example } from './corpus.ts';
 
-const [, , directory, prefix, mode] = process.argv;
-if (!directory || (prefix && !/^[a-f0-9]{8,64}$/.test(prefix)) || (mode && mode !== '--rerun'))
-  throw Error('Укажите каталог тренера, префикс задания и при необходимости --rerun');
+const [, , directory, prefix, mode, depth, fixture] = process.argv;
+if (!directory || (prefix && !/^[a-f0-9]{8,64}$/.test(prefix)) ||
+    (mode && (!prefix || !['--probe','--rerun'].includes(mode))))
+  throw Error('Укажите каталог тренера, префикс задания и при необходимости --probe или --rerun');
 const home = resolve(directory);
 const db = new DatabaseSync(join(home,'training.sqlite'), { readOnly:true });
 function read<T>(hash:string): T {
@@ -38,25 +39,41 @@ if (!prefix) {
   const removed = detail?.hash && db.prepare("SELECT 1 FROM history WHERE event='cleanup' AND json_extract(details,'$.hash')=?").get(detail.hash);
   db.close();
   const {rulesFingerprint} = await aiEvaluationVersion();
-  const dir = mkdtempSync(join(tmpdir(),'ncf-diagnosis-'));
+  const dir = mode === '--probe' ? undefined : mkdtempSync(join(tmpdir(),'ncf-diagnosis-'));
   console.log(JSON.stringify({dir,id,cycle,game:task.game,seed:task.seed,rules,rulesFingerprint,
     sameVersion:rules===rulesFingerprint,diagnostic:removed?'quota':detail ?? 'missing'}));
   if (detail?.hash && !removed) {
-    const saved = read<{id:string;attempt:number;rules:string;manifest:string}>(detail.hash);
+    const saved = read<{id:string;attempt:number;rules:string;manifest:string;partial:boolean;
+      frame:{seed:number;game:number;candidateSeat:number;rulesFingerprint:string}}>(detail.hash);
     if (saved.id!==id || saved.attempt!==attempts || saved.rules!==rules || saved.manifest!==manifest)
       throw Error('Снимок относится к другой попытке');
-    writeFileSync(join(dir,'position.json'),JSON.stringify(saved));
+    if (mode === '--probe') {
+      if (saved.partial || saved.frame.seed!==task.seed || saved.frame.game!==task.game ||
+          saved.frame.candidateSeat!==task.seat || saved.frame.rulesFingerprint!==rules)
+        throw Error('Нет точного снимка для данного задания');
+      const plan = read<Plan>(String(manifest));
+      const {probeFailure} = await import('./probe.ts');
+      const [first,second]=policies(plan);
+      const result = probeFailure(saved, first, second, Number(depth ?? 1));
+      if (fixture && !result.passed) writeFileSync(fixture,JSON.stringify({
+        saved:{partial:false,frame:saved.frame},first,second,
+      }),{flag:'wx',mode:0o600});
+      console.log(JSON.stringify(result));
+      if (!result.passed) process.exitCode=1;
+    } else if (dir) writeFileSync(join(dir,'position.json'),JSON.stringify(saved));
+  } else if (mode === '--probe') throw Error('Снимок недоступен');
+  function policies(plan:Plan) {
+    const candidate = task.stage==='tournament'||task.stage==='verify' ? read<Fit>(String(fit?.output)).candidate : plan.current;
+    return task.stage==='verify' ? [plan.base,candidate] as const : [candidate,task.opponent ?? plan.base] as const;
   }
-  if (mode === '--rerun') {
+  if (mode === '--rerun' && dir) {
     const plan = read<Plan>(String(manifest));
     const {seed,candidateSeat,candidateArmy} = evaluationAssignment(task.game-1,true);
     if (seed!==task.seed || candidateSeat!==task.seat || candidateArmy!==task.army ||
         plan.rules!==rules || !task.pair.scenario.layout || policyFingerprint(plan.budget)!==policyFingerprint(searchBudget()))
       throw Error('Несовместимые параметры задания');
     const armies = task.pair.ids.map(k=>read<Example>(plan.lists[k]).roster);
-    const candidate = task.stage==='tournament'||task.stage==='verify' ? read<Fit>(String(fit?.output)).candidate : plan.current;
-    const first = task.stage==='verify' ? plan.base : candidate;
-    const second = task.stage==='verify' ? candidate : task.opponent ?? plan.base;
+    const [first,second] = policies(plan);
     const env = Object.fromEntries(Object.entries(process.env).filter(([key])=>
       /^(systemroot|windir|path|temp|tmp|userprofile|home|localappdata|lang)$/i.test(key)));
     Object.assign(env,matchEnvironment(dir,rulesFingerprint,task.pair.scenario.layout,first,second,armies));

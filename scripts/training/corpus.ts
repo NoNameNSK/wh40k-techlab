@@ -114,6 +114,42 @@ export function eligiblePairs(data: Example[], layouts:Layout[], missions:Missio
   return [...found.values()];
 }
 
+// eligiblePairs is grouped by the first roster. Choosing distinct faction pairs
+// in that order can still put the same faction in every game across cycles.
+export function prioritizeMatchups(pairs:Pair[],played:Scenario[]) {
+  const factions=new Map<string,number>(), matchups=new Map<string,number>();
+  const sides=(s:Scenario):string[]=>{
+    if(!s.factions) return [];
+    try {
+      const names=JSON.parse(s.factions);
+      if(Array.isArray(names)&&names.length===2&&names.every(x=>typeof x==='string')) return names;
+    } catch { /* Older records may have a single opaque matchup label. */ }
+    return [s.factions];
+  };
+  for(const s of played) {
+    if(s.factions) matchups.set(s.factions,(matchups.get(s.factions)??0)+1);
+    for(const side of sides(s)) factions.set(side,(factions.get(side)??0)+1);
+  }
+  const ranked=pairs.map(pair=>{
+    const names=sides(pair.scenario);
+    const counts=names.map(name=>factions.get(name)??0);
+    return {pair,names,peak:Math.max(0,...counts),total:counts.reduce((a,b)=>a+b,0),
+      repeats:matchups.get(pair.scenario.factions!)??0};
+  }).sort((a,b)=>a.peak-b.peak||a.repeats-b.repeats||a.total-b.total);
+  const selected:Pair[]=[];
+  const used=new Set<string>();
+  // Prefer four disjoint matchups when available. Leave every other candidate
+  // in the pool for splitCorpus to enforce all holdout and mission constraints.
+  for(const {pair,names} of ranked) {
+    if(names.length!==2||names[0]===names[1]||names.some(name=>used.has(name))) continue;
+    if(selected.length>=2&&!transferNovelty(pair.scenario,selected.slice(0,2).map(p=>p.scenario)).independent) continue;
+    selected.push(pair);
+    for(const name of names) used.add(name);
+    if(selected.length===4) break;
+  }
+  return selected.concat(ranked.map(r=>r.pair).filter(p=>!selected.includes(p)));
+}
+
 export function splitCorpus(pairs:Pair[], history:Scenario[]) {
   const distinct = [...new Map(pairs.map(p=>[JSON.stringify(p.scenario),p])).values()];
   const take = (n:number, excluded:Scenario[], reserved?:string) => {

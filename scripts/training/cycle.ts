@@ -63,7 +63,7 @@ export function hypothesis(j:TrainingJournal,plan:Plan,fit:Fit) {
     const vp=(idx:number)=>p.options[idx].outcomes.reduce((n,o)=>n+o.vp,0)/p.options[idx].outcomes.length;
     return {key:hash([p.scenario,p.event,alternative.decision.action]),replay:p.replay,event:p.event,
       severity:'minor' as const,state:'open' as const,status:'confirmed' as const,
-      alternative:alternative.decision.action.type,measuredDeltaVP:vp(p.preferred)-vp(0)};
+      alternative:alternative.decision.action.type,measuredDeltaVP:vp(p.preferred)-vp(p.baseline??0)};
   });
   history.push({index:plan.cycle,complete:fit.evidence.complete,findings,matches,gainMatches,
     expectedMatches:j.jobs(plan.cycle).filter(r=>r.stage==='replay').length});

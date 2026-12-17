@@ -47,11 +47,15 @@ export function executor(j:TrainingJournal,home:string):Launch {
     if(fit) writeFileSync(join(dir,'fit.json'),JSON.stringify({plan,train:results<Result>(j,cycle,'replay'),validation:results<Result>(j,cycle,'validate')}));
     else Object.assign(env,matchEnvironment(dir,plan.rules,pair.scenario.layout!,first,second,armies));
     const child=fork(fit?'scripts/training/fit.ts':'scripts/evaluate-ai.ts',fit?[home,dir]:['1',String(game)],
-      {env,silent:true,execArgv:['--disable-warning=ExperimentalWarning']});
+      {env,silent:true,windowsHide:true,execArgv:['--disable-warning=ExperimentalWarning']});
     child.stdout!.resume();
     if(process.env.TRAINING_DIAGNOSTICS==='1') child.stderr!.pipe(process.stderr);
     else child.stderr!.resume();
-    child.on('message',progress);
+    child.on('message',message=>{
+      progress();
+      if(fit && message && typeof message==='object' && 'fitProgress' in message)
+        j.set('fit-progress:'+id,message.fitProgress);
+    });
     let preserve=false, stalled=false;
     let failureReason = 'simulation';
     const result=new Promise<void>((resolve,reject)=>{

@@ -6,12 +6,12 @@ import { cpSync,mkdtempSync,rmSync } from 'node:fs';
 import { activeTacticalPolicy as base } from '../apps/server/ai-tactical-policy.ts';
 import { policyVariant } from '../scripts/training/learning.ts';
 import { TrainingJournal } from '../scripts/training/journal.ts';
-import { Coordinator,activeBase,latest } from '../scripts/training/coordinator.ts';
+import { Coordinator,activeBase,latest,tournamentBlock } from '../scripts/training/coordinator.ts';
 import { TrainingQueue } from '../scripts/training/queue.ts';
 import { remember } from '../scripts/training/delivery.ts';
 import { policyFingerprint as hash } from '../apps/server/ai-evaluation-version.ts';
 import type { Status } from '../apps/server/ai-channel.ts';
-import { hypothesis,schedule,type Fit,type MatchTask } from '../scripts/training/cycle.ts';
+import { hypothesis,schedule,type Fit,type MatchTask,type Plan } from '../scripts/training/cycle.ts';
 import { type Example,type Pair } from '../scripts/training/corpus.ts';
 import { candidate,rules,series } from './training-series.ts';
 
@@ -115,6 +115,20 @@ test('opponents and findings remain tied to the original decision, profile and r
   assert.equal(report.findings[0].measuredDeltaVP,2);
 });
 
+test('an acceptance flag cannot bypass the stock baseline or validation measurements',()=>{
+  const plan={base,group:'attackPressure'} as Plan;
+  const independent=[0,1,2,3].map(n=>({replay:hash(n),before:1,after:2}));
+  const fit={base:base.version,group:plan.group,candidate,accepted:true,independent,
+    samples:Array(4).fill({}),evidence:{train:4,changed:true,complete:true,seeds:3,independent}} as Fit;
+  assert.equal(tournamentBlock(plan,fit),undefined);
+  assert.equal(tournamentBlock(plan,{...fit,base:'other'}),'incompatible-base');
+  assert.equal(tournamentBlock(plan,{...fit,candidate:base}),'unchanged');
+  assert.equal(tournamentBlock(plan,{...fit,evidence:{...fit.evidence,seeds:1}}),'no-gain');
+  assert.equal(tournamentBlock(plan,{...fit,evidence:{...fit.evidence,independent:[]}}),'invalid-validation');
+  const changed={...candidate,version:'different'};
+  assert.equal(tournamentBlock(plan,{...fit,candidate:changed}),'incompatible-candidate');
+});
+
 test('offline fixture of validated tournament, confirmation and reverse comparison',async t=>{
   const home=mkdtempSync(join(tmpdir(),'cycle-confirmation-'));
   const j=new TrainingJournal(home);
@@ -140,7 +154,8 @@ test('offline fixture of validated tournament, confirmation and reverse comparis
     return status;
   });
   const sample={cpu:30,ram:12,disk:100,full:false,peak:0.7};
-  j.finish(j.claim(1,rules)!.id,{candidate,group:'attackPressure',accepted:true,samples:[],independent:[],
+  j.finish(j.claim(1,rules)!.id,{base:base.version,candidate,group:'attackPressure',accepted:true,samples:Array.from({length:4},()=>({verdict:'best'})),
+    independent:[0,1,2,3].map(n=>({replay:hash(n),before:1,after:2})),
     evidence:{seeds:3,train:4,complete:true,changed:true,independent:[0,1,2,3].map(n=>({replay:hash(n),before:1,after:2}))}});
   await trainer.tick(sample);
   for(const [index,set] of [forward,reverse].entries()){

@@ -4,6 +4,11 @@ import { z } from 'zod';
 export const movementFeatures = ['mission', 'concealment', 'safety', 'territory', 'role', 'nextTurn'] as const;
 export type MovementFeatures = Record<typeof movementFeatures[number], number>;
 const multiplier = z.number().min(.5).max(2);
+const shotCoefficient = z.number().min(-2).max(2);
+export const shootingWeights = z.strictObject({
+  damage: shotCoefficient, elimination: shotCoefficient, value: shotCoefficient, objective: shotCoefficient,
+});
+export type ShootingWeights = z.infer<typeof shootingWeights>;
 const movementWeights = z.strictObject({
   mission: multiplier, concealment: multiplier, safety: multiplier,
   territory: multiplier, role: multiplier, nextTurn: multiplier,
@@ -18,6 +23,7 @@ export const tacticalPolicySchema = z.strictObject({
   }),
   instructions: z.array(z.string().min(1).max(600)).max(40),
   movementWeights: movementWeights.optional(),
+  shootingWeights: shootingWeights.optional(),
   attackPressure: z.number().min(0).max(2).optional(),
   deploymentPressure: z.number().min(0).max(2).optional(),
   prepareAttacks: z.boolean().optional(),

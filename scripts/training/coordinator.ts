@@ -3,14 +3,15 @@ import { policyFingerprint as hash } from '../../apps/server/ai-evaluation-versi
 import { activeTacticalPolicy as builtin,type TacticalPolicy } from '../../apps/server/ai-tactical-policy.ts';
 import { listFactions } from '../../apps/server/listhammer.ts';
 import type { Exchange,Status } from '../../apps/server/ai-channel.ts';
-import { packageSchema } from '../../apps/server/ai-package.ts';
+import { eligible, packageSchema,policyVariant } from '../../apps/server/ai-package.ts';
 import { auditTournament,scenarioSchema,tournamentSchema } from '../ai-tournament.ts';
-import { collectPage,coverage,eligiblePairs,loadExamples,splitCorpus,trainingPack,type Scenario } from './corpus.ts';
+import { collectPage,coverage,eligiblePairs,loadExamples,prioritizeMatchups,splitCorpus,trainingPack,type Scenario } from './corpus.ts';
 import { type Fit,type Plan,type Result,hypothesis,results,schedule } from './cycle.ts';
 import { type Stage,type TrainingJournal } from './journal.ts';
 import { groups } from './learning.ts';
 import { deliver,remember } from './delivery.ts';
 import type { TrainingQueue } from './queue.ts';
+import { checkRepairs, preferRepair, scheduledRepair } from './repair.ts';
 import type { Sample } from './resources.ts';
 
 type Cycle={id:number;manifest:string;stage:Stage;rules:string};
@@ -57,6 +58,18 @@ function finishTournament(j:TrainingJournal,plan:Plan,stage:'tournament'|'verify
   });
 }
 
+export function tournamentBlock(plan:Plan,fit:Fit) {
+  if(fit.group!==plan.group || fit.base!==plan.base.version) return 'incompatible-base';
+  if(!fit.evidence.complete) return 'simulation-incomplete';
+  if(!fit.evidence.changed || hash(fit.candidate)===hash(plan.base)) return 'unchanged';
+  if(fit.evidence.train<4 || fit.independent.length<4) return 'positions';
+  const measurements=fit.independent.map(({replay,before,after})=>({replay,before,after}));
+  if(fit.evidence.train!==fit.samples.length || hash(measurements)!==hash(fit.evidence.independent)) return 'invalid-validation';
+  if(!fit.accepted || !eligible(fit.evidence)) return 'no-gain';
+  const expected=policyVariant(plan.base,fit.group,fit.candidate[fit.group]);
+  if(hash(expected)!==hash(fit.candidate)) return 'incompatible-candidate';
+}
+
 export function activateTournament(j:TrainingJournal,plan:Plan,stage:'tournament'|'verify'){
   const scenarios=(stage==='verify'?plan.audit:plan.final).map(p=>p.scenario);
   j.set('disclosed',[...j.get<Scenario[]>('disclosed',[]),...scenarios]);
@@ -68,6 +81,7 @@ export class Coordinator {
   queue:TrainingQueue;
   rules:string;
   exchange?:Exchange;
+  repairHomes:string[]=[];
   pack=trainingPack();
   constructor(queue:TrainingQueue,rules:string,exchange?:Exchange){
     this.j=queue.journal;this.queue=queue;this.rules=rules;this.exchange=exchange;
@@ -75,6 +89,10 @@ export class Coordinator {
   async collect(cycle:number) {
     const {j,exchange,rules}=this;
     if(j.get('retry',0)>Date.now()) return;
+    if(this.repairHomes.length) {
+      await checkRepairs(j,rules,this.repairHomes);
+      if(j.get('manual',false)||j.get('paused','')) return;
+    }
     const now=new Date();
     if(now.getTime()>=j.get('nextFetch',0)){
       const index=j.get('faction',0);
@@ -105,7 +123,10 @@ export class Coordinator {
       if(pair) known.add(hash(pair.scenario));
     }
     const fresh=pairs.filter(p=>!known.has(hash(p.scenario)));
-    const split=splitCorpus(fresh,history);
+    const preferred=this.repairHomes.length ? preferRepair(j,fresh) : {pairs:fresh,regular:fresh};
+    const ordered=preferred.retry?preferred.pairs:prioritizeMatchups(preferred.regular,played);
+    let split=splitCorpus(ordered,history);
+    if(!split.ready) split=splitCorpus(preferred.regular,history);
     j.set('coverage',coverage(data,layouts,played));
     j.set('missing',split.missing);
     const dataset=hash(data.map(x=>x.source.id).sort());
@@ -120,6 +141,8 @@ export class Coordinator {
     const previous=same?j.get<TacticalPolicy|undefined>('previous',undefined):undefined;
     const group=groups[j.get('cycles',[]).length%groups.length];
     const plan=schedule(j,split,data,cycle,rules,base,generation,group,current,previous);
+    const retry=preferred.retry;
+    if(retry && hash(split.train[retry.game-1])===hash(retry.pair)) scheduledRepair(j,retry,cycle);
     j.set('reference',hash(base));
     j.set('dataset',dataset);
     j.set('plateau',false);
@@ -157,10 +180,11 @@ export class Coordinator {
         j.stage(c.id,c.stage==='replay'?'validate':'fit');
       } else if(c.stage==='fit'){
         const fit=results<Fit>(j,c.id,'fit')[0];
+        const block=tournamentBlock(plan,fit);
+        if(block && fit.accepted) return end(j,c.id,block,'failed');
         hypothesis(j,plan,fit);
         j.set('disclosed',plan.training.map(s=>scenarioSchema.parse(s)));
-        if(!fit.accepted) return end(j,c.id,!fit.evidence.complete?'simulation-incomplete':
-          !fit.evidence.changed?'unchanged':fit.evidence.train<4||fit.independent.length<4?'positions':'no-gain');
+        if(block) return end(j,c.id,block);
         activateTournament(j,plan,'tournament');
       }
     });

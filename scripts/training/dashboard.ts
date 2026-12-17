@@ -6,6 +6,7 @@ import { gunzipSync } from 'node:zlib';
 import { latest } from './coordinator.ts';
 import type { TrainingJournal } from './journal.ts';
 import type { Fit,Plan,Result } from './cycle.ts';
+import type { FitProgress } from './fit-cache.ts';
 import type { Status } from '../../apps/server/ai-channel.ts';
 
 const token=()=>randomBytes(32).toString('hex');
@@ -43,7 +44,8 @@ export function state(j:TrainingJournal,number?:number) {
   const wins=scores.filter(d=>d>0).length;
   const history=j.db.prepare("SELECT * FROM history WHERE event NOT IN ('complete','collect') ORDER BY seq DESC LIMIT 150").all()
     .map(e=>({time:Number(e.time),event:String(e.event),details:JSON.parse(String(e.details))}));
-  return {id,stage,progress,group:plan?.group,base:plan?.base.version,candidate:fit?.candidate.version??plan?.current.version,
+  const fitProgress=fitRow?j.get<FitProgress|undefined>('fit-progress:'+fitRow.id,undefined):undefined;
+  return {id,stage,progress,fitProgress,group:plan?.group,base:plan?.base.version,candidate:fit?.candidate.version??plan?.current.version,
     value:fit?.candidate[fit.group],old:plan&&plan.base[plan.group],manual:j.get('manual',false),paused:j.get('paused',''),
     wait:j.get('wait',''),offline:j.get('offline',false),retry:j.get('retry',0),missing:j.get('missing',[]),
     last:j.db.prepare('SELECT event,time FROM history ORDER BY seq DESC LIMIT 1').get(),
@@ -54,7 +56,9 @@ export function state(j:TrainingJournal,number?:number) {
       losses:scores.filter(x=>x<0).length,mean:scores.reduce((n,x)=>n+x,0)/scores.length}:undefined,
     games,history:history.filter(x=>x.details.cycle===id||['transition','delivery','refused'].includes(x.event)),
     positions:fit?.samples.concat(fit.independent).map(p=>({replay:p.replay,event:p.event,verdict:p.verdict,preferred:p.preferred,
-      options:p.options.map(o=>({action:o.decision.action.type,reward:o.reward,outcomes:o.outcomes}))})),
+      horizon:p.horizon,baseline:p.baseline,
+      options:p.options.map(o=>({action:o.decision.action.type,reward:o.reward,outcomes:o.outcomes,
+        shot:o.decision.action.type==='proposeShot' ? o.decision.action.attacker+' → '+o.decision.action.target : undefined}))})),
     cycles:j.db.prepare('SELECT id,stage FROM cycles ORDER BY id DESC').all()};
 }
 export function dashboard(j:TrainingJournal,home:string,port:number){

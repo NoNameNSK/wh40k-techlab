@@ -21,12 +21,17 @@ const {rulesFingerprint}=await aiEvaluationVersion();
 const journal=new TrainingJournal(home);
 const queue=new TrainingQueue(journal,executor(journal,home));
 const trainer=new Coordinator(queue,rulesFingerprint,exchange);
+if(config.repair===true && !exchange) {
+  trainer.repairHomes=[home,...(Array.isArray(config.repairSources)
+    ? config.repairSources.filter((path:unknown)=>typeof path==='string').map((path:string)=>resolve(home,path)) : [])];
+}
 const sample=monitor(home);
 const server=dashboard(journal,home,config.port??4737);
 let stopping=false;
 for(const signal of ['SIGTERM','SIGINT'] as const) process.on(signal,()=>{stopping=true;});
 try{
   journal.log('online',{rules:rulesFingerprint,publishing:!!exchange});
+  if(trainer.repairHomes.length) journal.log('repair',{reason:'monitoring'});
   while(!stopping&&!existsSync(join(home,'stop'))){
     const time=Date.now();
     const resources=await sample(queue.pids(),journal.clean().full);

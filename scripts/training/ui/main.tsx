@@ -11,16 +11,22 @@ type Frame={state?:Snapshot;event:number;labels:string[];total?:number;removed?:
 const titles:Record<string,string>={replay:'Обучающие партии',validate:'Проверочные партии',fit:'Подбор параметров',
   verify:'После выпуска',publish:'Подтверждение VPS',tournament:'Контрольный турнир',failed:'Ошибка',finished:'Завершён',
   rejected:'Отклонён',movementWeights:'Оценка перемещений',deploymentPressure:'Давление при расстановке',
-  attackPressure:'Давление при атаке',memory:'Нехватка памяти',disk:'Нехватка места',cpu:'Высокая загрузка процессора',
+  attackPressure:'Подготовка атаки при движении',shootingWeights:'Выбор стрелка и цели',
+  shot:'Одна атака',turn:'До конца хода',reply:'С ответом соперника',
+  memory:'Нехватка памяти',disk:'Нехватка места',cpu:'Высокая загрузка процессора',
   quota:'Лимит повторов',data:'Сбор ростеров',plateau:'Ожидание новых позиций','rules-mismatch':'Изменились правила',
   'audit-required':'Нужна проверка выпуска',offline:'Ожидание подключения',generation:'Пропущенный вариант',
   evaluation:'Ошибка оценки',best:'Лучший выбор',tie:'Равноценные варианты',outcome:'Итог',hypothesis:'Гипотеза',
   transition:'Версия VPS',critical:'Аварийный откат',audit:'Проверка после выпуска',release:'Выпуск',
   delivery:'Доставка',refused:'Отказ',diagnosis:'Диагностика',start:'Начало',complete:'Сохранён результат',collect:'Сбор данных',
   online:'Запуск',pause:'Пауза',resume:'Продолжение','worker-error':'Сбой расчёта','no-gain':'Нет прироста',
+  repair:'Проверка исправлений',monitoring:'Включена',advanced:'Позиция пройдена',
+  blocked:'Сбой воспроизводится',unavailable:'Не удалось проверить снимок',
+  'missing-journal':'Не удалось открыть журнал','retry-scheduled':'Назначена повторная партия',
   stalled:'Пять минут без подтверждённого действия',engine:'Ошибка симуляции',
   'preflight-roster-mismatch':'Не совпал состав армии',
-  unchanged:'Без изменений',positions:'Мало примеров','simulation-incomplete':'Неполная симуляция'};
+  'incompatible-base':'Изменилась базовая версия','incompatible-candidate':'Профиль изменён вне выбранной группы',
+  'invalid-validation':'Проверка не совпала с измерениями',unchanged:'Без изменений',positions:'Мало примеров','simulation-incomplete':'Неполная симуляция'};
 const title=(key?:string)=>key?titles[key]??key:'—';
 const when=(time:unknown)=>time?new Date(Number(time)).toLocaleString('ru-RU'):'—';
 async function request(path:string,headers?:Record<string,string>){
@@ -117,6 +123,7 @@ function LiveScore({id}:{id:string}){
 
 function Progress({s}:{s:Status}){
   const p=s.progress;
+  const stats=s.fitProgress;
   const series=s.scores;
   const running=s.games.filter(g=>g.status==='running').length;
   const training=completed(s,'replay'),validation=completed(s,'validate');
@@ -139,6 +146,15 @@ function Progress({s}:{s:Status}){
           {total>0&&<progress aria-label={title(key)} value={n} max={total}/>}</div>;
       })}
       <div><span>Подбор параметров</span><strong>{fit}</strong>
+        {stats && stats.total>0 && <>
+          <small>{stats.phase==='train'?'Учебная':'Проверочная'} выборка · просмотрено {Math.floor(100*stats.completed/stats.total)}%
+            {stats.event>0?' · событие '+stats.event:''}</small>
+          <progress aria-label="Просмотр позиций" value={stats.completed} max={stats.total}/>
+          <small>Симуляций · {stats.computed} новых · {stats.reused} из кэша</small>
+          <small>Пропущено позиций · {stats.skipped}</small>
+          {p.fit==='running' && <small>{stats.perMinute?stats.perMinute.toFixed(2)+' сим./мин':'Сбор статистики'}
+            {stats.remainingMs!==undefined?' · до конца этапа ≈ '+Math.max(1,Math.ceil(stats.remainingMs/60000))+' мин':''}</small>}
+        </>}
         {p.positions!==undefined&&<small>Позиций · {p.positions}{p.independent!==undefined?' + '+p.independent+' проверочных':''}</small>}</div>
     </div>:<h2>Нет результатов</h2>}
     {failure&&<p role="alert">{title(failure.stage)} · {title(failure.reason??undefined)}</p>}
@@ -216,10 +232,11 @@ function App(){
           <button onClick={()=>open({id:g.id})}>{g.status==='running'?'Смотреть матч':'Повтор'}</button></div>)}
         {!games?.length&&'Партии ещё не начались'}</div></section>
       <section><h2>Разбор решений</h2>
-        {s.positions?.map(p=><details key={p.replay+p.event}><summary>{title(p.verdict)} · Событие {p.event}</summary>
-          {p.options.map((o,i)=><p key={i}>{p.preferred===i?'✓ ':''}{o.action} · {o.reward.toFixed(2)} · {o.outcomes.map(x=>x.vp+' VP / '+x.materialDelta.toFixed(1)+' очк.').join(' · ')}</p>)}
+        {s.positions?.map(p=><details key={p.replay+p.event}><summary>{title(p.verdict)} · Событие {p.event}{p.horizon && ' · '+title(p.horizon)}</summary>
+          {p.options.map((o,i)=><p key={i}>{p.preferred===i?'✓ ':''}{o.shot??o.action}{p.baseline===i?' (исходный выбор)':''} · {o.reward.toFixed(2)} · {o.outcomes.map(x=>x.vp+' VP / '+x.materialDelta.toFixed(1)+' очк.').join(' · ')}</p>)}
           <button onClick={()=>{const g=games?.find(x=>x.replay===p.replay);if(g)open({id:g.id,start:p.event});}}>К событию</button></details>)}
         {s.history.map((e,i)=><div className="record" key={i}>{when(e.time)} · {title(e.event)} · {title(e.details.reason??e.details.result??e.details.failures?.join(', ')??e.details.group)}
+          {e.event==='repair'&&e.details.game&&' · Цикл '+e.details.cycle+' · Партия №'+e.details.game}
           {e.event==='transition'&&' · '+title(e.details.kind)+(e.details.kind==='audit'&&e.details.changed?' · Откат по результатам':'')+' · '+String(e.details.active).slice(0,12)}
           {e.details.elo&&' · Elo '+e.details.elo.candidate.toFixed(1)+' / '+e.details.elo.baseline.toFixed(1)}</div>)}
       </section>

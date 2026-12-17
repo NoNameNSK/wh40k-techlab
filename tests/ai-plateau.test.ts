@@ -23,7 +23,8 @@ test('five complete consecutive cycles with new scenarios provide a plateau resu
   assert.equal(auditAiPlateau(cycles, true).outcome, 'post-release-plateau');
   assert.equal(auditAiPlateau(cycles, true, [cycles[0].matches[0].scenario]).streak, 4);
   assert.equal(cycleState(cycles,'old',false).next,'wait');
-  assert.equal(cycleState(cycles,'old',false,true).next,'attackPressure');
+  assert.deepEqual([0,1,2,3,4,5].map(n=>cycleState(cycles.slice(0,n),'old',false,true).next),
+    ['shootingWeights','deploymentPressure','attackPressure','movementWeights','shootingWeights','deploymentPressure']);
 });
 
 test('failed evidence and a substantial outstanding finding prevent plateau', () => {

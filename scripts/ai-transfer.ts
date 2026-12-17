@@ -5,6 +5,16 @@ const ordered = (values: readonly string[]) => [...values].sort();
 const normalized = (value: string) => value.trim().toLowerCase().replace(/\s+/g, ' ');
 const pair = (values: (string | undefined)[]) => values.every(Boolean) ? JSON.stringify(ordered(values as string[])) : undefined;
 
+// A returned character can become a separate unit during play. Identify the
+// rosters from setup, while taking the actual map and missions from the end.
+export function replayScenario(events:readonly {after:Snapshot;voided?:boolean}[]) {
+  const end=events.at(-1)?.after;
+  const start=events.find(e=>!e.voided && e.after.armies?.[1]?.length && e.after.armies?.[2]?.length)?.after;
+  return transferScenario(end && start
+    ? {...end,armies:start.armies,rosterDetachments:start.rosterDetachments}
+    : end);
+}
+
 export function transferScenario(state: Snapshot | undefined) {
   const seats = [1, 2] as const;
   return {

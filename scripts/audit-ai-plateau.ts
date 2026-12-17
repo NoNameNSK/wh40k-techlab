@@ -5,7 +5,7 @@ import { gunzipSync } from 'node:zlib';
 import { replay, totalPoints } from '@techlab/protocol';
 import { auditAiPlateau, type SelfPlayCycle } from './ai-plateau.ts';
 import { auditAiRelease, type ReleaseMatch } from './ai-release-gate.ts';
-import { transferScenario } from './ai-transfer.ts';
+import { replayScenario } from './ai-transfer.ts';
 import { activeTacticalPolicy } from '../apps/server/ai-tactical-policy.ts';
 
 const { values } = parseArgs({ options: {
@@ -37,7 +37,7 @@ const cycles = await Promise.all(values.cycle.map(async file => {
     const state = record.events.at(-1)?.after;
     if (!state?.finished || totalPoints(state.scores?.[1]) !== match.score[0] ||
         totalPoints(state.scores?.[2]) !== match.score[1] ||
-        JSON.stringify(transferScenario(state)) !== JSON.stringify(match.scenario) ||
+        JSON.stringify(replayScenario(record.events)) !== JSON.stringify(match.scenario) ||
         state.missions?.players?.[1]?.mode !== match.missionModes?.[0] ||
         state.missions?.players?.[2]?.mode !== match.missionModes?.[1]) {
       throw Error('Self-play result differs from replay: ' + match.replay);

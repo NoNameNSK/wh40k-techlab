@@ -5,7 +5,7 @@ import { join } from 'node:path';
 import { gunzipSync } from 'node:zlib';
 import { phases, replay, totalPoints } from '@techlab/protocol';
 import type { ReleaseMatch } from './ai-release-gate.ts';
-import { transferScenario } from './ai-transfer.ts';
+import { replayScenario } from './ai-transfer.ts';
 
 export type RecordedReleaseMatch = ReleaseMatch & { game: number };
 
@@ -35,7 +35,7 @@ export async function verifyReleaseReplay(directory: string, match: RecordedRele
   }
   if ('sources' in match && !isDeepStrictEqual(match.sources,state.scores) ||
       'replayHash' in match && match.replayHash!==replayHash) throw Error('Replay evidence mismatch');
-  const scenario = transferScenario(state);
+  const scenario = replayScenario(record.events);
   if (JSON.stringify(match.scenario) !== JSON.stringify(scenario)) {
     throw Error('Comparison scenario differs from replay: ' + path);
   }

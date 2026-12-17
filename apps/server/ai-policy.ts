@@ -65,7 +65,8 @@ import { advancedTransportDisembarkIssue, assaultVehicleMode, bioMinefieldBlocks
   reanimationTargets, revivalPlacementIssue } from '@techlab/protocol';
 import { meanCharacteristic, roleLabel, rosterRoles, targetClass } from './ai-roles.ts';
 import { planDeploymentFormation, plannedDedicatedTransportSplit } from './ai-formation.ts';
-import { activeTacticalPolicy, scoreMovement, type MovementFeatures, type TacticalPolicy } from './ai-tactical-policy.ts';
+import { activeTacticalPolicy, scoreMovement, type MovementFeatures, type ShootingWeights, type TacticalPolicy } from './ai-tactical-policy.ts';
+import { orderShots } from './ai-shooting-policy.ts';
 import { beaconDesignationOptions, beaconSecondaryPoints, beaconStanding, cleansedObjectives, cleanseOptions, cultAmbushMarkerToken, cultInfiltrationIssue, cultInfiltrationOptions, plunderOptions, plunderSecondaryPoints, ramJetsSource, spiritLeechChoice, splitHorrorOption, weaponModeApplies, weaponModeOptions } from '@techlab/protocol';
 import { animusDamperOptions, choosesHitRerolls, distortionExpansionOptions, starshatterCommandOptions, worthyFoeOptions } from '@techlab/protocol';
 import { isFallBackInterruptionStratagem, plunderTerrainAreas } from '@techlab/protocol';
@@ -81,6 +82,7 @@ type Positioned = Model & { position: Point };
 type Unit = Positioned[];
 type MovementIntent = 'position' | 'mission' | 'attack' | 'cover' | 'screen' | 'support';
 export type Decision = { action: Action; reason?: string; trade?: number; missionSwing?: number; tacticalAdvance?: 'outflank';
+  aim?: ShootingWeights;
   deployment?: { protection: number; firstTurnThreats: number; shootingDamage?: number; chargeDamage?: number;
     response?: { value: number; progress: number; attackValue: number; passengers: number }; leavesRoom?: boolean };
   movement?: { fixed: number; features: MovementFeatures; score: number; intent?: MovementIntent; targetUnit?: string; attackSetup?: number; replyExposure?: number; escortValue?: number };
@@ -2866,7 +2868,10 @@ function shots(state: Snapshot, own: Unit[], targets: Unit[], melee: boolean, ov
       proposals.push({
         score: (trade === undefined ? 0 : trade / 5) + Math.min(bodies, quality) + kill * (theirValue / 12 + (missionEffect ? 0 : (missionValue + primaryKillValue) * (aggressive ? 1 : 3))) +
           (missionEffect ? 0 : Number(objectiveThreat) * 3 + target.oc) - reply / 30 - cpPenalty + roleScore + 3 * immediateDenial + actionPressure,
-        decision: { ...describe({
+        decision: { ...(!melee && !overwatch && !reprisal ? { aim: {
+          damage: Math.min(1, Math.min(quality, bodies) / 10), elimination: kill,
+          value: Math.min(1, kill * theirValue / 250), objective: Number(!!objectiveThreat),
+        } } : {}), ...describe({
           type: 'proposeShot', attacker: main.attacker, weapon: main.weapon, target: target.id,
           mode: melee ? 'melee' : undefined, overwatch: overwatch || undefined,
           closeQuartersOverride: main.closeQuartersOverride,
@@ -4666,6 +4671,16 @@ export function candidates(frame: DecisionFrame): Decision[] {
       return admin({ type: 'chooseDeathGuardPlague', rule, id: model.id, plague: current === 'Rattlejoint Ague' ? 'Scabrous Soulrot' : 'Rattlejoint Ague' });
     }
   }
+  if (dreadChoiceWindow(state, actor)) {
+    const standing = state.harbingersOfDread?.[actor];
+    if (standing?.reroll) {
+      const reroll = ([0, 1] as const).filter(index => standing.active.includes(dreadAbilities[standing.reroll![index] - 1]) ||
+        index === 1 && standing.reroll![0] === standing.reroll![1]);
+      return admin({ type: 'selectDread', reroll });
+    }
+    return admin({ type: 'selectDread', choice: standing?.extra ? dreadAbilities.find(choice => !standing.active.includes(choice)) : 'random' });
+  }
+  if (dreadChoiceWindow(state, enemySeat(actor))) return [];
   const tyrantsShadow = state.models?.flatMap(model => model.owner === actor ?
     tyrantsShadowOptions(state, actor, model.id).map(option => ({ id: model.id, objective: option.index })) : [])[0];
   if (tyrantsShadow) return admin({ type: 'useTyrantsShadow', ...tyrantsShadow });
@@ -4904,6 +4919,10 @@ function rankedCandidates(frame: DecisionFrame): Decision[] {
   const spiderTargets = spiderSpecimensTargets(state);
   if (spiderTargets.size) return state.spiderSpecimens?.owner !== actor ? [] :
     [...spiderTargets.keys()].map(target => describe({ type: 'resolveSpiderSpecimens', target }, 'Specimens For The Spider'));
+  const policy = frame.tacticalPolicy ?? activeTacticalPolicy;
+  const models = (state.models ?? []).filter(onField);
+  const own = unitsOf(models, actor);
+  const rival = unitsOf(models, enemySeat(actor));
   const reactiveCharges = outOfPhaseChargeOptions(state);
   if (reactiveCharges.length) {
     if (state.outOfPhaseCharge?.owner !== actor) return [];
@@ -4925,7 +4944,8 @@ function rankedCandidates(frame: DecisionFrame): Decision[] {
     const lowDice = [...divine.miracles].sort((first, second) => first.value - second.value)
       .filter(die => die.value <= 3).slice(0, Math.max(0, Math.min(3, divine.model.maxWounds - 2))).map(die => die.id);
     const payment = divine.payments.find(offer => offer.discount) ?? divine.payments[0];
-    return [payment ? describe({ ...action, discard: lowDice, discount: payment.discount }, 'Divine Intervention') :
+    return [payment && stratagemTargetAvailable(state, divine.model.id)
+      ? describe({ ...action, discard: lowDice, discount: payment.discount }, 'Divine Intervention') :
       describe(action, 'Пропустить Divine Intervention')];
   }
   const postmortality = divineInterventionOption(state, true);
@@ -4979,19 +4999,17 @@ function rankedCandidates(frame: DecisionFrame): Decision[] {
     const payment = beneficiary.payments.find(offer => offer.discount) ?? beneficiary.payments[0];
     return [describe({ type: 'resolveShieldOfFaith', unit: beneficiary.unit, discount: payment.discount }, 'Shield of Faith')];
   }
-  const policy = frame.tacticalPolicy ?? activeTacticalPolicy;
   const coherenceLosses = coherenceCasualtyUnits(state);
-  if (coherenceLosses.length && !state.deadlyDemise?.length && !state.deadlyDemiseDamage?.length &&
-      !state.floatingDeathDamage && !state.floatingDeath?.length && !state.postShotChoice?.length) {
+  const resolveCoherence = coherenceLosses.length && !state.deadlyDemise?.length && !state.deadlyDemiseDamage?.length &&
+    !state.floatingDeathDamage && !state.floatingDeath?.length && !state.postShotChoice?.length;
+  function coherenceChoice() {
     const members = coherenceLosses.find(group => group[0].owner === actor);
     if (!members) return [];
     const [best] = casualtyOrder(state, members);
     return [describe({ type: 'removeCoherenceCasualty', id: best.id },
       'Восстановить когеренцию, сохранив контроль и боевой вклад · ' + best.unit)];
   }
-  const models = (state.models ?? []).filter(onField);
-  const own = unitsOf(models, actor);
-  const rival = unitsOf(models, enemySeat(actor));
+  if (resolveCoherence && !state.phaseOpening) return coherenceChoice();
   const opponent = [...rival.values()].flat();
   const admin = (action: Action) => [describe(action)];
   if ([2, 4].includes(state.phase) && hasKeyword(state.rosterDetachments?.[actor], 'Warpmeld Pact')) {
@@ -5528,16 +5546,6 @@ function rankedCandidates(frame: DecisionFrame): Decision[] {
         if (source) return admin({ type: 'expandDistortionFields', id: source.id });
       }
     }
-    if (dreadChoiceWindow(state, actor)) {
-      const standing = state.harbingersOfDread?.[actor];
-      if (standing?.reroll) {
-        const reroll = ([0, 1] as const).filter(index => standing.active.includes(dreadAbilities[standing.reroll![index] - 1]) ||
-          index === 1 && standing.reroll![0] === standing.reroll![1]);
-        return admin({ type: 'selectDread', reroll });
-      }
-      return admin({ type: 'selectDread', choice: standing?.extra ? dreadAbilities.find(choice => !standing.active.includes(choice)) : 'random' });
-    }
-    if (dreadChoiceWindow(state, enemySeat(actor))) return [];
     const smokeOwner = enemySeat(state.active);
     const openingCard = openingRosterStratagemOptions(state, actor)[0];
     if (openingCard?.rule === 'Order the Advance') {
@@ -5615,6 +5623,13 @@ function rankedCandidates(frame: DecisionFrame): Decision[] {
       if (horror) return horror.model.owner === actor ? admin({ type: 'useMoraleAbility', id: horror.model.id,
         rule: horror.option.rule, target: horror.option.targets[0].units.length > 1 || state.round === 5 ? 'all' : 'skip' }) : [];
     }
+    // Resolve mandatory marks before actions that would close the phase opening.
+    const openingMark = models.flatMap(model => timedEnemyMarkOptions(state, model.owner, model.id))
+      .find(({ rule }) => rule.timing === 'start' && ('required' in rule || 'opponent' in rule || rule.phase === 4));
+    if (openingMark) return openingMark.source.owner === actor ? chooseTimedMark(openingMark) : [];
+    // With no eligible fighters the end-of-phase check can be due as soon as
+    // Fight opens. Both players must still finish their opening choices first.
+    if (resolveCoherence) return coherenceChoice();
     const fullThrottle = models.find(model => commanderModeOptions(state, actor, model.id)?.config.rule === 'Full Throttle');
     if (fullThrottle) return admin({ type: 'selectCommanderMode', id: fullThrottle.id, mode: 'Turbo Engine' });
     const infiltration = models.map(model => cultInfiltrationOptions(state, actor, model.id)).find(Boolean);
@@ -5773,7 +5788,9 @@ function rankedCandidates(frame: DecisionFrame): Decision[] {
   if (parasitism) return admin({ type: 'usePsionicParasitism', id: parasitism.option.source.id,
     sacrifice: parasitism.sacrifice.id, recipient: parasitism.recipient.id });
   const timedMark = models.flatMap(model => timedEnemyMarkOptions(state, actor, model.id))[0];
-  if (timedMark) {
+  if (timedMark) return chooseTimedMark(timedMark);
+
+  function chooseTimedMark(timedMark: ReturnType<typeof timedEnemyMarkOptions>[number]) {
     const visible = 'visible' in timedMark.rule;
     const eligible = [...timedMark.targets.keys()].filter(key =>
       (timedMark.rule.rule !== 'Enhanced Augurs' || !state.analysedUnits?.includes(key)) &&
@@ -5799,12 +5816,21 @@ function rankedCandidates(frame: DecisionFrame): Decision[] {
       visible: target && visible ? true : undefined,
       sacrifice: target ? timedMark.sacrifices.get(target)?.keys().next().value : undefined });
   }
-  // Countercharges keep their transition open while the charging unit chooses a target.
-  const shockChoice = state.chargeBattleShock;
-  if (shockChoice && pending?.type !== 'rollback' &&
-      (!state.drakolithe?.length || shockChoice.owner === state.active)) {
-    const target = shockChoice.targets.find(unit => models.some(model => unitOf(model) === unit));
-    if (target) return shockChoice.owner === actor ? admin({ type: 'resolveChargeBattleShock', target }) : [];
+  // Countercharges keep the transition open until all charge effects are resolved.
+  // Match the reducer's pruning without changing the player's snapshot.
+  if (pending?.type !== 'rollback' && (state.chargeBattleShock || state.chargeImpacts?.length) &&
+      !state.cystMines && !state.cystDamage && !state.burningSpray) {
+    const liveUnits = new Set(models.map(unitOf));
+    const shock = state.chargeBattleShock;
+    if (shock && (!state.drakolithe?.length || shock.owner === state.active)) {
+      const target = shock.targets.find(unit => liveUnits.has(unit));
+      if (target) return shock.owner === actor ? admin({ type: 'resolveChargeBattleShock', target }) : [];
+    }
+    if (!state.drakolithe?.length) for (const impact of state.chargeImpacts ?? []) {
+      if (!models.some(model => model.id === impact.source)) continue;
+      const target = impact.targets.find(unit => liveUnits.has(unit));
+      if (target) return impact.owner === actor ? admin({ type: 'resolveChargeImpact', target }) : [];
+    }
   }
   if (pending) {
     const disciplined = policy.aggressiveTrade === true;
@@ -6195,8 +6221,6 @@ function rankedCandidates(frame: DecisionFrame): Decision[] {
   }
   const inevitable = inevitableDeathOption(state);
   if (inevitable) return inevitable.model.owner === actor ? admin({ type: 'resolveInevitableDeath', id: inevitable.model.id }) : [];
-  const chargeImpact = state.chargeImpacts?.[0];
-  if (chargeImpact) return chargeImpact.owner === actor ? admin({ type: 'resolveChargeImpact', target: chargeImpact.targets[0] }) : [];
   if (state.fightOnDeath?.length) {
     const ids = activeFightOnDeath(state, actor);
     const fallen = (state.models ?? []).flatMap(model => ids.includes(model.id) && model.position ? [{ ...model, position: model.position }] : []);
@@ -6804,7 +6828,7 @@ function rankedCandidates(frame: DecisionFrame): Decision[] {
       policy.missionTrade ? frame : undefined, policy.missionExecution, policy.aowActionPlanning);
     if (selectedShooter) {
       const source = own.get(selectedShooter)?.[0];
-      return [...shooting, ...(source ? admin({ type: 'selectShootingUnit', id: source.id, finish: true }) : [request])];
+      return [...orderShots(shooting, policy.shootingWeights), ...(source ? admin({ type: 'selectShootingUnit', id: source.id, finish: true }) : [request])];
     }
     if (hasKeyword(state.rosterDetachments?.[actor], 'Brood Brothers Auxilia', 'Brood Brother Auxilia')) {
       for (const [index, decision] of shooting.entries()) {
@@ -6861,7 +6885,7 @@ function rankedCandidates(frame: DecisionFrame): Decision[] {
     const options = [...(action ? [action] : []), ...(plunder ? [describe({ type: 'beginPlunder', unit: plunder.unit,
       area: plunder.area }, 'Plunder · подложка ' + (plunder.area + 1))] : []), ...(cleanse ? [describe({ type: 'beginCleanse', unit: cleanse.unit,
       objective: cleanse.objective }, 'Cleanse · цель ' + state.layout!.objectives[cleanse.objective].name)] : []), ...mine, ...shooting, request];
-    return policy.aggressiveTrade ? prioritizeFavorableTrades(options) : options;
+    return orderShots(policy.aggressiveTrade ? prioritizeFavorableTrades(options) : options, policy.shootingWeights);
   }
   if (state.phase === 3) {
     if (state.phaseOpening && hasKeyword(state.rosterDetachments?.[actor], 'Solar Watch')) {

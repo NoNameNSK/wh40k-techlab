@@ -2,7 +2,7 @@ import { z } from 'zod';
 import { initial } from '@techlab/protocol';
 import { auditTournament, hashSchema, tournamentSchema } from '../../scripts/ai-tournament.ts';
 import { policyFingerprint as hash } from './ai-evaluation-version.ts';
-import { movementFeatures, tacticalPolicySchema, type TacticalPolicy } from './ai-tactical-policy.ts';
+import { movementFeatures, shootingWeights, tacticalPolicySchema, type TacticalPolicy } from './ai-tactical-policy.ts';
 import { candidates } from './ai-policy.ts';
 import { practiceRoster } from './ai-presets.ts';
 import { applyAction } from './match.ts';
@@ -10,6 +10,7 @@ import { applyAction } from './match.ts';
 const factor=z.number().min(.5).max(2);
 const pressure=z.number().min(0).max(2);
 export const changeSchema=z.discriminatedUnion('group',[
+  z.strictObject({group:z.literal('shootingWeights'),value:shootingWeights}),
   z.strictObject({group:z.literal('movementWeights'),value:z.strictObject({
     mission:factor,concealment:factor,safety:factor,territory:factor,role:factor,nextTurn:factor})}),
   z.strictObject({group:z.literal('deploymentPressure'),value:pressure}),
@@ -21,6 +22,9 @@ export function policyVariant(base:TacticalPolicy,group:Group,value:TacticalPoli
   if(group==='movementWeights'){
     if(movementFeatures.every(k=>(next.movementWeights?.[k]??1)===(base.movementWeights?.[k]??1))) return base;
     next.movementWeights=Object.fromEntries(movementFeatures.map(k=>[k,next.movementWeights?.[k]??1]));
+  } else if(group==='shootingWeights'){
+    if(!next.shootingWeights) throw Error('Missing shooting weights');
+    if(Object.entries(next.shootingWeights).every(([k,v])=>v===(base.shootingWeights?.[k as keyof typeof next.shootingWeights]??0))) return base;
   } else if(next[group]===base[group]) return base;
   next.version='trained-'+hash(next).slice(0,20);
   return next;
