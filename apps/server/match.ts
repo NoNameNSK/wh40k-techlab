@@ -2982,8 +2982,9 @@ function triggerFiresOfCovenant(before: Snapshot, state: Snapshot, actor: Seat, 
   return labels.length ? ' · ' + labels.join(' · ') : '';
 }
 
-function consumeCultAmbushMarker(state: Snapshot, actor: Seat, marker: string) {
-  delete state.cultAmbush!.markers[marker];
+function finishCultAmbushMarker(state: Snapshot, actor: Seat, marker: string, used: boolean) {
+  if (used) delete state.cultAmbush!.markers[marker];
+  else state.cultAmbush!.markers[marker].declined = true;
   if (cultAmbushIngressMarkers(state, actor).length || Object.keys(state.cultAmbush?.units ?? {}).some(unit =>
     cultIngressStratagemOptions(state, actor, unit).some(option => !option.marker))) return;
   delete state.cultAmbush!.ingress;
@@ -5086,6 +5087,7 @@ function shootingPool(state: Snapshot, player: Seat, selection: Extract<Command[
       damageReduction: ignoreDamagePenalties ? 0 : Number(!abilities.psychic && commanderModeApplies(state, model, 'Impossible Form')) +
         Number(worldEatersEnhancement(state, model, 'Berzerker Warband', 'Helm of Brazen Ire')) +
         Number(activeBondsmanGrant(state, model.id)?.rule === 'Defender’s Duty') + Number(damageStratagem) +
+        Number(hasModelRule(defence, 'Wall of Muscle')) +
         Number(synapticNexusBearer(state, model, 'Synaptic Control')) +
         Number(forgefatherSeekerBearer(state, model, 'Adamantine Mantle')) +
         Number(artificerSarcophagus(state, model)) +
@@ -5663,7 +5665,8 @@ function shootingPool(state: Snapshot, player: Seat, selection: Extract<Command[
       !melee && state.yieldUses?.[attackerUnit + ':Optimal Application active'] === movementPhaseKey(state) && 'Optimal Application',
       !melee && hasKeyword(guardUnitEnhancement(state, attacker.id, 'Hammer of the Emperor', 'Veteran Crew')?.keywords, 'VEHICLE') && 'Veteran Crew',
       hasKeyword(state.rosterDetachments?.[player], 'Grizzled Company') && hasKeyword(attacker.keywords, 'ASTRA MILITARUM') &&
-        !attacker.battleShocked && ((state.guardOrders?.[attackerUnit]?.length ?? 0) > 0 || !!state.warriorEliteOrders?.[attackerUnit]?.order) &&
+        ((state.guardOrders?.[attackerUnit]?.length ?? 0) > 0 ||
+          !attacker.battleShocked && !!state.warriorEliteOrders?.[attackerUnit]?.order) &&
         'Ruthless Discipline',
       legacyOfTheAngel(state, attacker) && 'Legacy of the Angel',
       !melee && masterOfWolves(state, attacker, 'devastator') && 'Hunter’s Eye',
@@ -15072,7 +15075,7 @@ function reduceAction(current: Snapshot, events: (Omit<MatchEvent, 'after'> & { 
         throw new MatchError('Маркер Cult Ambush сейчас недоступен');
       }
       if (action.marker) {
-        consumeCultAmbushMarker(state, actor, action.marker);
+        finishCultAmbushMarker(state, actor, action.marker, false);
         return { state, label: 'Cult Ambush · пропуск высадки у маркера' };
       }
       (state.rosterStratagemEffects ??= {})['Declined The Downtrodden Rise:' + actor] = movementPhaseKey(state);
@@ -19145,7 +19148,7 @@ function reduceAction(current: Snapshot, events: (Omit<MatchEvent, 'after'> & { 
       }
       if (placed.earlyGateIngress) delete placed.earlyGateIngress[unit];
       if (ramp === 'assault' || vehicle === 'shock') placed.lastMovement = current.lastMovement;
-      if (action.cultMarker && ambiguous) consumeCultAmbushMarker(placed, actor, action.cultMarker);
+      if (action.cultMarker && ambiguous) finishCultAmbushMarker(placed, actor, action.cultMarker, true);
       if (cultIngress && !cultIngress.marker && !cultAmbushIngressMarkers(placed, actor).length) {
         delete placed.cultAmbush!.ingress;
         if (placed.pending?.type === 'transition') placed.pending.reaction = null;

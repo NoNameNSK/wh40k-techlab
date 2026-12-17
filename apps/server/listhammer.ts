@@ -209,6 +209,27 @@ function splitEquipment(unit: string, group: ModelGroup, unitSize: number, equip
     ...shared.map(weapon => ({ ...weapon, number: weapon.number / group.number * item.number }))] }));
 }
 
+// Ratlings exports can aggregate identical model names even when their rifles differ.
+function ratlingGroups(group: ModelGroup): ModelGroup[] {
+  const is = (item: Equipment, name: string) => equipmentName(item.name) === name;
+  const demolition = group.weapons.filter(item => is(item, 'demolition gear'));
+  const rifles = group.weapons.filter(item => is(item, 'sniper rifle') || is(item, 'tankstopper rifle'));
+  if (demolition.length && rifles.length > 1) {
+    throw Error('Ratlings Demolition Gear needs individual assignment: specify its bearer in a separate model group');
+  }
+  const shared = group.weapons.filter(item => !demolition.includes(item) && !rifles.includes(item));
+  if (shared.some(item => item.number % group.number !== 0)) {
+    throw Error('Ratlings has mixed equipment that needs individual assignment');
+  }
+  const resize = (number: number, rifle: Equipment, gear: Equipment[] = []) => ({
+    ...group, number, weapons: [{ ...rifle, number },
+      ...shared.map(item => ({ ...item, number: item.number / group.number * number })), ...gear],
+  });
+  return rifles.flatMap(rifle => demolition.length && rifle.number > 1
+    ? [resize(1, rifle, demolition), resize(rifle.number - 1, rifle)]
+    : [resize(rifle.number, rifle, demolition)]);
+}
+
 function parseExport(list: string, faction: string, minimumPoints: number, detachments: string[]) {
   type Unit = { name: string; points: number; group?: number; role?: 'Leader' | 'Support' | 'Bodyguard'; enhancements: string[]; warlord?: true; trygonCharacterMarker?: true;
     lines: string[] };
@@ -307,13 +328,16 @@ function parseExport(list: string, faction: string, minimumPoints: number, detac
     const unitKey = normalizeKeyword(entry.name);
     const unitTokens: Equipment[] = [];
     const removeUnitToken = (gear: Equipment) => {
-      if (normalizeKeyword(gear.name) !== 'plasmacyte' || !wargear.get(unitKey)?.has('plasmacyte')) return true;
+      const name = equipmentName(gear.name);
+      if (!(name === 'plasmacyte' && wargear.get(unitKey)?.has(name) ||
+          unitKey === 'ratlings' && name === 'ratling battlemutt')) return true;
       unitTokens.push(gear);
       return false;
     };
     // One token belongs to the unit, regardless of whether the export lists it before its models.
     const modelGear = unitGear.filter(removeUnitToken);
     if (modelGear.length) {
+      if (unitKey === 'ratlings') throw Error('Ratlings Demolition Gear needs individual assignment: specify its bearer in a separate model group');
       const carrier = modelGroups.find(member => member.number === 1);
       if (!carrier) throw Error(entry.name + ' has unit equipment with no identifiable carrier');
       carrier.weapons.push(...modelGear);
@@ -325,10 +349,28 @@ function parseExport(list: string, faction: string, minimumPoints: number, detac
       const key = equipmentName(name);
       equipmentTotals.set(key, (equipmentTotals.get(key) ?? 0) + number);
     }
+    if (unitKey === 'ratlings') {
+      const optional = ['tankstopper rifle', 'demolition gear'];
+      const totals = [...optional.map(name => equipmentTotals.get(name) ?? 0),
+        unitTokens.reduce((count, item) => count + item.number, 0)];
+      if (totals.some(total => total > 1 || total > 0 && unitSize !== 10) ||
+          [...unitTokens, ...modelGroups.flatMap(group => group.weapons.filter(item => optional.includes(equipmentName(item.name))))]
+            .some(item => item.number < 1)) {
+        throw Error('Ratlings Tankstopper rifle, Demolition Gear and Battlemutt each require exactly 10 models and at most one copy');
+      }
+      const isRifle = (item: Equipment) => ['sniper rifle', 'tankstopper rifle'].includes(equipmentName(item.name));
+      if (modelGroups.some(group => {
+        const rifles = group.weapons.filter(isRifle);
+        return group.number < 1 || !rifles.length || rifles.some(item => item.number < 1) ||
+          new Set(rifles.map(item => equipmentName(item.name))).size !== rifles.length ||
+          rifles.reduce((count, item) => count + item.number, 0) !== group.number;
+      })) throw Error('Ratlings must have exactly one rifle per Ratling Sniper');
+    }
     const mixed = modelGroups.filter(group => group.weapons.some(item => item.number % group.number !== 0));
-    if (mixed.length > 1) throw Error(entry.name + ' has mixed equipment across model groups');
+    if (unitKey !== 'ratlings' && mixed.length > 1) throw Error(entry.name + ' has mixed equipment across model groups');
     const resolvedModels = modelGroups.flatMap(group => {
-      const resolved = splitEquipment(unitKey, group, unitSize, equipmentTotals, replacements.get(unitKey) ?? [], extraCopies.get(unitKey));
+      const resolved = unitKey === 'ratlings' ? ratlingGroups(group) :
+        splitEquipment(unitKey, group, unitSize, equipmentTotals, replacements.get(unitKey) ?? [], extraCopies.get(unitKey));
       if (!resolved) throw Error(entry.name + ' has mixed equipment that needs individual assignment');
       return resolved.map(member => ({ ...member, weapons: member.weapons.flatMap<ImportedWeapon>(({ name, number }) => {
         const weaponKey = normalizeKeyword(name);

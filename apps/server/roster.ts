@@ -135,9 +135,12 @@ function base(value: string): Footprint | null {
 
 function namedBase(value: string, modelName: string) {
   const name = compositionModelKey(modelName);
+  // The published Atalan datasheet names the profile "Atalan Wolfquad" but labels
+  // its separate round base "Wolfquad". Match only that exact catalogue alias.
+  const labels = name === 'atalan wolfquad' ? [name, 'wolfquad'] : [name];
   return consensus(value.split(/\r?\n/).flatMap(line => {
     const entry = /^(.+?):\s*(.+)$/.exec(line);
-    const footprint = entry && entry[1].split(',').some(label => compositionModelKey(label) === name) ? base(entry[2]) : null;
+    const footprint = entry && entry[1].split(',').some(label => labels.includes(compositionModelKey(label))) ? base(entry[2]) : null;
     return footprint ? [footprint] : [];
   }));
 }
@@ -973,9 +976,19 @@ export async function enrichGdcRoster(units: Roster, preferGdc = false): Promise
       // For FRAME the catalogue may report its stand, not the model's measured
       // outline. Preserve an explicit hull for a catalogue-confirmed FRAME.
       const measuredFrame = catalogueKeywords.includes('FRAME') && model.footprint?.shape === 'hull';
-      const footprint = preferGdc && !measuredFrame ? consensus(candidates.map(card =>
-        namedBase(card.baseSize?.en ?? '', model.name) ??
-        (card.stats?.length === 1 ? base(card.baseSize?.en ?? '') : null))) : null;
+      const ratlings = key(model.sourceUnit ?? unit.name) === 'ratlings';
+      const tankstopper = ratlings && equipped.some(name => key(name) === 'tankstopper rifle');
+      const wolfquad = key(model.sourceUnit ?? unit.name) === 'atalan jackals' && compositionModelKey(model.name) === 'atalan wolfquad';
+      const footprint = preferGdc && !measuredFrame && !((ratlings || wolfquad) && model.footprint) ? consensus(candidates.map(card => {
+        const sizes = card.baseSize?.en ?? '';
+        // Ratlings' comma-qualified entry identifies the equipped specialist, not an
+        // alternative size for an ordinary model with the same profile name.
+        if (ratlings) {
+          return tankstopper ? namedBase(sizes, 'Tankstopper Rifle') :
+            namedBase(sizes.split(/\r?\n/).filter(line => !line.split(':')[0].includes(',')).join('\n'), 'Ratlings');
+        }
+        return namedBase(sizes, model.name) ?? (card.stats?.length === 1 ? base(sizes) : null);
+      })) : null;
       const weapons = model.weapons?.map(weapon => {
         const deathwing = candidates.find(card => card.id === deathwingTerminatorSquadId)?.id;
         const name = deathwingChainfistName(deathwing, weapon.name, weapon.attacks, weapon.strength);

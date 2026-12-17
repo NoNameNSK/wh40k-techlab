@@ -18050,7 +18050,7 @@ test('Cult Ambush distinguishes a subpixel opening from full coverage for round 
   const center = { x: 29.137, y: 21.731 };
   const tiles = Array.from({ length: 108 }, (_, index) => ({ x: 2.5 + 5 * (index % 12), y: 2 + 5 * Math.floor(index / 12) }));
   for (const shape of ['round', 'hull'] as const) {
-    const radius = 9 + (32 + 25 * (shape === 'hull' ? Math.SQRT2 : 1)) / 50.8 + 1e-6;
+    const radius = 8 + (32 + 25 * (shape === 'hull' ? Math.SQRT2 : 1)) / 50.8 + 1e-6;
     for (const clearance of [-0.00002, 0.00002]) {
       const offset = radius + clearance;
       const positions = [{ x: center.x - offset, y: center.y }, { x: center.x + offset, y: center.y },
@@ -18091,7 +18091,7 @@ test('Cult Ambush spends Resurgence on a fresh unit and uses or removes a 32 mm 
   expect(withoutMarker.cultAmbush?.points[1]).toBe(4);
   expect(withoutMarker.cultAmbush?.markers).toEqual({});
   expect(withoutMarker.setup?.formations?.[1].reserves).toEqual([1]);
-  expect(() => action(dead, 1, { ...purchase, marker: { x: 36, y: 25 } })).toThrow(/9″/);
+  expect(() => action(dead, 1, { ...purchase, marker: { x: 36, y: 25 } })).toThrow(/8″/);
   const readyAmbush = action(dead, 1, purchase);
   expect(readyAmbush.cultAmbush?.points[1]).toBe(4);
   expect(readyAmbush.cultAmbush?.markers['1-1']).toEqual({ owner: 1, position: { x: 22, y: 25 }, movementTurn: 3 });

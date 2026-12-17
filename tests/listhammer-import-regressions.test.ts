@@ -227,3 +227,55 @@ C'tan Shard of the Void Dragon (345 points)
   assert.ok(model.weapons?.some(w=>w.range===null));
  }
 });
+
+const ratlingsList=(rows:string)=>({...list(`Astra Militarum\n\nOTHER DATASHEETS\n\nRatlings (100 Points)\n${rows}\n`),
+  faction:'Astra Militarum',detachment:'Abhuman Auxiliaries'});
+const ratlingGroup=(models:number,snipers:number,tankstoppers:number,extra:string[]=[])=>[
+  '• '+models+'x Ratling Sniper','◦ '+models+'x Close combat weapon',
+  ...extra.map(item=>'◦ '+item),...(snipers?['◦ '+snipers+'x Sniper rifle']:[]),
+  ...(tankstoppers?['◦ '+tankstoppers+'x Tankstopper rifle']:[]),
+].join('\n');
+
+test('aggregated Ratlings keep distinct bases and the Battlemutt as a unit token',async()=>{
+  for(const extra of [[],['1x Ratling Battlemutt']]){
+    const {action}=await importListhammerList(ratlingsList(ratlingGroup(10,9,1,extra)),1);
+    const unit=action.roster[0];
+    assert.equal(!!unit.ratlingBattlemutt,!!extra.length);
+    assert.deepEqual(unit.models.map(m=>[m.count,m.footprint,m.weapons?.find(w=>w.range!==null)?.name]),[
+      [9,{shape:'round',diameter:25},'Sniper rifle'],[1,{shape:'round',diameter:28.5},'Tankstopper rifle'],
+    ]);
+    const models=applyAction(initial,[],2,action).state.models!;
+    assert.equal(models.length,10);
+    assert.equal(models.filter(m=>m.width===28.5).length,1);
+  }
+});
+
+test('Ratlings allow Demolition Gear only where the export identifies its rifle group',async()=>{
+  for (const onTankstopper of [false,true]) {
+    const input=ratlingsList([
+      '• 1x Ratling Battlemutt',ratlingGroup(9,9,0,onTankstopper?[]:['1x Demolition Gear']),
+      ratlingGroup(1,0,1,onTankstopper?['1x Demolition Gear']:[]),
+    ].join('\n'));
+    const {action}=await importListhammerList(input,1);
+    const [unit]=action.roster;
+    const bearer=unit.models.find(m=>m.unresolvedWeapons?.includes('Demolition Gear'));
+    assert.equal(bearer?.count,1);
+    assert.equal(bearer?.weapons?.find(w=>w.range!==null)?.name,onTankstopper?'Tankstopper rifle':'Sniper rifle');
+    assert.equal(unit.ratlingBattlemutt,true);
+  }
+  await assert.rejects(importListhammerList(ratlingsList(ratlingGroup(10,9,1,
+    ['1x Demolition Gear','1x Ratling Battlemutt'])),1),/Demolition Gear needs individual assignment/);
+});
+
+test('Ratlings reject excess or understrength optional equipment even with separate profiles',async()=>{
+  for(const input of [
+    ratlingGroup(5,4,1), ratlingGroup(10,8,2), ratlingGroup(5,0,5),
+    [ratlingGroup(4,4,0),ratlingGroup(1,0,1)].join('\n'),
+    [ratlingGroup(8,8,0),ratlingGroup(1,0,1),ratlingGroup(1,0,1)].join('\n'),
+    ratlingGroup(5,5,0,['1x Ratling Battlemutt']),ratlingGroup(10,10,0,['2x Ratling Battlemutt']),
+    ratlingGroup(10,10,0,['2x Demolition Gear']),
+  ])await assert.rejects(importListhammerList(ratlingsList(input),1),/require exactly 10/);
+  const {action}=await importListhammerList(ratlingsList(ratlingGroup(5,5,0)),1);
+  assert.equal(action.roster[0].models[0].count,5);
+  await assert.rejects(importListhammerList(ratlingsList(ratlingGroup(10,10,1)),1),/exactly one rifle/);
+});

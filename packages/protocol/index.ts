@@ -2316,12 +2316,13 @@ export const snapshot = z.object({
   masterKatah: z.record(z.string(), z.object({ round: z.number().int(), turn: z.number().int(), ready: z.boolean() })).optional(),
   cultAmbush: z.object({ points: z.record(z.string(), z.number().int().min(0)),
     offers: z.array(z.object({ owner: seat, unit: z.string(), cost: z.number().int().nonnegative(), regimental: z.literal(true).optional() })),
-    markers: z.record(z.string(), z.object({ owner: seat, position, movementTurn: z.number().int(), movedOnTurn: z.number().int().optional() })),
+    markers: z.record(z.string(), z.object({ owner: seat, position, movementTurn: z.number().int(), movedOnTurn: z.number().int().optional(),
+      declined: z.literal(true).optional() })),
     infiltration: z.record(z.string(), z.string()).optional(),
     units: z.record(z.string(), z.object({ turn: z.number().int() })),
     ingress: seat.optional(),
   }).optional(),
-  summonTheCult: z.array(z.object({ id: z.string(), owner: seat, position, movementTurn: z.number().int(), movedOnTurn: z.number().int().optional(),
+  summonTheCult: z.array(z.object({ id: z.string(), owner: seat, position, movementTurn: z.number().int(), movedOnTurn: z.number().int().optional(), declined: z.literal(true).optional(),
     stratagem: z.enum(['Evasive Vanguard', 'Along Shadowed Trails', 'In the Shadow of Iron']).optional() })).optional(),
   summonTheCultUsed: z.array(seat).optional(),
   teleportHomers: z.record(z.string(), z.object({ owner: seat, position: position.nullable() })).optional(),
@@ -5122,11 +5123,16 @@ export function boardModelProfile(snapshot: Pick<Snapshot, 'spawnedProfiles' | '
       hasKeyword(profile.keywords, 'SCOUT SENTINEL', 'SCOUT SENTINELS');
     const designated = hasKeyword(detachments, 'Designation Force');
     const signal = designated && (scout || hasKeyword(profile.keywords, 'INFANTRY') && hasKeyword(profile.keywords, 'SMOKE'));
+    const abhumanDetachment = hasKeyword(detachments, 'Abhuman Auxiliaries');
+    const enemyPositionIdentified = signal ||
+      abhumanDetachment && hasKeyword(profile.keywords, 'COMMISSAR', 'RATLINGS') ||
+      hasKeyword(detachments, 'Bridgehead Strike') &&
+        hasKeyword([profile.sourceUnit ?? unit.name], 'Militarum Tempestus Command Squad');
     const infiltrators = designated && scout && hasKeyword(unit.enhancements, 'Long-range Scout (Upgrade)');
     const exemplar = hasKeyword(detachments, 'Abhuman Auxiliaries') && isEnhancementBearer(snapshot, model, 'Exemplar of Duty (Upgrade)', ['COMMISSAR']);
     const sacredUnguents = hasKeyword(detachments, 'Mechanised Assault') &&
       isEnhancementBearer(snapshot, model, 'Sacred Unguents', ['TECH-PRIEST ENGINSEER']);
-    const abhuman = hasKeyword(detachments, 'Abhuman Auxiliaries') &&
+    const abhuman = abhumanDetachment &&
       hasKeyword([profile.sourceUnit ?? unit.name], 'Bullgryn Squad', 'Ogryn Squad', 'Ratlings');
     const bridgehead = fireZoneScion(snapshot, model);
     const recon = hasKeyword(detachments, 'Recon Element');
@@ -5150,7 +5156,7 @@ export function boardModelProfile(snapshot: Pick<Snapshot, 'spawnedProfiles' | '
       source.wounds > 0 && hasRosterModelKeyword(snapshot, source, 'INFANTRY') && isEnhancementBearer(snapshot, source, 'Eager Advance', ['OFFICER']) &&
       !!unmodifiedModelProfile(snapshot, source)?.sourceUnit) && snapshot.models.some(member => member.id.startsWith(model.id.split('-').slice(0, 2).join('-') + '-') &&
         member.wounds > 0 && hasRosterModelKeyword(snapshot, member, 'REGIMENT'));
-    if (signal || infiltrators || exemplar || abhuman || bridgehead || sacredUnguents || stealth || survivalGear || scareGas || tripwires || indomitable || banner ||
+    if (signal || enemyPositionIdentified || infiltrators || exemplar || abhuman || bridgehead || sacredUnguents || stealth || survivalGear || scareGas || tripwires || indomitable || banner ||
         battalion || onMySignal || legacySidearm || eagerAdvance) profile = { ...profile,
       oc: profile.oc === null ? null : profile.oc + Number(bridgehead) + 3 * Number(banner),
       officerOrders: battalion ? { limit: 2, range: 6, targets: ['TITANIC', 'SQUADRON'] } : profile.officerOrders,
@@ -5158,6 +5164,7 @@ export function boardModelProfile(snapshot: Pick<Snapshot, 'spawnedProfiles' | '
         { ...weapon, attacks: addDiceCharacteristic(weapon.attacks, 2) } : weapon) : profile.weapons,
       keywords: [...new Set([...profile.keywords, ...(abhuman ? ['ABHUMAN'] : []), ...(bridgehead ? ['BATTLELINE'] : []), ...(battalion ? ['OFFICER'] : [])])],
       rules: [...new Set([...(profile.rules ?? []), ...(signal ? ['Signal Flares'] : []),
+        ...(enemyPositionIdentified ? ['Enemy Position Identified'] : []),
         ...(infiltrators ? ['Infiltrators'] : []), ...(exemplar ? ['Feel No Pain 4+'] : []), ...(sacredUnguents ? ['Sacred Unguents'] : []),
         ...(stealth ? ['Stealth'] : []), ...(survivalGear || eagerAdvance ? ['Scouts 6'] : []), ...(scareGas ? ['Scare Gas Grenades'] : []),
         ...(tripwires ? ['Tripwires'] : []), ...(onMySignal ? ['On My Signal'] : []),
@@ -9646,9 +9653,15 @@ export function martialKatahPeriod(state: Snapshot, stance: z.infer<typeof marti
 }
 
 export function cultAmbushIngressMarkers(state: Snapshot, actor: Seat) {
-  if (state.phase !== 1 || state.active === actor) return [];
-  return Object.entries(state.cultAmbush?.markers ?? {}).filter(([, marker]) =>
-    marker.owner === actor && marker.movementTurn === battleTurnIndex(state));
+  if (state.phase !== 1 || state.active === actor || !state.cultAmbush) return [];
+  const hasWaiting = state.models?.some(model => {
+    const unit = model.id.split('-').slice(0, 2).join('-');
+    return model.owner === actor && model.wounds > 0 && !model.position &&
+      !!state.cultAmbush?.units[unit] && !state.arrivals?.[unit];
+  });
+  if (!hasWaiting) return [];
+  return Object.entries(state.cultAmbush.markers).filter(([, marker]) =>
+    marker.owner === actor && !marker.declined && marker.movementTurn === battleTurnIndex(state));
 }
 
 export function cultIngressStratagemOptions(state: Snapshot, actor: Seat, id: string) {
@@ -9749,10 +9762,12 @@ export function cultInfiltrationIssue(owner: Seat, origin: NonNullable<BoardMode
   if (Math.hypot(target.x - origin.x, target.y - origin.y) > 6 + 1e-7) return 'Cult Infiltration позволяет переместить маркер на 6″';
 }
 
+const cultAmbushEnemyClearance = 8;
+
 export function cultAmbushPlacementIssue(state: Snapshot, actor: Seat, candidate: NonNullable<BoardModel['position']>) {
   const disc = cultAmbushMarkerToken(actor, candidate);
-  return (candidate.z ?? 0) > 0 || !fitsBattlefield(disc, candidate, 0) || enemyWithin(disc, candidate, 0, state.models ?? [], 9)
-    ? 'Маркер Cult Ambush должен целиком помещаться на поле и быть дальше 9″ от противника' : undefined;
+  return (candidate.z ?? 0) > 0 || !fitsBattlefield(disc, candidate, 0) || enemyWithin(disc, candidate, 0, state.models ?? [], cultAmbushEnemyClearance)
+    ? 'Маркер Cult Ambush должен целиком помещаться на поле и быть дальше ' + cultAmbushEnemyClearance + '″ от противника' : undefined;
 }
 
 /** Returns a legal spot or null if the board is covered. */
@@ -9766,10 +9781,10 @@ export function findCultAmbushMarkerPlacement(state: Snapshot, actor: Seat) {
   for (; examined < cells.length && examined < 4096; examined++) {
     const { left, right, top, bottom } = cells[examined];
     const center = { x: (left + right) / 2, y: (top + bottom) / 2 };
-    if (!enemyWithin(marker, center, 0, enemies, 9)) return center;
+    if (!enemyWithin(marker, center, 0, enemies, cultAmbushEnemyClearance)) return center;
     const reach = Math.hypot(right - center.x, bottom - center.y);
     // The distance to a fixed footprint cannot increase by more than the center's displacement.
-    if (reach <= 9 && enemyWithin(marker, center, 0, enemies, 9 - reach)) continue;
+    if (reach <= cultAmbushEnemyClearance && enemyWithin(marker, center, 0, enemies, cultAmbushEnemyClearance - reach)) continue;
     if (reach < 0.005) {
       unresolved.push(cells[examined]);
       continue;
@@ -9778,7 +9793,7 @@ export function findCultAmbushMarkerPlacement(state: Snapshot, actor: Seat) {
       { left, right: center.x, top: center.y, bottom }, { left: center.x, right, top: center.y, bottom });
   }
   const remaining = [...unresolved, ...cells.slice(examined)];
-  return remaining.length ? findFootprintClearance(marker, enemies, 9, remaining) : null;
+  return remaining.length ? findFootprintClearance(marker, enemies, cultAmbushEnemyClearance, remaining) : null;
 }
 
 export function summonTheCultSources(state: Snapshot, actor: Seat) {
@@ -10559,7 +10574,9 @@ export function psychicGuidanceActive(state: Snapshot, model: BoardModel) {
   const profile = unmodifiedModelProfile(state, model);
   if (!profile || !hasModelRule(profile, 'Psychic Guidance')) return false;
   const unit = model.id.split('-').slice(0, 2).join('-');
-  const candidates = (state.models ?? []).filter(ally => ally.owner === model.owner && ally.position && ally.wounds > 0);
+  // Fight On Death models still count for datasheet abilities and measurement (FAQ 05.04).
+  const candidates = (state.models ?? []).filter(ally => ally.owner === model.owner && ally.position &&
+    (ally.wounds > 0 || retainedOnBattlefield(state, ally)));
   const members = candidates.filter(member => member.id.startsWith(unit + '-'));
   return candidates.some(source => hasRosterModelKeyword(state, source, 'AELDARI') && hasRosterModelKeyword(state, source, 'PSYKER') &&
     members.some(member => withinSpiritGuide(state, member, source)));
@@ -13850,7 +13867,9 @@ export const timedEnemyMarkRules = [
   { rule: 'Scare Gas Grenades', phase: 0, timing: 'start', duration: 'phase', range: 8, fromUnit: true,
     onceBattle: true, anyPlayerPhase: true, anyPhase: true, infantryEnemy: true, effect: 'battleShock' },
   { rule: 'Sacred Unguents', phase: 2, timing: 'start', duration: 'phase', range: 3, friendTransport: true, effect: 'friendlyHitRerolls' },
-  { rule: 'Signal Flares', phase: 2, timing: 'during', duration: 'phase', range: 12, visible: true, fromUnit: true, effect: 'detection' },
+  { rule: 'Signal Flares', phase: 2, timing: 'during', duration: 'phase', range: 24, visible: true, fromUnit: true, effect: 'detection' },
+  { rule: 'Enemy Position Identified', phase: 2, timing: 'during', duration: 'phase', range: 18, visible: true, fromUnit: true,
+    oncePhaseArmy: true, ranged: true, faction: ['ASTRA MILITARUM'], effect: 'denyCover' },
   { rule: 'Scenting Fear', phase: 2, timing: 'during', duration: 'phase', range: 12, visible: true, fromUnit: true, onceRoundArmy: true, effect: 'detection' },
   { rule: 'Pterrorshade Rookery', phase: 2, timing: 'during', duration: 'phase', range: 24, fromUnit: true,
     beforeShot: true, selectedToShoot: 'source', effect: 'detection' },
@@ -14022,7 +14041,7 @@ export function timedEnemyMarkOptions(state: Snapshot, actor: Seat, id: string) 
             baseDistance(source, model) <= rule.range + 1e-7) : !models.some(model => model.owner === actor &&
           model.id.startsWith(shooter + '-') && hasKeyword(model.keywords, 'ADEPTUS ASTARTES'))))) return [];
     if ('armyPsyker' in rule && !hasKeyword(source.keywords, 'PSYKER')) return [];
-    const key = ('onceRoundArmy' in rule ? actor + ':' + state.round : 'armyPsyker' in rule || 'armyChoice' in rule ? actor :
+    const key = ('onceRoundArmy' in rule ? actor + ':' + state.round : 'armyPsyker' in rule || 'armyChoice' in rule || 'oncePhaseArmy' in rule ? actor :
       'fromUnit' in rule ? unit : source.id) + ':' + rule.rule;
     const prior = state.timedEnemyMarks?.[key];
     if (prior?.phase === phase || 'onceBattle' in rule && prior?.target || 'beforeShot' in rule && state.shooting?.turn === cpTurn(state) &&
@@ -14051,9 +14070,10 @@ export function timedEnemyMarkOptions(state: Snapshot, actor: Seat, id: string) 
       if ((rule.rule === 'Condemnatory Psalms' || rule.rule === 'Auspex Triangulation Shrines' ||
           rule.rule === 'Enhanced Augurs' || rule.rule === 'Lord of Machines' || rule.rule === 'Vigilance of Titan' ||
           rule.rule === 'Doomseer’s Amulet' || rule.rule === 'Amulet of Auto-chastisement' || rule.rule === 'Pledge of Mortal Pain' ||
-          rule.rule === 'Signal Flares' || rule.rule === 'Scenting Fear' || rule.rule === 'Pan-spectral Lockons') && !from.some(observer =>
+          rule.rule === 'Scenting Fear' || rule.rule === 'Pan-spectral Lockons') && !from.some(observer =>
         baseDistance(observer, candidate) <= 12 + 1e-7 && visibleToShooter(state, observer, candidate))) continue;
-      if ((rule.rule === 'Augury Servo-host' || rule.rule === 'Integrated Tactics') && !from.some(observer =>
+      if ((rule.rule === 'Augury Servo-host' || rule.rule === 'Integrated Tactics' || rule.rule === 'Signal Flares' ||
+          rule.rule === 'Enemy Position Identified') && !from.some(observer =>
         baseDistance(observer, candidate) <= rule.range + 1e-7 && visibleToShooter(state, observer, candidate))) continue;
       const target = 'friendKnight' in rule || 'friendChaosKnight' in rule ? candidate.id : candidate.id.split('-').slice(0, 2).join('-');
       if ('excludeLargeTargets' in rule && models.some(member => member.id.startsWith(target + '-') &&
@@ -15096,10 +15116,14 @@ export function proximityMoveIssues(state: Snapshot, members: BoardModel[], limi
         ...Array.from({ length: 24 }, (_, step) => step * Math.PI / 12)];
       const subdivisions = pursuit ? 4 : 2;
       const distanceLimit = typeof maximum === 'number' ? maximum : maximum(before);
-      const legalImprovement = (point: NonNullable<BoardModel['position']>) => {
+      const legalImprovement = (point: NonNullable<BoardModel['position']>, checkContact = false) => {
         const candidate = { ...moved, position: point };
+        const gap = distanceToGoal(candidate);
+        // A verified contact is required even when the submitted position is less than
+        // the coarse route search tolerance away from the target's base.
         return ((!pursuit && objective && modelInObjectiveRange(candidate, objective)) ||
-          distanceToGoal(candidate) + 0.05 < (bestPursuitDistance ?? goalDistance)) &&
+          (checkContact && gap <= 1e-5 && goalDistance > 1e-5) ||
+          gap + 0.05 < (bestPursuitDistance ?? goalDistance)) &&
           !inMeleeRange(candidate, otherEnemies) && fitsBattlefield(candidate, point, angle) &&
           !overlapsAt(candidate, point, angle, occupied) && !crossesModels(before, point, angle, [], enemies) &&
           (!state.layout || !validateTerrain(state.layout, before, point, angle, []).length) &&
@@ -15115,7 +15139,7 @@ export function proximityMoveIssues(state: Snapshot, members: BoardModel[], limi
         const pointAt = (distance: number) => ({ ...start, x: start.x + dx * distance / span, y: start.y + dy * distance / span });
         const blocked = (distance: number) => overlapsAt(before, pointAt(distance), angle, [enemy]);
         const reach = Math.min(span, distanceLimit);
-        if (!blocked(reach)) return legalImprovement(pointAt(reach));
+        if (!blocked(reach)) return legalImprovement(pointAt(reach), true);
         let lo = 0, hi = reach;
         if (blocked(lo)) return false;
         for (let step = 0; step < 18; step++) {
@@ -15123,7 +15147,7 @@ export function proximityMoveIssues(state: Snapshot, members: BoardModel[], limi
           if (blocked(mid)) hi = mid;
           else lo = mid;
         }
-        return legalImprovement(pointAt(lo));
+        return legalImprovement(pointAt(lo), true);
       });
       const alternatives = gridImprovement || contactImprovement;
       if (alternatives) result.add(moved.id, label + ' · доступна более близкая допустимая позиция');
@@ -16843,6 +16867,12 @@ export function closeDeepStrikeOptions(state: Snapshot, actor: Seat, id: string)
         (state.scores?.[actor]?.cp ?? 0) >= card.cost) imposingRules.push(rule);
   }
   if (!formation.deepStrike?.includes(index)) {
+    // Mindhunger grants these units Deep Strike even when Scanner Gheist places
+    // them in ordinary Strategic Reserves. Keep both ingress methods (Core 24.09).
+    if (hasKeyword(state.rosterDetachments?.[actor], 'Ambush Predators') &&
+        members.every(model => ambushPredatorModel(state, model, false))) {
+      return ['Standard Deep Strike', ...imposingRules];
+    }
     if (rosterStratagemActive(state, 'Hidden Amongst The Dead', unit)) return ['Standard Deep Strike', ...imposingRules] as CloseDeepStrikeRule[];
     if (state.temporaryIngressDeepStrike?.[unit] === battleTurnIndex(state)) return ['Standard Deep Strike', ...imposingRules] as CloseDeepStrikeRule[];
     const turn = state.rosterStratagemEffects?.['Dark Apparitions:' + unit];

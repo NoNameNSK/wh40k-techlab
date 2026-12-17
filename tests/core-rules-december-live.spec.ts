@@ -1,7 +1,7 @@
 import { readFileSync } from "node:fs";
 import pg from 'pg';
 import { expect, test, type Page, type Browser } from '@playwright/test';
-import { initial, isHidden, missionPack, movementCharacteristic, objectiveControlForState, type Roster, type Snapshot, type Seat } from '@techlab/protocol';
+import { cultAmbushIngressMarkers, initial, isHidden, missionPack, movementCharacteristic, objectiveControlForState, type Roster, type Snapshot, type Seat } from '@techlab/protocol';
 import { applyAction } from '../apps/server/match.ts';
 import { enrichGdcRoster } from '../apps/server/roster.ts';
 import { connect } from './room-client';
@@ -476,7 +476,9 @@ async function gameCommand(page:Page, code:string, action:Record<string,unknown>
     ws.onmessage=event=>{const data=JSON.parse(event.data); if(data.type==='state'&&data.room?.version!==undefined&&!sent){
       sent=true;ws.send(JSON.stringify({id,version:data.room.version,action})); return;
     }
-    if(data.id===id){clearTimeout(timer);ws.close();resolve({type:data.type,error:data.error,version:data.version});}};
+    if(data.id===id||(sent&&data.type==='error'&&data.id===undefined)){
+      clearTimeout(timer);ws.close();resolve({type:data.type,error:data.error,version:data.version});
+    }};
     let sent=false;
   }),{code,action});
 }
@@ -3998,6 +4000,10 @@ test('ПРОРЫВ-T [12.06] новое вовлечение после враж
 const auditMissile={...shooter,name:'Seeker missile',count:2,range:48,attacks:1,hit:4,strength:14,ap:-3,damage:'D6+1',keywords:['One Shot']};
 const auditDevilfish=profile('Devilfish',["T’AU EMPIRE",'VEHICLE','TRANSPORT'],{wounds:13,weapons:[auditMissile]});
 const auditResilient=profile('Тестовая цель',['VEHICLE'],{wounds:100,save:6,toughness:12});
+function pendingEndTurn({pending}:Snapshot){
+  return pending?.type==='transition' && pending.endTurn;
+}
+
 async function advanceAuditPhase(a:Page,b:Page,live:Awaited<ReturnType<typeof connect>>){
   const first=live.current().snapshot.active===1?a:b;
   const second=first===a?b:a;
@@ -4013,8 +4019,8 @@ async function advanceAuditPhase(a:Page,b:Page,live:Awaited<ReturnType<typeof co
   }
   const ambush=live.current().snapshot.cultAmbush;
   if(ambush?.ingress&&live.current().snapshot.pending?.type==='transition'){
-    for(const [marker,entry] of Object.entries(ambush.markers))
-      if(entry.owner===ambush.ingress)await liveOK(ambush.ingress===1?a:b,live,{type:'skipCultAmbushIngress',marker});
+    for(const [marker] of cultAmbushIngressMarkers(live.current().snapshot,ambush.ingress))
+      await liveOK(ambush.ingress===1?a:b,live,{type:'skipCultAmbushIngress',marker});
   }
   for(const [index,page] of [a,b].entries()){
     const pending=live.current().snapshot.pending;
@@ -8557,13 +8563,19 @@ test('ФРАКЦИЯ-24 Deathleaper · Fear of the Unseen · '+mode,async({brows
   });
 });
 
-for(const [mode,ordered,failed] of [
+for(const [mode,ordered,failed,testDiscipline,detachment] of [
   ['приказ, Battle-shock провален',true,true],
   ['приказ, Battle-shock пройден',true,false],
   ['без приказа, Battle-shock провален',false,true],
+  ['приказ и провал',true,true,true,'Grizzled Company'],
+  ['приказ и успех',true,false,true,'Grizzled Company'],
+  ['нет приказа и провал',false,true,true,'Grizzled Company'],
+  ['Combined Arms, приказ и провал',true,true,true,'Combined Arms'],
+  ['истечение приказа',true,false,true,'Grizzled Company'],
 ] as const)
-test('ФРАКЦИЯ-25 Voice of Command · '+mode,async({browser,baseURL})=>{
+test((testDiscipline?'ФРАКЦИЯ-50 Ruthless Discipline · ':'ФРАКЦИЯ-25 Voice of Command · ')+mode,async({browser,baseURL})=>{
   test.setTimeout(90000);
+  test.skip(!!testDiscipline && process.env.QA_DICE_MODE!=='grizzled-hit-one','Изолированный контроль натуральной единицы');
   const mk=(name:string,count:number,keywords:string[],weapons:string[])=>profile(name,keywords,{
     count,weapons:weapons.map(name=>({...shooter,name,range:name==='Close combat weapon'||name==='Chainsword'?null:24})),
   }).models[0];
@@ -8579,10 +8591,11 @@ test('ФРАКЦИЯ-25 Voice of Command · '+mode,async({browser,baseURL})=>{
   expect(officer.models[0].officerOrders?.limit).toBeGreaterThan(0);
   const s=seed([cadians,officer],[lictor],[...Array(10).fill(38),34.9,36.23],{phase:0,round:2,
     scores:{1:cp(2),2:cp(1)},setup:{sideWinner:1,defender:1,ready:[1,2]},armyFactions:{1:'Astra Militarum',2:'Tyranids'},
-    rosterDetachments:{1:['Combined Arms'],2:['Vanguard Onslaught']},externalForcedMorale:{1:true}});
+    rosterDetachments:{1:[detachment??'Combined Arms'],2:['Vanguard Onslaught']},externalForcedMorale:{1:true}});
   s.models!.slice(0,10).forEach((m,i)=>m.position={x:38+(i%5)*1.27,y:19+Math.floor(i/5)*1.27});
   s.models![10].position!.y=16.5;
   s.models![11].position!.y=18.45;
+  if(mode==='истечение приказа')s.models![11].position={x:12,y:38};
   await room(browser,baseURL!,s,async(a,b,live)=>{
     const read=()=>live.current().snapshot;
     const order='Fix Bayonets!';
@@ -8592,6 +8605,23 @@ test('ФРАКЦИЯ-25 Voice of Command · '+mode,async({browser,baseURL})=>{
       await a.getByRole('combobox',{name:'Приказ',exact:true}).selectOption(order);
       await a.getByRole('region',{name:'Voice of Command',exact:true}).getByRole('button',{name:'Cadian Shock Troops',exact:true}).click();
       await expect.poll(()=>read().guardOrders?.['1-0']).toEqual([order]);
+    }
+    if(mode==='истечение приказа'){
+      const ours=()=>read().round===3&&read().active===1&&read().phase===0;
+      const their=()=>read().active===2&&read().phase===0;
+      for(let i=0;i<10&&!their();i++)await advanceAuditPhase(a,b,live);
+      expect(their()).toBe(true);
+      expect(read().guardOrders?.['1-0']).toEqual([order]);
+      for(let i=0;i<10&&!ours();i++)await advanceAuditPhase(a,b,live);
+      expect(ours()).toBe(true);
+      expect(read().guardOrders?.['1-0']??[]).toEqual([]);
+      for(const p of [a,b]){
+        const replay=await p.request.get('/api/rooms/'+live.current().code+'/replay');
+        expect(replay.ok()).toBe(true);
+        expect((await replay.json()).events.at(-1).after.guardOrders?.['1-0']??[]).toEqual([]);
+      }
+      console.log('RUTHLESS50_EXPIRY',JSON.stringify({round:read().round,active:read().active,phase:read().phase}));
+      return;
     }
     for(let i=0;i<6&&read().phase!==4;i++)await advanceAuditPhase(a,b,live);
     expect(read().phase).toBe(4);
@@ -8606,6 +8636,7 @@ test('ФРАКЦИЯ-25 Voice of Command · '+mode,async({browser,baseURL})=>{
     const retained=ordered&&(!failed||process.env.QA_OLD_GUARD!=='1');
     expect(read().guardOrders?.['1-0']??[]).toEqual(retained?[order]:[]);
     const moraleVersion=live.current().version;
+    let attackVersion:number|undefined;
     if(process.env.QA_OLD_GUARD!=='1'){
       for(const p of [a,b]){
         const morale=p.getByRole('dialog',{name:'Результат Battle-shock',exact:true});
@@ -8625,13 +8656,32 @@ test('ФРАКЦИЯ-25 Voice of Command · '+mode,async({browser,baseURL})=>{
       await finishAllocationsU(a,b,live,2);
       const hit=read().lastShot?.dicePools?.[0]?.hit;
       expect(hit?.threshold).toBe(ordered?3:4);
-      expect(hit?.successes).toEqual(hit?.rolls.map(d=>d>=(ordered?3:4)));
+      if(testDiscipline){
+        const pool=read().lastShot!.dicePools![0];
+        const old=process.env.QA_OLD_DISCIPLINE==='1';
+        const applies=detachment==='Grizzled Company'&&ordered&&(!failed||!old);
+        expect(pool.weapon).toBe('Close combat weapon');
+        expect(hit?.rolls).toEqual([1]);
+        expect(pool.hitRerolls??[]).toEqual(applies?[{index:0,value:6,source:'Ruthless Discipline'}]:[]);
+        expect(hit?.successes).toEqual([applies]);
+        attackVersion=live.current().version;
+        for(const p of [a,b]){
+          const report=p.getByRole('dialog',{name:'Результат атаки',exact:true});
+          await expect(report).toBeVisible();
+        }
+        console.log('RUTHLESS50',JSON.stringify({mode,old,failed,ordered,threshold:hit?.threshold,rolls:hit?.rolls,rerolls:pool.hitRerolls??[]}));
+      }else expect(hit?.successes).toEqual(hit?.rolls.map(d=>d>=(ordered?3:4)));
     }
     for(const p of [a,b]){
       const replay=await p.request.get('/api/rooms/'+live.current().code+'/replay');
       expect(replay.ok()).toBe(true);
-      const event=(await replay.json()).events.find((entry:{version:number})=>entry.version===moraleVersion);
+      const events=(await replay.json()).events;
+      const event=events.find((entry:{version:number})=>entry.version===moraleVersion);
       expect(event.after.guardOrders?.['1-0']??[]).toEqual(retained?[order]:[]);
+      if(attackVersion!==undefined){
+        const attack=events.find((entry:{version:number})=>entry.version===attackVersion);
+        expect(attack.after.lastShot.dicePools[0].hitRerolls??[]).toEqual(read().lastShot?.dicePools?.[0].hitRerolls??[]);
+      }
     }
   });
 });
@@ -9847,4 +9897,1476 @@ test('ФРАКЦИЯ-37 The Smothering Shadow · '+scenario,async({browser,baseU
     }
     console.log('SHADOW37',JSON.stringify({scenario,rolls:event.label,hp:hp(first.id),cp:read().scores?.[1]?.cp,repeatHP:second&&hp(second.id)}));
   });
+});
+
+for (const scenario of ['два Vanguard и возврат','Termagants с края','в пределах ровно 3″','0 CP','свой Fight','чужой детачмент'] as const)
+test('ФРАКЦИЯ-38 Invisible Hunter · '+scenario,async({browser,baseURL})=>{
+  const {prepareRoster}=await import('../apps/server/roster.ts');
+  const {baseDistance}=await import('@techlab/protocol');
+  const get=async(name:string,model:string,weapon:string,count=1)=>(await prepareRoster({armyData:{card:{name,models:{models:{
+    one:{name:model,number:count,weapons:[{name:weapon,number:count}]},
+  }}}}}))[0];
+  const [lictor,neuro,term,psycho,foe]=await Promise.all([
+    get('Lictor','Lictor','Lictor claws and talons'),
+    get('Neurolictor','Neurolictor','Piercing claws and talons'),
+    get('Termagants','Termagant','Fleshborer',10),
+    get('Psychophage','Psychophage','Psychoclastic torrent'),
+    get('Knight Destrier','Knight Destrier','Frag bombard'),
+  ]);
+  for(const u of [lictor,neuro])expect(u.models[0].keywords).toContain('VANGUARD INVADER');
+  expect(term.models.reduce((n,m)=>n+m.count,0)).toBe(10);
+  expect(term.models[0].keywords).not.toContain('VANGUARD INVADER');
+  expect(psycho.models[0].keywords).toContain('MONSTER');
+  const pair=scenario==='два Vanguard и возврат', inside=scenario==='в пределах ровно 3″';
+  const active=scenario==='свой Fight'?1:2, points=scenario==='0 CP'?0:2;
+  const initial=seed([lictor,neuro,term,psycho],[foe],[20,25,...Array(10).fill(10),34,40],{
+    firstPlayer:1,active,round:2,phase:4,
+    rosterDetachments:{1:[scenario==='чужой детачмент'?'Invasion Fleet':'Vanguard Onslaught']},
+    armyFactions:{1:'Tyranids',2:'Imperial Knights'},layout:reserveBoard,setup:reserveForms([]),
+    fightMovement:{...fightSteps,phase:'2:'+active+':4',consolidate:{passes:[1,2],moved:[]}},
+    scores:{1:cp(points),2:cp(1)},
+  });
+  const [l,n]=initial.models!;
+  expect(l.maxWounds).toBeGreaterThan(1);
+  l.wounds=l.maxWounds-1;
+  n.position={x:25,y:10};
+  initial.models!.filter(m=>m.id.startsWith('1-2-')).forEach((m,i)=>m.position={x:10+1.4*Math.floor(i/5),y:27+1.4*(i%5)});
+  initial.models!.find(m=>m.id.startsWith('1-3-'))!.position={x:34,y:34};
+  const enemies=initial.models!.filter(m=>m.owner===2);
+  enemies.forEach((m,i)=>m.position={x:40+1.4*Math.floor(i/5),y:19+1.4*(i%5)});
+  const targetGap=inside?3:3.05;
+  let low=21,high=40;
+  for(let i=0;i<45;i++){
+    l.position!.x=(low+high)/2;
+    if(baseDistance(l,enemies[0])>targetGap)low=l.position!.x;else high=l.position!.x;
+  }
+  expect(Math.min(...enemies.map(m=>baseDistance(l,m)))).toBeCloseTo(targetGap,6);
+  await room(browser,baseURL!,initial,async(a,b,live)=>{
+    const use=(...units:string[])=>({type:'useInvisibleHunter',units});
+    const now=()=>live.current().snapshot;
+    const err=/недопустим|выберите допустимые|Invisible Hunter/i;
+    const card=a.getByRole('button',{name:'Invisible Hunter · 1 CP',exact:true});
+    await expect(card).toHaveCount(0);
+    await liveBlocked(a,live,use('1-0'),err);
+    for(let i=0;i<3&&!pendingEndTurn(now())&&now().phase===4;i++)await advanceAuditPhase(a,b,live);
+    if(active===1||!points||scenario==='чужой детачмент'){
+      await expect(card).toHaveCount(0);
+      await liveBlocked(a,live,use('1-0'),err);
+      expect(now().detachmentStratagemUses?.['1:Invisible Hunter']).toBeUndefined();
+      return;
+    }
+    expect(now().pending).toMatchObject({endTurn:true});
+    await liveBlocked(b,live,use('1-0'),err);
+    await liveBlocked(a,live,use('1-3'),err);
+    await liveBlocked(a,live,use('1-1','1-2'),err);
+    if(inside){
+      await liveBlocked(a,live,use('1-0'),err);
+      expect(now().scores?.[1]?.cp).toBe(2);
+      expect(now().models!.find(m=>m.id===l.id)?.position).not.toBeNull();
+      return;
+    }
+    const picks=pair?['1-0','1-1']:['1-2'];
+    const picked=now().models!.filter(m=>picks.some(u=>m.id.startsWith(u+'-')));
+    await a.getByRole('button',{name:'К выбору отрядов на карте',exact:true}).click();
+    await card.click();
+    for(const u of picks) await a.locator('[data-board-model="'+picked.find(m=>m.id.startsWith(u+'-'))!.id+'"]').click();
+    const reserve=a.getByRole('button',{name:'В стратегический резерв · 1 CP',exact:true});
+    await reserve.click();
+    await expect.poll(()=>now().scores?.[1]?.cp).toBe(1);
+    expect(now().setup?.formations?.[1]?.reserves).toEqual(pair?[0,1]:[2]);
+    expect(now().setup?.formations?.[1]?.deepStrike??[]).toEqual([]);
+    for(const m of picked){
+      expect(now().models!.find(p=>p.id===m.id)).toMatchObject({wounds:m.wounds,position:null});
+      await expect(b.locator('[data-board-model="'+m.id+'"]')).toHaveCount(0);
+    }
+    await liveBlocked(a,live,use(pair?'1-2':'1-1'),err);
+    for(const p of [a,b]){
+      const resp=await p.request.get('/api/rooms/'+live.current().code+'/replay');
+      expect(resp.ok()).toBe(true);
+      const event=(await resp.json()).events.findLast((e:{label:string})=>e.label.includes('Invisible Hunter'));
+      expect(event.after.setup.formations[1].reserves).toEqual(pair?[0,1]:[2]);
+    }
+    for(let i=0;i<12&&!(now().phase===1&&now().active===1);i++) await advanceAuditPhase(a,b,live);
+    expect(now()).toMatchObject({phase:1,active:1,round:3});
+    for(const [index,u] of picks.entries()){
+      const bodies=picked.filter(m=>m.id.startsWith(u+'-'));
+      const placement=(x:number)=>({type:'arriveUnit',id:bodies[0].id,placements:bodies.map((m,i)=>({
+        id:m.id,position:{x:x+1.4*Math.floor(i/5),y:12+index*9+1.4*(i%5)},
+      }))});
+      await liveBlocked(a,live,placement(16),/6″ от края/i);
+      await liveOK(a,live,placement(2));
+      expect(now().arrivals?.[u]?.method).toBe('reserve');
+      await expect(b.locator('[data-board-model="'+bodies.at(-1)!.id+'"]')).toBeVisible();
+      expect(now().models!.find(m=>m.id===bodies[0].id)?.wounds).toBe(bodies[0].wounds);
+    }
+    console.log('INVISIBLE38',JSON.stringify({scenario,cp:now().scores?.[1]?.cp,round:now().round,picks,models:picked.length,firstGap:targetGap}));
+  });
+});
+
+for(const scenario of ['Normal пара','Advance пехота','Fall Back пара','8,05″','1 CP','неверный детачмент','пропуск','занят боем'] as const)
+test('ФРАКЦИЯ-39 Hypersensory Scillia · '+scenario,async({browser,baseURL})=>{
+  const {prepareRoster}=await import('../apps/server/roster.ts');
+  const {baseDistance}=await import('@techlab/protocol');
+  const get=async(name:string,model:string,weapon:string,count=1)=>(await prepareRoster({armyData:{card:{name,models:{models:{
+    one:{name:model,number:count,weapons:[{name:weapon,number:count}]},
+  }}}}}))[0];
+  const [l,n,t,p,k]=await Promise.all([
+    get('Lictor','Lictor','Lictor claws and talons'),get('Neurolictor','Neurolictor','Piercing claws and talons'),
+    get('Termagants','Termagant','Fleshborer',10),get('Psychophage','Psychophage','Psychoclastic torrent'),
+    get('Carnifexes','Carnifex','Carnifex scything talons'),
+  ]);
+  const normal=scenario==='Normal пара', far=scenario==='8,05″', adv=scenario==='Advance пехота',
+    fb=scenario==='Fall Back пара', noCP=scenario==='1 CP', disallowed=scenario==='неверный детачмент', eng=scenario==='занят боем';
+  const pair=normal||fb, points=noCP?1:4;
+  const roster1=far||noCP||disallowed?[l]:eng?[l,n]:[l,n,t,p];
+  const roster2=normal||eng?[k,k]:[k];
+  const s=seed(roster1,roster2,Array(roster1.reduce((sum,u)=>sum+u.models.reduce((v,m)=>v+m.count,0),0)+roster2.length).fill(20),{
+    firstPlayer:2,active:2,round:2,phase:1,
+    rosterDetachments:{1:[disallowed?'Invasion Fleet':'Vanguard Onslaught']},
+    armyFactions:{1:'Tyranids',2:'Tyranids'},layout:reserveBoard,setup:reserveForms([]),
+    scores:{1:cp(points),2:cp(0)},
+  });
+  const one=(id:string)=>s.models!.find(m=>m.id.startsWith(id+'-'))!;
+  const lict=one('1-0'),neuro=one('1-1'),psycho=one('1-3'),enemy=one('2-0'),other=one('2-1');
+  expect(lict.keywords).toContain('VANGUARD INVADER');
+  expect(enemy.keywords).toContain('MONSTER');
+  const desiredGap=far?8.05:8;
+  const atDistance=(subject:typeof enemy,ref:typeof enemy,min:number,max:number,range:number)=>{
+    for(let i=0;i<45;i++){
+      subject.position!.x=(min+max)/2;
+      if(baseDistance(subject,ref)>range)max=subject.position!.x;else min=subject.position!.x;
+    }
+    return (min+max)/2;
+  };
+  lict.position={x:15,y:16};
+  enemy.position={x:31,y:16};
+  const endX=atDistance(enemy,lict,17,37,desiredGap);
+  enemy.position.x=endX;
+  expect(baseDistance(lict,enemy)).toBeCloseTo(desiredGap,6);
+  enemy.position.x=endX+(fb?6:4);
+  if(neuro)neuro.position={x:endX+1,y:24};
+  s.models!.filter(m=>m.id.startsWith('1-2-')).forEach((m,i)=>m.position={x:endX-5+1.4*(i%5),y:25+1.4*Math.floor(i/5)});
+  if(psycho){
+    psycho.position={x:40,y:16};
+    if(fb)psycho.position.x=atDistance(psycho,enemy,enemy.position.x+1,50,1);
+    else psycho.position={x:40,y:24};
+  }
+  if(other){
+    if(eng){
+      other.position={x:20,y:16};
+      other.position.x=atDistance(other,lict,15.1,23,1);
+    } else other.position={x:endX+10,y:34};
+  }
+  await room(browser,baseURL!,s,async(a,b,live)=>{
+    const now=()=>live.current().snapshot;
+    const win=()=>now().proximityMove;
+    const use=(...units:string[])=>({type:'useHypersensoryScillia',units});
+    const prompt=a.getByRole('dialog',{name:'Hypersensory Scillia',exact:true});
+    const cost=a.getByRole('button',{name:'Применить · 2 CP',exact:true});
+    const find=(id:string)=>now().models!.find(m=>m.id===id)!;
+    const command={type:'moveUnit',id:enemy.id,position:{x:endX,y:16}};
+    await liveBlocked(a,live,use('1-0'),/Hypersensory Scillia/);
+    if(adv){
+      await liveOK(b,live,{type:'rollAdvance',id:enemy.id});
+      expect(now().advances?.['2-0']?.roll).toBeGreaterThanOrEqual(1);
+      await liveBlocked(a,live,use('1-2'),/Hypersensory Scillia/);
+    }
+    if(fb){
+      await liveOK(b,live,{type:'declareFallBack',id:enemy.id,mode:'ordered'});
+      expect(now().fallBacks?.['2-0']?.moved).toBe(false);
+      await liveBlocked(a,live,use('1-0'),/Hypersensory Scillia/);
+      await liveOK(b,live,{type:'finishFallBack',unit:'2-0',moves:[{id:enemy.id,position:command.position}]});
+      expect(now().fallBacks?.['2-0']?.moved).toBe(true);
+    }else await liveOK(b,live,command);
+    expect(baseDistance(find(lict.id),find(enemy.id))).toBeCloseTo(desiredGap,6);
+    if(far||noCP||disallowed){
+      await expect(prompt).toHaveCount(0);
+      await liveBlocked(a,live,use('1-0'),/Hypersensory Scillia/);
+      expect(now().scores?.[1]?.cp).toBe(points);
+      return;
+    }
+    await expect(prompt).toBeVisible();
+    await expect(b.getByRole('dialog',{name:'Hypersensory Scillia',exact:true})).toHaveCount(0);
+    expect(win()).toMatchObject({owner:1,trigger:'2-0',hypersensoryPaid:false});
+    if(eng){
+      const offered=win()?.options.map(o=>o.unit);
+      expect(offered).toContain('1-1');
+      expect(offered).not.toContain('1-0');
+      await liveBlocked(a,live,use('1-0'),/Hypersensory Scillia/);
+    }else{
+      expect(win()?.options.map(o=>o.unit)).toEqual(['1-0','1-1','1-2']);
+      await liveBlocked(a,live,use('1-0','1-2'),/Hypersensory Scillia/);
+      await liveBlocked(a,live,use('1-3'),/Hypersensory Scillia/);
+      await liveBlocked(b,live,use('1-0'),/Hypersensory Scillia|реакци/i);
+      await liveBlocked(a,live,{type:'acceptProximityMove',unit:'1-0'},/оплатите 2 CP/);
+    }
+    if(eng||scenario==='пропуск'){
+      await prompt.getByRole('button',{name:'Пропустить',exact:true}).click();
+      await expect.poll(()=>win()?.hypersensoryPaid).toBeUndefined();
+      expect(now().scores?.[1]?.cp).toBe(points);
+      return;
+    }
+    for(const name of pair?['Lictor','Neurolictor']:['Termagants']) await prompt.getByRole('button',{name,exact:true}).click();
+    await cost.click();
+    await expect.poll(()=>win()?.hypersensoryPaid).toBe(true);
+    expect(now().scores?.[1]?.cp).toBe(2);
+    const units=pair?['1-0','1-1']:['1-2'];
+    expect(win()?.options.map(o=>o.unit)).toEqual(units);
+    await liveBlocked(a,live,use(units[0]),/Hypersensory Scillia/);
+    for(const [index,unit] of units.entries()){
+      const members=now().models!.filter(m=>m.id.startsWith(unit+'-'));
+      const move=(distance:number)=>({type:'finishProximityMove',unit,moves:members.map(m=>({id:m.id,position:{
+        x:m.position!.x+(index===1?distance:-distance),y:m.position!.y
+      }}))});
+      await liveOK(a,live,{type:'acceptProximityMove',unit});
+      expect(win()?.options.find(o=>o.unit===unit)?.limit).toBe(6);
+      await liveBlocked(a,live,move(6.05),/6|лимит|дальн|дистанц/i);
+      await liveOK(a,live,move(6));
+      for(const m of members)expect(Math.abs(find(m.id).position!.x-m.position!.x)).toBeCloseTo(6,7);
+      await expect(b.locator('[data-board-model="'+members[0].id+'"]')).toBeVisible();
+    }
+    expect(win()?.options.some(o=>o.rule==='Hypersensory Scillia')??false).toBe(false);
+    while(win()?.options[0]?.rule==='Skulking Horrors'){
+      await liveOK(a,live,{type:'skipProximityMove',unit:win()!.options[0].unit});
+    }
+    expect(win()).toBeUndefined();
+    if(normal){
+      await liveOK(b,live,{type:'moveUnit',id:other.id,position:{x:endX+2,y:34}});
+      expect(win()?.options.some(o=>o.rule==='Hypersensory Scillia')??false).toBe(false);
+      await liveBlocked(a,live,use('1-2'),/Hypersensory Scillia/);
+      expect(now().scores?.[1]?.cp).toBe(2);
+    }
+    for(const p of [a,b]){
+      const resp=await p.request.get('/api/rooms/'+live.current().code+'/replay');
+      expect(resp.ok()).toBe(true);
+      const records=(await resp.json()).events.filter((event:{label:string})=>event.label.startsWith('Hypersensory Scillia'));
+      expect(records.some((event:{label:string})=>event.label.includes('2 CP'))).toBe(true);
+      expect(records.filter((event:{label:string})=>event.label.includes('движение реакции'))).toHaveLength(units.length);
+    }
+    console.log('SCILLIA39',JSON.stringify({scenario,cp:now().scores?.[1]?.cp,units,enemyKind:adv?'Advance':fb?'Fall Back':'Normal',firstGap:desiredGap}));
+  });
+});
+
+for(const mode of ['скрытый','открытый','стрелявший','чужой ход','0 CP','не тот детачмент','до Fight','после Fight'] as const)
+test('ФРАКЦИЯ-40 Counterpredation · '+mode,async({browser,baseURL})=>{
+  test.skip(process.env.QA_DICE_MODE!=='counterpredation-four','Контроль одинаковых натуральных 4');
+  const {prepareRoster}=await import('../apps/server/roster.ts');
+  const imported=async(name:string,weapons:string[])=>(await prepareRoster({armyData:{card:{
+    name,models:{models:{bearer:{name,number:1,weapons:weapons.map(name=>({name,number:1}))}}},
+  }}}))[0];
+  const [lictor,warboss,psy]=await Promise.all([
+    imported('Lictor',['Lictor claws and talons']),
+    imported('Warboss in Mega Armour',['Big Shoota','’Uge Choppa']),
+    imported('Psychophage',['Talons and betentacled maw','Psychoclastic torrent']),
+  ]);
+  const weapon=lictor.models[0].weapons!.findIndex(w=>w.name==='Lictor claws and talons');
+  expect(lictor.models[0].weapons![weapon]).toMatchObject({attacks:6,hit:2,strength:7,ap:-2,damage:2});
+  expect(warboss.models[0]).toMatchObject({toughness:7,save:2,wounds:7});
+  expect(warboss.models[0].keywords).toContain('INFANTRY');
+  const enemy=mode==='чужой ход', late=mode==='после Fight', early=mode==='до Fight';
+  const paid=['скрытый','открытый','стрелявший','чужой ход'].includes(mode);
+  const cpStart=mode==='0 CP'?0:2;
+  const phase='2:'+(enemy?'2':'1')+':4';
+  const terrain=mode!=='открытый';
+  const hidden=terrain&&mode!=='стрелявший';
+  const s=seed([lictor,psy],[warboss],[20,12,22.25],{
+    phase:early?3:4,round:2,active:enemy?2:1,
+    fightMovement:{...fightSteps,phase},scores:{1:cp(cpStart),2:cp(0)},
+    rosterDetachments:{1:[mode==='не тот детачмент'?'Invasion Fleet':'Ambush Predators']},
+    armyFactions:{1:'Tyranids',2:'Orks'},
+    ...(late||enemy?{fighting:{phase,eligible:['1-0','2-0'],used:[late?'1-0':'2-0']}}:{}),
+    ...(terrain?{layout:{...plain,terrainAreas:[rect(22,14,8,12)],terrain:[lightFeature]}}:{}),
+    ...(mode==='стрелявший'?{lastRangedAttackTurn:{'2-0':4}}:{}),
+  });
+  const [predator,,foe]=s.models!;
+  expect(foe.id).toBe('2-0-0-0');
+  expect(isHidden(s,foe)).toBe(hidden);
+  await room(browser,baseURL!,s,async(a,b,live)=>{
+    const read=()=>live.current().snapshot;
+    const rule='Counterpredation';
+    const use=(...units:string[])=>({type:'useRosterStratagem',rule,units});
+    const btn=a.getByRole('button',{name:rule,exact:true});
+    await liveBlocked(b,live,use('1-0'),/Counterpredation/);
+    if(paid){
+      if(enemy){
+        const skip=a.getByRole('button',{name:'Пропустить · Counteroffensive',exact:true});
+        await expect(skip).toBeVisible();
+        await skip.click();
+        await expect(skip).toHaveCount(0);
+        expect(read().scores?.[1]?.cp).toBe(2);
+      }
+      await btn.click();
+      const d=a.getByRole('dialog',{name:rule,exact:true});
+      await expect(d.getByRole('button',{name:'Psychophage',exact:true})).toHaveCount(0);
+      await liveBlocked(a,live,use('1-1'),/Counterpredation/);
+      await liveBlocked(a,live,use('1-0','1-1'),/Counterpredation/);
+      await d.getByRole('button',{name:'Lictor',exact:true}).click();
+      await d.getByRole('button',{name:'Lictor · 1 CP',exact:true}).click();
+      await expect.poll(()=>read().scores?.[1]?.cp).toBe(1);
+      expect(read().fightActivation).toMatchObject({phase,unit:'1-0'});
+      expect(read().rosterStratagemEffects?.[rule+':1-0']).toBe(phase);
+      await liveBlocked(a,live,use('1-0'),/Counterpredation/);
+    }else{
+      await expect(btn).toHaveCount(0);
+      await liveBlocked(a,live,use('1-0'),/Counterpredation/);
+      expect(read().scores?.[1]?.cp).toBe(cpStart);
+      if(late||early)return;
+    }
+    await liveOK(a,live,{type:'proposeShot',mode:'melee',attacker:predator.id,target:foe.id,weapon});
+    await confirmAuditShotD(b);
+    await expect.poll(()=>!!read().attackRollWindow||!!read().lastShot).toBe(true);
+    await finishAllocationsU(a,b,live);
+    const pool=read().lastShot!.dicePools![0];
+    const hp=read().models!.find(m=>m.id===foe.id)!.wounds;
+    const boosted=paid&&hidden;
+    expect(pool.hit.rolls).toEqual(Array(6).fill(4));
+    expect(pool.wound.threshold).toBe(boosted?3:4);
+    expect(pool.wound.rolls).toEqual(Array(6).fill(4));
+    expect(pool.saves.length).toBeGreaterThan(0);
+    expect(pool.saves.every(save=>save.threshold===(boosted?5:4)&&save.ap===(boosted?-3:-2)&&save.final===4&&save.saved!==boosted)).toBe(true);
+    expect(hp).toBe(boosted?0:7);
+    for(const p of [a,b]){
+      await expect(p.getByRole('dialog',{name:'Результат атаки',exact:true})).toBeVisible();
+      const resp=await p.request.get('/api/rooms/'+live.current().code+'/replay');
+      expect(resp.ok()).toBe(true);
+      const events=(await resp.json()).events;
+      expect(events.filter((e:{label:string})=>e.label.startsWith(rule+' ·')&&e.label.includes('1 CP'))).toHaveLength(paid?1:0);
+      const result=events.at(-1).after;
+      expect(result.lastShot.dicePools[0]).toEqual(pool);
+      expect(result.models.find((m:{id:string})=>m.id===foe.id).wounds).toBe(hp);
+    }
+    console.log('COUNTER40',JSON.stringify({mode,paid,hidden,hp,wound:pool.wound,save:pool.saves[0]}));
+  });
+});
+
+for(const mode of ['Lictor 1″','Lictor 2″','Lictor 2,05″','Lictor 3″','Deathleaper','Neurolictor','0 CP','own Fight','wrong detachment','Deep Strike Lictor','Deep Strike Deathleaper','Deep Strike Neurolictor'] as const)
+test('СТРАТ-41 Scanner Gheist · '+mode,async({browser,baseURL})=>{
+  const {prepareRoster}=await import('../apps/server/roster.ts');
+  const {baseDistance,hasDeepStrike,inMeleeRange}=await import('@techlab/protocol');
+  const get=async(name:string,model:string,weapon:string,count=1)=>(await prepareRoster({armyData:{card:{name,models:{models:{
+    one:{name:model,number:count,weapons:[{name:weapon,number:count}]},
+  }}}}}))[0];
+  const [lictor,neuro,death,leapers,foe]=await Promise.all([
+    get('Lictor','Lictor','Lictor claws and talons'),
+    get('Neurolictor','Neurolictor','Piercing claws and talons'),
+    get('Deathleaper','Deathleaper','Lictor claws and talons'),
+    get('Von Ryan’s Leapers','Von Ryan’s Leapers','Leaper’s talons',3),
+    get('Knight Destrier','Knight Destrier','Frag bombard'),
+  ]);
+  const x=mode==='Lictor 1″'?1:mode==='Lictor 2″'?2:mode==='Lictor 3″'?3:2.05;
+  const engaged=x<=2, own=mode==='own Fight', active=own?1:2;
+  const points=mode==='0 CP'?0:2, validDetachment=mode!=='wrong detachment';
+  const control=own||!points||!validDetachment;
+  const deep=mode.startsWith('Deep Strike ');
+  const source=mode.endsWith('Deathleaper')?2:mode.endsWith('Neurolictor')?1:0;
+  const detachment=validDetachment?'Ambush Predators':'Invasion Fleet';
+  expect(leapers.models.reduce((sum,m)=>sum+m.count,0)).toBe(3);
+  if(validDetachment) for (const u of [lictor,neuro,death]) expect(hasDeepStrike(u,[detachment])).toBe(true);
+  const s=seed([lictor,neuro,death,leapers],[foe],[20,25,25,10,11.5,13,40],{
+    firstPlayer:1,active,round:2,phase:4,rosterDetachments:{1:[detachment]},
+    armyFactions:{1:'Tyranids',2:'Imperial Knights'},layout:reserveBoard,setup:reserveForms([]),
+    fightMovement:{...fightSteps,phase:'2:'+active+':4',consolidate:{passes:[1,2],moved:[]}},
+    ...(engaged?{fighting:{phase:'2:'+active+':4',used:['1-0','2-0']}}:{}),
+    scores:{1:cp(points),2:cp(1)},
+    ...(control?{pending:{type:'transition',approvals:[],reaction:null,endTurn:true}}:{}),
+  });
+  const [l,n,d]=s.models!;
+  const pick=s.models![source];
+  const enemy=s.models!.find(m=>m.owner===2)!;
+  ['1-3-0-0','1-3-0-1','1-3-0-2'].forEach((id,i)=>{
+    const m=s.models!.find(x=>x.id===id);
+    if(m)m.position={x:10+2.4*i,y:29};
+  });
+  n.position={x:25,y:10}; d.position={x:25,y:32}; pick.wounds=pick.maxWounds-1;
+  let low=21,high=40;
+  for(let i=0;i<48;i++){
+    l.position!.x=(low+high)/2;
+    if(baseDistance(l,enemy)>x)low=l.position!.x;else high=l.position!.x;
+  }
+  expect(baseDistance(l,enemy)).toBeCloseTo(x,7);
+  expect(inMeleeRange(l,[enemy])).toBe(engaged);
+  const key='1-'+source, name='Scanner Gheist';
+  const use=(...units:string[])=>({type:'useScannerGheist',units});
+  await room(browser,baseURL!,s,async(a,b,live)=>{
+    const now=()=>live.current().snapshot;
+    const err=/Scanner Gheist.*выберите допустимые/;
+    const card=a.getByRole('button',{name:name+' · 1 CP',exact:true});
+    await expect(card).toHaveCount(0);
+    await liveBlocked(a,live,use(key),err);
+    if(control){
+      expect(now().pending).toMatchObject({type:'transition',endTurn:true});
+      expect(now().detachmentStratagemUses?.['1:'+name]).toBeUndefined();
+      expect(now().scores?.[1]?.cp).toBe(points);
+      return;
+    }
+    for(let i=0;i<3&&!pendingEndTurn(now())&&now().phase===4;i++)await advanceAuditPhase(a,b,live);
+    expect(now().pending).toMatchObject({type:'transition',endTurn:true});
+    await liveBlocked(b,live,use(key),err);
+    await liveBlocked(a,live,use('1-3'),err);
+    await liveBlocked(a,live,use('1-1','1-2'),/Не удалось обработать действие/);
+    if(engaged){
+      await liveBlocked(a,live,use(key),err);
+      expect(now().scores?.[1]?.cp).toBe(points);
+      expect(now().models!.find(m=>m.id===pick.id)?.position).not.toBeNull();
+      // An unengaged eligible model in the same room still has access.
+      await a.getByRole('button',{name:'К выбору отрядов на карте',exact:true}).click();
+      await expect(card).toBeVisible();
+      console.log('SCANNER41',JSON.stringify({mode,key,gap:x,engaged,blocked:true,cp:points}));
+      return;
+    }
+    await a.getByRole('button',{name:'К выбору отрядов на карте',exact:true}).click();
+    await card.click();
+    await a.locator('[data-board-model="'+pick.id+'"]').click();
+    await a.getByRole('button',{name:'В стратегический резерв · 1 CP',exact:true}).click();
+    await expect.poll(()=>now().scores?.[1]?.cp).toBe(points-1);
+    expect(now().setup?.formations?.[1]?.reserves).toEqual([source]);
+    expect(now().setup?.formations?.[1]?.deepStrike??[]).toEqual([]);
+    expect(now().models!.find(m=>m.id===pick.id)).toMatchObject({wounds:pick.wounds,position:null});
+    for(const p of [a,b])await expect(p.locator('[data-board-model="'+pick.id+'"]')).toHaveCount(0);
+    await liveBlocked(a,live,use(source===1?'1-2':'1-1'),err);
+    for(let i=0;i<12&&!(now().phase===1&&now().active===1);i++)await advanceAuditPhase(a,b,live);
+    expect(now()).toMatchObject({phase:1,active:1,round:3});
+    await liveBlocked(a,live,use(source===1?'1-2':'1-1'),err);
+    const placement=(x:number,ds=false)=>({type:'arriveUnit',id:pick.id,placements:[{id:pick.id,position:{x,y:ds?19:13}}],
+      ...(ds?{closeDeepStrike:'Standard Deep Strike'}:{})});
+    await liveBlocked(a,live,placement(16),/6″ от края/i);
+    if(deep){
+      const reserved=a.getByRole('button',{name:pick.unit+' · '+pick.name+' · '+pick.id,exact:true});
+      await reserved.click();
+      const methods=a.locator('.arrival-toolbar select').filter({has:a.locator('option[value="Standard Deep Strike"]')});
+      await expect(methods.locator('option')).toHaveText(['Strategic Reserves','Deep Strike · свыше 8″']);
+      await methods.selectOption('Standard Deep Strike');
+      let lo=16,hi=40;
+      for(let i=0;i<48;i++){
+        const mid=(lo+hi)/2;
+        if(baseDistance({...pick,position:{x:mid,y:19}},enemy)>8)lo=mid;else hi=mid;
+      }
+      const at=(lo+hi)/2;
+      expect(baseDistance({...pick,position:{x:at,y:19}},enemy)).toBeCloseTo(8,8);
+      await liveBlocked(a,live,placement(at,true),/8″/);
+      expect(baseDistance({...pick,position:{x:at-.05,y:19}},enemy)).toBeCloseTo(8.05,7);
+      await liveOK(a,live,placement(at-.05,true));
+      expect(now().arrivals?.[key]).toMatchObject({method:'reserve',deepStrike:true,closeDeepStrike:'Standard Deep Strike'});
+    }else{
+      await liveOK(a,live,placement(2));
+      expect(now().arrivals?.[key]?.method).toBe('reserve');
+    }
+    expect(now().models!.find(m=>m.id===pick.id)?.wounds).toBe(pick.wounds);
+    for(const p of [a,b]){
+      await expect(p.locator('[data-board-model="'+pick.id+'"]')).toBeVisible();
+      const rr=await p.request.get('/api/rooms/'+live.current().code+'/replay');
+      expect(rr.ok()).toBe(true);
+      const events=(await rr.json()).events;
+      const event=events.findLast((e:{label:string})=>e.label.includes(name));
+      expect(event.after.setup.formations[1].reserves).toEqual([source]);
+      expect(event.after.scores[1].cp).toBe(points-1);
+      expect(events.at(-1).after.arrivals[key]).toMatchObject({method:'reserve',deepStrike:deep});
+      expect(events.at(-1).after.models.find((m:{id:string})=>m.id===pick.id).wounds).toBe(pick.wounds);
+    }
+    console.log('SCANNER41',JSON.stringify({mode,key,gap:x,engaged:false,hp:pick.wounds,round:now().round,method:now().arrivals?.[key]?.method,deep}));
+  });
+});
+
+for(const mode of ['at 21','past 21','caster past 12','caster wall','shooter wall','0 CP','other detachment','late'] as const)
+test('ФРАКЦИЯ-42 · СТРАТ-30 Hypersensory Adaptations · '+mode,async({browser,baseURL})=>{
+  const {prepareRoster}=await import('../apps/server/roster.ts');
+  const {baseDistance,sightGeometry,visibleToShooter,hiddenBeyondDetection}=await import('@techlab/protocol');
+  const get=async(name:string,model:string,weapon:string)=>(await prepareRoster({armyData:{card:{name,models:{models:{
+    bearer:{name:model,number:1,weapons:[{name:weapon,number:1}]},
+  }}}}}))[0];
+  const [lictor,exocrine,ripper]=await Promise.all([
+    get('Lictor','Lictor','Lictor claws and talons'),
+    get('Exocrine','Exocrine','Bio-plasmic cannon'),
+    get('Ripper Swarms','Ripper Swarm','Chitinous claws and teeth'),
+  ]);
+  const weapon=exocrine.models[0].weapons!.findIndex(w=>/bio.plasmic cannon/i.test(w.name));
+  expect(exocrine.models[0].weapons![weapon]?.range).toBeGreaterThan(21.05);
+  const label='Hypersensory Adaptations';
+  const light={...lightFeature,polygon:rect(34,31,2,1)};
+  const wall=mode==='caster wall'?{name:'Глухая стена источника',category:'dense' as const,height:12,polygon:rect(23,18,1,8),platforms:[]}
+    :mode==='shooter wall'?{name:'Глухая стена стрелка',category:'dense' as const,height:12,polygon:rect(15,17,1,10),platforms:[]}:undefined;
+  const points=mode==='0 CP'?0:2;
+  const s=seed([lictor,exocrine],[ripper,ripper],[20,8,32,32],{phase:2,phaseOpening:'1:1:2',
+    armyFactions:{1:'Tyranids',2:'Tyranids'},rosterDetachments:{1:[mode==='other detachment'?'Invasion Fleet':'Ambush Predators']},
+    scores:{1:cp(points),2:cp(1)},layout:{...plain,terrainAreas:[rect(29,17,8,17)],terrain:[light,...(wall?[wall]:[])]}});
+  expect(s.models).toHaveLength(4);
+  const [caster,shooter,marked,other]=s.models!;
+  for(const m of [caster,shooter,marked])m.position!.y=21;
+  other.position!.y=mode==='late'?36:30;
+  const setGap=(m:typeof caster,gap:number)=>{
+    let lo=1,hi=marked.position!.x;
+    for(let i=0;i<45;i++){m.position!.x=(lo+hi)/2;if(baseDistance(m,marked)>gap)lo=m.position!.x;else hi=m.position!.x;}
+    expect(baseDistance(m,marked)).toBeCloseTo(gap,6);
+  };
+  setGap(caster,mode==='caster past 12'?12.05:12);
+  setGap(shooter,mode==='past 21'?21.05:21);
+  expect(isHidden(s,marked)).toBe(true);
+  expect(isHidden(s,other)).toBe(mode!=='late');
+  const geometry=(state:Snapshot,m:typeof caster)=>sightGeometry(state.layout,state.models??[],m,m.id);
+  expect(visibleToShooter(s,caster,marked,geometry(s,caster))).toBe(mode!=='caster wall');
+  expect(hiddenBeyondDetection(s,shooter,marked,geometry(s,shooter))).toBe(true);
+  await room(browser,baseURL!,s,async(a,b,live)=>{
+    const read=()=>live.current().snapshot;
+    const act={type:'useHypersensoryAdaptations',unit:'1-0',target:'2-0'};
+    const shoot=(id:string)=>({...auditShot(id,shooter.id),weapon});
+    const resolveShot=async(id:string)=>{
+      await liveOK(a,live,shoot(id));
+      await confirmAuditShotD(b);
+      await finishAllocationsU(a,b,live);
+    };
+    const reason=/Hypersensory Adaptations/;
+    const button=a.getByRole('button',{name:label+' · 1 CP',exact:true}).first();
+    await liveBlocked(a,live,shoot(marked.id),/видим|обнаружен/i);
+    if(mode==='late'){
+      await resolveShot(other.id);
+      await clearAttackResults(a,b);
+      expect(read().phaseOpening).toBeUndefined();
+    }
+    if(['caster past 12','caster wall','0 CP','other detachment','late'].includes(mode)){
+      await expect(button).toHaveCount(0);
+      await liveBlocked(a,live,act,reason);
+      expect(read().scores?.[1]?.cp).toBe(points);
+      return;
+    }
+    await liveBlocked(b,live,act,reason);
+    await liveBlocked(a,live,{...act,unit:'1-1'},reason);
+    await liveBlocked(a,live,{...act,target:'2-1'},reason);
+    await button.click();
+    await a.getByRole('dialog',{name:label,exact:true}).getByRole('button',{name:'Ripper Swarms · 1 CP',exact:true}).click();
+    const effect='Stratagem Detection:1:2-0';
+    await expect.poll(()=>read().rosterStratagemEffects?.[effect]).toBe('1:1:2');
+    expect(read().scores?.[1]?.cp).toBe(1);
+    expect(read().rosterStratagemEffects?.['Stratagem Detection:1:2-1']).toBeUndefined();
+    await liveBlocked(a,live,act,reason);
+    await liveBlocked(a,live,shoot(other.id),/видим|обнаружен/i);
+    if(mode==='at 21') {
+      await resolveShot(marked.id);
+      expect(read().lastShot?.dicePools?.[0]?.weapon).toMatch(/Bio.plasmic cannon/i);
+      for(const seat of [a,b])await expect(seat.getByRole('dialog',{name:'Результат атаки',exact:true})).toBeVisible();
+    }else await liveBlocked(a,live,shoot(marked.id),/видим|обнаружен/i);
+    for(const seat of [a,b]){
+      const res=await seat.request.get('/api/rooms/'+live.current().code+'/replay');
+      expect(res.ok()).toBe(true);
+      const after=(await res.json()).events.at(-1).after;
+      expect(after.rosterStratagemEffects[effect]).toBe('1:1:2');
+      expect(after.lastShot?.sequence).toBe(mode==='at 21'?1:undefined);
+    }
+    console.log('ADAPTATIONS42',JSON.stringify({mode,caster:baseDistance(caster,marked),shooter:baseDistance(shooter,marked),
+      paid:points-read().scores![1]!.cp,reported:read().lastShot?.dicePools?.[0]?.weapon}));
+  });
+});
+
+for(const mode of ['shoot paid','shoot no card','fight paid','fight no card','wrong detachment','0 CP','non-Warrior target'] as const)
+test('ФРАКЦИЯ-43 · СТРАТ-31 Alien Physiology · '+mode,async({browser,baseURL})=>{
+  test.skip(process.env.QA_DICE_MODE!=='counterpredation-four','Только отдельный стенд с натуральными 4');
+  const {prepareRoster}=await import('../apps/server/roster.ts');
+  const {inMeleeRange}=await import('@techlab/protocol');
+  const row=(name:string,number:number,...names:string[])=>({name,number,weapons:names.map(name=>({name,number:1}))});
+  const get=async(name:string,models:Record<string,ReturnType<typeof row>>)=>(await prepareRoster({armyData:{card:{name,models:{models}}}}))[0];
+  const claw='Tyranid Warrior claws and talons';
+  const [ranged,melee,lictor,ripper]=await Promise.all([
+    get('Tyranid Warriors with Ranged Bio-weapons',{prime:row('Tyranid Prime',1,'Devourer',claw),equal:row('Tyranid Warrior',1,'Deathspitter',claw),high:row('Tyranid Warrior',1,'Venom cannon',claw)}),
+    get('Tyranid Warriors with Melee Bio-weapons',{prime:row('Tyranid Prime',1,claw),warriors:row('Tyranid Warrior',2,claw)}),
+    get('Lictor',{one:row('Lictor',1,'Lictor claws and talons')}),
+    get('Ripper Swarms',{one:row('Ripper Swarm',1,'Chitinous claws and teeth')}),
+  ]);
+  const fight=mode.startsWith('fight'), paid=mode.endsWith('paid'), points=mode==='0 CP'?0:2, invalid=mode==='non-Warrior target';
+  const s=seed(fight?[lictor]:[ranged],[melee,ripper],fight?[20,23,25.4,27.8,38]:[16,16,16,28,30.2,32.4,26],{
+    phase:fight?4:2,...(fight?{fightMovement:fightSteps}:{}),armyFactions:{1:'Tyranids',2:'Tyranids'},
+    rosterDetachments:{2:[mode==='wrong detachment'?'Invasion Fleet':'Warrior Bioform Onslaught']},scores:{1:cp(0),2:cp(points)},
+  });
+  const ours=s.models!.filter(m=>m.owner===1), theirs=s.models!.filter(m=>m.owner===2);
+  expect(ours).toHaveLength(fight?1:3);expect(theirs).toHaveLength(4);
+  if(fight)expect(inMeleeRange(ours[0],theirs)).toBe(true);
+  else {ours[0].position!.y=17;ours[1].position!.y=19.5;ours[2].position!.y=22;theirs[3].position!.y=24;}
+  const target=invalid?theirs[3]:theirs[0];
+  const deck=fight?[['Lictor claws and talons',7]] as const:
+    [['Devourer',4],['Deathspitter',5],['Venom cannon',9]] as const;
+  const declarations=deck.map(([name,strength],i)=>{
+    const model=(fight?lictor:ranged).models[i];
+    const weapon=model.weapons!.findIndex(w=>w.name===name);
+    expect(model.weapons![weapon]?.strength).toBe(strength);
+    return {attacker:ours[i].id,target:target.id,weapon};
+  });
+  const reason=/Alien Physiology/;
+  const use=(unit:string)=>({type:'useRosterStratagem',rule:'Alien Physiology',units:[unit]});
+  await room(browser,baseURL!,s,async(a,b,live)=>{
+    const read=()=>live.current().snapshot;
+    await liveBlocked(b,live,use('2-0'),reason);
+    await liveOK(a,live,{type:'proposeShot',...(fight?{mode:'melee'}:{}),...declarations[0],...(!invalid&&declarations.length>1?{additionalWeapons:declarations.slice(1)}:{})});
+    await liveBlocked(a,live,use('2-0'),reason);
+    await liveBlocked(b,live,use('2-1'),reason);
+    if(paid){
+      await liveOK(b,live,use('2-0'));
+      expect(read().scores?.[2]?.cp).toBe(1);
+      await liveBlocked(b,live,use('2-0'),reason);
+    }else if(invalid||points===0||mode==='wrong detachment')await liveBlocked(b,live,use('2-0'),reason);
+    await confirmAuditShotD(b);
+    await expect.poll(()=>!!read().attackRollWindow||!!read().lastShot).toBe(true);
+    await finishAllocationsU(a,b,live);
+    const pools=read().lastShot!.dicePools!;
+    const expected=invalid?[2]:fight?[paid?4:3]:[5,4,paid?4:3];
+    const byWeapon=(pool:(typeof pools)[number])=>deck.findIndex(([n])=>n===pool.weapon);
+    const sorted=[...pools].sort((x,y)=>byWeapon(x)-byWeapon(y));
+    console.log('PHYSIOLOGY43',JSON.stringify({mode,cp:read().scores?.[2]?.cp,pools:sorted.map(p=>[p.weapon,p.wound.threshold,p.wound.rolls,p.saves.map(s=>s.threshold)])}));
+    expect(sorted.map(p=>p.wound.threshold)).toEqual(expected);
+    for(const [i,p] of sorted.entries()){
+      expect(p.wound.rolls.length).toBeGreaterThan(0);
+      expect(p.wound.rolls.every(d=>d===4)).toBeTruthy();
+      expect(p.wound.successes).toEqual(p.wound.rolls.map(d=>d>=expected[i]));
+    }
+    if(!invalid&&mode!=='wrong detachment'){
+      const strong=sorted.at(-1)!;
+      expect(strong.saves.length).toBeGreaterThan(0);
+      expect(strong.saves.every(x=>x.threshold===5)).toBe(true);
+    }
+    expect(read().scores?.[2]?.cp).toBe(points-Number(paid));
+    await liveBlocked(b,live,use('2-0'),reason);
+    for(const seat of [a,b]){
+      await expect(seat.getByRole('dialog',{name:'Результат атаки',exact:true})).toBeVisible();
+      const reply=await seat.request.get('/api/rooms/'+live.current().code+'/replay');expect(reply.ok()).toBe(true);
+      const after=(await reply.json()).events.at(-1).after;
+      expect(after.scores[2].cp).toBe(points-Number(paid));
+      expect(after.lastShot.dicePools.map((x:(typeof pools)[number])=>x.wound.threshold)).toEqual(pools.map(x=>x.wound.threshold));
+    }
+  });
+});
+
+for(const mode of ['cover paid','cover unpaid','open unpaid','stealth paid','wrong detachment','zero CP','wrong phase'] as const)
+test('ФРАКЦИЯ-44 · СТРАТ-32 Parasitic Payload · '+mode,async({browser,baseURL})=>{
+  test.skip(process.env.QA_DICE_MODE!=='counterpredation-four','Отдельный стенд с натуральными 4');
+  const {prepareRoster}=await import('../apps/server/roster.ts');
+  const {terrainCoverForAttack,isHidden,hiddenBeyondDetection,sightGeometry}=await import('@techlab/protocol');
+  const w=(name:string,number:number,...names:string[])=>({name,number,weapons:names.map(name=>({name,number:1}))});
+  const get=async(name:string,models:Record<string,ReturnType<typeof w>>)=>(await prepareRoster({armyData:{card:{name,models:{models}}}}))[0];
+  const claw='Tyranid Warrior claws and talons';
+  const [warriors,cad,lictor]=await Promise.all([
+    get('Tyranid Warriors with Ranged Bio-weapons',{prime:w('Tyranid Prime',1,'Devourer',claw),one:w('Tyranid Warrior',1,'Deathspitter',claw),two:w('Tyranid Warrior',1,'Venom cannon',claw)}),
+    get('Cadian Shock Troops',{sergeant:w('Shock Trooper Sergeant',1,'Laspistol','Chainsword'),squad:w('Shock Trooper',9,'Lasgun','Close combat weapon')}),
+    get('Lictor',{one:w('Lictor',1,'Lictor claws and talons')}),
+  ]);
+  const paid=mode==='cover paid'||mode==='stealth paid', stealth=mode==='stealth paid', cover=mode!=='open unpaid'&&!stealth;
+  const points=mode==='zero CP'?0:2, valid=mode!=='wrong detachment'&&mode!=='zero CP'&&mode!=='wrong phase';
+  const layout=cover?{...plain,terrainAreas:[rect(21,14,8,19)],terrain:[{...lightFeature,polygon:rect(24,30,2,1)}]}:plain;
+  const s=seed([warriors,warriors],stealth?[lictor]:[cad],[14,14,14,15,15,15,...Array(stealth?1:10).fill(24)],{
+    phase:mode==='wrong phase'?1:2,armyFactions:{1:'Tyranids',2:stealth?'Tyranids':'Astra Militarum'},
+    rosterDetachments:{1:[mode==='wrong detachment'?'Invasion Fleet':'Warrior Bioform Onslaught']},scores:{1:cp(points),2:cp(1)},layout,
+  });
+  const friendly=s.models!.filter(m=>m.owner===1), foes=s.models!.filter(m=>m.owner===2);
+  expect(friendly).toHaveLength(6);expect(foes).toHaveLength(stealth?1:10);
+  friendly.forEach((m,i)=>m.position!.y=i<3?17+i*2.4:24+(i-3)*2.4);
+  foes.forEach((m,i)=>m.position={x:24+Math.floor(i/5)*1.2,y:stealth?19:17+1.2*(i%5)});
+  expect(isHidden(s,foes[0])).toBe(cover);
+  for(const model of friendly.slice(0,2)){
+    expect(terrainCoverForAttack(s,model,foes)).toBe(cover);
+    expect(hiddenBeyondDetection(s,model,foes[0],sightGeometry(s.layout,s.models!,model,model.id))).toBe(false);
+  }
+  const poolNames=['Devourer','Deathspitter'];
+  const indexes=poolNames.map((name,i)=>{
+    const weapons=warriors.models[i].weapons!;
+    const index=weapons.findIndex(q=>q.name===name);
+    expect(weapons[index]?.hit).toBe(4);
+    return index;
+  });
+  const name='Parasitic Payload', use=(unit='1-0')=>({type:'useRosterStratagem',rule:name,units:[unit]});
+  const select={type:'selectShootingUnit',id:friendly[0].id};
+  await room(browser,baseURL!,s,async(a,b,live)=>{
+    const read=()=>live.current().snapshot;
+    const button=a.getByRole('button',{name:name+' · 1 CP',exact:true});
+    await expect(button).toHaveCount(0);
+    await liveBlocked(a,live,use(),/Parasitic Payload/);
+    await liveBlocked(b,live,select,/выбрать.*стрельб/i);
+    if(!valid){
+      await liveBlocked(a,live,select,/выбрать.*стрельб/i);
+      expect(read().scores?.[1]?.cp).toBe(points);
+      return;
+    }
+    await liveOK(a,live,select);
+    expect(read().shootingSelection?.unit).toBe('1-0');
+    await liveBlocked(a,live,use('1-1'),/Parasitic Payload/);
+    await liveBlocked(b,live,use(),/Parasitic Payload/);
+    if(paid){
+      await liveOK(a,live,use());
+      await liveBlocked(a,live,use(),/Parasitic Payload/);
+    }
+    const actions=indexes.map((weapon,i)=>({attacker:friendly[i].id,target:foes[0].id,weapon}));
+    await liveOK(a,live,{type:'proposeShot',...actions[0],additionalWeapons:actions.slice(1)});
+    await confirmAuditShotD(b);
+    await expect.poll(()=>!!read().attackRollWindow||!!read().lastShot).toBe(true);
+    await finishAllocationsU(a,b,live);
+    const pools=read().lastShot!.dicePools!;
+    const threshold=(cover&&!paid)||stealth?5:4;
+    expect(pools.map(p=>p.weapon).sort()).toEqual(poolNames.slice().sort());
+    expect(pools.every(p=>p.hit.threshold===threshold&&p.hit.rolls.length>0&&p.hit.rolls.every(d=>d===4)
+      &&p.hit.successes?.every(x=>x===(threshold===4)))).toBe(true);
+    expect(read().scores?.[1]?.cp).toBe(points-Number(paid));
+    await liveBlocked(a,live,use(),/Parasitic Payload/);
+    for(const seat of [a,b]){
+      await expect(seat.getByRole('dialog',{name:'Результат атаки',exact:true})).toBeVisible();
+      const r=await seat.request.get('/api/rooms/'+live.current().code+'/replay');expect(r.ok()).toBe(true);
+      const end=(await r.json()).events.at(-1).after;
+      expect(end.lastShot.dicePools.map((p:(typeof pools)[number])=>p.hit.threshold)).toEqual([threshold,threshold]);
+      expect(end.scores[1].cp).toBe(points-Number(paid));
+    }
+    if(mode==='cover paid'){
+      await clearAttackResults(a,b);
+      const target=read().models!.find(m=>m.owner===2&&m.wounds>0)!;
+      await expectShotE(a,b,live,{type:'proposeShot',attacker:friendly[3].id,target:target.id,weapon:indexes[0]});
+      expect(read().lastShot!.dicePools![0].hit.threshold).toBe(5);
+    }
+    console.log('PAYLOAD44',JSON.stringify({mode,threshold,cp:read().scores?.[1]?.cp}));
+  });
+});
+
+for(const mode of ['paid and enemy retakes','paid and owner leaves','unpaid','tie','Battle-shock','0 CP','wrong detachment'] as const)
+test('ФРАКЦИЯ-45 · СТРАТ-33 Synaptic Micronodes · '+mode,async({browser,baseURL})=>{
+  test.setTimeout(90000);
+  const {prepareRoster}=await import('../apps/server/roster.ts');
+  const row=(name:string,number:number,weapon:string)=>({name,number,weapons:[{name:weapon,number:1}]});
+  const get=async(name:string,models:Record<string,ReturnType<typeof row>>)=>(await prepareRoster({armyData:{card:{name,models:{models}}}}))[0];
+  const claw='Tyranid Warrior claws and talons';
+  const [warriors,lictor]=await Promise.all([
+    get('Tyranid Warriors with Melee Bio-weapons',{prime:row('Tyranid Prime',1,claw),squad:row('Tyranid Warrior',2,claw)}),
+    get('Lictor',{one:row('Lictor',1,'Lictor claws and talons')}),
+  ]);
+  expect(warriors.models.map(p=>p.oc)).toEqual([2,2]);
+  const points=mode==='0 CP'?0:2, paid=mode.startsWith('paid'), tied=mode==='tie';
+  const layout={...plain,objectives:[{name:'Альфа',marker:{x:28,y:19}},{name:'Бета',marker:{x:28,y:20.3}},
+    {name:'Гамма',marker:{x:45,y:19}}]};
+  const s=seed([warriors,lictor],[warriors],[20,20,20,45,...Array(3).fill(tied?31:36)],{
+    round:2,phase:1,layout,armyFactions:{1:'Tyranids',2:'Tyranids'},
+    rosterDetachments:{1:[mode==='wrong detachment'?'Invasion Fleet':'Warrior Bioform Onslaught']},
+    scores:{1:cp(points),2:cp(2)},objectiveState:layout.objectives.map(()=>({controller:null})),
+  });
+  expect(s.models).toHaveLength(7);
+  s.models!.forEach((m,i)=>{
+    m.position!.y=i===3?19:17.0+2.05*(i%4);
+    if(i<3&&mode==='Battle-shock')m.battleShocked=true;
+  });
+  const name='Synaptic Micronodes', use=(unit='1-0',objective=0)=>({type:'useSynapticMicronodes',unit,objective});
+  const err=/Synaptic Micronodes/;
+  await room(browser,baseURL!,s,async(a,b,live)=>{
+    const read=()=>live.current().snapshot, ctrl=()=>objectiveControlForState(read());
+    const move=async(p:Page,owner:1|2,x:number)=>{
+      const models=read().models!.filter(m=>m.id.startsWith(owner+'-0-'));
+      await liveOK(p,live,{type:'reformUnit',id:models[0].id,moves:models.map(m=>({id:m.id,position:{x,y:m.position!.y}}))});
+      expect(read().models!.filter(m=>m.id.startsWith(owner+'-0-')).every(m=>m.position!.x===x)).toBe(true);
+    };
+    const witness=async(owner:1|2,secured?:1|2)=>{
+      expect(read().objectiveState?.[0]?.controller).toBe(owner);
+      expect(read().objectiveState?.[0]?.secured).toBe(secured);
+      expect(read().objectiveState?.[1]?.secured).toBeUndefined();
+      for(const p of [a,b]){
+        const marker=p.getByRole('img',{name:/^Альфа ·/});
+        if(secured)await expect(marker).toHaveAttribute('aria-label',new RegExp('Закреплена: Игрок '+secured+'$'));
+        else await expect(marker).not.toHaveAttribute('aria-label',/Закреплена:/);
+        const r=await p.request.get('/api/rooms/'+live.current().code+'/replay');expect(r.ok()).toBe(true);
+        const end=(await r.json()).events.at(-1).after;
+        expect(end.objectiveState[0].controller).toBe(owner);
+        expect(end.objectiveState[0].secured).toBe(secured);
+      }
+    };
+    expect(ctrl()[0].oc[1]).toBe(0);
+    await move(a,1,25);
+    expect(ctrl()[0].oc).toEqual({1:mode==='Battle-shock'?0:6,2:tied?6:0});
+    await liveBlocked(a,live,use(),err);
+    await liveOK(a,live,{type:'request'});
+    await liveBlocked(b,live,use(),err);
+    await liveBlocked(a,live,use('1-1',2),err);
+    await liveBlocked(a,live,use('1-0',2),err);
+    if(paid){
+      const collapse=a.getByRole('button',{name:'К выбору отрядов на карте',exact:true});
+      await expect(collapse).toBeVisible();
+      await collapse.click();
+      await a.getByRole('button',{name:name+' · 1 CP',exact:true}).first().click();
+      const chooser=a.getByRole('dialog',{name,exact:true});
+      await expect(chooser.getByRole('button',{name:/Бета · 1 CP/})).toBeVisible();
+      await chooser.getByRole('button',{name:/Альфа · 1 CP/}).click();
+      await expect.poll(()=>read().scores?.[1]?.cp).toBe(1);
+      await witness(1,1);
+      await liveBlocked(a,live,use('1-0',1),err);
+    }else if(mode!=='unpaid')await liveBlocked(a,live,use(),err);
+    expect(read().scores?.[1]?.cp).toBe(points-Number(paid));
+    await advanceAuditPhase(a,b,live);
+    expect(read().phase).toBe(2);
+    await liveBlocked(a,live,use(),err);
+    if(!paid){expect(read().objectiveState?.[0]?.secured).toBeUndefined();return;}
+    await witness(1,1);
+    const retaken=mode==='paid and enemy retakes';
+    for(let i=0;i<17;i++){
+      if(read().phase===1&&(retaken?read().active===2:read().round===3&&read().active===1))break;
+      await advanceAuditPhase(a,b,live);
+    }
+    expect(read()).toMatchObject({phase:1,active:retaken?2:1});
+    if(retaken){
+      await move(b,2,31);
+      expect(ctrl()[0].oc).toEqual({1:6,2:6});
+      await advanceAuditPhase(a,b,live);
+      await witness(1,1);
+    }else{
+      await move(a,1,20);
+      expect(ctrl()[0].oc).toEqual({1:0,2:0});
+      await advanceAuditPhase(a,b,live);
+      await witness(1,1);
+      for(let i=0;i<16;i++){
+        if(read().phase===1&&read().active===2)break;
+        await advanceAuditPhase(a,b,live);
+      }
+      expect(read()).toMatchObject({phase:1,active:2});
+      await move(b,2,31);
+      expect(ctrl()[0].oc).toEqual({1:0,2:6});
+      await advanceAuditPhase(a,b,live);
+      await witness(2);
+    }
+    console.log('MICRONODES45',JSON.stringify({mode,oc:ctrl()[0].oc,mark:read().objectiveState?.[0]}));
+  });
+});
+
+for(const mode of ['12','12.05','24','24.05','detection 18','detection 18.05','caster wall','wrong detachment','wrong phase'] as const)
+test('ФРАКЦИЯ-46 Signal Flares · '+mode,async({browser,baseURL})=>{
+  const {prepareRoster}=await import('../apps/server/roster.ts');
+  const {baseDistance,boardModelProfile,hiddenBeyondDetection,sightGeometry,visibleToShooter}=await import('@techlab/protocol');
+  const get=async(name:string,model:string,weapon:string,number=1)=>(await prepareRoster({armyData:{card:{name,models:{models:{
+    entry:{name:model,number,weapons:[{name:weapon,number}]}
+  }}}}}))[0];
+  const [scout,gun,termagants]=await Promise.all([
+    get('Scout Sentinels','Scout Sentinel','Lascannon'),get('Armoured Sentinels','Armoured Sentinel','Lascannon'),
+    get('Termagants','Termagant','Fleshborer',10),
+  ]);
+  expect(scout.models[0]).toMatchObject({movement:10,wounds:7,footprint:{shape:'round',diameter:80}});
+  expect(gun.models[0].weapons?.[0]).toMatchObject({name:'Lascannon',range:48});
+  expect(termagants.models[0]).toMatchObject({count:10,wounds:1});
+  const conceal=mode.startsWith('detection');
+  const phase=mode==='wrong phase'?1:2;
+  const terrain=mode==='caster wall'?[{name:'Глухая стена',category:'dense' as const,height:12,polygon:rect(25,18,.6,7),platforms:[]}]:conceal?[{...lightFeature,polygon:rect(33,26,2,1)}]:[];
+  const layout={...plain,terrain,terrainAreas:conceal?[rect(30,17,8,16)]:[]};
+  const s=seed([scout,gun],[termagants,termagants],[],{phase,phaseOpening:'1:1:'+phase,
+    armyFactions:{1:'Astra Militarum',2:'Tyranids'},rosterDetachments:{1:[mode==='wrong detachment'?'Armoured Infantry':'Designation Force']},
+    layout,scores:{1:cp(0),2:cp(0)}});
+  const [source,shooter,...enemy]=s.models!;
+  const marked=enemy[0],other=enemy[10];
+  marked.position={x:34,y:21};other.position={x:34,y:30};
+  // Two genuine ten-model squads. Only one model in each remains after prior losses.
+  for(const m of enemy)if(m!==marked&&m!==other){m.wounds=0;m.position=null;}
+  const place=(m:typeof source,y:number,gap:number)=>{
+    m.position={x:20,y};
+    let lo=1,hi=marked.position!.x;
+    for(let i=0;i<45;i++){m.position.x=(lo+hi)/2;if(baseDistance(m,marked)>gap)lo=m.position.x;else hi=m.position.x;}
+    m.position.x=hi;
+    expect(baseDistance(m,marked)).toBeCloseTo(gap,6);
+  };
+  const gap=Number.isFinite(Number(mode))?Number(mode):12;
+  place(source,21,gap);
+  place(shooter,16,mode==='detection 18.05'?18.05:18);
+  const geom=(state:Snapshot,m:typeof source)=>sightGeometry(state.layout,state.models??[],m,m.id);
+  expect(isHidden(s,marked)).toBe(conceal);
+  expect(visibleToShooter(s,source,marked,geom(s,source))).toBe(mode!=='caster wall');
+  expect(boardModelProfile(s,source)?.rules?.includes('Signal Flares')).toBe(mode!=='wrong detachment');
+  expect(boardModelProfile(s,shooter)?.rules).not.toContain('Signal Flares');
+  if(conceal)expect(hiddenBeyondDetection(s,shooter,marked,geom(s,shooter))).toBe(true);
+  const permitted=!['24.05','caster wall','wrong detachment','wrong phase'].includes(mode);
+  const reason=/Signal Flares/;
+  const act={type:'markForTimedEffect',id:source.id,rule:'Signal Flares',target:'2-0',visible:true};
+  await room(browser,baseURL!,s,async(a,b,live)=>{
+    const now=()=>live.current().snapshot;
+    const shot=(m:typeof marked)=>auditShot(m.id,shooter.id);
+    const option=a.getByRole('button',{name:'Signal Flares · Termagants',exact:true});
+    await a.locator('[data-board-model="'+source.id+'"]').click();
+    if(process.env.QA_FLARES_OLD==='1'&&['12.05','24'].includes(mode)){
+      await expect(option).toHaveCount(0);
+      const answer=await gameCommand(a,live.current().code,act);
+      expect(answer).toMatchObject({type:'error',error:expect.stringMatching(reason)});
+      expect(now().timedEnemyMarks?.['1-0:Signal Flares']).toBeUndefined();
+      console.log('OLD_FLARES46',JSON.stringify({mode,range:baseDistance(source,marked),answer:answer.error}));
+      return;
+    }
+    if(!permitted){
+      // For negative geometry isolate the specified squad; the other squad may legitimately be offered.
+      await liveBlocked(a,live,act,reason);
+      expect(now().timedEnemyMarks?.['1-0:Signal Flares']).toBeUndefined();
+      expect(now().scores?.[1]?.cp).toBe(0);
+      return;
+    }
+    await liveBlocked(b,live,act,reason);
+    await liveBlocked(a,live,{...act,id:shooter.id},reason);
+    if(conceal){
+      // Resolve the Sentinel's separate start-of-Shooting prompt without granting any bonus.
+      await liveOK(a,live,{type:'markForTimedEffect',id:source.id,rule:'Daring Recon'});
+      expect(now().timedEnemyMarks?.['1-0:Daring Recon']?.target).toBeUndefined();
+      await liveBlocked(a,live,shot(marked),/видим|обнаружен/i);
+    }
+    await expect(option.first()).toBeVisible({timeout:1800});
+    await option.first().click();
+    const key='1-0:Signal Flares';
+    await expect.poll(()=>now().timedEnemyMarks?.[key]?.target).toBe('2-0');
+    expect(now().scores?.[1]?.cp).toBe(0);
+    await liveBlocked(a,live,act,reason);
+    if(conceal){
+      await liveBlocked(a,live,shot(other),/видим|обнаружен/i);
+      if(mode==='detection 18'){
+        await liveOK(a,live,shot(marked));
+        await confirmAuditShotD(b);
+        await finishAllocationsU(a,b,live);
+        expect(now().lastShot?.dicePools?.[0]?.weapon).toBe('Lascannon');
+        for(const p of [a,b])await expect(p.getByRole('dialog',{name:'Результат атаки',exact:true})).toBeVisible();
+      }else await liveBlocked(a,live,shot(marked),/видим|обнаружен/i);
+    }
+    for(const p of [a,b]){
+      const replay=await p.request.get('/api/rooms/'+live.current().code+'/replay');
+      expect(replay.ok()).toBe(true);
+      const after=(await replay.json()).events.at(-1).after;
+      expect(after.timedEnemyMarks[key]).toMatchObject({owner:1,target:'2-0',phase:'1:1:2',rule:'Signal Flares'});
+      expect(after.scores[1].cp).toBe(0);
+      expect(after.lastShot?.sequence).toBe(mode==='detection 18'?1:undefined);
+    }
+    console.log('FLARES46',JSON.stringify({mode,range:baseDistance(source,marked),shot:now().lastShot?.sequence??null,cp:now().scores?.[1]?.cp}));
+  });
+});
+
+for(const mode of ['at 18','past 18','wall','wrong phase','wrong detachment','cover bonus','cross Scout','cross Commissar',
+  'Commissar','Tempestus','both Flares','Infantry Smoke'] as const)
+test('ФРАКЦИЯ-47 Enemy Position Identified · '+mode,async({browser,baseURL})=>{
+  test.setTimeout(90000);
+  const {prepareRoster}=await import('../apps/server/roster.ts');
+  const {baseDistance,terrainCoverForAttack,timedEnemyMarkOptions,visibleToShooter}=await import('@techlab/protocol');
+  const row=(name:string,number:number,weapon:string)=>({name,number,weapons:[{name:weapon,number}]});
+  const get=async(name:string,models:Record<string,ReturnType<typeof row>>)=>(await prepareRoster({armyData:{card:{name,models:{models}}}}))[0];
+  const one=(name:string,model:string,weapon:string,count=1)=>get(name,{entry:row(model,count,weapon)});
+  const [scout,gun,term,horma]=await Promise.all([
+    one('Scout Sentinels','Scout Sentinel','Lascannon'),one('Armoured Sentinels','Armoured Sentinel','Lascannon'),
+    one('Termagants','Termagant','Fleshborer',10),one('Hormagaunts','Hormagaunt','Hormagaunt talons',10),
+  ]);
+  expect(gun.models[0].weapons?.[0]).toMatchObject({name:'Lascannon',hit:4});
+  const cross=mode==='cross Scout'||mode==='cross Commissar';
+  const sourceB=cross?await one('Commissar','Commissar','Bolt pistol'):scout;
+  const sourceA=mode==='Commissar'?await one('Commissar','Commissar','Bolt pistol'):
+    mode==='Tempestus'?await get('Militarum Tempestus Command Squad',{
+      leader:row('Tempestor Prime',1,'Hot-shot laspistol'),companions:row('Tempestus Scion',4,'Hot-shot lasgun'),
+    }):mode==='Infantry Smoke'?await get('Cadian Recon Squad',{
+      leader:row('Recon Sergeant',1,'Lasgun'),squad:row('Recon Trooper',9,'Lasgun'),
+    }):scout;
+  const det=cross?['Designation Force','Abhuman Auxiliaries']:
+    [mode==='Commissar'?'Abhuman Auxiliaries':mode==='Tempestus'?'Bridgehead Strike':
+      mode==='wrong detachment'?'Armoured Infantry':'Designation Force'];
+  const cover=mode==='cover bonus';
+  const terrain=cover?[{...lightFeature,polygon:rect(34,26,2,1)}]:mode==='wall'?
+    [{name:'Глухая стена',category:'dense' as const,height:12,polygon:rect(24,18,.6,7),platforms:[]}]:[];
+  const phase=mode==='wrong phase'?1:2;
+  const s=seed([sourceA,sourceB,gun,gun],[term,horma],[],{
+    phase,phaseOpening:'1:1:'+phase,armyFactions:{1:'Astra Militarum',2:'Tyranids'},
+    rosterDetachments:{1:det},layout:{...plain,terrain,terrainAreas:cover?[rect(30,17,8,17)]:[]},
+    scores:{1:cp(0),2:cp(0)},
+  });
+  const unit=(key:string)=>s.models!.filter(m=>m.id.startsWith(key+'-'));
+  const [src,otherSrc,shooter,otherGun,near,far]=['1-0','1-1','1-2','1-3','2-0','2-1'].map(key=>unit(key)[0]);
+  near.position={x:34,y:21};far.position={x:34,y:30};
+  for(const m of [...unit('2-0').slice(1),...unit('2-1').slice(1)]){m.wounds=0;m.position=null;}
+  const place=(m:typeof src,y:number,target:typeof near,gap:number)=>{
+    m.position={x:20,y};let lo=1,hi=target.position!.x;
+    for(let i=0;i<45;i++){m.position.x=(lo+hi)/2;if(baseDistance(m,target)>gap)lo=m.position.x;else hi=m.position.x;}
+    m.position.x=hi;expect(baseDistance(m,target)).toBeCloseTo(gap,6);
+  };
+  const gap=mode==='past 18'?18.05:cover?10:18;
+  place(src,21,near,gap);
+  if(mode==='Tempestus'||mode==='Infantry Smoke'){
+    const p=src.position!;
+    if(mode==='Infantry Smoke'){
+      expect(unit('1-0')).toHaveLength(10);
+      expect(src.keywords).toEqual(expect.arrayContaining(['INFANTRY','SMOKE','ASTRA MILITARUM']));
+    }
+    unit('1-0').slice(1).forEach((m,i)=>m.position={x:p.x-1.2*(1+Math.floor(i/3)),y:p.y+1.2*((i%3)-1)});
+  }
+  place(otherSrc,30,far,10);
+  unit('1-1').slice(1).forEach((m,i)=>m.position={x:otherSrc.position!.x-1.14*(i+1),y:30});
+  place(shooter,17,near,8);place(otherGun,34,far,8);
+  expect(visibleToShooter(s,src,near)).toBe(mode!=='wall');
+  if(cover){
+    expect(isHidden(s,near)).toBe(true);
+    expect(visibleToShooter(s,shooter,near)).toBe(true);
+    expect(visibleToShooter(s,otherGun,far)).toBe(true);
+    expect(terrainCoverForAttack(s,shooter,[near])).toBe(true);
+    expect(terrainCoverForAttack(s,otherGun,[far])).toBe(true);
+  }
+  const name='Enemy Position Identified',reason=/Enemy Position Identified/;
+  const act=(m=src,target=near)=>({type:'markForTimedEffect',id:m.id,rule:name,
+    target:target.id.split('-').slice(0,2).join('-'),visible:true});
+  const opt=(p:Page,target=near)=>p.getByRole('button',{name:name+' · '+target.unit,exact:true});
+  const chooseModel=async(p:Page,m:typeof src)=>p.locator('[data-board-model="'+m.id+'"]').click();
+  const key='1:'+name;
+  await room(browser,baseURL!,s,async(a,b,live)=>{
+    const now=()=>live.current().snapshot;
+    const resolve=async(m:typeof src)=>{
+      if(timedEnemyMarkOptions(now(),1,m.id).some(o=>o.rule.rule==='Daring Recon'))
+        await liveOK(a,live,{type:'markForTimedEffect',id:m.id,rule:'Daring Recon'});
+    };
+    if(phase===2){await resolve(src);await resolve(otherSrc);}
+    await chooseModel(a,src);
+    if(process.env.QA_EPI_OLD==='1'||['past 18','wall','wrong phase','wrong detachment'].includes(mode)){
+      await expect(opt(a)).toHaveCount(0);
+      await liveBlocked(a,live,act(),reason);
+      expect(now().timedEnemyMarks?.[key]).toBeUndefined();
+      console.log('EPI47 blocked',JSON.stringify({mode,baseline:process.env.QA_EPI_OLD==='1',gap:baseDistance(src,near)}));
+      if(cover){
+        await liveOK(a,live,auditShot(near.id,shooter.id));
+        await confirmAuditShotD(b);await finishAllocationsU(a,b,live);
+        const got=now().lastShot?.dicePools?.[0].hit;
+        expect(got).toMatchObject({threshold:5});
+        if(process.env.QA_DICE_MODE==='counterpredation-four')expect(got?.successes).toEqual(got?.rolls.map(()=>false));
+      }
+      return;
+    }
+    const [user,target,following,followingTarget]=mode==='cross Commissar'?[otherSrc,far,src,near]:[src,near,otherSrc,far];
+    await liveBlocked(b,live,act(user,target),reason);
+    await liveBlocked(a,live,act(shooter,target),reason);
+    if(mode==='cross Commissar')await chooseModel(a,user);
+    await expect(opt(a,target)).toBeVisible();
+    await opt(a,target).click();
+    await expect.poll(()=>now().timedEnemyMarks?.[key]?.target).toBe(act(user,target).target);
+    await liveBlocked(a,live,act(user,target),reason);
+    await chooseModel(a,following);
+    await expect(opt(a,followingTarget)).toHaveCount(0);
+    await liveBlocked(a,live,act(following,followingTarget),reason);
+    expect(now().scores?.[1]?.cp).toBe(0);
+    if(mode==='both Flares'){
+      for(const [watcher,victim] of [[src,near],[otherSrc,far]] as const){
+        await chooseModel(a,watcher);
+        await expect(a.getByRole('button',{name:'Signal Flares · '+victim.unit,exact:true})).toBeVisible();
+        await a.getByRole('button',{name:'Signal Flares · '+victim.unit,exact:true}).click();
+        await expect.poll(()=>now().timedEnemyMarks?.[watcher.id.split('-').slice(0,2).join('-')+':Signal Flares']?.target)
+          .toBe(act(watcher,victim).target);
+      }
+    }
+    if(cover){
+      for(const [gun,target,threshold] of [[shooter,near,4],[otherGun,far,5]] as const){
+        const sequence=(now().lastShot?.sequence??0)+1;
+        await liveOK(a,live,auditShot(target.id,gun.id));
+        await confirmAuditShotD(b);await finishAllocationsU(a,b,live,sequence);
+        const pool=now().lastShot!.dicePools![0];
+        expect(pool.weapon).toBe('Lascannon');
+        expect(pool.target).toBe(target.unit);
+        expect(pool.hit.threshold).toBe(threshold);
+        if(process.env.QA_DICE_MODE==='counterpredation-four'){
+          expect(pool.hit.rolls.length).toBeGreaterThan(0);
+          expect(pool.hit.rolls.every(d=>d===4)).toBe(true);
+          expect(pool.hit.successes).toEqual(pool.hit.rolls.map(()=>threshold===4));
+        }
+        for(const page of [a,b]){
+          await expect(page.getByRole('dialog',{name:'Результат атаки',exact:true})).toBeVisible();
+          const resp=await page.request.get('/api/rooms/'+live.current().code+'/replay');expect(resp.ok()).toBe(true);
+          const after=(await resp.json()).events.at(-1).after;
+          expect(after.lastShot.sequence).toBe(sequence);
+          expect(after.lastShot.dicePools[0].hit.threshold).toBe(threshold);
+        }
+        await clearAttackResults(a,b);
+      }
+    }
+    for(const p of [a,b]){
+      const response=await p.request.get('/api/rooms/'+live.current().code+'/replay');expect(response.ok()).toBe(true);
+      const after=(await response.json()).events.at(-1).after;
+      expect(after.timedEnemyMarks[key]).toMatchObject({owner:1,rule:name,phase:'1:1:2',target:act(user,target).target});
+      expect(after.scores[1].cp).toBe(0);
+    }
+    console.log('EPI47',JSON.stringify({mode,source:user.name,det,target:target.unit,gap:baseDistance(user,target),cp:now().scores?.[1]?.cp}));
+  });
+});
+
+test('ФРАКЦИЯ-47 Enemy Position Identified · обе армии и новая фаза',async({browser,baseURL})=>{
+  test.setTimeout(90000);
+  const {prepareRoster}=await import('../apps/server/roster.ts');
+  const {smokescreenOptions,timedEnemyMarkEffects}=await import('@techlab/protocol');
+  const scout=(await prepareRoster({armyData:{card:{name:'Scout Sentinels',models:{models:{
+    one:{name:'Scout Sentinel',number:1,weapons:[{name:'Lascannon',number:1}]}
+  }}}}}))[0];
+  const s=seed([scout],[scout],[22,35],{
+    phase:2,phaseOpening:'1:1:2',armyFactions:{1:'Astra Militarum',2:'Astra Militarum'},
+    rosterDetachments:{1:['Designation Force'],2:['Designation Force']},scores:{1:cp(0),2:cp(0)},
+  });
+  const name='Enemy Position Identified';
+  await room(browser,baseURL!,s,async(a,b,live)=>{
+    const now=()=>live.current().snapshot;
+    const phases=async()=>{
+      for(let i=0;i<5;i++){
+        const defence=now().active===1?2:1;
+        if(now().models?.some(m=>smokescreenOptions(now(),defence,m.id)))
+          await liveOK(defence===1?a:b,live,{type:'resolveSmokescreen'});
+        await advanceAuditPhase(a,b,live);
+      }
+      expect(now().phase).toBe(2);
+    };
+    const use=async(seat:Seat)=>{
+      const page=seat===1?a:b,target=seat===1?'2-0':'1-0',id=seat+'-0-0-0';
+      expect(now().active).toBe(seat);
+      await liveOK(page,live,{type:'markForTimedEffect',id,rule:'Daring Recon'});
+      const mark={type:'markForTimedEffect',id,rule:name,target,visible:true};
+      const model=now().models!.find(m=>m.id===id)!;
+      expect(timedEnemyMarkEffects(now(),model,target+'-0-0',false).has('denyCover')).toBe(false);
+      await liveOK(page,live,mark);
+      expect(timedEnemyMarkEffects(now(),model,target+'-0-0',false).has('denyCover')).toBe(true);
+      await liveBlocked(page,live,mark,/Enemy Position Identified/);
+      expect(now().timedEnemyMarks?.[seat+':'+name]).toMatchObject({owner:seat,target,phase:[now().round,seat,2].join(':')});
+    };
+    await use(1);await phases();await use(2);await phases();await use(1);
+    expect(now().round).toBe(2);
+    for(const p of [a,b]){
+      const r=await p.request.get('/api/rooms/'+live.current().code+'/replay');expect(r.ok()).toBe(true);
+      const after=(await r.json()).events.at(-1).after;
+      expect(after.timedEnemyMarks['1:'+name]).toMatchObject({owner:1,phase:'2:1:2',target:'2-0'});
+      expect(after.timedEnemyMarks['2:'+name]).toMatchObject({owner:2,phase:'1:2:2',target:'1-0'});
+    }
+  });
+});
+
+for(const [mode,gap] of [['exact',8],['fraction',8.05],['nine',9],['control',9.2],['finder',8.5],['manual-ui',8.5],['skip-life',8.5],['two-life',8.5],['no-unit-life',8.5],['ground-life',8.5],['far-ground-life',8.5]] as const)
+test((mode.endsWith('-life')?'ФРАКЦИЯ-49 Cult Ambush · срок жизни · ':'ФРАКЦИЯ-48 Cult Ambush · создание маркера · ')+mode,async({browser,baseURL})=>{
+  test.skip(process.env.QA_DICE_MODE!=='gsc-ambush','Изолированные кубы для подтверждённой гибели отряда');
+  const {prepareRoster}=await import('../apps/server/roster.ts');
+  const {baseDistance,cultAmbushMarkerToken}=await import('@techlab/protocol');
+  const row=(name:string,number:number,...weapons:string[])=>({name,number,weapons:weapons.map(name=>({name,number:1}))});
+  const catalog=async(name:string,models:Record<string,ReturnType<typeof row>>)=>(await prepareRoster({armyData:{card:{name,models:{models}}}}))[0];
+  const [target,valiant,warglaive]=await Promise.all([
+    catalog('Acolyte Hybrids with Autopistols',{
+      leader:row('Acolyte Leader',1,'Autopistol','Cult claws and knife'),
+      rank:row('Acolyte Hybrid',4,'Autopistol','Cult claws and knife'),
+    }),
+    catalog('Knight Valiant',{a:row('Knight Valiant',1,'Conflagration cannon')}),
+    catalog('Armiger Warglaive',{a:row('Armiger Warglaive',1,'Thermal spear')}),
+  ]);
+  const gun=valiant.models[0].weapons!.findIndex(w=>w.name.toLowerCase()==='conflagration cannon');
+  expect(gun).toBeGreaterThanOrEqual(0);
+  expect(valiant.models[0].weapons![gun]).toMatchObject({range:18,keywords:expect.arrayContaining(['Torrent'])});
+  expect(target.models.every(m=>m.rules?.includes('Cult Ambush'))).toBe(true);
+  const s=seed([target],[valiant,warglaive],[20,20,20,20,20,14,40],{
+    phase:2,round:1,active:2,firstPlayer:2,armyFactions:{1:'Genestealer Cults',2:'Imperial Knights'},
+    setup:{sideWinner:1,defender:1,ready:[1,2],formations:{
+      1:{pointLimit:1000,reserves:[],passengers:[]},2:{pointLimit:1000,reserves:[],passengers:[]},
+    }},layout:plain,scores:{1:cp(0),2:cp(0)},
+  });
+  for(const [i,m] of s.models!.slice(0,5).entries())m.position={x:22+Math.floor(i/3)*1.5,y:13+(i%3)*1.5};
+  const [shooter,observer]=s.models!.filter(m=>m.owner===2);
+  shooter.position={x:14,y:14};
+  const marker={x:30,y:22}, token=cultAmbushMarkerToken(1,marker);
+  expect([observer.shape,observer.name]).toEqual(['round','Armiger Warglaive']);
+  observer.position={x:marker.x+gap+(observer.diameter+token.diameter)/50.8,y:marker.y};
+  expect(baseDistance(token,observer)).toBeCloseTo(gap,7);
+  expect(baseDistance(token,shooter)).toBeGreaterThan(10);
+  if(mode==='two-life')s.cultAmbush={points:{1:6},units:{},offers:[],markers:{'legacy':{owner:1,position:{x:32,y:34},movementTurn:4}}};
+  const old=process.env.QA_CULT_RADIUS_BASELINE==='1';
+  await room(browser,baseURL!,s,async(a,b,live)=>{
+    const now=()=>live.current().snapshot;
+    await liveOK(b,live,auditShotW(gun,'1-0-0-0',shooter.id));
+    await confirmAuditShotD(a);
+    await finishAllocationsU(a,b,live);
+    expect(now().models!.filter(m=>m.id.startsWith('1-0-')).every(m=>m.wounds===0)).toBe(true);
+    expect(now().lastShot?.dicePools?.[0].weapon).toBe('Conflagration cannon');
+    expect(now().cultAmbush?.offers.find(e=>e.unit==='1-0')).toMatchObject({cost:2,owner:1});
+    await expect(a.getByText('2 / 6 Resurgence',{exact:true})).toBeVisible();
+    await expect(b.getByText('Соперник решает, применять ли Cult Ambush',{exact:true})).toBeVisible();
+    await clearAttackResults(a,b);
+    const manual=(position?:typeof marker)=>({type:'resolveCultAmbush',unit:'1-0',use:true,...(position?{marker:position}:{})});
+    const place=a.getByRole('button',{name:'Поставить маркер Cult Ambush',exact:true});
+    await expect(place).toBeEnabled();
+    await expect(a.getByRole('button',{name:'Вернуть в резерв без маркера',exact:true})).toBeDisabled();
+    await liveBlocked(a,live,manual(),/поставьте маркер|размест|допустим|свободн|есть позици/i);
+    await liveBlocked(b,live,manual(marker),/Cult Ambush|решение/i);
+    if(mode==='exact'||old&&(mode==='fraction'||mode==='nine'||mode==='manual-ui')){
+      await liveBlocked(a,live,manual(marker),old?/дальше 9″/:/дальше 8″/);
+      expect(now().cultAmbush?.points[1]).toBe(6);
+      expect(Object.keys(now().cultAmbush?.markers??{})).toHaveLength(0);
+      expect(Object.keys(now().cultAmbush?.units??{})).toHaveLength(0);
+      expect(now().cultAmbush?.offers).toHaveLength(1);
+      await liveOK(a,live,manual({x:marker.x-2,y:marker.y}));
+    }else if(mode==='finder'){
+      await place.click();
+      await a.getByRole('button',{name:'Поставить в найденной позиции',exact:true}).click();
+    }else if(mode==='manual-ui'){
+      await place.click();
+      const field=a.getByLabel('Игровое поле'),box=(await field.boundingBox())!;
+      await field.click({position:{x:box.width*marker.x/60,y:box.height*marker.y/44}});
+    }else{
+      await liveOK(a,live,manual(marker));
+    }
+    await expect.poll(()=>now().cultAmbush?.offers.length).toBe(0);
+    const records=Object.entries(now().cultAmbush!.markers);
+    expect(records).toHaveLength(mode==='two-life'?2:1);
+    const [key,{position}]=records.find(([k])=>k!=='legacy')!,actualGap=baseDistance(cultAmbushMarkerToken(1,position),observer);
+    if(mode==='finder'&&old){
+      expect(position).not.toEqual(marker);
+      expect(actualGap).toBeGreaterThan(9);
+    }else if(mode==='manual-ui'&&!old){
+      expect(position.x).toBeCloseTo(marker.x,1);
+      expect(position.y).toBeCloseTo(marker.y,1);
+      expect(actualGap).toBeGreaterThan(8);
+      expect(actualGap).toBeLessThan(9);
+    }else if(mode!=='exact'&&!(old&&(mode==='fraction'||mode==='nine'||mode==='manual-ui'))){
+      expect(position).toEqual(marker);
+      expect(actualGap).toBeCloseTo(gap,7);
+    }
+    expect(now().cultAmbush?.points[1]).toBe(4);
+    const [fresh]=Object.keys(now().cultAmbush!.units);
+    const clones=now().models!.filter(m=>m.id.startsWith(fresh+'-'));
+    expect(clones).toHaveLength(5);
+    expect(clones.every(m=>!m.position&&m.wounds===m.maxWounds)).toBe(true);
+    await liveBlocked(a,live,manual(marker),/Cult Ambush|решение/i);
+    for(const p of [a,b]){
+      const visible=p.getByLabel('Игровое поле').getByLabel('Маркер Cult Ambush',{exact:true});
+      await expect(visible.first()).toBeVisible();
+      const replay=await p.request.get('/api/rooms/'+live.current().code+'/replay');
+      expect(replay.ok()).toBeTruthy();
+      const after=(await replay.json()).events.at(-1).after;
+      expect(after.cultAmbush.markers[key].position).toEqual(position);
+      expect(after.cultAmbush.points[1]).toBe(4);
+    }
+    if(mode.endsWith('-life')){
+      const baseline=process.env.QA_CULT_LIFE_BASELINE==='1';
+      const end=(active:number,round:number)=>now().active===active&&now().round===round&&now().phase===1;
+      const until=async(predicate:()=>boolean)=>{for(let i=0;i<14&&!predicate();i++)await advanceAuditPhase(a,b,live);expect(predicate()).toBe(true);};
+      if(mode==='no-unit-life'){
+        await until(()=>end(1,1));
+        await liveOK(a,live,{type:'arriveUnit',id:clones[0].id,placements:clones.map((m,i)=>({
+          id:m.id,position:{x:3+(i%2)*1.4,y:32+Math.floor(i/2)*1.4}
+        }))});
+        expect(now().arrivals?.[fresh]?.method).toBe('reserve');
+      }
+      await until(()=>end(2,2));
+      const oldRecord=now().cultAmbush!.markers[key];
+      expect(oldRecord).toMatchObject({position,movementTurn:4});
+      const gapBefore=baseDistance(cultAmbushMarkerToken(1,position),now().models!.find(m=>m.id===observer.id)!);
+      if(mode==='ground-life'||mode==='far-ground-life'){
+        expect(gapBefore).toBeCloseTo(8.5,6);
+        const x=observer.position!.x;
+        const offset=mode==='ground-life'?.5:.45;
+        await liveOK(b,live,{type:'reformUnit',id:observer.id,moves:[{id:observer.id,position:{x:x-offset,y:observer.position!.y}}]});
+        if(mode==='ground-life')expect(now().cultAmbush?.markers[key]).toBeUndefined();
+        else expect(now().cultAmbush?.markers[key]).toEqual(oldRecord);
+      }
+      await liveOK(b,live,{type:'request'});
+      for(const [seat,p] of [[1,a],[2,b]] as const){
+        const pending=now().pending;
+        if(pending?.type==='transition'&&!pending.reaction&&!pending.approvals.includes(seat))await liveOK(p,live,{type:'approve'});
+      }
+      const skip={type:'skipCultAmbushIngress',marker:key};
+      const markerCount=(p:Page)=>p.getByLabel('Игровое поле').getByLabel('Маркер Cult Ambush',{exact:true});
+      if(mode==='ground-life'||mode==='no-unit-life'&&!baseline){
+        expect(now().cultAmbush?.ingress).toBeUndefined();
+        await liveBlocked(a,live,skip,/Cult Ambush/);
+      }else{
+        expect(now().cultAmbush?.ingress).toBe(1);
+        if(mode==='no-unit-life')await expect(a.getByRole('button',{name:/Маркер 1 · выбрать/})).toBeDisabled();
+        await liveBlocked(b,live,skip,/Cult Ambush/);
+        if(mode==='two-life')await liveOK(a,live,skip);
+        else await a.getByRole('button',{name:'Пропустить маркер 1',exact:true}).click();
+        await expect.poll(()=>now().cultAmbush?.markers[key]?.declined??!now().cultAmbush?.markers[key]).toBe(true);
+        if(mode==='two-life'){
+          expect(now().cultAmbush?.ingress).toBe(1);
+          const place=now().cultAmbush!.markers.legacy.position;
+          const offsets=[[64/50.8+.02,0],[-1.3,0],[0,-1.4],[0,1.4],[-1.35,-1.35]];
+          const ingress={type:'arriveUnit',id:clones[0].id,placements:clones.map((m,i)=>({
+            id:m.id,position:{x:place.x+offsets[i][0],y:place.y+offsets[i][1]}
+          }))};
+          await liveBlocked(a,live,{...ingress,cultMarker:key},/Cult Ambush/);
+          await liveOK(a,live,{...ingress,cultMarker:'legacy'});
+          expect(now().cultAmbush?.markers.legacy).toBeUndefined();
+          expect(now().models!.filter(m=>m.id.startsWith(fresh+'-')).every(m=>m.position)).toBe(true);
+        }
+      }
+      const remains=mode!=='ground-life'&&!baseline;
+      expect(!!now().cultAmbush?.markers[key]).toBe(remains);
+      if(remains)expect(now().cultAmbush!.markers[key]).toMatchObject(oldRecord);
+      await liveBlocked(a,live,skip,/Cult Ambush/);
+      if(now().phase===1)await advanceAuditPhase(a,b,live);
+      expect(now().phase).toBe(2);
+      for(const p of [a,b]){
+        await expect(markerCount(p)).toHaveCount(remains?1:0);
+        const res=await p.request.get('/api/rooms/'+live.current().code+'/replay');
+        expect(res.ok()).toBeTruthy();
+        const after=(await res.json()).events.at(-1).after;
+        expect(!!after.cultAmbush.markers[key]).toBe(remains);
+        expect(after.cultAmbush.points[1]).toBe(4);
+      }
+      console.log('CULT_LIFE49',JSON.stringify({mode,baseline,remains,phase:now().phase}));
+      return;
+    }
+    console.log('CULT_RADIUS48',JSON.stringify({mode,baseline:old,gap,position,actualGap,cost:2,remaining:4}));
+  });
+});
+
+for(const mode of ['five','ten specialist first','ten specialist last','explicit','mark at 18','mark past 18'] as const)
+test('ФРАКЦИЯ-51 Ratlings · '+mode,async({browser,baseURL})=>{
+  const {prepareRoster}=await import('../apps/server/roster.ts');
+  const {baseDistance}=await import('@techlab/protocol');
+  const ordinary={name:'Ratling Sniper',number:mode==='five'?5:9,weapons:[
+    {name:'Sniper rifle',number:mode==='five'?5:9},{name:'Close combat weapon',number:mode==='five'?5:9}]};
+  const special={name:'Ratling Sniper',number:1,weapons:[{name:'Tankstopper rifle',number:1},{name:'Close combat weapon',number:1}],
+    ...(mode==='explicit'?{base:{shape:'round',w:30,h:30}}:{})};
+  const first=mode==='ten specialist first';
+  const members=mode==='five'?{ordinary}:first?{special,ordinary}:{ordinary,special};
+  const payload={detachments:['Abhuman Auxiliaries'],armyData:{c:{name:'Ratlings',points:mode==='five'?60:100,models:{models:members}}}};
+  const size=(m:Roster[number]['models'][number])=>m.footprint?.shape==='round'?m.footprint.diameter:null;
+  const desired=mode==='five'?[25]:first?[28.5,25]:[25,mode==='explicit'?30:28.5];
+  let roster:Roster=[];
+  await room(browser,baseURL!,initial,async(a,b,live)=>{
+    const response=a.waitForResponse(r=>r.url().endsWith('/roster-file'));
+    await a.getByLabel('Открыть JSON ростера').setInputFiles({name:'ratlings.json',mimeType:'application/json',buffer:Buffer.from(JSON.stringify(payload))});
+    const reply=await response; expect(reply.ok()).toBeTruthy();
+    ({roster}=await reply.json());
+    console.log('RATLINGS51',mode,JSON.stringify(roster[0].models.map(m=>[m.count,size(m),m.weapons?.map(w=>w.name)])));
+    if(process.env.QA_RATLINGS_OLD==='1'){
+      expect(roster[0].models.map(size)).toEqual(mode==='five'?[null]:mode==='explicit'?[null,30]:[null,null]);
+      return;
+    }
+    expect(roster[0].models.map(size)).toEqual(desired);
+    expect(roster[0].models.reduce((n,m)=>n+m.count,0)).toBe(mode==='five'?5:10);
+    if(mode!=='five')expect(roster[0].models.find(m=>m.weapons?.some(w=>w.name.toLowerCase()==='tankstopper rifle'))?.count).toBe(1);
+    const sizes=a.getByLabel('Диаметр, мм',{exact:true});
+    for(let i=0;i<desired.length;i++)await expect(sizes.nth(i)).toHaveValue(String(desired[i]));
+    const invalid=await a.locator('.roster-form :invalid').evaluateAll(els=>els.map(e=>[e.tagName,e.parentElement?.textContent,(e as HTMLInputElement).validationMessage]));
+    expect(invalid).toEqual([]);
+    await a.getByRole('button',{name:'Подтвердить ростер',exact:true}).click();
+    await expect.poll(async()=>live.current().snapshot.armies?.[1]?.[0]?.models.map(size) ??
+      (await a.getByRole('alert').allTextContents()).join(' / ')).toEqual(desired);
+    await b.reload();
+    await expect(b.getByText('На связи',{exact:true})).toBeVisible();
+    const replay=await b.request.get('/api/rooms/'+live.current().code+'/replay');
+    expect(replay.ok()).toBeTruthy();
+    expect((await replay.json()).events.at(-1).after.armies[1][0].models.map(size)).toEqual(desired);
+  });
+  if(process.env.QA_RATLINGS_OLD==='1'||!mode.startsWith('mark'))return;
+  const [term]=await prepareRoster({armyData:{c:{name:'Termagants',models:{models:{m:{name:'Termagant',number:10,weapons:[{name:'Fleshborer',number:10}]}}}}}});
+  const s=seed(roster,[term],[],{phase:2,phaseOpening:'1:1:2',armyFactions:{1:'Astra Militarum',2:'Tyranids'},
+    rosterDetachments:{1:['Abhuman Auxiliaries']},scores:{1:cp(0),2:cp(0)}});
+  const rats=s.models!.filter(m=>m.owner===1), targets=s.models!.filter(m=>m.owner===2);
+  const source=rats.find(m=>m.width===28.5)!;
+  expect(rats.map(m=>m.width).sort()).toEqual([...Array(9).fill(25),28.5]);
+  const target=targets[0], limit=mode==='mark at 18'?18:18.05;
+  target.position={x:34,y:18};targets.slice(1).forEach(m=>{m.wounds=0;m.position=null;});
+  const sx=34-limit-(source.width+target.width)/50.8;
+  source.position={x:sx,y:18};
+  rats.filter(m=>m!==source).forEach((m,i)=>{m.position={x:sx-1.3*(1+Math.floor(i/3)),y:18+1.3*((i%3)-1)};});
+  expect(baseDistance(source,target)).toBeCloseTo(limit,6);
+  await room(browser,baseURL!,s,async(a,b,live)=>{
+    const sel='[data-board-model="'+source.id+'"]';
+    for(const p of [a,b])await expect(p.locator(sel)).toBeVisible();
+    await a.locator(sel).click();
+    const rule='Enemy Position Identified',key='1:'+rule;
+    const button=a.getByRole('button',{name:rule+' · '+target.unit,exact:true});
+    if(limit===18){
+      await button.click();
+      await expect.poll(()=>live.current().snapshot.timedEnemyMarks?.[key]?.target).toBe('2-0');
+      expect(live.current().snapshot.scores?.[1]?.cp).toBe(0);
+    }else{
+      await expect(button).toHaveCount(0);
+      await liveBlocked(a,live,{type:'markForTimedEffect',id:source.id,rule,target:'2-0',visible:true},/Enemy Position Identified/);
+    }
+    for(const p of [a,b]){
+      const res=await p.request.get('/api/rooms/'+live.current().code+'/replay');
+      expect(res.ok()).toBe(true);
+      const events=(await res.json()).events;
+      if(limit===18)expect(events.at(-1).after.timedEnemyMarks[key].target).toBe('2-0');
+    }
+  });
+});
+
+test('ФРАКЦИЯ-52 Ratlings · браузерный выбор замороженного Listhammer',async({browser,baseURL})=>{
+  test.skip(!process.env.QA_RATLINGS_INPUT,'Server must use the frozen fixture, never the live endpoint');
+  const mode=process.env.QA_RATLINGS_INPUT;
+  const rejected=mode==='ambiguous'||process.env.QA_RATLINGS_IMPORT_OLD==='1';
+  const context=await browser.newContext({baseURL});
+  try {
+    const page=await context.newPage();
+    await page.goto('/');
+    await page.getByText('Играть против локального Codex',{exact:true}).click();
+    const seen=page.waitForResponse(r=>r.url().endsWith('/api/create')&&r.request().method()==='POST');
+    await page.getByRole('button',{name:'Случайный ростер с Listhammer',exact:true}).click();
+    const response=await seen;
+    expect(response.status()).toBe(rejected?503:200);
+    const data=await response.json();
+    if(rejected){
+      await expect(page.getByRole('dialog',{name:'Ошибка игры'}).getByRole('alert')).toContainText('не нашлось списка');
+      expect(data.code).toBeUndefined();
+      return;
+    }
+    expect(data.rosterSource).toEqual({id:'ratlings-frozen-browser-52',faction:'Astra Militarum'});
+    await expect(page.getByText('Соперник: локальный Codex',{exact:true})).toBeVisible();
+    await expect(page.getByText(/Ростер соперника · Astra Militarum/)).toBeVisible();
+    const live=await connect(context.request,baseURL!,data.code);
+    try {
+      const unit=()=>live.current().snapshot.armies?.[2]?.find(u=>u.name==='Ratlings');
+      await expect.poll(()=>unit()?.models.length).toBe(2);
+      expect(unit()?.ratlingBattlemutt).toBe(true);
+      expect(unit()?.models.map(m=>[m.count,m.footprint?.shape==='round'?m.footprint.diameter:null])).toEqual([[9,25],[1,28.5]]);
+      expect(unit()?.models[1].weapons?.some(w=>w.name==='Tankstopper rifle')).toBe(true);
+      const replay=await context.request.get('/api/rooms/'+data.code+'/replay');
+      expect(replay.ok()).toBe(true);
+      const timeline=await replay.json();
+      expect(timeline.events.at(-1).after.armies[2].find((u:{name:string})=>u.name==='Ratlings').ratlingBattlemutt).toBe(true);
+      console.log('RATLINGS52',JSON.stringify({mode,models:10,tankstoppers:1,battlemutt:true}));
+    }finally{live.close();}
+  }finally{await context.close();}
+});
+
+const design53=['Designation Force','Recon Element'];
+const dark53=['Darkflight Pursuit','Ironstorm Spearhead'];
+const cadian53={armyData:{u:{name:'Cadian Castellan',points:55,models:{models:{
+  m:{name:'Cadian Castellan',number:1,weapons:[{name:'Laspistol',number:1},{name:'Chainsword',number:1}]}
+}}}}};
+for(const mode of ['Astra Recon allowed','Astra Abhuman conflict','Dark Angels Ironstorm conflict'] as const)
+test('ФРАКЦИЯ-53 выбор детачментов · '+mode,async({browser,baseURL})=>{
+  const {prepareRoster}=await import('../apps/server/roster.ts');
+  const guard=!mode.startsWith('Dark');
+  const allowed=mode==='Astra Recon allowed'&&process.env.QA_DESIGNATION_OLD!=='1';
+  const picks=mode==='Astra Recon allowed'?design53:guard?['Abhuman Auxiliaries','Grizzled Company']:dark53;
+  const own=guard?await prepareRoster(cadian53):await prepareRoster({armyData:{u:{name:'Azrael',models:{models:{
+    m:{name:'Azrael',number:1,weapons:[{name:"Lion’s Wrath",number:1},{name:'The Sword of Secrets',number:1}]}
+  }}}}});
+  const foe=await prepareRoster({armyData:{u:{name:'Termagants',models:{models:{
+    m:{name:'Termagant',number:10,weapons:[{name:'Fleshborer',number:10}]}
+  }}}}});
+  const start=seed(own,foe,[],{layout:undefined,firstPlayer:undefined,armyFactions:{1:guard?'Astra Militarum':'Dark Angels',2:'Tyranids'},
+    rosterDetachments:{1:[],2:['Invasion Fleet']},armyDispositions:{1:['Reconnaissance'],2:['Take and Hold']},models:[]});
+  await room(browser,baseURL!,start,async(p,q,live)=>{
+    const picker=p.locator('.detachment-picker');
+    for(const name of picks) await picker.getByRole('checkbox',{name,exact:true}).check();
+    await picker.getByRole('button',{name:'Сохранить детачменты'}).click();
+    if(!allowed){
+      const tag=mode==='Astra Recon allowed'?'Recon':guard?'Abhuman':'Ironstorm';
+      await expect(p.getByRole('dialog',{name:'Ошибка игры'}).getByRole('alert').filter({hasText:'Повторяются уникальные теги детачментов: '+tag})).toBeVisible();
+      expect(live.current().snapshot.rosterDetachments?.[1]).toEqual([]);
+      console.log('DETACH53',JSON.stringify({mode,picks,tag,rejected:true}));
+      return;
+    }
+    await expect.poll(()=>live.current().snapshot.rosterDetachments?.[1]).toEqual(picks);
+    await expect(p.getByRole('button',{name:'Детачменты · '+picks.join(', '),exact:true})).toBeVisible();
+    await q.reload();
+    const r=await q.request.get('/api/rooms/'+live.current().code+'/detachments');
+    expect((await r.json())[1]).toMatchObject({selected:picks,ready:true,conflicts:[]});
+    const replay=await q.request.get('/api/rooms/'+live.current().code+'/replay');
+    expect((await replay.json()).events.at(-1).after.rosterDetachments[1]).toEqual(picks);
+    console.log('DETACH53',JSON.stringify({mode,picks,accepted:true,replay:true}));
+  });
+});
+
+test('ФРАКЦИЯ-53 выбранный ростер Codex · только комната',async({browser,baseURL})=>{
+  const context=await browser.newContext({baseURL});
+  context.setDefaultTimeout(6500);
+  try{
+    const p=await context.newPage(); await p.goto('/');
+    await p.getByText('Играть против локального Codex',{exact:true}).click();
+    await p.getByRole('button',{name:'Выбрать ростер соперника',exact:true}).click();
+    await p.getByLabel('Файл ростера соперника').setInputFiles({name:'castellan.json',mimeType:'application/json',buffer:Buffer.from(JSON.stringify(cadian53))});
+    await p.getByLabel('Детачменты (через запятую)').fill(design53.join(', '));
+    await p.getByRole('combobox',{name:'Force Disposition',exact:true}).selectOption('Reconnaissance');
+    const created=p.waitForResponse(r=>r.url().endsWith('/api/create')&&r.request().method()==='POST');
+    await p.getByRole('button',{name:'Создать партию с этим ростером',exact:true}).click();
+    const r=await created; const data=await r.json();
+    const old=process.env.QA_DESIGNATION_OLD==='1';
+    expect(r.status(),JSON.stringify(data)).toBe(old?422:200);
+    if(old){expect(data.error).toContain('Не удалось подтвердить детачменты');expect(data.code).toBeUndefined();return;}
+    await expect(p.getByText('Соперник: локальный Codex',{exact:true})).toBeVisible();
+    const live=await connect(context.request,baseURL!,data.code);
+    try{
+      expect(live.current().snapshot.rosterDetachments?.[2]).toEqual(design53);
+      expect(live.current().snapshot.armyDispositions?.[2]).toEqual(['Reconnaissance']);
+      expect(live.current().snapshot.armies?.[2]?.[0]?.name).toBe('Cadian Castellan');
+    }finally{live.close();}
+  }finally{await context.close();}
 });

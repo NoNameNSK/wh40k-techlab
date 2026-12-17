@@ -10,6 +10,13 @@ let shadowRoll = 0;
 crypto.randomInt = function (...args) {
   if (args.length === 2 && args[0] === 1 && args[1] === 7) {
     const stack = Error().stack ?? '';
+    if (process.env.QA_DICE_MODE === 'grizzled-hit-one') {
+      const combatLines = fs.readFileSync('packages/protocol/combat.ts','utf8').split('\n');
+      const frames = [...stack.matchAll(/combat\.ts:(\d+)/g)].map(m=>Number(m[1])-1);
+      return frames.some(i=>combatLines[i]?.includes('const value = roll()') &&
+        combatLines[i+1]?.includes('const source = rerollSources.hit')) ? 6 : 1;
+    }
+    if (process.env.QA_DICE_MODE === 'counterpredation-four') return 4;
     if (stack.includes('loseMortalWound')) return 4;
     if (stack.includes('rollUnitPsychic')) return 4;
     if (process.env.QA_DICE_MODE === 'terror' && stack.includes('resolveTerrorFromTheDeep') && !stack.includes('resolveMultiTargetMortalWounds')) {

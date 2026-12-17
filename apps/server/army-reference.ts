@@ -102,6 +102,9 @@ export async function detachmentSelection(roster: Roster | undefined, selected: 
     for (const detachment of detachments) {
       if (!names.has(detachment.name.en)) continue;
       for (const tag of detachment.uniqueTags ?? []) {
+        // Astra Militarum Faction Pack v1.4 (9 December 2026), p. 1, explicitly removes
+        // Unique: Recon from Designation Force. MFM v1.7 and this pinned catalogue still show it.
+        if (id === 'astramilitarum' && detachment.name.en === 'Designation Force' && tag.name.en === 'Recon') continue;
         const entry = tags.get(tag.id) ?? { name: tag.name.en, detachments: new Set<string>() };
         entry.detachments.add(detachment.name.en);
         tags.set(tag.id, entry);
