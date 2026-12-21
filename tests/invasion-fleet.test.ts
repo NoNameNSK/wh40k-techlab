@@ -1174,8 +1174,16 @@ test('Parasitic Payload lets the selected Warriors ignore cover without bypassin
   assert.equal(prepared.scores?.[1]?.cp, 0);
   assert.equal(normal?.hit.threshold, 4);
   assert.equal(payload?.hit.threshold, 4);
-  assert.equal(normal?.saves[0]?.threshold, 3);
+  assert.equal(normal?.saves[0]?.threshold, 4);
   assert.equal(payload?.saves[0]?.threshold, 4);
+  const withoutStealth = (phase: Snapshot) => {
+    const copy = structuredClone(phase);
+    copy.armies![2]![0].models[0].rules = [];
+    return copy;
+  };
+  assert.equal(resolve(withoutStealth(selected))?.hit.threshold, 4);
+  assert.equal(resolve(withoutStealth(prepared))?.hit.threshold, 3);
+
 });
 
 test('Synaptic Micronodes secures a Warriors-controlled objective during the end-of-Movement approval', () => {

@@ -127,16 +127,16 @@ export function resolveOrderedAttackPool(
   attack: z.input<typeof attackPool>,
   toughness: number,
   targets: readonly (z.infer<typeof modelDefence> & { remainingWounds: number; maximumWounds?: number; character?: boolean;
-    feelNoPain?: number; mortalFeelNoPain?: number; damageBonus?: number; damageReduction?: number; damageSetToOne?: boolean; halveDamage?: boolean; benefitOfCover?: boolean;
+    feelNoPain?: number; mortalFeelNoPain?: number; damageBonus?: number; damageReduction?: number; damageReductionOnAllocation?: number; damageSetToOne?: boolean; halveDamage?: boolean; benefitOfCover?: boolean;
     armourSaveBonus?: number; allocationGroup?: string;
-    miracleSaveSucceeds?: boolean; invulnerableRerollOnes?: string })[],
+    miracleSaveSucceeds?: boolean; invulnerableRerollOnes?: string; shadowfield?: boolean; shadowfieldBroken?: boolean })[],
   rollD6: (sides?: 3) => number,
   abilities: AttackAbilities = {},
   { attackBonus = 0, damageBonus = 0, hitBonus = 0, woundBonus = 0, criticalHit = 6, criticalWound = 6, minimumHit = 2, indirectShooting = false, cover = false, stealthHitPenalty = false, honorPsychicCover = false,
     successfulCriticalHit = undefined as number | undefined,
     snapHit = 0, precision = false, rerollHits = false, rerollWounds = false, rerollHitOnes = false, rerollWoundOnes = false,
     rerollSources = {} as Partial<Record<'hit' | 'wound' | 'hitOnes' | 'woundOnes' | 'woundTwos' | 'single', string>>,
-    singleHitReroll = false, singleWoundReroll = false, mortalPerWound = 0, criticalWoundAp = 0, successfulWoundsCritical = false,
+    singleHitReroll = false, singleWoundReroll = false, manualTwinLinked = false, mortalPerWound = 0, criticalWoundAp = 0, successfulWoundsCritical = false,
     criticalPrecisionModel = undefined as number | undefined } = {},
   attackSources?: readonly { count: number; attacks: z.infer<typeof diceCharacteristic>; bonus: number; bonusDice?: string }[],
   rollSave = () => rollD6(),
@@ -164,6 +164,7 @@ export function resolveOrderedAttackPool(
   replaceHit?: () => boolean,
   replaceAllocatedAttack?: (damage: () => number) => boolean,
   selectLethalWounds?: (criticalHits: number) => number,
+  onDamageLoss?: (defender: number, lost: number, remainingWounds: readonly number[]) => void,
 ) {
   const weapon = attackPool.parse(attack);
   const roll = (generate: () => number = () => rollD6()) => {
@@ -217,14 +218,17 @@ export function resolveOrderedAttackPool(
     (damage ? damageDice : attackDice).push({ sides: Number(sides), rolls, rerolls });
     return damage && !dice.some(die => die.substituted) ? changeRoll?.('damage', result) ?? result : result;
   };
-  const allocatedDamage = (defender: number) => {
+  const attackDamage = (defender: number, afterAllocation: boolean) => {
     const target = targets[defender];
     const rolled = target.damageSetToOne ? 1 : value(weapon.damage, defender);
     // Core 02.02.01: replacement, then additions, division, subtraction,
     // and only then round up. Melta and other D bonuses are halved as well.
     const increased = rolled + damageBonus + (target.damageBonus ?? 0);
     const divided = target.halveDamage ? increased / 2 : increased;
-    return Math.max(1, Math.ceil(divided - (target.damageReduction ?? 0)));
+    // Core 04.02.02/24.10: Devastating Wounds ends the attack before the
+    // allocation step. It cannot trigger a modifier written only for allocation.
+    const reduction = (target.damageReduction ?? 0) + (afterAllocation ? target.damageReductionOnAllocation ?? 0 : 0);
+    return Math.max(1, Math.ceil(divided - reduction));
   };
   const sources = attackSources ?? [{ count: weapon.weapons, attacks: weapon.attacks, bonus: attackBonus, bonusDice: undefined }];
   const attackCounts = sources.flatMap(source => Array.from({ length: source.count }, () =>
@@ -319,7 +323,9 @@ export function resolveOrderedAttackPool(
   const succeeds = (die: number) => die > 1 && (die >= criticalWound || die + woundBonus >= requiredWound);
   const woundRerolls: IndexedReroll[] = [];
   const automaticWoundRolls = woundRolls.map((die, index) => {
-    if (substitutedWounds.has(index)) return die;
+    // In a human Twin-linked pool the full choice precedes any automatic wound rerolls.
+    // A second rule cannot reroll dice selected in that window.
+    if (substitutedWounds.has(index) || abilities.twinLinked && manualTwinLinked) return die;
     const lowRoll = die === 1 && rerollWoundOnes ? rerollSources.woundOnes : die === 2 ? rerollSources.woundTwos : undefined;
     if (succeeds(die) || !(abilities.twinLinked || rerollWounds || rerollWoundOnes && die === 1 || lowRoll) &&
         (!singleWoundReroll || woundRerolls.length > 0)) return die;
@@ -431,6 +437,8 @@ export function resolveOrderedAttackPool(
     return chosenDefender ?? fallback;
   };
   let allocatedSaves = 0;
+  // Normal damage can break the field between two saves in the same attack pool.
+  const brokenFields = new Set(targets.flatMap((target, index) => target.shadowfieldBroken ? [index] : []));
   const allocateSaves = ({ count, marked, ap }: typeof savePools[number]) => {
     if (!remainingWounds.some(wounds => wounds > 0)) return;
     const entries = poolSaves(count, marked);
@@ -447,14 +455,16 @@ export function resolveOrderedAttackPool(
       const protection = allocationProtection?.(model, false);
       const armourSave = target.save - (target.armourSaveBonus ?? 0) -
         Number(!!target.benefitOfCover && !abilities.ignoresCover && (ap < 0 || target.save > 3));
-      const situationalSave = !prevented ? invulnerableOnAllocation?.(model, Math.min(armourSave - ap, target.invulnerable ?? 7)) : undefined;
-      const invulnerable = Math.min(target.invulnerable ?? 7, situationalSave ?? 7);
+      const situationalSave = !prevented && !brokenFields.has(model) ? invulnerableOnAllocation?.(model, Math.min(armourSave - ap, target.invulnerable ?? 7)) : undefined;
+      const invulnerable = brokenFields.has(model) ? 7 : Math.min(target.invulnerable ?? 7, situationalSave ?? 7);
+      const saveRerollsForbidden = targets.some((member, index) =>
+        member.shadowfield && !brokenFields.has(index) && remainingWounds[index] > 0 && (member.invulnerable ?? 7) < 7);
       const saves = (die: number) => (entry.substituted && target.miracleSaveSucceeds === true) ||
         die !== 1 && (die + ap >= armourSave || die >= invulnerable);
       const requiredSave = Math.min(7, Math.max(2, Math.min(armourSave - ap, invulnerable)));
-      const freeReroll = !entry.substituted && entry.die === 1 && (target.invulnerable !== undefined || situationalSave !== undefined) &&
+      const freeReroll = !saveRerollsForbidden && !brokenFields.has(model) && !entry.substituted && entry.die === 1 && (target.invulnerable !== undefined || situationalSave !== undefined) &&
         invulnerable <= Math.max(2, armourSave - ap) ? target.invulnerableRerollOnes : undefined;
-      const reroll = entry.substituted || freeReroll ? undefined : commandReroll?.('save',
+      const reroll = entry.substituted || freeReroll || saveRerollsForbidden ? undefined : commandReroll?.('save',
         [{ index: 0, value: entry.die, failed: !saves(entry.die) }], model,
         { rolls: saveRolls.slice(start), threshold: requiredSave, ap, index });
       const savedDie = freeReroll || reroll?.index === 0 ? roll(rollSave) : entry.die;
@@ -468,11 +478,13 @@ export function resolveOrderedAttackPool(
       attackAllocations[model]++;
       if (saves(die)) continue;
       const rolled = prevented || preventFailedSaveDamage?.(model, { rolls: [die], threshold: requiredSave, ap, index }) ?
-        0 : allocatedDamage(model);
+        0 : attackDamage(model, true);
       const lost = woundLoss(model, rolled, Math.min(protection ?? 7, target.feelNoPain ?? 7) === 7 ?
         undefined : Math.min(protection ?? 7, target.feelNoPain ?? 7));
       remainingWounds[model] -= lost;
+      if (lost > 0 && target.shadowfield) brokenFields.add(model);
       damage.push({ model, rolled, lost });
+      if (lost) onDamageLoss?.(model, lost, remainingWounds);
       if (remainingWounds[model] === 0 && model === allocation[current]) current++;
     }
   };
@@ -503,7 +515,7 @@ export function resolveOrderedAttackPool(
     else model = pick(model);
     if (model === -1) break;
     if (i < devastatingHits) attackAllocations[model]++;
-    const rolled = i < devastatingHits ? preventDamage?.(model, remainingWounds) ? 0 : allocatedDamage(model) : 1;
+    const rolled = i < devastatingHits ? preventDamage?.(model, remainingWounds) ? 0 : attackDamage(model, false) : 1;
     const originalProtection = targets[model].mortalFeelNoPain ?? targets[model].feelNoPain;
     let lost = 0;
     if (afterMortalLoss) {
@@ -523,6 +535,7 @@ export function resolveOrderedAttackPool(
       remainingWounds[model] -= lost;
     }
     mortalDamage.push({ model, rolled, lost });
+    if (lost) onDamageLoss?.(model, lost, remainingWounds);
     if (i < devastatingHits && abilities.devastatingWoundsLimit !== undefined) limitedDevastatingLoss += lost;
   }
   return { attackCounts, hitRolls, hits, woundRolls, wounds, saveRolls, allocatedSaves, attackAllocations, damage, remainingWounds, feelNoPainRolls,

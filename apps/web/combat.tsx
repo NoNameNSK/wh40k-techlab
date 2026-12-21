@@ -11,14 +11,14 @@ import { AttackReport } from './attack-dice';
 import { psychicSkillModifierNames, psychicHitModifierNames, salvoesSkillModifierNames, salvoesHitModifierNames, type SalvoesIgnore, type PsychicIgnore, blackCrusadeWoundsRemaining, remainingOneShotCopies, epicChallengeActive, extendedMeleeTarget, fightOnDeathParticipants, mortalThrallsAlly, rosterStratagemActive } from '@techlab/protocol';
 import type { AttackPair } from './attack-arrows';
 import { playerLabel } from './player-label';
-import { acceleratedWeaponSkill, activeAttackAbility, activeDanceOfDeath, activeEversorOverkill, activeKastelanProtocol, ammoRuntsRule, attackAbilityKey, attackAbilityOptions, canActAsFighter, closeQuartersFireRule, closeQuartersNoBlastIssue, coldAndCalculatingOptions, crushAllMeleeTarget, daemonicPatronsUnit, helbruteFrenzyOptions, huntedUnitEffects, legacyDemolisherFire, rangedEngagementIssue,
+import { acceleratedWeaponSkill, activeAttackAbility, activeDanceOfDeath, activeEversorOverkill, activeKastelanProtocol, ammoRuntsRule, attackAbilityKey, attackAbilityOptions, canActAsFighter, canFightAircraft, closeQuartersFireRule, closeQuartersNoBlastIssue, coldAndCalculatingOptions, crushAllMeleeTarget, daemonicPatronsUnit, helbruteFrenzyOptions, huntedUnitEffects, legacyDemolisherFire, rangedEngagementIssue,
   linkedFireSpotters, normalizeKeyword, novaChargeAvailable, plasmaWarheadOption, rapturousBlowsActive, rapturousBlowsOption, resourceTransmutationAvailable, righteousRepugnanceOption, salvusRangeBonus, servoSentryWeapon, unitPsychicActive,
   weaponModeApplies, weaponModeNames, weaponModeOptions } from '@techlab/protocol';
 import { activeDarkPact, activeFightOnDeath, activeProximityShot, advanceFor, assassinPoisonWeapon, automaticWeaponAbilities, boardModelProfile, canShootAfterRetreat, closeQuartersShootingIssue, cpTurn, currentFightMovement, darkPactOptions, distanceToUnit, fallBackFor, fightOnDeathName, fightOrder, firingDeckSelections, hasKeyword, inMeleeRange, missionTacticsPrecision, thrillSeekersTargetIssue, unitActionPermissions, unitStartedAction,
   miracleOptions, painAttackOptions, painEmpowered, painUnitRule, resolveAttackPool, stratagemBlockedByBattleShock, supportsAutomaticMelee, supportsAutomaticShooting, unitRangedAssault, type Command, type Seat, type Snapshot } from '@techlab/protocol';
-import { activeBondsmanGrant, alternativeWeaponProfileGroup, attackBoostWeaponGrant, canDeclareOverwatch, darkPactParticipants, manualFightTargetUnits, manualOverwatchTargets, manualShootingShooters, proximityShotUsesSourceOnly, rosterStratagemAttackTargetIssue,
+import { activeBondsmanGrant, alternativeWeaponProfileGroup, attackBoostWeaponGrant, canDeclareOverwatch, darkPactParticipants, manualFightTargetUnits, manualOverwatchTargets, manualOverwatchWeaponCanTarget, manualShootingShooters, proximityShotUsesSourceOnly, rosterStratagemAttackTargetIssue,
   overwatchBlocked, overwatchTargetProtection, pendingAttackStratagemOptions, postShotImpactNeedsWeapon, smokescreenCoverSources, stratagemTargetAvailable, visibleToShooter, weaponTargetIssue } from '@techlab/protocol';
-import { activeMovementRepairRules, availableOverwatchAbilities, brutalExampleCasualties, lionAuraApplies, matriarchAuraApplies, movementPhaseKey, overwatchAbilityRules, stratagemDiscounts, tauAttackGuidance, timedEnemyMarkModifiers, unitBelowHalfStrength } from '@techlab/protocol';
+import { activeMovementRepairRules, availableOverwatchAbilities, brutalExampleCasualties, brutalExampleCasualtyLabel, lionAuraApplies, matriarchAuraApplies, movementPhaseKey, overwatchAbilityRules, stratagemDiscounts, tauAttackGuidance, timedEnemyMarkModifiers, unitBelowHalfStrength } from '@techlab/protocol';
 import { activeFightStance, activeMomentShackle, activePlague, attackDemiseRules, branchingFatesSource, commandRerollOffers, deadlyDemiseValue, manualAttackRerollStages, manualDefenceOptions, manualWatcherOption, independentlySelectableRangedProfile, nazdregKnowWotzApplies, piousFervourBonus, piousFervourDecision, psychicBarrierActive, psychicMarkActive, repulsorGridApplies, selectedShootingUnit, sporeWaveMortar } from '@techlab/protocol';
 import { manualAdeptOmnissiahOptions } from '@techlab/protocol';
 import { fightGeometryModels, sightGeometry } from '@techlab/protocol';
@@ -238,7 +238,7 @@ export function Shooting({ snapshot, me, connected, act, mapAttackRequest, overw
       if (cost > cp) continue;
       if (ability === 'brutalExample') {
         for (const casualty of brutalExampleCasualties(snapshot, me, id)) if (casualty.id !== id) {
-          choices.push({ key: ability + ':' + casualty.id, label: name + ' · ' + casualty.name, cost, ability, casualty: casualty.id });
+          choices.push({ key: ability + ':' + casualty.id, label: name + ' · ' + brutalExampleCasualtyLabel(snapshot, casualty), cost, ability, casualty: casualty.id });
         }
       } else choices.push({ key: ability, label: name, cost, ability });
     }
@@ -477,9 +477,11 @@ export function Shooting({ snapshot, me, connected, act, mapAttackRequest, overw
     const closeIssue = !melee && ((noBlast && closeQuartersNoBlastIssue(snapshot, entry.model, members)) ||
       rangedEngagementIssue(snapshot, entry.model, entry.closeQuarters, useIndirect && entry.indirect, members, entry.blast && !noBlast && !(legacy && legacy.allowBlast)));
     if (closeIssue) return closeIssue;
-    const reachable = entry.range === null ? inMeleeRange(entry.model, members) || extendedMeleeTarget(snapshot, entry.model, members) ||
+    const meleeTargets = melee ? members.filter(model => canFightAircraft(entry.model, model, members)) : members;
+    if (melee && !meleeTargets.length) return 'Недопустимая цель ближнего боя для Aircraft';
+    const reachable = entry.range === null ? inMeleeRange(entry.model, meleeTargets) || extendedMeleeTarget(snapshot, entry.model, meleeTargets) ||
       ((previewCrush || activeAttackAbility(snapshot, entry.attacker, 'Crush All Who Stand Before Us', selectedAbilities)) &&
-        crushAllMeleeTarget(snapshot, entry.model, members)) :
+        crushAllMeleeTarget(snapshot, entry.model, meleeTargets)) :
       distanceToUnit(origin, members) <= entry.range + 1e-7;
     if (!reachable) return rangeIssue;
     if (!melee && snapshot.layout && !(useIndirect && entry.indirect)) {
@@ -690,17 +692,21 @@ export function Shooting({ snapshot, me, connected, act, mapAttackRequest, overw
     </details>;
   }
   const salvoesKey = (entry: typeof choices[number]) => movementPhaseKey(snapshot) + ':' + entry.id;
-  const canChooseSalvoes = (entry: typeof choices[number]) => !melee && !overwatch && !reaction && !entry.passenger &&
-    entry.weapon.hit !== null && rosterStratagemActive(snapshot, 'Swarm-guided Salvoes', entry.attacker);
-  const salvoesFor = (entry: typeof choices[number]) => canChooseSalvoes(entry) ? salvoesIgnores[salvoesKey(entry)] : undefined;
+  const salvoesRule = (entry: typeof choices[number]) => {
+    if (melee || entry.weapon.hit === null) return;
+    if (rosterStratagemActive(snapshot, 'Final Hour', entry.attacker)) return 'Final Hour';
+    if (!entry.passenger && !overwatch && !reaction && rosterStratagemActive(snapshot, 'Swarm-guided Salvoes', entry.attacker)) return 'Swarm-guided Salvoes';
+  };
+  const salvoesFor = (entry: typeof choices[number]) => salvoesRule(entry) ? salvoesIgnores[salvoesKey(entry)] : undefined;
   function salvoesModifierField(entry: typeof choices[number]) {
-    if (!canChooseSalvoes(entry)) return null;
+    const rule = salvoesRule(entry);
+    if (!rule) return null;
     const key = salvoesKey(entry);
     const current = salvoesFor(entry);
     const set = (next: SalvoesIgnore | undefined) =>
       setSalvoesIgnores(values => ({ ...values, [key]: next }));
     return <details className="salvoes-modifiers">
-      <summary>Swarm-guided Salvoes · {entry.weapon.name} · модификаторы</summary>
+      <summary>{rule} · {entry.weapon.name} · модификаторы</summary>
       <label><input type="checkbox" checked={current !== undefined}
         onChange={e => set(e.target.checked ? {} : undefined)} />Выбирать модификаторы вручную</label>
       {current !== undefined && <div className="salvoes-modifier-grid">
@@ -710,7 +716,7 @@ export function Shooting({ snapshot, me, connected, act, mapAttackRequest, overw
         <label>Какие модификаторы BS игнорировать
           <select multiple size={4} aria-label="Какие модификаторы BS игнорировать" disabled={current.allSkill} value={current.skill ?? []} onChange={e =>
             set({ ...current, skill: [...e.currentTarget.selectedOptions].map(o => o.value as NonNullable<SalvoesIgnore['skill']>[number]) })}>
-            {salvoesSkillModifierNames.map(name => <option key={name}>{name}</option>)}
+            {(rule === 'Final Hour' ? psychicSkillModifierNames : salvoesSkillModifierNames).map(name => <option key={name}>{name}</option>)}
           </select>
         </label>
         </div>
@@ -720,7 +726,8 @@ export function Shooting({ snapshot, me, connected, act, mapAttackRequest, overw
         <label>Какие модификаторы Hit игнорировать
           <select multiple size={4} aria-label="Какие модификаторы Hit игнорировать" disabled={current.allHit} value={current.hit ?? []} onChange={e =>
             set({ ...current, hit: [...e.currentTarget.selectedOptions].map(o => o.value as NonNullable<SalvoesIgnore['hit']>[number]) })}>
-            {salvoesHitModifierNames.map(name => <option key={name}>{name}</option>)}
+            {salvoesHitModifierNames.filter(name => rule !== 'Final Hour' || name !== 'Stealth')
+              .map(name => <option key={name}>{name}</option>)}
           </select>
         </label>
         </div>
@@ -888,7 +895,7 @@ export function Shooting({ snapshot, me, connected, act, mapAttackRequest, overw
   const needsOrder = groups.some(group => group.profiles.length > 1) || groups.length > 1;
   const hasAbilitySettings = !!(attackOptions.length || activeWeaponModes.length || attackMiracleOptions.length ||
     selectedWeapons.some(entry => {
-      if (canChooseSalvoes(entry) || automaticWeaponAbilities(entry.weapon)?.psychic && entry.weapon.hit !== null) return true;
+      if (salvoesRule(entry) || automaticWeaponAbilities(entry.weapon)?.psychic && entry.weapon.hit !== null) return true;
       const variants = duplicateOptionsFor(entry);
       return variants.sustained.length > 1 || variants.anti.size > 1;
     }) ||
@@ -1350,7 +1357,7 @@ function ManualAttack({ snapshot, me, connected, act, fighters, overwatchSources
   if (overwatchSources.length) {
     const options = overwatchChoices(selectedShooter.id);
     const choice = options.find(option => option.key === watchChoice) ?? options[0];
-    const targets = manualOverwatchTargets(snapshot, selectedShooter);
+    const targets = manualOverwatchTargets(snapshot, selectedShooter, choice?.casualty);
     const chosen = targets.find(model => model.id === watchTarget) ?? targets[0];
     return <details>
       <summary>Записать Fire Overwatch по внешним кубам</summary>
@@ -1413,8 +1420,11 @@ function ManualAttack({ snapshot, me, connected, act, fighters, overwatchSources
     (blackCrusadeWoundsRemaining(snapshot, model.id, weapon) ?? 0) > 0));
   const needsWeapons = !!cannon || !!mortar || experimental || !!demiseWeapons.length || reaction?.rule === 'Servo-sentry' || participants.some(({ model, profile }) => profile?.rules?.some(postShotImpactNeedsWeapon) ||
     activeBondsmanGrant(snapshot, model.id)?.rule === 'Styrix’s Duty');
+  const overwatchMembers = overwatch ? (snapshot.models ?? []).filter(model =>
+    unitOf(model.id) === overwatch.target && model.position && model.wounds > 0) : undefined;
   const evidenceOptions = needsWeapons ? participants.flatMap(({ model, profile }) => profile?.weapons?.flatMap((weapon, index) =>
-    (weapon.range === null) === melee && (reaction?.rule !== 'Servo-sentry' || servoSentryWeapon(weapon.name)) ? [{ key: model.id + ':' + index, model: model.id, index,
+    (weapon.range === null) === melee && (reaction?.rule !== 'Servo-sentry' || servoSentryWeapon(weapon.name)) &&
+      (!overwatchMembers || manualOverwatchWeaponCanTarget(snapshot, model, weapon, overwatchMembers)) ? [{ key: model.id + ':' + index, model: model.id, index,
       label: model.name + ' · ' + model.id + ' · ' + weapon.name, tremor: !!cannon && normalizeKeyword(weapon.name) === 'tremor cannon',
       mortar: !!mortar && model.id === selectedShooter.id && normalizeKeyword(weapon.name) === 'plagueburst mortar' }] : []) ?? []) : [];
   const targets = new Map<string, NonNullable<Snapshot['models']>>();
@@ -1565,7 +1575,7 @@ function ManualAttack({ snapshot, me, connected, act, fighters, overwatchSources
       {experimental && <label>Experimental Enhancements · использовано орудий ближнего боя обычных моделей
         <input name="hazardousWeapons" type="number" min={0} max={600} required={hasTargets} key={sourceUnit} />
       </label>}
-      {overwatch && <p role="status">Попадания на {overwatch.hit}+ без критических попаданий и перебросов.</p>}
+      {overwatch && <p role="status">Попадания на {overwatch.hit}+. Броски на попадание нельзя перебрасывать, и попадания не считаются критическими.</p>}
       {reaction?.rule === 'Inflamed Reprisal' && <p role="status">Inflamed Reprisal · ухудшите BS на 1.</p>}
       {[...targets].map(([unit, members]) => <div key={unit}>
         <label>{members[0].unit} · {unit} <select value={targetResults[unit] || (plan ? 'target' : '')}
@@ -1946,7 +1956,7 @@ function ManualAttackDecisions({ snapshot, me, connected, act }: {
       {entry.rule === 'Bloody Fury' ? ' переброс Hit' : ' AP улучшен на 1'}</span>)}
     {dreadTargets.flatMap(([target]) => activePostShotEffects(snapshot, target.id).flatMap(effect => {
       const config = postShotImpactRules.get(effect.rule);
-      const note = config && postShotCombatNotes.get(config.effect);
+      const note = config?.grantsIgnoresCover ? 'Ignores Cover (Stealth сохраняется)' : config && postShotCombatNotes.get(config.effect);
       if (!config || !note || config.effect === 'cover' && plan.melee) return [];
       const universalCover = config.effect === 'cover' && !(config.keyword || config.attackerKeywords || config.mode);
       const sources = attacker.filter(model => (plan.melee ? canActAsFighter(snapshot, model) : model.position && model.wounds > 0) &&

@@ -1,4 +1,4 @@
-import { armyFactionMatches, boardModelProfile, hasModelRule, isEmptyDedicatedTransport, objectiveControlForState, presentForDestructionTriggers, type Seat, type Snapshot } from '@techlab/protocol';
+import { armyFactionMatches, boardModelProfile, hasModelRule, objectiveControlForState, presentForDestructionTriggers, type Seat, type Snapshot } from '@techlab/protocol';
 
 const seats = [1, 2] as const;
 type Oath = NonNullable<Snapshot['chivalricOaths']>[string];
@@ -18,9 +18,8 @@ export function applyChivalricQuality(state: Snapshot, actor: Seat, oath: Oath) 
 }
 
 export function recordChivalricKills(before: Snapshot, after: Snapshot) {
-  if (!after.chivalricOaths) return;
-  const formationsRevealed = !before.setup?.formations && !!after.setup?.formations;
-  if (!after.firstPlayer && !formationsRevealed) return;
+  // Formation losses occur before any battle round and do not count towards Tally.
+  if (!after.chivalricOaths || !after.firstPlayer) return;
   for (const owner of seats) {
     const oath = after.chivalricOaths[owner];
     if (oath?.deed !== 'tally' || (oath.additional ? oath.fulfilled : oath.honoured) || !armyFactionMatches(after, owner, 'IMPERIAL KNIGHTS')) continue;
@@ -32,7 +31,6 @@ export function recordChivalricKills(before: Snapshot, after: Snapshot) {
     for (const model of before.models ?? []) {
       const id = unitOf(model.id);
       if (model.owner === owner || !presentForDestructionTriggers(before, model) || units.get(id) !== false) continue;
-      if (!after.firstPlayer && !isEmptyDedicatedTransport(after, model)) continue;
       (oath.destroyed ??= {})[id] = before.round;
     }
   }

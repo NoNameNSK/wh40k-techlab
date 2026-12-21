@@ -120,15 +120,17 @@ export function sightGeometry(layout: Layout | undefined, models: Model[], obser
   const terrain = terrainSight(layout);
   const areas = terrain.areas.filter(area => !touchesZone(observer, position, observer.angle ?? 0, area.points));
   const obstacles = [...terrain.obstacles];
+  const observerUnit = unitOf(observer.id);
   for (const model of models) {
-    // House rule: all friendly models are transparent from the observer's side.
-    if (!model.position || model.wounds <= 0 || model.owner === observer.owner) continue;
+    // Core 06.01: ignore the observing unit here, and the observed unit for each target below.
+    const unit = unitOf(model.id);
+    if (!model.position || model.wounds <= 0 || unit === observerUnit) continue;
     for (const [index, part] of footprintPieces(model).entries()) {
       const center = part.position!;
       const height = model.parts?.[index]?.height;
       const bottom = height === undefined ? rayHeight(center.z) : center.z ?? 0;
       const top = height === undefined ? bottom : bottom + height / 25.4;
-      obstacles.push({ shape: polygon(outline(part, center)), bottom, top, unit: unitOf(model.id) });
+      obstacles.push({ shape: polygon(outline(part, center)), bottom, top, unit });
     }
   }
   const origins = samples(observer, position).filter(p => p.x >= 0 && p.x <= 60 && p.y >= 0 && p.y <= 44);
@@ -190,26 +192,45 @@ export function terrainCoverForAttack(state: Snapshot, observer: Model, targets:
   ));
 }
 
-export function modelScreenCover(state: Snapshot, attacker: Model, target: Model) {
-  if (state.phase !== 2 || attacker.owner === target.owner || !attacker.position || !target.position) return false;
+export function stalwartProtectorModelCover(state: Snapshot, attacker: Model, target: Model) {
+  if (state.phase !== 2 || attacker.owner === target.owner || !attacker.position || !target.position ||
+      !hasKeyword(target.keywords, 'ASTRA MILITARUM') || !hasKeyword(target.keywords, 'INFANTRY')) return false;
+  const living = (state.models ?? []).filter(model => model.position && model.wounds > 0);
+  const vehicle = living.find(model => model.owner === target.owner && rosterStratagemActive(state, 'Stalwart Protector', model.id));
+  if (!vehicle) return false;
+  const models = fightGeometryModels(state);
+  return living.some(observer => unitOf(observer.id) === unitOf(attacker.id) &&
+    sightGeometry(state.layout, models, observer, observer.id)?.partlyBlockedByUnit(target, unitOf(vehicle.id)) === true);
+}
+
+/** Sump-smog is checked at target selection, against each firing model. */
+export function sumpSmogUnitCover(state: Snapshot, attacker: Model, target: Model) {
+  if (state.phase !== 2 || state.active === target.owner || attacker.owner === target.owner ||
+      !attacker.position || !target.position || !state.rosterStratagemEffects) return false;
   if (rosterStratagemActive(state, 'Sump-smog Screen', target.id)) return true;
   const living = (state.models ?? []).filter(model => model.position && model.wounds > 0);
-  const smog = living.find(model => model.owner === target.owner && rosterStratagemActive(state, 'Sump-smog Screen', model.id));
-  const vehicle = hasKeyword(target.keywords, 'ASTRA MILITARUM') && hasKeyword(target.keywords, 'INFANTRY') &&
-    living.find(model => model.owner === target.owner && rosterStratagemActive(state, 'Stalwart Protector', model.id));
-  const gubbinz = [...new Map(living.filter(model => unitOf(model.id) !== unitOf(target.id) && hasKeyword(model.keywords, 'ORKS') &&
+  const screen = living.find(model => model.owner === target.owner && rosterStratagemActive(state, 'Sump-smog Screen', model.id));
+  if (!screen) return false;
+  const geometry = sightGeometry(state.layout, fightGeometryModels(state), attacker, attacker.id);
+  return living.some(member => unitOf(member.id) === unitOf(target.id) &&
+    geometry?.partlyBlockedByUnit(member, unitOf(screen.id)) === true);
+}
+
+export function smokyGubbinzCover(state: Snapshot, attacker: Model, target: Model) {
+  if (state.phase !== 2 || attacker.owner === target.owner || !attacker.position || !target.position) return false;
+  const living = (state.models ?? []).filter(model => model.position && model.wounds > 0);
+  const screens = new Set(living.filter(model => unitOf(model.id) !== unitOf(target.id) && hasKeyword(model.keywords, 'ORKS') &&
     hasKeyword(model.keywords, 'SPEED FREEKS') && !hasKeyword(model.keywords, 'AIRCRAFT') &&
-    orkUpgrade(state, model, 'Kult of Speed', 'Smoky Gubbinz (Upgrade)')).map(model => [unitOf(model.id), model])).values()];
-  if (!smog && !vehicle && !gubbinz.length) return false;
-  const models = fightGeometryModels(state);
-  const geometry = sightGeometry(state.layout, models, attacker, attacker.id);
-  const obscured = (observer: Model, screen: Model) => (observer.id === attacker.id ? geometry : sightGeometry(state.layout, models, observer, observer.id))
-    ?.partlyBlockedByUnit(target, unitOf(screen.id)) === true;
-  const screenedUnit = gubbinz.length > 0 && living.some(member => unitOf(member.id) === unitOf(target.id) &&
-    gubbinz.some(screen => geometry?.partlyBlockedByUnit(member, unitOf(screen.id))));
-  return !!smog && obscured(attacker, smog) || screenedUnit ||
-    !!vehicle && living.some(model => unitOf(model.id) === unitOf(attacker.id) &&
-    obscured(model, vehicle));
+    orkUpgrade(state, model, 'Kult of Speed', 'Smoky Gubbinz (Upgrade)')).map(model => unitOf(model.id)));
+  if (!screens.size) return false;
+  const geometry = sightGeometry(state.layout, fightGeometryModels(state), attacker, attacker.id);
+  return living.some(member => unitOf(member.id) === unitOf(target.id) &&
+    [...screens].some(screen => geometry?.partlyBlockedByUnit(member, screen)));
+}
+
+export function modelScreenCover(state: Snapshot, attacker: Model, target: Model, includeStalwart = true) {
+  return sumpSmogUnitCover(state, attacker, target) || smokyGubbinzCover(state, attacker, target) ||
+    includeStalwart && stalwartProtectorModelCover(state, attacker, target);
 }
 
 function polygonsIntersect(a: Polygon, b: Polygon) {
@@ -227,7 +248,7 @@ export function isHidden(state: Snapshot, target: Model) {
   if (firstPlayer) {
     const current = round * 2 + active;
     const previous = active === firstPlayer ? (round - 1) * 2 + (3 - firstPlayer) : round * 2 + firstPlayer;
-    const lastShot = state.lastRangedAttackTurn?.[targetUnit];
+    const shotTurns = [state.lastRangedAttackTurn?.[targetUnit], state.previousRangedAttackTurn?.[targetUnit]];
     const exempt = state.rosterStratagemEffects?.['Absolute Sensory Overload:' + targetUnit];
     const shadows = state.rosterStratagemEffects?.['Shadows’ Reach Hidden:' + targetUnit];
     const shadowMasters = state.rosterStratagemEffects?.['Shadow Masters Hidden:' + targetUnit];
@@ -237,7 +258,7 @@ export function isHidden(state: Snapshot, target: Model) {
       shadowMasters !== String(turn) && suppressed !== String(turn) && lowProfile !== String(turn) &&
       state.baffledHiddenAt?.[targetUnit] !== turn && state.tauHiddenShots?.[targetUnit] !== turn && (turn === current ||
       ((round > 1 || active !== firstPlayer) && turn === previous));
-    if ((lastShot !== undefined && tookShot(lastShot)) ||
+    if (shotTurns.some(turn => turn !== undefined && tookShot(turn)) ||
         (state.shooting && tookShot(state.shooting.turn) && !!state.shooting.targets?.[targetUnit]?.length)) return false;
   }
   return (layout.terrainAreas ?? []).some(area => {

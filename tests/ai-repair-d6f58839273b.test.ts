@@ -16,7 +16,7 @@ test('required shooting mark precedes an opening mine', () => {
   const ready = applyAction(own, [], 2, { type: 'setRoster', roster: [unit('Target')] }).state;
   const state: Snapshot = { ...ready, firstPlayer: 1, active: 1, round: 1, phase: 2,
     phaseOpening: '1:1:2', models: ready.models!.map((model, i) => ({
-      ...model, position: { x: 10 + i * 4, y: 20 },
+      ...model, position: { x: 10 + i * 4, y: i === 1 ? 22 : 20 },
     })) };
   assert.equal(groundMineOptions(state, 1).length, 1);
   const choose = (current: Snapshot) =>
@@ -25,4 +25,9 @@ test('required shooting mark precedes an opening mine', () => {
   assert.equal(mark?.type, 'markForTimedEffect');
   const marked = applyAction(state, [], 1, mark).state;
   assert.equal(choose(marked)?.type, 'resolveGroundMine');
+  // A separate friendly unit on the line prevents the mark; the mine is still legal.
+  const screened = { ...state, models: state.models!.map((model, i) =>
+    i === 1 ? { ...model, position: { ...model.position!, y: 20 } } : model) };
+  assert.equal(groundMineOptions(screened, 1).length, 1);
+  assert.equal(choose(screened)?.type, 'resolveGroundMine');
 });

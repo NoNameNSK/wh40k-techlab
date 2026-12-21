@@ -217,7 +217,8 @@ test('Assigned Agents enforces allegiance at import and published limits before 
   }).state, [], 2, { type: 'declareFormation', formation: { pointLimit: 2000, reserves: [], passengers: [] } });
   assert.match(finished([]).label, /Dedicated Transport/);
   assert.equal(finished([]).state.models?.find(model => model.id === '1-2-0-0')?.wounds, 0);
-  assert.deepEqual(finished([]).state.chivalricOaths?.[2]?.destroyed, { '1-2': 1 });
+  // The transport is lost in Declare Battle Formations, before the first battle round.
+  assert.deepEqual(finished([]).state.chivalricOaths?.[2]?.destroyed ?? {}, {});
   assert.equal(finished([{ unit: 1, transport: '1-2-0-0' }]).state.models?.find(model => model.id === '1-2-0-0')?.wounds, 4);
 });
 

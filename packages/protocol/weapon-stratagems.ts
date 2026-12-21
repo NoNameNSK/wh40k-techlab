@@ -272,6 +272,7 @@ type AttackDefenceConfig = {
   invulnerableUnitKeywords?: readonly { keyword: string; save: 4 | 5 }[];
   apPenalty?: 'attack' | 'phase';
   damageReduction?: true;
+  damageReductionOnAllocation?: true;
   damageReductionDuration?: 'attack' | 'turn';
   invulnerableRerollOnes?: true;
   cover?: true;
@@ -698,7 +699,7 @@ export const attackDefenceStratagems: Record<AttackDefenceStratagem, AttackDefen
   },
   'Additional Armour': {
     id: 'a0044bc6-3533-582e-aef3-7e0e6106dd5e', detachment: 'Grizzled Company', cost: 1, phases: [2],
-    keywords: ['ASTRA MILITARUM'], apPenalty: 'attack',
+    keywords: ['ASTRA MILITARUM'], apPenalty: 'phase',
   },
   'Unfailingly Obdurate': {
     id: 'e200b0e0-6b92-5e10-bcbb-4e383a459cc0', detachment: 'Renegade Raiders', cost: 1, phases: [2, 4],
@@ -734,7 +735,7 @@ export const attackDefenceStratagems: Record<AttackDefenceStratagem, AttackDefen
   },
   'Ablative Plating': {
     id: '92bc31fb-595f-574f-8042-942509f004f9', detachment: 'Hammer of the Emperor', cost: 2, phases: [2],
-    keywords: ['ASTRA MILITARUM', 'VEHICLE'], damageReduction: true,
+    keywords: ['ASTRA MILITARUM', 'VEHICLE'], damageReduction: true, damageReductionOnAllocation: true,
   },
   'Runes of Disdain': {
     id: 'f46c4790-ff8a-5367-86af-783d9f03a5e7', detachment: 'Lords of Dread', cost: 2, phases: [2, 4],
@@ -3226,7 +3227,7 @@ export const attackBoostStratagems: Record<AttackBoostStratagem, AttackBoostConf
   },
   'Close-range Detection': {
     id: 'd1996b61-2f6f-5038-8ee7-30e369414a4f', detachment: 'Designation Force', cost: 1, phases: [2],
-    keywords: [], keywordGroups: [['SCOUT SENTINEL'], ['ASTRA MILITARUM', 'INFANTRY']], ownTurn: true, openingPhase: true,
+    keywords: [], keywordGroups: [['SCOUT SENTINEL'], ['SCOUT SENTINELS'], ['ASTRA MILITARUM', 'INFANTRY']], ownTurn: true, openingPhase: true,
   },
   'Coordinated Action': {
     id: '7185be74-a6ce-54bb-ab95-14f62d1bc380', detachment: 'Combined Arms', cost: 1, phases: [0, 1, 2, 3, 4],

@@ -9,7 +9,7 @@ const profile: ModelProfile = {
   weapons: [{ name: 'Rifle', range: 24, attacks: 1, hit: 3, strength: 4, ap: 0, damage: 1, count: 1, keywords: [] }],
 };
 
-test('a model from another friendly unit is transparent only to its own side', () => {
+test('only the observing and observed units are transparent to a shot', () => {
   const infantry = { ...profile, footprint: { shape: 'round' as const, diameter: 32 } };
   const ally = { ...profile, name: 'Prince', keywords: ['MONSTER'], footprint: { shape: 'round' as const, diameter: 60 } };
   const mine = applyAction(initial, [], 1, { type: 'setRoster', roster: [
@@ -22,9 +22,14 @@ test('a model from another friendly unit is transparent only to its own side', (
   });
   const [shooter, prince, target] = state.models!;
   const sight = sightGeometry(state.layout, state.models!, shooter, shooter.id)!;
-  assert.equal(sight.seesPoint({ x: 22, y: 10, z: rayHeight() }), true);
-  assert.equal(visibleToShooter(state, shooter, target, sight), true);
-  assert.equal(applyAction(state, [], 1, { type: 'proposeShot', attacker: shooter.id, target: target.id, weapon: 0 }).state.pending?.type, 'shot');
+  assert.equal(sight.seesPoint({ x: 22, y: 10, z: rayHeight() }), false);
+  assert.equal(visibleToShooter(state, shooter, target, sight), false);
+  assert.throws(() => applyAction(state, [], 1, { type: 'proposeShot', attacker: shooter.id, target: target.id, weapon: 0 }), /Нет линии видимости/);
+  const within = (id: string, owner: 1 | 2) => sightGeometry(state.layout, [shooter, { ...prince, id, owner }, target], shooter, shooter.id);
+  assert.ok(within('1-0-0-1', 1)?.rayToModel(target));
+  assert.ok(within('2-0-0-1', 2)?.rayToModel(target));
+  // Linked Fire can trace from a different observing model than the weapon bearer.
+  assert.ok(sightGeometry(state.layout, state.models!, prince, shooter.id)?.rayToModel(target));
   assert.equal(visibleToShooter(state, target, prince), true);
   assert.equal(visibleToShooter(state, target, shooter), false);
   assert.throws(() => applyAction({ ...state, active: 2 }, [], 2,

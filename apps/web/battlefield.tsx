@@ -1,3 +1,4 @@
+import { activeProximityShot } from '@techlab/protocol';
 import { StrategyRoster, useStrategyLayout } from './strategy-workspace';
 import { phases } from '@techlab/protocol';
 import { BoardNote, BoardNotes } from './board-note';
@@ -68,7 +69,7 @@ import { beaconDesignationOptions, cleanseOptions, plunderOptions, temptingTarge
 import { ammoRuntsRule, attackAbilityKey, boardModelProfile, incoherentUnits, invalidMovementPositions, deploymentZoneIssue, disembarkDistance, disembarkIssues, fitsBattlefield, gridPositions,
   hasDeepStrike, hasInfiltrators, hasKeyword, infiltratorClearance, maximumCharge, nearestFootprintPoint, nearestFootprintSegment, overlapsAt, solidTerrainAt, transportArrival,
   touchesZone, withinChargeDistance, strategicReserveEdgePlacement, inheritedIngressPlacement } from '@techlab/protocol';
-import { activeSpecialAdvance, advanceFor, advanceIssue, attackBoostChargeTargetIssue, availableOverwatchAbilities, boardMovementMode, brutalExampleCasualties, canDeclareOverwatch, canOverrunFight, canRerollCharge, canScuttle, chargeFor, cpTurn, currentFightMovement, harpoonedChargeTargets, helbruteFrenzyOptions, movementCountercharge, movementPhaseKey, movementSpent, overwatchAbilityRules, raidersDueChargeTargets, scuttlingMoveIssue, specialAdvanceOptions, unleashWrathOptions } from '@techlab/protocol';
+import { activeSpecialAdvance, advanceFor, advanceIssue, attackBoostChargeTargetIssue, availableOverwatchAbilities, boardMovementMode, brutalExampleCasualties, brutalExampleCasualtyLabel, canDeclareOverwatch, canOverrunFight, canRerollCharge, canScuttle, chargeFor, cpTurn, currentFightMovement, harpoonedChargeTargets, helbruteFrenzyOptions, movementCountercharge, movementPhaseKey, movementSpent, overwatchAbilityRules, overwatchHitThreshold, raidersDueChargeTargets, scuttlingMoveIssue, specialAdvanceOptions, unleashWrathOptions } from '@techlab/protocol';
 import { canReadyMartialKatah, martialKatahOptions, sallyForthOptions } from '@techlab/protocol';
 import { afterShootingMoves, canRerollBloodSurge, commanderModeOptions, counterstrategistOptions, cultChargeSupportTargets, freeChargeRerollRule, shootingReactionMoves,
   shootingReactionStratagem, shootingReactionStratagemPayments, snarlingProtectorOptions,
@@ -1363,7 +1364,11 @@ export function Board({ models = [], templates = noTemplates, onPasteTemplates, 
         const template = model.id.startsWith('template-');
         const moving = !!onDrop && (template || dragOwner === model.owner && (!arrivalDraft || !!arrivalDraft[model.id]) &&
           (!chargeMoveUnit || model.id.startsWith(chargeMoveUnit + '-')));
+        const reactiveShot = snapshot && activeProximityShot(snapshot, model.owner);
+        const retainedSource = reactiveShot?.source && snapshot?.officersAwaitingDemise?.includes(reactiveShot.source)
+          ? reactiveShot.source : undefined;
         const attack = !moving && !!onAttackDrop && !template && attackOwner === model.owner &&
+          (!retainedSource || model.id === retainedSource) &&
           (!snapshot?.fightOnDeath?.length || fightOnDeathParticipants(snapshot, model.owner).includes(model.id));
         if (event.button !== 0 || !event.isPrimary || event.shiftKey || event.altKey || !model.position || !moving && !attack) return;
         event.stopPropagation();
@@ -1822,7 +1827,7 @@ export function Battlefield({ room, me, strategy, packDispositions, templates = 
     target?: string; replace?: GuardOrder; additionalReplacements?: Record<string, GuardOrder>;
   }>();
   const [skippedMasterManoeuvrist, skipMasterManoeuvrist] = useState<string>();
-  const [artilleryDraft, setArtilleryDraft] = useState<{ mode: typeof artillerySupportModes[number]; targets: string[] }>();
+  const [artilleryDraft, setArtilleryDraft] = useState<{ mode: typeof artillerySupportModes[number]; targets: string[]; order?: string[] }>();
   const [bondsmanDraft, setBondsmanDraft] = useState<{ source: string; targets: string[] }>();
   const [knightFoundationDraft, setKnightFoundationDraft] = useState<number[]>([]);
   const [votannDeploymentDraft, setVotannDeploymentDraft] = useState<{ key: string; selected: string[] }>();
@@ -2112,6 +2117,9 @@ export function Battlefield({ room, me, strategy, packDispositions, templates = 
   const retreatStaging = !!fallBack && !fallBack.moved && reforming && connected;
   const escapeHazards = room.snapshot.escapeHazards;
   const proximity = room.snapshot.proximityMove;
+  const reactiveShot = activeProximityShot(room.snapshot, me);
+  const retainedShotReady = reactiveShot?.source && room.snapshot.officersAwaitingDemise?.includes(reactiveShot.source);
+
   const worthyFoes = worthyFoeOptions(room.snapshot, me);
   const dreadfulFoes = dreadfulFoeOptions(room.snapshot, me);
   const haloOptions = haloOverrideOptions(room.snapshot, me);
@@ -2236,9 +2244,19 @@ export function Battlefield({ room, me, strategy, packDispositions, templates = 
   const reprisal = paidPostShot && 'reprisal' in paidPostShot;
   const postShotPayments = paidPostShot && postShotChoice ? postShotStratagemPayments(room.snapshot, me, postShotChoice.source, postShotChoice.rule) :
     prepaidPostShot ? [{ label: '', discount: undefined }] : [];
+  function battlefieldUnitLabel(unit: string, fallback: string) {
+    const model = [...models, ...(room.snapshot.splitCasualties ?? [])].find(member => member.id.startsWith(unit + '-'));
+    if (!model) return fallback;
+    // Match the roster's numbering, even when only one of the same-named squads is eligible.
+    const copies = [...new Set([...models, ...(room.snapshot.splitCasualties ?? [])]
+      .filter(other => other.owner === model.owner && other.unit === model.unit)
+      .map(other => other.id.split('-').slice(0, 2).join('-')))];
+    return copies.length > 1 ? model.unit + ' №' + (copies.indexOf(unit) + 1) : model.unit;
+  }
   const postShotTargets = postShotChoice?.owner === me ? postShotChoice.targets.flatMap(target => {
     const model = models.find(model => model.id.startsWith(target + '-') && model.position && model.wounds > 0);
-    return model ? [{ target, name: model.unit }] : [];
+    if (!model) return [];
+    return [{ target, name: battlefieldUnitLabel(target, model.unit) }];
   }) : [];
   const reprisalModes = (target: string) => {
     if (!paidPostShot || !('snapUnlessHalfStrength' in paidPostShot) || !postShotChoice) return [undefined];
@@ -4351,14 +4369,14 @@ export function Battlefield({ room, me, strategy, packDispositions, templates = 
         const rule = overwatchAbilityRules[overwatchAbility];
         if (overwatchAbility === 'brutalExample') {
           for (const casualty of brutalExampleCasualties(room.snapshot, me, radialTarget.id)) radialActions.push({
-            label: rule.name + ' · ' + casualty.name, disabled: !connected || !eligible,
+            label: rule.name + ' · ' + brutalExampleCasualtyLabel(room.snapshot, casualty), disabled: !connected || !eligible,
             title: 'Fire Overwatch за 0 CP. Выбранная модель будет уничтожена',
             run: () => onPlanOverwatch(radialTarget.id, overwatchAbility + ':' + casualty.id),
           });
           continue;
         }
         radialActions.push({ label: rule.name, disabled: !connected || !eligible || cp < rule.cost,
-          title: blockedBy ?? (!eligible ? 'Этот отряд сейчас не может использовать стратагему' : cp < rule.cost ? 'Недостаточно CP · требуется ' + rule.cost : 'Fire Overwatch · ' + rule.cost + ' CP · попадание на ' + rule.snapHit + '+'),
+          title: blockedBy ?? (!eligible ? 'Этот отряд сейчас не может использовать стратагему' : cp < rule.cost ? 'Недостаточно CP · требуется ' + rule.cost : 'Fire Overwatch · ' + rule.cost + ' CP · попадание на ' + overwatchHitThreshold(room.snapshot, me, radialTarget.id, overwatchAbility) + '+'),
           run: () => onPlanOverwatch(radialTarget.id, overwatchAbility) });
       }
     }
@@ -5073,9 +5091,14 @@ export function Battlefield({ room, me, strategy, packDispositions, templates = 
               discount: payment.discount })}>
             {rule}{partner && ' · ' + target.name + ' → ' + partner.name} · {payment.label}
           </button>))}
-      {chargeDeclarationStratagems.filter(({ rule, target }) => rule === 'Divine Imperative' &&
-        room.snapshot.pendingChargeDeclaration?.targets?.some(enemy =>
-          cultChargeSupportTargets(room.snapshot, me, target.unit, 'Divine Imperative', true).includes(enemy))).map(({ rule, target, payment }) =>
+      {chargeDeclarationStratagems.filter(({ rule, target }) => {
+        if (rule !== 'Divine Imperative') return false;
+        const pending = room.snapshot.pendingChargeDeclaration;
+        const declared = pending?.targets ?? (pending?.target ? [pending.target] : []);
+        const supported = cultChargeSupportTargets(room.snapshot, me, target.unit, 'Divine Imperative', true);
+        return supported.length > 0 && (!declared.length || declared.some(enemy =>
+          supported.includes(enemy.split('-').slice(0, 2).join('-'))));
+      }).map(({ rule, target, payment }) =>
         <button type="button" key={[rule, target.unit, payment.discount, 'reroll'].join(':')}
           onClick={() => act({ type: 'useRosterStratagem', rule, units: [target.unit], discount: payment.discount, cultChargeReroll: true })}>
           {rule} · с перебросом · {payment.label}
@@ -5211,7 +5234,7 @@ export function Battlefield({ room, me, strategy, packDispositions, templates = 
           if (activeStratagemPicker === 'Adrenal Surge') setAdrenalSurgeUnit(target.unit);
           else if (activeStratagemPicker) setRosterStratagem({ rule: activeStratagemPicker, unit: target.unit });
           setActiveStratagemPicker(undefined);
-        }}>{target.name}</button>)}
+        }}>{activeStratagemPicker === 'Psi Surge' ? battlefieldUnitLabel(target.unit, target.name) : target.name}</button>)}
       <button type="button" onClick={() => setActiveStratagemPicker(undefined)}>Отмена</button>
     </DecisionPrompt>}
     <DecisionPrompt key={rosterStratagem?.enemyTarget} title={rosterStratagem?.rule ?? ''} active={connected && !!firstStratagemTarget}>
@@ -5420,6 +5443,7 @@ export function Battlefield({ room, me, strategy, packDispositions, templates = 
           firstStratagemTarget.synapse && (rule === 'Predatory Imperative' || rule === 'Endless Swarm') ?
           stratagemTargets.filter(target => target.synapse && target.unit !== unit) : []);
         return <>
+          {rule === 'Stalwart Protector' && <p>Укрытие ухудшает BS, а не улучшает спасбросок. Если техника закрывает только часть отряда, разыграйте спорное распределение атак вручную.</p>}
           {modes.flatMap(mode => weaponModes.flatMap(weaponMode => (firstStratagemTarget.pairRequired ? pairs : [undefined, ...pairs]).flatMap(second => {
             const units = second ? [unit, second.unit] : [unit];
             const restrictions = availableModes?.find(entry => entry.mode === weaponMode);
@@ -5436,7 +5460,7 @@ export function Battlefield({ room, me, strategy, packDispositions, templates = 
                   spendYield: yieldCost || undefined, spendFlux });
                 setRosterStratagem(undefined);
               }}>
-              {firstStratagemTarget.name}{second ? ' + ' + second.name : ''}{mode ? ' · ' + mode : ''}
+              {rule === 'Psi Surge' ? battlefieldUnitLabel(unit, firstStratagemTarget.name) : firstStratagemTarget.name}{second ? ' + ' + second.name : ''}{mode ? ' · ' + mode : ''}
               {weaponMode ? ' · ' + attackBoostWeaponModeLabels[weaponMode] + targetText : ''} · {payment.label}{spendPain ? ' + 1 Pain token' : ''}
               {(spendShrine || dualShrine) && ' + 1 Aspect Shrine Token'}
               {yieldCost > 0 && ' + ' + yieldCost + ' YP'}
@@ -6213,7 +6237,7 @@ export function Battlefield({ room, me, strategy, packDispositions, templates = 
           }}>Применить · 2 CP</button>
           <button type="button" disabled={!connected} onClick={() => act({ type: 'useHypersensoryScillia', units: [] })}>Пропустить</button>
         </DecisionPrompt>}
-      {proximityReady && (proximity.hypersensoryPaid !== false || proximity.owner !== me) &&
+      {proximityReady && !(retainedShotReady && reactiveShot?.shooting) && (proximity.hypersensoryPaid !== false || proximity.owner !== me) &&
         <DecisionPrompt key={firstReaction?.rule === 'Burning Vengeance' || firstReaction?.rule === 'Blazing Ire' ? [firstReaction.rule, firstReaction.disembarking, firstReaction.shooting].join(':') :
           firstReaction?.rule === 'Fury Unleashed' || firstReaction?.rule === 'Fury Unleashed Surge' ? firstReaction.rule : 'proximity-move'}
           title={reactionTitle ?? 'Реакция на действие соперника'} active={connected && proximity.owner === me}
@@ -6225,7 +6249,10 @@ export function Battlefield({ room, me, strategy, packDispositions, templates = 
             : 'Соперник выбирает реактивное движение после стрельбы.'
             : proximity.owner === me ? 'Доступна реакция на приближение. Откройте радиальное меню отряда.' : 'Соперник выбирает реакцию на приближение.'}
         {proximity.owner === me && proximity.options.map(option => {
-          const model = own.find(member => member.id.startsWith(option.unit + '-') && member.position && member.wounds > 0);
+          const retainedSource = option.shot && room.snapshot.officersAwaitingDemise?.includes(option.source ?? '')
+            ? own.find(member => member.id === option.source && member.position)
+            : undefined;
+          const model = retainedSource ?? own.find(member => member.id.startsWith(option.unit + '-') && member.position && member.wounds > 0);
           return model && <button key={option.unit} type="button" onClick={() => { viewMap(); selectModel(model.id); }}>
             {model.unit} · {option.rule}
           </button>;
@@ -6281,6 +6308,7 @@ export function Battlefield({ room, me, strategy, packDispositions, templates = 
       </div>}
       {watcher && <DecisionPrompt title="Watcher in the Dark" active={connected && watcher.source.owner === me}><div className="actions deployment-toolbar" role="status">
         <span>Watcher in the Dark · {playerLabel(watcher.source.owner, me)}</span>
+        {watcher.allocated && <span>Смертельная рана · {models.find(model => model.id === watcher.allocated)?.name} · {watcher.allocated}</span>}
         {watcher.source.owner === me && <>
           <button type="button" disabled={!connected} onClick={() => act({ type: 'resolveWatcher', use: true })}>Призвать · Feel No Pain 4+</button>
           <button type="button" disabled={!connected} onClick={() => act({ type: 'resolveWatcher', use: false })}>Пропустить · Watcher in the Dark</button>
@@ -6357,6 +6385,19 @@ export function Battlefield({ room, me, strategy, packDispositions, templates = 
       {mortarionNotice && <div role="status">
         {mortarionNotice.rule} · {mortarionNotice.source.owner === me ? 'выберите отряд в меню Mortarion' : 'решение соперника'}
       </div>}
+      {room.snapshot.manualAttack && !room.snapshot.pending &&
+        (['Additional Armour', 'Thick-skulled Obdurance'] as const).flatMap(rule =>
+          rosterStratagemTargets(room.snapshot, me, rule, true).flatMap(target =>
+            rosterStratagemPayments(room.snapshot, me, [target.unit], rule).map(payment =>
+              <button key={rule + ':' + target.unit + ':' + (payment.discount ?? '')} type="button" disabled={!connected}
+                onClick={() => act({ type: 'useRosterStratagem', rule, units: [target.unit], discount: payment.discount })}>
+                {rule} · {target.name} · {payment.label}
+              </button>)))}
+      {room.snapshot.manualAttack?.targets.filter(unit => rosterStratagemActive(room.snapshot, 'Thick-skulled Obdurance', unit) &&
+        room.snapshot.rosterStratagemEffects?.['Current armour attacker:' + unit] === room.snapshot.manualAttack!.unit)
+        .map(unit => <div key={unit} role="status">
+          Thick-skulled Obdurance · {models.find(model => model.id.startsWith(unit + '-'))?.unit ?? unit}: AP атак по цели ухудшается на 1.
+        </div>)}
       {!!manualPackmates.length && <div role="status">
         {manualPackmates[0].source.owner === me ? <>
           Kroot Packmates · выберите Krootox Riders в радиальном меню
@@ -7264,10 +7305,28 @@ export function Battlefield({ room, me, strategy, packDispositions, templates = 
             setKnightFoundationDraft([]);
           }}>Применить</button>
       </DecisionPrompt>}
-      {artillery && <DecisionPrompt title="Artillery Support" detail={'До ' + artillery.limit + ' отрядов'}>
+      {artillery && (() => {
+        const preferred = (artilleryDraft?.order ?? []).filter(id => artillery.enemy.has(id));
+        const order = [...preferred, ...[...artillery.enemy.keys()].filter(id => !preferred.includes(id))];
+        const moveArtilleryTarget = (index: number, step: number) => {
+          if (!artilleryDraft || index + step < 0 || index + step >= order.length) return;
+          const reordered = [...order];
+          [reordered[index], reordered[index + step]] = [reordered[index + step], reordered[index]];
+          setArtilleryDraft({ ...artilleryDraft, order: reordered });
+        };
+        return <DecisionPrompt title="Artillery Support" detail={'До ' + artillery.limit + ' отрядов'}>
         {artillerySupportModes.map(mode => <button type="button" key={mode} aria-pressed={artilleryDraft?.mode === mode}
           onClick={() => setArtilleryDraft({ mode, targets: [] })}>{mode}</button>)}
         {artilleryDraft && <>
+          {artilleryDraft.mode === 'Creeping Barrage' && !!order.length && <ol aria-label="Порядок бросков Creeping Barrage">
+            {order.map((id, index) => <li key={id}>
+              <span>{artillery.enemy.get(id)} · {id}</span>{' '}
+              <button type="button" aria-label={'Поднять ' + id} disabled={index === 0}
+                onClick={() => moveArtilleryTarget(index, -1)}>↑</button>{' '}
+              <button type="button" aria-label={'Опустить ' + id} disabled={index === order.length - 1}
+                onClick={() => moveArtilleryTarget(index, 1)}>↓</button>
+            </li>)}
+          </ol>}
           {artilleryDraft.mode !== 'Creeping Barrage' && [...(artilleryDraft.mode === 'Smoke Shells' ? artillery.friendly : artillery.enemy)]
             .map(([id, name]) => <label key={id}>
               <input type="checkbox" checked={artilleryDraft.targets.includes(id)}
@@ -7276,11 +7335,13 @@ export function Battlefield({ room, me, strategy, packDispositions, templates = 
                   [...artilleryDraft.targets, id] : artilleryDraft.targets.filter(target => target !== id) })} />{name}
             </label>)}
           <button type="button" disabled={!connected} onClick={() => {
-            act({ type: 'chooseArtillerySupport', ...artilleryDraft });
+            act({ type: 'chooseArtillerySupport', mode: artilleryDraft.mode, targets: artilleryDraft.targets,
+              ...(artilleryDraft.mode === 'Creeping Barrage' ? { order } : {}) });
             setArtilleryDraft(undefined);
           }}>Применить</button>
         </>}
-      </DecisionPrompt>}
+        </DecisionPrompt>;
+      })()}
       {starshatterDraft && starshatterOption && <DecisionPrompt title={starshatterDraft.rule} detail="Выберите дружественный отряд в 6″ от носителя.">
         {[...starshatterOption.targets].map(([target, name]) => <button type="button" key={target} disabled={!connected}
           onClick={() => { act({ type: 'selectStarshatterCommand', ...starshatterDraft, target }); setStarshatterDraft(undefined); }}>
@@ -7688,7 +7749,7 @@ export function Battlefield({ room, me, strategy, packDispositions, templates = 
           return !model ? <span key={entry.id}>Соперник выбирает место возвращения · {rule}</span>
           : <div className="actions" key={entry.id} aria-label={rule}>
             <button type="button" disabled={!connected} onClick={() => setRevivalDraft({ source: entry.id, target: entry.id,
-              ability: 'placeWillOfIron', name: rule, position: entry.nearest })}>Выставить {name} · D6 {entry.roll}</button>
+              ability: 'placeWillOfIron', name: rule, position: entry.nearest })}>Выставить {name}{entry.rule === 'Protocol of the Eternal Revenant' ? '' : ' · D6 ' + entry.roll}</button>
             {!entry.nearest && <button type="button" disabled={!connected}
               onClick={() => act({ type: 'placeWillOfIron', id: entry.id })}>Нет допустимой позиции</button>}
           </div>;
@@ -7803,7 +7864,7 @@ export function Battlefield({ room, me, strategy, packDispositions, templates = 
               onClick={() => act({ type: 'resolveDeadlyDemise', id: demise.id, detonator: 'skip' })}>Пропустить</button>
           </> : <span>Другой игрок решает, применять ли Detonator</span>}
         </DecisionPrompt>}
-      {!floatingMine && !floatingDamage && !cystDamage && !detonators.length && (demiseDamage || demise) &&
+      {!floatingMine && !floatingDamage && !cystDamage && !detonators.length && (demiseDamage || demise) && !(demiseDamage && watcher) &&
         <DecisionPrompt title="Deadly Demise" active={connected && !watcher && (emergencyDamage
           ? emergencyDamage.owner === me : demiseDamage ? demiseRecipients[0]?.owner === me : demise?.owner === me)}>
         <div className="actions deployment-toolbar" aria-label="Deadly Demise">
@@ -8454,8 +8515,8 @@ export function Battlefield({ room, me, strategy, packDispositions, templates = 
         } : movementOpen ? droppedOnField : undefined}
         attackOwner={connected && room.snapshot.firstPlayer && !room.snapshot.finished && !room.snapshot.preBattle &&
           !room.snapshot.finalScoring && !room.snapshot.pending &&
-          (room.snapshot.fightOnDeath?.length ? activeFightOnDeath(room.snapshot, me).length > 0 :
-            !fightMovement && (room.snapshot.phase === 2 && room.snapshot.active === me || fightTurn?.next === me))
+          (retainedShotReady || (room.snapshot.fightOnDeath?.length ? activeFightOnDeath(room.snapshot, me).length > 0 :
+            !fightMovement && (room.snapshot.phase === 2 && room.snapshot.active === me || fightTurn?.next === me)))
           ? me : undefined}
         onAttackDrop={onPlanAttack && ((attacker, target) => {
           setFiringDeckSource(undefined);

@@ -68,7 +68,7 @@ import { planDeploymentFormation, plannedDedicatedTransportSplit } from './ai-fo
 import { activeTacticalPolicy, scoreMovement, type MovementFeatures, type ShootingWeights, type TacticalPolicy } from './ai-tactical-policy.ts';
 import { orderShots } from './ai-shooting-policy.ts';
 import { beaconDesignationOptions, beaconSecondaryPoints, beaconStanding, cleansedObjectives, cleanseOptions, cultAmbushMarkerToken, cultInfiltrationIssue, cultInfiltrationOptions, plunderOptions, plunderSecondaryPoints, ramJetsSource, spiritLeechChoice, splitHorrorOption, weaponModeApplies, weaponModeOptions } from '@techlab/protocol';
-import { animusDamperOptions, choosesHitRerolls, distortionExpansionOptions, starshatterCommandOptions, worthyFoeOptions } from '@techlab/protocol';
+import { animusDamperOptions, choosesMultipleRerolls, distortionExpansionOptions, starshatterCommandOptions, worthyFoeOptions } from '@techlab/protocol';
 import { isFallBackInterruptionStratagem, plunderTerrainAreas } from '@techlab/protocol';
 import { canWarCry, moveImpactRules, unitHasWaaagh, waaaghRiledUp } from '@techlab/protocol';
 import { activeFightOnDeath, availableOverwatchAbilities, brutalExampleCasualties, commandModelRestorationOptions, cpTurn, demolitionChargeTargets, dreadAbilities, dreadChoiceWindow, fightSupportOptions, forcedMoraleDecision, huntedUnitOptions, miracleOptions, solitaireBlitzOption,
@@ -4179,7 +4179,9 @@ function chargeMovement(state: Snapshot, members: Unit, roll: NonNullable<Return
   const groups = [...rival].filter(([key]) => targets.includes(key)).map(([, group]) => group);
   const finish = describe({ type: 'finishCharge', id: anchor.id });
   const limit = chargeLimit(roll);
-  const budget = Math.min(searchLimit ?? limit, limit) - .05;
+  // Sampling may use a wider geometry grid for partial formations; the
+  // actual roll remains the sole budget passed to chargeDraftIssues.
+  const budget = (searchLimit ?? limit) - .05;
   if (!groups.length || budget <= 0) return [finish];
   const enemies = [...rival.values()].flat();
   const goal = groups.map(group => [...group].sort((a, b) => baseDistance(anchor, a) - baseDistance(anchor, b))[0]);
@@ -4191,13 +4193,23 @@ function chargeMovement(state: Snapshot, members: Unit, roll: NonNullable<Return
   type Move = Extract<Action, { type: 'reformUnit' }>['moves'][number];
   const reason = 'Войти в бой · ' + goal.map(model => model.unit).join(', ');
   function consider(moves: Move[], detour = false) {
-    const byId = Object.fromEntries(moves.map(move => [move.id, move]));
+    let byId = Object.fromEntries(moves.map(move => [move.id, move]));
+    let draft = chargeDraftIssues(state, members, targets, limit, byId);
+    // The shared validator can give a legal one-model replacement when the
+    // current endpoint stops short. Apply them one at a time: replacing two
+    // positions simultaneously could break coherence or introduce overlap.
+    for (let step = 0; step < members.length && draft.endpointFixes.length; step++) {
+      const { model, move } = draft.endpointFixes[0];
+      byId = { ...byId, [model.id]: { id: model.id, ...move } };
+      draft = chargeDraftIssues(state, members, targets, limit, byId);
+    }
+    if (draft.issues.size) return false;
+    moves = Object.values(byId);
     const projected = members.map(model => byId[model.id] ? {
       ...model, position: byId[model.id].position, angle: byId[model.id].angle ?? model.angle,
     } : model);
     const contacts = chargeContacts(targets, enemies, members, projected);
     if (contacts.missed.length || contacts.unwanted.length || contacts.noApproach.length) return false;
-    if (chargeDraftIssues(state, members, targets, chargeLimit(roll), byId).issues.size) return false;
     const value = (assess?.(projected) ?? 0) + (forecast ? 0 : projected.reduce((sum, model) =>
       sum + (engaged(model, enemies) ? 1 + Math.min(4, meleePotential(state, [model], enemies)) : 0), 0));
     plans.push({ value, decision: describe({ type: 'reformUnit', id: anchor.id, moves },
@@ -5233,7 +5245,7 @@ function rankedCandidates(frame: DecisionFrame): Decision[] {
     return admin({ type: 'resolveAttackRoll', choice: free && die ? { commandReroll: free.source, rerollIndex: die.index } : 'pass' });
   }
   if (attackRoll?.rerollDice && attackRoll.owner === actor) {
-    if (choosesHitRerolls(attackRoll.rule)) {
+    if (choosesMultipleRerolls(attackRoll.rule)) {
       const rerollIndices = attackRoll.rerollDice.filter(die => die.failed).map(die => die.index);
       return admin({ type: 'resolveAttackRoll', choice: rerollIndices.length ? { rerollIndices } : 'keep' });
     }
@@ -5796,7 +5808,8 @@ function rankedCandidates(frame: DecisionFrame): Decision[] {
       (timedMark.rule.rule !== 'Enhanced Augurs' || !state.analysedUnits?.includes(key)) &&
       (!['Integrated Tactics', 'Guerrilla Adepts'].includes(timedMark.rule.rule) || timedMark.from.some(model => onField(model) &&
         firingOpportunity(state, model, [rival.get(key) ?? []]) > 0)) &&
-      (!visible || ('friendKnight' in timedMark.rule ? models.filter(model => model.id === key) : rival.get(key))
+      (!visible || ('friendKnight' in timedMark.rule ? models.filter(model => model.id === key) :
+        'friendRegiment' in timedMark.rule ? own.get(key) : rival.get(key))
         ?.some(target => timedMark.from.some(source => visibleToShooter(state, source, target)))));
     const shootingBonus = ['hit', 'woundBonus', 'lethal', 'hitOnes', 'woundOnes', 'denyCover'].includes(timedMark.rule.effect);
     const shooters = 'sourceUnitOnly' in timedMark.rule ? models.filter(model => unitOf(model) === unitOf(timedMark.source)) : models;
@@ -6956,6 +6969,16 @@ function rankedCandidates(frame: DecisionFrame): Decision[] {
             !chargeDraftIssues(state, charge, targets, chargeLimit(rolled),
               Object.fromEntries(route.action.moves.map(move => [move.id, move]))).issues.size) {
           return [{ ...route, reason: ['Восстановлен подтверждённый маршрут чарджа',route.reason].filter(Boolean).join(' · ') }, ...options];
+        }
+        // With stronger endpoint obligations, a legal partial formation on
+        // the wider sample grid may be lost when judged at that larger roll
+        // first. Search that grid under the actual budget before giving up.
+        if (charge.length >= 5 && total >= 8 && total < 12) {
+          const recovered = chargeMovement(state, charge, rolled, rival, projected =>
+            control(projected) + (scoring ? 3 * scoring({ ...state, models: [...others, ...projected] }).vp : 0),
+          true, chargeLimit({ ...rolled, dice: [6, 6] })).find(option => option.action.type === 'reformUnit');
+          if (recovered) return [{ ...recovered, reason: ['Восстановлен подтверждённый маршрут чарджа', recovered.reason]
+            .filter(Boolean).join(' · ') }, ...options];
         }
       }
       return options;

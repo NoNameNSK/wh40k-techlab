@@ -2366,19 +2366,28 @@ test('Callous Sacrifice opens shooting into the Platoon’s melee and queues one
   assert.equal(removed.state.callousSacrificeLoss, undefined);
 });
 
-test('Sump-smog Screen grants model-specific cover to its own unit and to targets partially masked by it', () => {
+test('Sump-smog Screen changes attack skill, not armour, for its own unit and partially masked units', () => {
   const rule = 'Sump-smog Screen';
   const state = lethalFixture('Designation Force', ['ASTRA MILITARUM', 'INFANTRY', 'SMOKE']);
   state.active = 2;
   state.phaseOpening = '1:2:2';
+  state.armies![2]![0].models[0].weapons![0].hit = 4;
   const [screen, attacker] = state.models!;
   screen.position = { x: 25, y: 20 };
   const protectedModel = { ...screen, id: '1-1-0-0', diameter: 50.8, width: 50.8, length: 50.8, position: { x: 20, y: 20 } };
+  state.armies![1]!.push({ name: protectedModel.unit, models: [{ ...shooter, keywords: screen.keywords ?? [] }] });
   state.models!.push(protectedModel);
   const paid = applyAction(state, [], 1, { type: 'useRosterStratagem', rule, units: ['1-0'] }).state;
   assert.equal(modelScreenCover(paid, attacker, screen), true);
   assert.equal(visibleToShooter(paid, attacker, protectedModel), true);
   assert.equal(modelScreenCover(paid, attacker, protectedModel), true);
+  for (const victim of [screen, protectedModel]) {
+    const pending = applyAction(paid, [], 2, { type: 'proposeShot', attacker: attacker.id, target: victim.id, weapon: 0 }).state;
+    const result = withRecordedMatchRandom([5, 6, 6, 6, 6], () => applyAction(pending, [], 1, { type: 'approve' }));
+    const pool = result.state.lastShot?.dicePools?.[0];
+    assert.equal(pool?.hit.threshold, 5);
+    assert.equal(pool?.saves[0]?.threshold, 5);
+  }
   const differentAngle = { ...attacker, position: { x: 23, y: 28 } };
   assert.equal(modelScreenCover(paid, differentAngle, protectedModel), false);
   assert.equal(modelScreenCover({ ...paid, phase: 3 }, attacker, protectedModel), false);
@@ -2387,6 +2396,7 @@ test('Sump-smog Screen grants model-specific cover to its own unit and to target
 test('Stalwart Protector can choose a vehicle that is not targeted and protects screened Infantry only', () => {
   const rule = 'Stalwart Protector';
   const state = lethalFixture('Combined Arms', ['ASTRA MILITARUM', 'VEHICLE']);
+  state.armies![2]![0].models[0].weapons![0].hit = 4;
   state.active = 2;
   const [screen, attacker] = state.models!;
   screen.position = { x: 25, y: 20 };
@@ -2402,7 +2412,21 @@ test('Stalwart Protector can choose a vehicle that is not targeted and protects 
   assert.equal(modelScreenCover(paid, attacker, { ...protectedModel, keywords: ['ASTRA MILITARUM', 'VEHICLE'] }), false);
   assert.equal(modelScreenCover(paid, attacker, screen), false);
   const resolved = withRecordedMatchRandom([6, 6, 4], () => applyAction(paid, [], 1, { type: 'approve' })).state;
-  assert.equal(resolved.lastShot?.dicePools?.[0]?.saves[0]?.threshold, 4);
+  assert.equal(resolved.lastShot?.dicePools?.[0]?.hit.threshold, 5);
+  assert.equal(resolved.lastShot?.dicePools?.[0]?.saves[0]?.threshold, 5);
+  assert.equal(resolved.lastShot?.dicePools?.[0]?.saves[0]?.saved, false);
+
+  const mixed = structuredClone(paid);
+  const exposed = { ...protectedModel, id: '1-1-0-1', position: { x: 20, y: 25 } };
+  mixed.models!.push(exposed);
+  const masked = mixed.models!.find(model => model.id === protectedModel.id)!;
+  masked.wounds = 1;
+  assert.equal(modelScreenCover(mixed, attacker, exposed), false);
+  const allocated = withRecordedMatchRandom([6, 6, 4], () => applyAction(mixed, [], 1, { type: 'approve' })).state;
+  const pool = allocated.lastShot?.dicePools?.[0];
+  assert.equal(pool?.hit.threshold, 4); // No unit-wide penalty for uncertain allocations.
+  assert.equal(pool?.saves[0]?.id, masked.id);
+  assert.equal(pool?.saves[0]?.threshold, 5); // Never fall back to a 10e armour bonus.
 });
 
 test('On My Position hits every engaged enemy independently, then the friendly Regiment', () => {
@@ -2437,13 +2461,18 @@ test('Reinforcements creates a full-strength Regiment in Strategic Reserves once
   };
   const action = { type: 'useDrawnToTheSlaughter', rule, unit: '1-0' } satisfies Parameters<typeof applyAction>[3];
   assert.throws(() => applyAction(state, [], 1, action), /Reinforcements/);
-  const destroyed = applyAction(state, [], 1, { type: 'setWounds', id: state.models![1].id, wounds: 0 }).state;
+  const bodyguardsDestroyed = applyAction(state, [], 1, { type: 'setWounds', id: state.models![1].id, wounds: 0 }).state;
+  assert.throws(() => applyAction(bodyguardsDestroyed, [], 1, action), /Reinforcements/);
+  const shocked = { ...bodyguardsDestroyed, models: bodyguardsDestroyed.models!.map((m, i) => i === 2 ? { ...m, battleShocked: true } : m) };
+  const destroyedShocked = applyAction(shocked, [], 1, { type: 'setWounds', id: state.models![2].id, wounds: 0 }).state;
+  assert.throws(() => applyAction(destroyedShocked, [], 1, action), /Reinforcements/);
+  const destroyed = applyAction(bodyguardsDestroyed, [], 1, { type: 'setWounds', id: state.models![2].id, wounds: 0 }).state;
   const paid = applyAction(destroyed, [], 1, action).state;
   assert.equal(paid.scores?.[1]?.cp, 0);
   assert.deepEqual(paid.setup?.formations?.[1]?.reserves, [1]);
   assert.deepEqual(paid.models!.filter(model => model.id.startsWith('1-1-')).map(model => [model.wounds, model.position]),
     [[2, null], [2, null]]);
-  assert.equal(paid.models![2].wounds, 2);
+  assert.equal(paid.models![2].wounds, 0);
   const later = { ...destroyed, detachmentStratagemUses: paid.detachmentStratagemUses };
   assert.throws(() => applyAction(later, [], 1, action), /Reinforcements/);
 });
@@ -2514,6 +2543,36 @@ test('Over the Top binds to the selected Officer and issues one movement order t
   assert.deepEqual(issued.state.guardOrders, { '1-1': ['Move! Move! Move!'], '1-2': ['Move! Move! Move!'] });
   assert.equal(issued.state.scores?.[1]?.cp, 0);
 });
+
+for (const [starting, remaining] of [[3, 1], [3, 2], [1, 0], [3, 3]]) {
+  test('Callous Sacrifice counts actual lost wounds in manual shooting (' + starting + ' → ' + remaining + ')', () => {
+    const rule = 'Callous Sacrifice';
+    const own = applyAction(initial, [], 1, { type: 'setRoster', detachments: ['Siege Regiment'], roster: [
+      { name: 'Firing squad', models: [shooter] },
+      { name: 'Platoon', models: [{ ...shooter, keywords: ['ASTRA MILITARUM', 'PLATOON'] }] },
+    ] }).state;
+    const ready = applyAction(own, [], 2, { type: 'setRoster', roster: [{ name: 'Target', models: [{ ...enemy, keywords: ['INFANTRY'] }] }] }).state;
+    const state: Snapshot = { ...ready, firstPlayer: 1, active: 1, round: 1, phase: 2,
+      models: ready.models!.map((m, i) => ({ ...m, ...(i === 2 ? { wounds: starting } : {}), position: { x: [30, 20, 21][i], y: 20 } })),
+      scores: { 1: { cp: 1, primary: 0, secondary: 0 } } };
+    const [firing, platoon, target] = state.models!;
+    const paid = applyAction(state, [], 1, { type: 'useRosterStratagem', rule, units: ['1-1'] }).state;
+    const pending = applyAction(paid, [], 1, { type: 'proposeManualShooting', attacker: firing.id,
+      targets: [{ unit: '2-0', hit: true, weapons: [{ model: firing.id, index: 0 }] }],
+      remaining: remaining < starting ? [{ id: target.id, wounds: remaining }] : [] }).state;
+    const faces = remaining === 1 ? [3, 4] : remaining < starting ? [4] : [6, 6, 6];
+    const result = withRecordedMatchRandom(faces, () => applyAction(pending, [], 2, { type: 'approve' }));
+    assert.equal(result.state.models!.find(m => m.id === target.id)!.wounds, remaining);
+    assert.equal(result.state.models!.find(m => m.id === platoon.id)!.wounds, platoon.wounds);
+    if (remaining < starting) {
+      assert.deepEqual(result.state.callousSacrificeLoss, { unit: '1-1', count: 1 });
+      assert.ok(result.label.includes('D6: ' + faces.join(', ') + ' · снять моделей: 1'));
+    } else {
+      assert.equal(result.state.callousSacrificeLoss, undefined);
+      assert.ok(!result.label.includes('Callous Sacrifice'));
+    }
+  });
+}
 
 test('Vox-relay lets an embarked officer order a distant non-Titanic Transport', () => {
   const rule = 'Vox-relay';
@@ -2612,6 +2671,22 @@ test('Close-range Detection exposes only visible enemies within 6 inches of the 
   }] } };
   assert.equal(increasedDetectionRange(blocked, 1, target), 0);
   assert.equal(increasedDetectionRange({ ...paid, phase: 3 }, 1, target), 0);
+});
+
+test('Close-range Detection recognizes the plural Scout Sentinels keyword, not other vehicles', () => {
+  const rule = 'Close-range Detection';
+  const action = { type: 'useRosterStratagem', rule, units: ['1-0'] } satisfies Parameters<typeof applyAction>[3];
+  for (const keyword of ['SCOUT SENTINEL', 'SCOUT SENTINELS', 'ARMOURED SENTINELS', 'CHIMERA']) {
+    const state = lethalFixture('Designation Force', ['ASTRA MILITARUM', 'VEHICLE', keyword]);
+    state.phaseOpening = '1:1:2';
+    state.models![1].position = { x: 25, y: 20 };
+    const expected = keyword.startsWith('SCOUT ');
+    assert.equal(rosterStratagemTargets(state, 1, rule).length, expected ? 1 : 0, keyword);
+    if (!expected) { assert.throws(() => applyAction(state, [], 1, action), /Close-range Detection/); continue; }
+    const paid = applyAction(state, [], 1, action).state;
+    assert.equal(paid.scores?.[1]?.cp, 0);
+    assert.equal(increasedDetectionRange(paid, 1, state.models![1]), 3);
+  }
 });
 
 test('Skyborne Surveillance extends detection only after a Ravenwing unit has shot', () => {
@@ -3391,6 +3466,7 @@ for (const rule of objectiveStratagemNames.filter(rule => !objectiveStratagemCar
   state.layout = { id: 'markers', name: 'Markers', terrain: [], objectives: [
     { name: 'Friendly marker', marker: source.position! }, { name: 'Enemy marker', marker: target.position! },
   ] };
+  if (rule === 'No Retreat!') state.previousPhaseObjectiveOwners = [1, 2];
   if (rule === 'Warding Hex') {
     const zone = (left: number, right: number) => [{ x: left, y: 0 }, { x: right, y: 0 }, { x: right, y: 44 }, { x: left, y: 44 }];
     state.setup = { sideWinner: 1, defender: 1, ready: [1, 2] };
@@ -3678,9 +3754,11 @@ for (const rule of attackBoostStratagemNames) {
     const simulate = (snapshot: Snapshot, die: number, shotTarget = target.id) => {
       const pending = applyAction(snapshot, [], 1, { type: 'proposeShot', mode: melee ? 'melee' : undefined,
         attacker: source.id, target: shotTarget, weapon: 0 }).state;
-      const rolled = withRecordedMatchRandom([die, 4 * Number(die === 1) + 1, 1, 6, 6],
-        () => applyAction(pending, [], 2, { type: 'approve' })).state;
-      return rolled.lastShot;
+      const approve = () => applyAction(pending, [], 2, { type: 'approve' });
+      // Hyperferocity opens its own roll recorder even when the purchase spent the last CP.
+      // This evaluation seed produces Hit 5, Wound 1 and the mandatory reroll 1 in that recorder.
+      return (rule === 'Hyperferocity' ? withEvaluationSeed(1122, approve) :
+        withRecordedMatchRandom([die, 4 * Number(die === 1) + 1, 1, 6, 6], approve)).state.lastShot;
     };
     if (config.reroll?.includes('wound')) assert.deepEqual(simulate(ready.state, 5)?.woundRerolls, [{ index: 0, value: 1, source: rule }]);
     if (config.reroll?.includes('hit')) assert.deepEqual(simulate(ready.state, 1)?.hitRerolls, [{ index: 0, value: 5, source: rule }]);
@@ -8779,7 +8857,9 @@ for (const rule of ['Combined Fire', 'Servo-designators'] as const) test(rule + 
   const paid = applyAction(result, [], 1, { type: 'resolvePostShotImpact', id: source.id, target: '2-0' });
   assert.equal(paid.state.scores?.[1]?.cp, 0);
   assert.match(paid.label, new RegExp(rule + '.*1 CP'));
-  assert.equal(attack(paid.state, '1-1-0-0').lastShot?.dicePools?.[0]?.hit.threshold, 3);
+  // Combined Fire expressly removes the Benefit of Cover. Servo-designators grants
+  // the weapon ability Ignores Cover, which must not bypass December Stealth.
+  assert.equal(attack(paid.state, '1-1-0-0').lastShot?.dicePools?.[0]?.hit.threshold, rule === 'Combined Fire' ? 3 : 4);
   assert.equal(attack(paid.state, '1-1-0-0').lastShot?.dicePools?.[0]?.wound.threshold, rule === 'Combined Fire' ? 4 : 5);
   assert.equal(attack(paid.state, '1-2-0-0').lastShot?.dicePools?.[0]?.hit.threshold, rule === 'Combined Fire' ? 3 : 4);
 });
@@ -9057,4 +9137,161 @@ for (const count of [2, 4]) test('bot assigns ' + count + ' automatic wounds for
   assert.equal(done.attackRollWindow, undefined);
   assert.equal(done.lastShot?.dicePools?.[0].automaticWounds, count);
   assert.equal(done.lastShot?.dicePools?.[0].wound.rolls.length, 0);
+});
+
+test('Rites of Reanimation protects the attached group and its surviving Technomancer, not a separate return', async () => {
+  const { prepareRoster } = await import('../apps/server/roster.ts');
+  const card = async (name: string, model: string, number: number, weapon: string) => (await prepareRoster({armyData:{card:{
+    name,models:{models:{body:{name:model,number,weapons:[{name:weapon,number}]}}},
+  }}}))[0];
+  const [warriors,technomancer] = await Promise.all([
+    card('Necron Warriors', 'Necron Warrior', 10, 'Gauss flayer'),
+    card('Technomancer', 'Technomancer', 1, 'Staff of light'),
+  ]);
+  const state = applyAction(initial, [], 1, {type:'setRoster',roster:[warriors,{...technomancer,attachedTo:0},technomancer]}).state;
+  state.models!.forEach((m,i)=>{m.position={x:20+i,y:20};});
+  const [body,attached,solo] = [state.models![0],...state.models!.filter(m=>m.name==='Technomancer')];
+  assert.equal(feelNoPainThreshold(state,body),5);
+  assert.equal(feelNoPainThreshold(state,attached),5);
+  assert.equal(feelNoPainThreshold(state,solo),undefined);
+  const detachedLeader=structuredClone(state);
+  detachedLeader.models!.filter(m=>m.name!=='Technomancer').forEach(m=>{m.wounds=0;m.position=null;});
+  assert.equal(feelNoPainThreshold(detachedLeader,detachedLeader.models!.find(m=>m.id===attached.id)!),5);
+  attached.wounds=0;
+  attached.position=null;
+  assert.equal(feelNoPainThreshold(state,body),undefined);
+});
+
+test('Master Chronomancer grants the attached group a 4++ only while its own Orikan lives', async () => {
+  const { prepareRoster } = await import('../apps/server/roster.ts');
+  const card = async (name: string, model: string, number: number, ...weapons: string[]) => (await prepareRoster({armyData:{card:{
+    name,models:{models:{body:{name:model,number,weapons:weapons.map(name=>({name,number}))}}},
+  }}}))[0];
+  const [warriors,orikan,overlord]=await Promise.all([
+    card('Necron Warriors','Necron Warrior',10,'Gauss flayer','Close combat weapon'),
+    card('Orikan the Diviner','Orikan the Diviner',1,'Staff of Tomorrow'),
+    card('Overlord','Overlord',1,'Overlord’s blade','tachyon arrow'),
+  ]);
+  const make=(joined:boolean)=>applyAction(initial, [], 1, {type:'setRoster',roster:[
+    warriors,{...overlord,attachedTo:0},joined?{...orikan,attachedTo:0}:orikan,warriors,
+  ]}).state;
+  const place=(s:Snapshot)=>s.models!.forEach((m,i)=>{m.position={x:20+i,y:20};});
+  const s=make(true);place(s);
+  const [body,other]=s.models!.filter(m=>m.name==='Necron Warrior'&&m.id.split('-').at(-1)==='0');
+  const support=s.models!.find(m=>m.name==='Orikan the Diviner')!;
+  const leader=s.models!.find(m=>m.name==='Overlord')!;
+  assert.equal(boardModelProfile(s,body)?.invulnerable,4);
+  assert.equal(boardModelProfile(s,other)?.invulnerable,undefined);
+  leader.wounds=0;leader.position=null;
+  assert.equal(boardModelProfile(s,body)?.invulnerable,4);
+  support.wounds=0;support.position=null;
+  assert.equal(boardModelProfile(s,body)?.invulnerable,undefined);
+  const control=make(false);place(control);
+  assert.equal(boardModelProfile(control,control.models![0])?.invulnerable,undefined);
+  const solo=control.models!.find(m=>m.name==='Orikan the Diviner')!;
+  assert.equal(boardModelProfile(control,solo)?.invulnerable,4);
+});
+
+test('Long-range Scout is a Designation Force upgrade for Scout Sentinels only', async () => {
+  const { prepareRoster } = await import('../apps/server/roster.ts');
+  const upgrade='Long-range Scout (Upgrade)';
+  const card=async(name:string,model:string,number:number,...weapons:string[])=>(await prepareRoster({armyData:{unit:{
+    name,enhancements:[{name:upgrade}],models:{models:{body:{name:model,number,weapons:weapons.map(name=>({name,number}))}}},
+  }}}))[0];
+  const [scout,armoured,chimera]=await Promise.all([
+    card('Scout Sentinels','Scout Sentinels',2,'Lascannon','Close combat weapon'),
+    card('Armoured Sentinels','Armoured Sentinel',1,'Lascannon','Close combat weapon'),
+    card('Chimera','Chimera',1,'Multi-laser','Armoured tracks'),
+  ]);
+  const add=(unit:typeof scout,detachment:string)=>applyAction(initial,[],1,{
+    type:'setRoster',roster:[unit],armyFaction:'Astra Militarum',detachments:[detachment],
+  }).state;
+  for(const unit of [armoured,chimera]){
+    assert.throws(()=>add(unit,'Designation Force'),/Long-range Scout.*только.*Scout Sentinels/);
+    assert.doesNotThrow(()=>add({...unit,enhancements:[]},'Designation Force'));
+  }
+  assert.throws(()=>add(scout,'Combined Arms'),/Long-range Scout.*Designation Force/);
+  const state=add(scout,'Designation Force');
+  assert.equal(state.models?.length,2);
+  assert.ok(state.models?.every(m=>boardModelProfile(state,m)?.rules?.includes('Infiltrators')));
+  assert.throws(()=>applyAction(state,[],1,{type:'setRosterDetachments',detachments:['Combined Arms']}),/Long-range Scout.*Designation Force/);
+  const control=add({...scout,enhancements:[]},'Combined Arms');
+  assert.ok(control.models?.every(m=>!boardModelProfile(control,m)?.rules?.includes('Infiltrators')));
+});
+
+test('Recon Star is a Designation Force upgrade for Astra Militarum infantry platoons only', async () => {
+  const { prepareRoster } = await import('../apps/server/roster.ts');
+  const upgrade='Recon Star (Upgrade)';
+  const card=async(name:string,model:string,number:number,...weapons:string[])=>(await prepareRoster({armyData:{unit:{
+    name,enhancements:[{name:upgrade}],models:{models:{body:{name:model,number,weapons:weapons.map(name=>({name,number}))}}},
+  }}}))[0];
+  const [platoon,ratlings,scout,chimera]=await Promise.all([
+    card('Cadian Shock Troops','Shock Trooper',10,'Lasgun','Close combat weapon'),
+    card('Ratlings','Ratling Sniper',5,'Sniper rifle','Close combat weapon'),
+    card('Scout Sentinels','Scout Sentinels',1,'Lascannon','Close combat weapon'),
+    card('Chimera','Chimera',1,'Multi-laser','Armoured tracks'),
+  ]);
+  const add=(unit:typeof platoon,detachment:string)=>applyAction(initial,[],1,{
+    type:'setRoster',roster:[unit],armyFaction:'Astra Militarum',detachments:[detachment],
+  }).state;
+  for(const unit of [ratlings,scout,chimera]){
+    assert.throws(()=>add(unit,'Designation Force'),/Recon Star.*ASTRA MILITARUM INFANTRY PLATOON/);
+    assert.doesNotThrow(()=>add({...unit,enhancements:[]},'Designation Force'));
+  }
+  assert.throws(()=>add(platoon,'Combined Arms'),/Recon Star.*Designation Force/);
+  const legal=add(platoon,'Designation Force');
+  assert.deepEqual(legal.armies?.[1]?.[0].enhancements,[upgrade]);
+  assert.throws(()=>applyAction(legal,[],1,{type:'setRosterDetachments',detachments:['Combined Arms']}),/Recon Star.*Designation Force/);
+});
+
+test('Veteran Sharpshooters cannot boost the unit already declared in an external shooting attack', () => {
+  const rule = 'Veteran Sharpshooters';
+  const state = lethalFixture('Grizzled Company', ['ASTRA MILITARUM', 'VEHICLE'], 'Chimera');
+  const [shooter] = state.models!;
+  state.armies![1]!.push(structuredClone(state.armies![1]![0]));
+  const alternate = { ...shooter, id: '1-1-0-0', position: { x: 20, y: 26 } };
+  state.models!.push(alternate);
+  const use = { type: 'useRosterStratagem', rule, units: ['1-0'] } as const;
+  const boost = (unit: string) => ({ ...use, units: [unit] });
+  assert.ok(rosterStratagemTargets(state, 1, rule).some(entry => entry.unit === '1-0'));
+  const declared = applyAction(state, [], 1, { type: 'declareManualAttack', id: shooter.id, targets: ['2-0'] }).state;
+  assert.equal(declared.manualAttack?.unit, '1-0');
+  assert.throws(() => applyAction(declared, [], 1, boost('1-0')), /Veteran Sharpshooters/);
+  assert.equal(declared.scores?.[1]?.cp, 1);
+  const paidOther = applyAction(declared, [], 1, boost('1-1')).state;
+  assert.equal(paidOther.manualAttack?.unit, '1-0');
+  assert.equal(paidOther.scores?.[1]?.cp, 0);
+  assert.equal(attackBoostWeaponGrant(paidOther, alternate, false)?.ignoresCover, true);
+  assert.notEqual(attackBoostWeaponGrant(paidOther, shooter, false)?.ignoresCover, true);
+  const cancelled = applyAction(declared, [], 1, { type: 'cancelManualAttack' }).state;
+  assert.equal(cancelled.manualAttack, undefined);
+  const paidBefore = applyAction(cancelled, [], 1, boost('1-0')).state;
+  assert.equal(attackBoostWeaponGrant(paidBefore, shooter, false)?.ignoresCover, true);
+  assert.notEqual(attackBoostWeaponGrant({ ...paidBefore, phase: 3 }, shooter, false)?.ignoresCover, true);
+});
+
+test('Low Profile exempts the newest shot without discarding an attack in the previous turn', async () => {
+  const { recordRangedAttackTurn, cpTurn } = await import('@techlab/protocol');
+  const state = lethalFixture('Abhuman Auxiliaries', ['ASTRA MILITARUM', 'RATLINGS', 'INFANTRY']);
+  state.round = 2;
+  state.firstPlayer = 1;
+  const rect = (x: number, y: number, right: number, bottom: number) => [
+    { x, y }, { x: right, y }, { x: right, y: bottom }, { x, y: bottom },
+  ];
+  state.layout = { id: 'ruin', name: 'Ruin', objectives: [], terrainAreas: [rect(19, 18, 23, 22)],
+    terrain: [{ name: 'Wall', category: 'dense', height: 4, polygon: rect(21.6, 21.5, 23, 22), platforms: [] }] };
+  const [attacker] = state.models!;
+  const last = { '1-0': 4 };
+  state.lastRangedAttackTurn = last;
+  assert.equal(isHidden(state, attacker), false);
+  recordRangedAttackTurn(state, '1-0');
+  recordRangedAttackTurn(state, '1-0');
+  assert.deepEqual(last, { '1-0': 4 }); // A projected AI shot must not mutate its source.
+  assert.equal(state.previousRangedAttackTurn?.['1-0'], 4);
+  const onlyNewExempt = { ...state, rosterStratagemEffects: { 'Low Profile Hidden:1-0': String(cpTurn(state)) } };
+  assert.equal(isHidden(onlyNewExempt, attacker), false);
+  assert.equal(isHidden({ ...onlyNewExempt, active: 2 }, attacker), true);
+  assert.equal(isHidden(snapshot.parse(onlyNewExempt), attacker), false);
+  const firstWasExempt = { ...onlyNewExempt, tauHiddenShots: { '1-0': 4 } };
+  assert.equal(isHidden(firstWasExempt, attacker), true);
 });

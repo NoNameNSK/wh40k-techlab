@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { chargeFor, initial, layout, type Snapshot } from '@techlab/protocol';
+import { baseDistance, chargeFor, inMeleeRange, initial, layout, type Snapshot } from '@techlab/protocol';
 import { candidates, effectiveControl } from '../apps/server/ai-policy.ts';
 import { applyAction } from '../apps/server/match.ts';
 import { unitSustainedHits } from '../apps/server/detachment-attacks.ts';
@@ -22,13 +22,16 @@ function chargeFixture() {
   return { state, board, front, defender };
 }
 
-test('AI can complete a charge by moving only the front model past a wall', () => {
-  const { state, board, front } = chargeFixture();
+test('AI can complete a charge past a wall while engaging with both reachable models', () => {
+  const { state, board, front, defender } = chargeFixture();
   state.charges = { '1-0': { phase: '1:1:3', targets: ['2-0'], dice: [2, 2], moved: false } };
   const options = candidates({ state, turnStart: state, actor: 1, layouts: [board] });
-  const option = options.find(({ action }) => action.type === 'reformUnit' && action.moves.length === 1);
+  const option = options.find(({ action }) => action.type === 'reformUnit' && action.moves.length === 2);
   assert.ok(option);
-  assert.equal(chargeFor(applyAction(state, [], 1, option.action).state, front.id)?.successful, true);
+  const after = applyAction(state, [], 1, option.action).state;
+  assert.equal(chargeFor(after, front.id)?.successful, true);
+  assert.ok(baseDistance(after.models!.find(model => model.id === front.id)!, defender) <= 1 + 1e-7);
+  assert.ok(inMeleeRange(after.models![1],[defender]));
 });
 
 test('a unit that started an action cannot charge until the end of that turn', () => {
@@ -85,4 +88,36 @@ test('a living model with Alpha Warrior grants Sustained Hits to the whole attac
   assert.equal(unitSustainedHits(state, front.id, false), 1);
   rear.wounds = 0;
   assert.equal(unitSustainedHits(state, front.id, false), 0);
+});
+
+for (const elevation of [0, 3]) test('charge endpoint requires each reachable model to engage at target elevation '+elevation, async () => {
+  const { chargeDraftIssues } = await import('@techlab/protocol');
+  const { state, front, defender } = chargeFixture();
+  const rear = state.models![1];
+  state.layout = layout.parse({ id: 'charge-each', name: 'Charge each model', objectives: [], terrain: [] });
+  front.width=front.length=rear.width=rear.length=80;
+  defender.width=defender.length=50;
+  const r=65/25.4, x=(gap:number)=>Math.sqrt((r+gap)**2-3.2**2);
+  const position=(x:number,y=0,z=0)=>({x:20+x,y:20+y,z});
+  front.position=position(r+7.5); rear.position=position(x(9.05),3.2); defender.position=position(0,0,elevation);
+  state.charges={ '1-0': {phase:'1:1:3',targets:['2-0'],dice:[4,4],moved:false} };
+  const moves= [{id:front.id,position:position(r+.95)}, {id:rear.id,position:position(x(2.05),3.2)}];
+  const draft=(items:typeof moves)=>chargeDraftIssues(state,[front,rear],['2-0'],8,Object.fromEntries(items.map(m=>[m.id,m])));
+  const before=draft(moves);
+  const fix=before.endpointFixes.find(e=>e.model.id===rear.id);
+  assert.equal(fix?.requirement,'engagement');
+  assert.ok(fix);
+  assert.ok(inMeleeRange({...rear,position:fix.move.position},[defender]));
+  if(elevation) assert.ok(baseDistance({...rear,position:fix.move.position},defender)>2);
+  assert.throws(()=>applyAction(state,[],1,{type:'reformUnit',id:front.id,moves}),/закончите в зоне боя/);
+  const exact=[moves[0],{id:rear.id,position:position(x(2),3.2)}];
+  assert.equal(draft(exact).issues.size,0);
+  assert.equal(chargeFor(applyAction(state,[],1,{type:'reformUnit',id:front.id,moves:exact}).state,front.id)?.successful,true);
+  if(!elevation){
+    const options=candidates({state,turnStart:state,actor:1,layouts:[state.layout]});
+    const action=options.find(o=>o.action.type==='reformUnit')?.action;
+    assert.ok(action);
+    const after=applyAction(state,[],1,action).state;
+    assert.ok(inMeleeRange(after.models!.find(m=>m.id===rear.id)!,[defender]));
+  }
 });

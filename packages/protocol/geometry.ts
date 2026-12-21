@@ -830,6 +830,41 @@ export function strategicReserveEdgePlacement(model: Piece, position: Position, 
   }
 }
 
+// Deployment (03.02.02) has a separate exception from Strategic Reserves.
+// Only allow it when the zone is provably too shallow at its own board edge.
+// Neither a different facing nor a different position within that zone could fit.
+export function oversizedDeploymentAtOwnEdge(model: Piece, destination: Position, angle: number, zone: Point[]) {
+  if (model.parts?.length || (destination.z ?? 0) > epsilon ||
+      !fitsBattlefield(model, destination, angle)) return false;
+  const minSpan = Math.min(model.width, model.length) * inchesPerMillimeter;
+  const half = footprintHalfExtents(model, angle);
+  const edges = [
+    { depth: (p: Point) => p.x, onEdge: destination.x - half.x, axis: 'x', sign: -1 },
+    { depth: (p: Point) => 60 - p.x, onEdge: 60 - destination.x - half.x, axis: 'x', sign: 1 },
+    { depth: (p: Point) => p.y, onEdge: destination.y - half.y, axis: 'y', sign: -1 },
+    { depth: (p: Point) => 44 - p.y, onEdge: 44 - destination.y - half.y, axis: 'y', sign: 1 },
+  ] as const;
+  const footprint = outline({ ...model, angle }, destination);
+  return edges.some(({ depth, onEdge, axis, sign }) => {
+    if (onEdge > epsilon || zone.some(vertex => depth(vertex) >= minSpan - epsilon)) return false;
+    if (model.shape !== 'hull') {
+      // The rendered polygon only approximates the base. The exact support
+      // point of the ellipse also works when its tangent falls between vertices.
+      const radians = angle * Math.PI / 180;
+      const xy = ((model.width / 50.8) ** 2 - (model.length / 50.8) ** 2) *
+        Math.cos(radians) * Math.sin(radians);
+      return inside(axis === 'x' ? { x: sign < 0 ? 0 : 60, y: destination.y + sign * xy / half.x } :
+        { x: destination.x + sign * xy / half.y, y: sign < 0 ? 0 : 44 }, zone);
+    }
+    const along = footprint.filter(vertex => depth(vertex) <= epsilon);
+    // Require contact with the part of the battlefield edge belonging to the
+    // deployment zone, not just with the same edge somewhere else on the board.
+    if (along.some(vertex => inside(vertex, zone))) return true;
+    return along.length > 1 && zone.some(vertex => depth(vertex) <= epsilon &&
+      pointSegment(vertex, along[0], along[along.length - 1]) <= epsilon);
+  });
+}
+
 export function enemyWithin(model: Piece, destination: Position, angle: number, pieces: Piece[], limit: number, vertical = Infinity) {
   const placed = { ...model, position: destination, angle };
   const radius = Math.hypot(model.width, model.length) * inchesPerMillimeter / 2;

@@ -82,11 +82,12 @@ const key = (value: string) => value.normalize('NFKC').trim().toLowerCase();
 const equippedRadialRules = new Set(['accelerator mandible', 'cult icon', 'healing serum', 'salvationist medikit', 'arbites medi-kit',
   'death korps medi-pack', 'medi-pack', 'regimental standard', 'alchemicus familiar', 'banner of macragge', 'tome-skull', 'battlesuit support system', 'grav-chutes', 'teleport crest',
   'vox-relay beacon', 'survey augur', 'pulsa rokkit', 'homing beacon', "ancient's banner", 'pulse accelerator drone', 'flare launcher', 'denuncia oratory',
-  'broad spectrum data-tether', 'grapnel launchers']);
+  'broad spectrum data-tether', 'grapnel launchers', 'shadowfield']);
 
 function equippedRadialWargear(cards: NonNullable<ReturnType<Catalogue['get']>>, items: string[], modelName: string) {
   const equipment = new Set(items.map(proximityMoveRuleKey).filter(item => equippedRadialRules.has(item)));
   if (key(modelName) === 'chapter ancient') equipment.add('banner of macragge');
+  if (key(modelName) === 'archon') equipment.add('shadowfield');
   return [...new Set(cards.flatMap(card => (card.abilities?.wargear ?? []).map(rule => rule.name.en)))]
     .filter(rule => equipment.has(proximityMoveRuleKey(rule)));
 }
@@ -143,6 +144,12 @@ function namedBase(value: string, modelName: string) {
     const footprint = entry && entry[1].split(',').some(label => labels.includes(compositionModelKey(label))) ? base(entry[2]) : null;
     return footprint ? [footprint] : [];
   }));
+}
+
+// The Krieg datasheet labels the 50 mm base with the squad name, not
+// the name of the gunner's profile. Scope the alias to that datasheet.
+function kriegHeavyWeaponsGunner(unitName: string, modelName: string) {
+  return key(unitName) === 'krieg heavy weapons squad' && compositionModelKey(modelName) === 'heavy weapons gunner';
 }
 
 export function compositionModelKey(name: string) {
@@ -321,7 +328,7 @@ export function normalizeRoster(payload: unknown, catalogue: Catalogue = new Map
         cards.some(card => /^32mm,\s*40mm$/i.test(card.baseSize?.en ?? '')) &&
         (key(model.name) === 'nob' ? base('40mm') : key(model.name) === 'tankbusta' ? base('32mm') : undefined);
       const baseModelName = key(entry.name) === 'neurogaunts' && key(model.name) === 'neurogaunt nodebeast'
-        ? 'Nodebeast' : model.name;
+        ? 'Nodebeast' : kriegHeavyWeaponsGunner(entry.name, model.name) ? 'Heavy Weapons Squad' : model.name;
       const farstalkerSize = key(entry.name) === 'kroot farstalkers' && !farstalkerLeader &&
         ['kroot farstalker', 'kroot hound'].includes(key(model.name))
         ? consensus(cards.map(item => namedBase(item.baseSize?.en ?? '', 'Other models'))) : null;
@@ -606,7 +613,7 @@ function supportedModelRules(cards: NonNullable<ReturnType<Catalogue['get']>>) {
     'a worthy skull', 'bloody spectacle', 'skulls for khorne', 'will of iron', 'broad spectrum data-tether',
     'gheistskull', 'primed and ready', 'grenadiers', "drive-by skorchin'", 'subterranean explosives',
     'rapid embarkation', 'mount up!', 'invasion beams', 'lithe embarkation', 'aerialists', 'combat embarkation', 'authority of the inquisition', 'compact',
-    'terror from the deep', 'grim determination', 'lord castellan', 'mechanised spearhead', 'for the greater good',
+    'terror from the deep', 'grim determination', 'lord castellan', 'senior officer', 'mechanised spearhead', 'for the greater good',
     'target uploaded', 'precise targeting', 'forward observers', 'coordinated strike', 'acts of faith', 'stirring rhetoric',
     'solemn procession', 'cherub', 'cherubs', 'power from pain', 'matchless swiftness',
     'acrobatic gladiators', 'pain adept', 'pain engine', 'hatred eternal', 'master of blades',
@@ -979,7 +986,8 @@ export async function enrichGdcRoster(units: Roster, preferGdc = false): Promise
       const ratlings = key(model.sourceUnit ?? unit.name) === 'ratlings';
       const tankstopper = ratlings && equipped.some(name => key(name) === 'tankstopper rifle');
       const wolfquad = key(model.sourceUnit ?? unit.name) === 'atalan jackals' && compositionModelKey(model.name) === 'atalan wolfquad';
-      const footprint = preferGdc && !measuredFrame && !((ratlings || wolfquad) && model.footprint) ? consensus(candidates.map(card => {
+      const kriegGunner = kriegHeavyWeaponsGunner(model.sourceUnit ?? unit.name, model.name);
+      const footprint = preferGdc && !measuredFrame && !((ratlings || wolfquad || kriegGunner) && model.footprint) ? consensus(candidates.map(card => {
         const sizes = card.baseSize?.en ?? '';
         // Ratlings' comma-qualified entry identifies the equipped specialist, not an
         // alternative size for an ordinary model with the same profile name.
@@ -987,7 +995,7 @@ export async function enrichGdcRoster(units: Roster, preferGdc = false): Promise
           return tankstopper ? namedBase(sizes, 'Tankstopper Rifle') :
             namedBase(sizes.split(/\r?\n/).filter(line => !line.split(':')[0].includes(',')).join('\n'), 'Ratlings');
         }
-        return namedBase(sizes, model.name) ?? (card.stats?.length === 1 ? base(sizes) : null);
+        return namedBase(sizes, kriegGunner ? 'Heavy Weapons Squad' : model.name) ?? (card.stats?.length === 1 ? base(sizes) : null);
       })) : null;
       const weapons = model.weapons?.map(weapon => {
         const deathwing = candidates.find(card => card.id === deathwingTerminatorSquadId)?.id;

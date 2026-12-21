@@ -1566,7 +1566,7 @@ test('Mechanised Assault disembarks an enhanced Officer after Advance, secures f
   assert.equal(enemyFired.lastShot?.dicePools?.[0]?.saves[0]?.threshold, 3);
 });
 
-test('Recon Element projects Stealth, allows bearer Scouts and resolves Scare Gas and Tripwires during the enemy turn', () => {
+test('Recon Element allows bearer Scouts and resolves Scare Gas and Tripwires during the enemy turn', () => {
   const scout = { ...guard, keywords: ['Astra Militarum', 'Infantry', 'Officer', 'Character'] };
   const own = applyAction(initial, [], 1, { type: 'setRoster', detachments: ['Recon Element'], roster: [
     { name: 'Recon Officer', models: [scout], enhancements: ['Survival Gear', 'Scare Gas Grenades', 'Tripwires', 'Guerrilla Honours'] },
@@ -1582,7 +1582,7 @@ test('Recon Element projects Stealth, allows bearer Scouts and resolves Scare Ga
     redeployment: { next: 1, passes: 0 } } };
   assert.deepEqual(datasheetRedeployOptions(deployment, 1).find(option => option.rule.name === 'Guerrilla Honours')?.targets, ['1-2']);
   const state: Snapshot = { ...both, firstPlayer: 1, active: 2, phase: 1, phaseOpening: '1:2:1' };
-  assert.ok(hasModelRule(boardModelProfile(state, source)!, 'Stealth'));
+  assert.equal(hasModelRule(boardModelProfile(state, source)!, 'Stealth'), false);
   assert.equal(hasModelRule(boardModelProfile(state, titanic)!, 'Stealth'), false);
   assert.equal(scoutRange({ ...state, preBattle: { next: 1, passes: 0 } }, 1, [source]), 6);
   const marked = withRecordedMatchRandom([1, 1], () => applyAction(state, [], 1,
@@ -1721,7 +1721,16 @@ test('Siege Regiment resolves all Artillery Support modes at the start of the ro
   const barrage = withRecordedMatchRandom([5, 5, 5, 5], () =>
     applyAction(command, [], 1, { type: 'chooseArtillerySupport', mode: 'Creeping Barrage', targets: [] })).state;
   assert.equal(barrage.artillerySupport?.[1]?.targets.length, 3);
-  assert.equal(barrage.artillerySupport?.[1]?.rolls?.length, 4);
+  assert.equal(barrage.artillerySupport?.[1]?.rolls?.length, 3);
+  const order = ['2-4', '2-1', '2-3', '2-2'];
+  assert.throws(() => applyAction(command, [], 1, { type: 'chooseArtillerySupport', mode: 'Creeping Barrage',
+    targets: [], order: ['2-4', '2-4', '2-3', '2-2'] }), /укажите каждый/);
+  assert.throws(() => applyAction(command, [], 1, { type: 'chooseArtillerySupport', mode: 'Smoke Shells',
+    targets: ['1-0'], order }), /укажите каждый/);
+  const reordered = withRecordedMatchRandom([5, 4, 5, 6], () =>
+    applyAction(command, [], 1, { type: 'chooseArtillerySupport', mode: 'Creeping Barrage', targets: [], order })).state;
+  assert.deepEqual(reordered.artillerySupport?.[1]?.targets, ['2-4', '2-3', '2-2']);
+  assert.deepEqual(reordered.artillerySupport?.[1]?.rolls?.map(roll => roll.unit), order);
   assert.equal(movementCharacteristic(barrage, remote[0]), remote[0].movement - 2);
   assert.equal(attackBoostChargePenalty(barrage, '2-1', []), 2);
   assert.equal(attackBoostChargePenalty({ ...barrage, round: 2 }, '2-1', []), 0);
@@ -1730,6 +1739,18 @@ test('Siege Regiment resolves all Artillery Support modes at the start of the ro
   const smoke = applyAction(command, [], 1, { type: 'chooseArtillerySupport', mode: 'Smoke Shells', targets: ['1-0'] }).state;
   assert.ok(hasModelRule(boardModelProfile(smoke, source)!, 'Stealth'));
   assert.ok(snapshot.safeParse(smoke).success);
+  const offBoard: Snapshot = { ...command,
+    models: command.models!.map(model => model.id === source.id || model.id === near.id ? { ...model, position: null } : model),
+    setup: { sideWinner: 1, defender: 1, ready: [1, 2], formations: {
+      1: { reserves: [0], passengers: [] }, 2: { reserves: [0], passengers: [] },
+    } },
+  };
+  const offBoardChoices = artillerySupportOptions(offBoard, 1)!;
+  assert.ok(offBoardChoices.friendly.has('1-0'));
+  assert.ok(!offBoardChoices.enemy.has('2-0'));
+  const reservedSmoke = applyAction(offBoard, [], 1, { type: 'chooseArtillerySupport', mode: 'Smoke Shells', targets: ['1-0'] }).state;
+  assert.ok(artillerySupportAffects(reservedSmoke, source.id, 'Smoke Shells'));
+
 });
 
 test('Siege Regiment grants led Regiment Scouts and Stalwart protection without replacing the active order', () => {
@@ -2674,16 +2695,43 @@ test('Final Day Inhuman Integration adds Sustained Hits only when friendly Tyran
   const both = applyAction(own, [], 2, { type: 'setRoster', roster: [{ name: 'Target', models: [guard] }] }).state;
   const [shooter, catalyst, target] = both.models!;
   shooter.position = { x: 10, y: 12 }; target.position = { x: 20, y: 12 };
-  function fire(x: number) {
+  function fire(x: number, surge = false) {
     catalyst.position = { x, y: 16 };
-    const phase: Snapshot = { ...both, firstPlayer: 1, phase: 2, active: 1 };
+    let phase: Snapshot = { ...both, round: 2, firstPlayer: 1, phase: 2, active: 1,
+      phaseOpening: '2:1:2', scores: { 1: { primary: 0, secondary: 0, cp: 2 }, 2: { primary: 0, secondary: 0, cp: 0 } } };
+    phase = applyAction(phase, [], 1, surge ?
+      { type: 'useRosterStratagem', rule: 'Psi Surge', units: ['1-1'] } :
+      { type: 'declineOpeningRosterStratagem', rule: 'Psi Surge' }).state;
     const proposal = applyAction(phase, [], 1, { type: 'proposeShot', attacker: shooter.id, target: target.id, weapon: 0 }).state;
-    return withRecordedMatchRandom([6, 1, 1], () => applyAction(proposal, [], 2, { type: 'approve' })).state.lastShot?.dicePools?.[0];
+    return withEvaluationSeed(1542, () => applyAction(proposal, [], 2, { type: 'approve' })).state.lastShot?.dicePools?.[0];
   }
   assert.equal(fire(19)?.extraHits, 1);
   assert.equal(fire(19)?.hit.threshold, 2);
   assert.equal(fire(35)?.extraHits, 0);
   assert.equal(fire(35)?.hit.threshold, 3);
+  const extended = fire(27, true);
+  assert.equal(extended?.hit.threshold, 2);
+  assert.equal(extended?.extraHits, 0);
+});
+
+test('Final Day Psi Surge retains its reuse lock until next own Command has ended', () => {
+  const tyranid = { ...guard, name: 'Lictor', keywords: ['Tyranids', 'Vanguard Invader'] };
+  const army = applyAction(initial, [], 1, { type: 'setRoster', detachments: ['Final Day'], roster: [
+    { name: tyranid.name, models: [tyranid] }, { name: tyranid.name, models: [tyranid] },
+  ] }).state;
+  army.models!.forEach((model, i) => { model.position = { x: 15 + 6 * i, y: 15 }; });
+  const get = (round: number, active: 1 | 2, phase: 0 | 1 | 4) =>
+    ({ round, active, phase, phaseOpening: [round, active, phase].join(':') });
+  const proposal = { type: 'useRosterStratagem' as const, rule: 'Psi Surge' as const, units: ['1-1'] };
+  for (const active of [1, 2] as const) {
+    const opening: Snapshot = { ...army, firstPlayer: 1, ...get(2, active, 4),
+      scores: { 1: { primary: 0, secondary: 0, cp: 3 }, 2: { primary: 0, secondary: 0, cp: 0 } } };
+    const purchased = applyAction(opening, [], 1, { ...proposal, units: ['1-0'] }).state;
+    assert.throws(() => applyAction({ ...purchased, ...get(3, 1, 0) }, [], 1, proposal), /цели|стратагем/i);
+    if (active === 1) assert.throws(() => applyAction({ ...purchased, ...get(2, 2, 1) }, [], 1, proposal), /цели|стратагем/i);
+    const next = applyAction({ ...purchased, ...get(3, 1, 1) }, [], 1, proposal).state;
+    assert.equal(next.scores?.[1]?.cp, 1);
+  }
 });
 
 test('Cartographic Data-leech improves borrowed guns and leaves the transport’s own weapon unchanged', () => {
@@ -5867,6 +5915,10 @@ test('Guardian Battlehost improves objective attacks and discounts its enhanced 
     overwatchAbility: 'protectorOfThePaths' }).state;
   assert.equal(used.manualOverwatch?.hit, 4);
   assert.equal(used.stratagemDiscountUses?.['1:Protector of the Paths'], state.round);
+  assert.ok(!availableOverwatchAbilities({ ...reacting, overwatchTurn: used.overwatchTurn }, 1, source.id).includes('protectorOfThePaths'));
+  assert.ok(!availableOverwatchAbilities({ ...reacting, stratagemDiscountUses: used.stratagemDiscountUses }, 1, source.id).includes('protectorOfThePaths'));
+  assert.ok(availableOverwatchAbilities({ ...reacting, round: reacting.round + 1, overwatchTurn: used.overwatchTurn,
+    stratagemDiscountUses: used.stratagemDiscountUses }, 1, source.id).includes('protectorOfThePaths'));
 });
 
 test('Warhost adds Swift movement and enhancement resources, and Eldritch Raiders can charge after Advance', () => {
@@ -7130,4 +7182,52 @@ test('Clarion of Urgency returns its unengaged bearer to Strategic Reserves at t
   const returned = applyAction(fight, [], 1, action).state;
   assert.equal(returned.models?.[0]?.position, null);
   assert.deepEqual(returned.setup?.formations?.[1].reserves, [0]);
+});
+
+test('Tripwires reacts to actual Charge completion, not to ending a charge without movement', () => {
+  const scout = { ...guard, keywords: ['Astra Militarum', 'Infantry', 'Officer', 'Character'] };
+  const enemyProfile = { ...guard, name: 'Moving enemy' };
+  const defender = applyAction(initial, [], 1, { type: 'setRoster', detachments: ['Recon Element'], roster: [
+    { name: 'Recon Officer', models: [scout], enhancements: ['Tripwires'] },
+  ] }).state;
+  const both = applyAction(defender, [], 2, { type: 'setRoster', roster: [
+    { name: 'Moving enemy', models: [enemyProfile] },
+  ] }).state;
+  both.models![0].position = { x: 20, y: 19 };
+  const enemy = both.models![1];
+  enemy.position = { x: 27, y: 19 };
+  const state = { ...both, firstPlayer: 2 as const, active: 2 as const, round: 2, phase: 3 as const,
+    phaseOpening: '2:2:3', lastMovement: { phase: '2:2:1', units: ['2-0'], serial: 1 },
+    layout: { id: 'tripwires', name: 'Empty board', objectives: [], terrain: [] } };
+  const rolled = withRecordedMatchRandom([6, 6], () => applyAction(state, [], 2,
+    { type: 'rollCharge', id: enemy.id, targets: ['1-0'] })).state;
+  const move = withRecordedMatchRandom([4], () => applyAction(rolled, [], 2,
+    { type: 'moveUnit', id: enemy.id, position: { x: 20 + (scout.footprint!.shape === 'round' ? scout.footprint!.diameter : 40)/25.4, y: 19 } }));
+  assert.match(move.label, /Tripwires .*D6: 4/);
+  assert.equal(move.state.tripwires?.['2-0'], battleTurnIndex(move.state) + 1);
+  const skipped = applyAction({ ...rolled, lastMovement: undefined }, [], 2, { type: 'finishCharge', id: enemy.id });
+  assert.doesNotMatch(skipped.label, /Tripwires/);
+  assert.equal(skipped.state.tripwires?.['2-0'], undefined);
+});
+
+test('Final Day Darting Attacks can select a live army reserve unit, with the ordinary phase and CP limits', () => {
+  const ally = { ...guard, name: 'Gargoyles', keywords: ['Tyranids', 'Vanguard Invader', 'Infantry'], rules: ['Deep Strike'] };
+  const army = applyAction(initial, [], 1, { type: 'setRoster', detachments: ['Final Day'],
+    roster: [{ name: ally.name, models: [ally] }, { name: ally.name, models: [ally] }] }).state;
+  army.models![1].position = { x: 18, y: 15 };
+  const plan: Snapshot = { ...army, firstPlayer: 1, active: 1, round: 2, phase: 2, phaseOpening: '2:1:2',
+    setup: { sideWinner: 1, defender: 1, ready: [1, 2],
+      formations: { 1: { reserves: [0], deepStrike: [0], passengers: [] }, 2: { reserves: [], passengers: [] } } },
+    startingReserves: ['1-0'], scores: { 1: { primary: 0, secondary: 0, cp: 2 } } };
+  const card = { type: 'useRosterStratagem' as const, rule: 'Darting Attacks' as const, units: ['1-0'] };
+  const decline = (s: Snapshot) => applyAction(s, [], 1, { type: 'declineOpeningRosterStratagem', rule: 'Psi Surge' }).state;
+  const chosen = applyAction(decline(plan), [], 1, card).state;
+  assert.equal(chosen.scores?.[1]?.cp, 1);
+  assert.equal(chosen.models?.[0]?.position, null);
+  assert.equal(chosen.rosterStratagemEffects?.['Combat after movement retreatShoot:1-0'], '2:1:2');
+  assert.throws(() => applyAction(chosen, [], 1, { ...card, units: ['1-1'] }), /цели|стратагем/i);
+  const chargePhase = decline({ ...chosen, phase: 3, phaseOpening: '2:1:3' });
+  assert.equal(applyAction(chargePhase, [], 1, card).state.scores?.[1]?.cp, 0);
+  const dead = { ...plan, models: plan.models!.map((model, i) => i === 0 ? { ...model, wounds: 0 } : model) };
+  assert.throws(() => applyAction(decline(dead), [], 1, card), /цели|стратагем/i);
 });

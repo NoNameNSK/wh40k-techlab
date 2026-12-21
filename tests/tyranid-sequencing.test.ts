@@ -147,3 +147,25 @@ test('a Trygon leaves a legal tunnel that gets the whole Raveners unit into posi
   empty.setup!.formations![1]!.reserves = [0];
   assert.deepEqual(decide(empty), { type: 'placeTunnelMarker', position: pose });
 });
+
+test('Triggered Alerts sees an opponent ingress within 8 inches after placement only', () => {
+  const trygon: ModelProfile = { ...body, name: 'Trygon', keywords: ['Tyranids', 'Trygon'],
+    rules: ['Deep Strike', 'Subterranean Tunnels'] };
+  const guard: ModelProfile = { ...body, name:'Infantry', keywords:['ASTRA MILITARUM','INFANTRY'] };
+  const setup = applyAction(applyAction(initial, [], 1, {type:'setRoster',roster:[{name:'Trygon',models:[trygon]}]}).state,
+    [], 2, {type:'setRoster',roster:[{name:'Infantry',models:[guard]}]}).state;
+  const card = 'Triggered Alerts';
+  const state: Snapshot = {...setup, firstPlayer:1, active:1, round:2, phase:1,
+    rosterDetachments:{1:['Vanguard Onslaught'],2:['Designation Force']}, scores:{1:{cp:0,primary:0,secondary:0},2:{cp:1,primary:0,secondary:0}},
+    setup:{sideWinner:1,defender:1,ready:[],formations:{1:{reserves:[0],deepStrike:[0],passengers:[]},2:{reserves:[],passengers:[]}}}};
+  state.models![1].position={x:30,y:22};
+  const baseWidths = 40 / 25.4;
+  const buy = {type:'acceptProximityMove' as const,unit:'2-0'};
+  assert.throws(()=>applyAction(state,[],2,buy));
+  for (const gap of [8,8.05]) {
+    const after = applyAction(state,[],1,{type:'arriveUnit',id:'1-0-0-0',closeDeepStrike:'Subterranean Tunnels',
+      placements:[{id:'1-0-0-0',position:{x:30-baseWidths-gap,y:22}}]}).state;
+    assert.equal(after.proximityMove?.options[0]?.rule,gap===8 ? card : undefined);
+    assert.equal(after.scores?.[2]?.cp,1);
+  }
+});

@@ -2,7 +2,7 @@ import { attackHudUnits, hudUnit, profileDamageEstimate, unspentChargeUnits } fr
 import { useEffect, useId, useMemo, useRef, useState } from 'react';
 import { daemonDetachmentAbilityOptions } from '@techlab/protocol';
 import { attackDefenceStratagem, attackDefenceStratagemNames, pendingAttackStratagemOptions, rosterStratagemPayments, rosterStratagemTargets } from '@techlab/protocol';
-import { choosesHitRerolls, fightStanceOption, unitPsychicOptions, warpmeldSacrificeOptions } from '@techlab/protocol';
+import { choosesMultipleRerolls, fightStanceOption, unitPsychicOptions, warpmeldSacrificeOptions } from '@techlab/protocol';
 import { playerLabel } from './player-label';
 import { DecisionNotice, DecisionPrompt, useDecisionTurn } from './decision-prompt';
 import { AttackDiceWindow } from './attack-dice';
@@ -454,19 +454,19 @@ export function Approval({ room, pending, me, connected, error, act, missionScor
       <button type="button" disabled={!connected} onClick={() => act({ type: 'resolveAttackRoll', choice: 'pass' })}>Пропустить переброс этого типа</button>
     </div>}
   </aside>);
-  if (attackRoll && choosesHitRerolls(attackRoll.rule) && attackRoll.rerollDice) return rollPrompt(attackRoll.rule,
+  if (attackRoll && choosesMultipleRerolls(attackRoll.rule) && attackRoll.rerollDice) return rollPrompt(attackRoll.rule,
     <aside className="approval-notice" aria-label={attackRoll.rule}>
       <p role="status">{playerLabel(attackRoll.owner, me)} выбирает переброс</p>
       <AttackDiceWindow window={attackRoll} />
-      {attackRoll.owner === me && <form onSubmit={event => {
+      {attackRoll.owner === me && <form key={attackRoll.choices.length} onSubmit={event => {
         event.preventDefault();
-        const rerollIndices = new FormData(event.currentTarget).getAll('hit').map(Number);
+        const rerollIndices = new FormData(event.currentTarget).getAll('die').map(Number);
         act({ type: 'resolveAttackRoll', choice: rerollIndices.length ? { rerollIndices } : 'keep' });
       }}>
         <fieldset disabled={!connected}>
           <legend>Кубы для переброса</legend>
           {attackRoll.rerollDice.map(({ index, value, failed }) => <label key={index}>
-            <input type="checkbox" name="hit" value={index} defaultChecked={failed} />
+            <input type="checkbox" name="die" value={index} defaultChecked={failed} />
             {index + 1} · D6: {value}{failed ? ' · провал' : ''}
           </label>)}
         </fieldset>

@@ -1569,7 +1569,7 @@ test('Mephiston can add Assault Doctrine and impose a Leadership test on nearby 
   expect(action(skipped, 2, retreat).fallBacks?.['2-0']?.mode).toBe('ordered');
 });
 
-test('Unleash Wrath chooses only a recent arrival and can shoot or charge without a Charge bonus', async () => {
+test('Unleash Wrath chooses only a recent arrival and a completed charge grants Fights First', async () => {
   const { fightOrder, unleashWrathOptions } = await import('@techlab/protocol');
   const { candidates } = await import('../apps/server/ai-policy.ts');
   const [base] = profiles('WORLD EATERS');
@@ -1615,7 +1615,7 @@ test('Unleash Wrath chooses only a recent arrival and can shoot or charge withou
   expect(ai(charging)).toContainEqual(expect.objectContaining({ type: 'reformUnit', id: source.id }));
   const moved = action(charging, 1, { type: 'reformUnit', id: source.id, moves: [{ id: source.id, position: { x: 25, y: 25 } }] });
   expect(moved.charges?.['1-0']).toMatchObject({ countercharge: 'unleashWrath', successful: true });
-  expect(fightOrder({ ...moved, phase: 4, fighting: { phase: '1:2:4', used: ['2-0'] } }).selectable[0]?.first).toBe(false);
+  expect(fightOrder({ ...moved, phase: 4, fighting: { phase: '1:2:4', used: ['2-0'] } }).selectable[0]).toMatchObject({ id: '1-0', first: true });
 });
 
 test('Cypher uses Guns Blazing against the attacking unit even on a miss and can make a Dark Pact', async () => {
@@ -2632,6 +2632,23 @@ test('Onager Dunecrawler trades SMOKE for Broad Spectrum Data-tether at import',
   expect(used.state.diceStats?.[1]?.d6?.count).toBe(1);
 });
 
+// Charge-impact fixtures are about the ability after movement. Use a legal
+// close endpoint for each profile instead of assuming a fixed translation
+// puts oval, round and multipart footprints in the same place.
+async function legalImpactCharge(state: Snapshot, group: NonNullable<Snapshot['models']>, x: number) {
+  const { chargeDraftIssues } = await import('@techlab/protocol');
+  const moves = Object.fromEntries(group.map(model => [model.id, {
+    id: model.id, position: { ...model.position!, x: model.position!.x + x - group[0].position!.x },
+  }]));
+  for (let attempt = 0; attempt < group.length; attempt++) {
+    const draft = chargeDraftIssues(state, group, ['2-0'], 7, moves);
+    if (!draft.endpointFixes.length) break;
+    const { model, move } = draft.endpointFixes[0];
+    moves[model.id] = { id: model.id, ...move };
+  }
+  return { type: 'reformUnit' as const, id: group[0].id, moves: Object.values(moves) };
+}
+
 for (const example of [
   { unit: 'Skullmaster', rule: 'Devastating Charge', keywords: ['INFANTRY'], penalty: '' },
   { unit: 'Deathwatch Terminator Squad', rule: 'Terminatus Assault', keywords: ['INFANTRY', 'XENOS'], penalty: '−1' },
@@ -2661,7 +2678,7 @@ for (const example of [
     expect(rerolled.state.charges?.['1-0']?.rerolled).toBe(true);
     expect(() => action(rerolled.state, 1, { type: 'rerollCharge', id: group[0].id })).toThrow();
   }
-  const result = applyAction(state, [], 1, { type: 'moveUnit', id: group[0].id, position: { x: 24, y: 25 } }, [board], pack);
+  const result = applyAction(state, [], 1, await legalImpactCharge(state, group, 24), [board], pack);
   expect(result.label).toContain(example.rule);
   expect(result.label).toContain('(2-0)');
   expect(result.label).not.toContain('(2-1)');
@@ -2700,13 +2717,13 @@ for (const example of [
   { unit: 'Big Trakk', rule: 'Spiked Ram', optional: true, dice: 1 },
   { unit: 'Einhyr Champion', rule: 'Mass Driver Accelerators', optional: true, dice: 1 },
   { unit: 'Lord Invocatus', rule: 'Bloody Stampede', optional: false, dice: 1 },
-  { unit: 'Krootox Rampagers', rule: 'Kroot Linebreakers', optional: false, dice: 1, count: 2 },
-  { unit: 'Serberys Sulphurhounds', rule: 'Line-breakers', optional: false, dice: 1, count: 2 },
-  { unit: 'Warboss in Mega Armour', rule: 'Krushin’ Impetus', optional: true, dice: 1, count: 2 },
-  { unit: 'Assault Intercessors with Jump Packs', rule: 'Hammer of Wrath', optional: true, dice: 1, count: 2 },
-  { unit: 'Tzaangor Enlightened', rule: 'Prophesied Doom', optional: false, dice: 1, count: 2 },
+  { unit: 'Krootox Rampagers', rule: 'Kroot Linebreakers', optional: false, dice: 2, count: 2 },
+  { unit: 'Serberys Sulphurhounds', rule: 'Line-breakers', optional: false, dice: 2, count: 2 },
+  { unit: 'Warboss in Mega Armour', rule: 'Krushin’ Impetus', optional: true, dice: 2, count: 2 },
+  { unit: 'Assault Intercessors with Jump Packs', rule: 'Hammer of Wrath', optional: true, dice: 2, count: 2 },
+  { unit: 'Tzaangor Enlightened', rule: 'Prophesied Doom', optional: false, dice: 2, count: 2 },
   { unit: 'Haarken Worldclaimer', rule: 'Head Taker', optional: false, dice: 1 },
-  { unit: 'Mutilators', rule: 'Crushing Charge', optional: false, dice: 1, count: 2 },
+  { unit: 'Mutilators', rule: 'Crushing Charge', optional: false, dice: 2, count: 2 },
 ]) test(example.rule + ' chooses an engaged unit after a successful charge', async () => {
   const attached = example.rule === 'Head Taker';
   const [base] = profiles('INFANTRY');
@@ -2723,7 +2740,7 @@ for (const example of [
   for (const [index, model] of group.entries()) model.position = { x: 18, y: 25 - index * 2.75 };
   engaged.position = { x: 26, y: 25 };
   distant.position = { x: 35, y: 25 };
-  const move = { type: 'moveUnit' as const, id: group[0].id, position: { x: 24, y: 25 } };
+  const move = await legalImpactCharge(state, group, 24);
   if (attached) {
     const standalone = structuredClone(state);
     delete standalone.armies![1]![0].models[0].sourceUnit;
@@ -2741,7 +2758,8 @@ for (const example of [
     const reroll = applyAction({ ...state, chargeRerollWindow: '1-0' }, [], 1, { type: 'rerollCharge', id: group[0].id }, [board], pack);
     expect(reroll.label).toContain('Crushing Charge');
     const hit = withEvaluationSeed(685, () => action(after, 1, { type: 'resolveChargeImpact', target: '2-0' }));
-    expect(hit.models!.find(model => model.id === engaged.id)?.wounds).toBe(18);
+    // Two legally engaged models with this seed deal three mortal wounds.
+    expect(hit.models!.find(model => model.id === engaged.id)?.wounds).toBe(17);
   }
   expect(resolved.models?.find(model => model.id === distant.id)?.wounds).toBe(20);
   expect(resolved.chargeImpacts).toBeUndefined();
@@ -6470,7 +6488,7 @@ test('Monofilament Snare checks a committed multi-model move once and ignores ch
   expect(checked.state.diceStats?.[2]?.d6?.count).toBe(before + 2);
   const charge: Snapshot = { ...state, phase: 3, charges: { '2-0': { phase: '1:2:3', targets: ['1-0'], moved: false, dice: [6, 6] } } };
   const charged = action(charge, 2, { type: 'reformUnit', id: first.id, moves: [
-    { id: first.id, position: { x: 19, y: 25 } }, { id: second.id, position: { x: 20, y: 26 } },
+    { id: first.id, position: { x: 19, y: 25 } }, { id: second.id, position: { x: 19.5, y: 26 } },
   ] });
   expect(charged.diceStats?.[2]?.d6?.count ?? 0).toBe(before);
   const external = (weapons?: { model: string; index: number }[]) => action(action(shooting, 1, { type: 'proposeManualShooting',
@@ -19378,14 +19396,14 @@ test('Watcher in the Dark can protect Azrael from queued mortal wounds and nativ
   source.position = { x: 17, y: 25 }; target.position = { x: 23, y: 25 };
   const state: Snapshot = { ...ready, firstPlayer: 1, active: 1, phase: 2, scores: { 1: { primary: 0, secondary: 0, cp: 1 } } };
   const explosive = withEvaluationSeed(63, () => action(state, 1, { type: 'useExplosives', id: source.id, target: '2-0', visible: true }));
-  expect(watcherDamageOption(explosive)?.source.id).toBe(target.id);
+  expect(watcherDamageOption(explosive)).toMatchObject({ source: { id: target.id }, allocated: target.id });
   expect(explosive.models![1].wounds).toBe(40);
   expect(() => action(explosive, 2, { type: 'allocateFloatingDeath', id: target.id })).toThrow(/Watcher/);
   const enabled = action(explosive, 2, { type: 'resolveWatcher', use: true });
   expect(feelNoPainThreshold(enabled, target, true)).toBe(4);
   expect(feelNoPainThreshold(enabled, target)).toBeUndefined();
   expect(feelNoPainThreshold({ ...enabled, phase: 3 }, target, true)).toBeUndefined();
-  expect(action(enabled, 2, { type: 'allocateFloatingDeath', id: target.id }).floatingDeathDamage).toBeUndefined();
+  expect(enabled.floatingDeathDamage).toBeUndefined();
   const requested = action(state, 1, { type: 'proposeShot', attacker: source.id, target: target.id, weapon: 0 });
   const volley = withEvaluationSeed(63, () => action(requested, 2, { type: 'approve' }));
   expect(volley.attackRollWindow).toMatchObject({ rule: 'Watcher in the Dark', owner: 2, stage: 'mortal', target: target.id });

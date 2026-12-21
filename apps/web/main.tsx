@@ -16,7 +16,7 @@ import { transitionBlock } from './transition-issue';
 import { bloodTitheBlessings, bloodTitheOptions, bloodTitheStratagemOptions, canWarCry, combatDoctrineOptions, doctrinaImperatives, imperativeWindow, kindredSorceryOptions, khorneBlessingOptions, khorneBlessingWindow, khorneIdolOptions, matchesMissionPair, phases, primaryPair, rebornInBloodOptions, replay, resultLabel, totalPoints, rosterStratagemPayments, type Command, type Layout, type MissionPack, type Room, type Seat, type Snapshot } from '@techlab/protocol';
 import { dreadAbilities, dreadChoiceWindow, forcedMoraleDecision, miracleOptions, moraleAbilityOptions, unitInSynapseRange } from '@techlab/protocol';
 import { adamantineAvalancheWindow, worldEatersEnhancementOptions } from '@techlab/protocol';
-import { coherenceCasualtyUnits, commanderModeOptions, currentFightMovement, fightOrder, khorneBlessingRerollOptions, minimumCoherenceLosses, smokescreenOptions, temptingTargetChoices } from '@techlab/protocol';
+import { coherenceCasualtyUnits, commanderModeOptions, currentFightMovement, fightOrder, khorneBlessingRerollOptions, smokescreenOptions, temptingTargetChoices } from '@techlab/protocol';
 import { z } from 'zod';
 import './style.css';
 import './lobby.css';
@@ -655,14 +655,12 @@ function App() {
     const state = coherenceSnapshot;
     if (!state || !me || state.deadlyDemise?.length || state.deadlyDemiseDamage?.length ||
         state.floatingDeathDamage || state.floatingDeath?.length || state.postShotChoice?.length) return [];
-    return coherenceCasualtyUnits(state).filter(group => group[0].owner === me)
-      .map(group => ({ group, count: minimumCoherenceLosses(group) }));
+    return coherenceCasualtyUnits(state).filter(group => group[0].owner === me);
   }, [coherenceSnapshot, me]);
   const coherenceKey = room ? [room.code, room.snapshot.round, room.snapshot.active, room.snapshot.phase,
-    ...coherenceLosses.flatMap(({ group }) => group.map(model => model.id))].join(':') : '';
+    ...coherenceLosses.flatMap(group => group.map(model => model.id))].join(':') : '';
   const markedLosses = coherenceDraft?.key === coherenceKey ? coherenceDraft.ids : [];
-  const eligibleLosses = new Set(coherenceLosses.flatMap(({ group }) => group.map(model => model.id)));
-  const requiredLosses = coherenceLosses.reduce((sum, entry) => sum + entry.count, 0);
+  const eligibleLosses = new Set(coherenceLosses.flatMap(group => group.map(model => model.id)));
   function markLosses(ids: string[]) {
     const eligible = ids.filter(id => eligibleLosses.has(id));
     if (!eligible.length) return;
@@ -1088,10 +1086,10 @@ function App() {
         {me && room.snapshot.forcedMoraleWindow && pending?.type !== 'rollback' &&
           <ForcedMoraleNotice snapshot={room.snapshot} me={me} connected={connected} act={act} />}
         {coherenceLosses.length > 0 && <DecisionPrompt title="Восстановите когеренцию"
-          detail="Сверните окно, наведите курсор на подсвеченный токен и нажмите Del. Повторное нажатие снимает отметку. Нажмите «Завершить», чтобы проверить расстановку и снять потери."
+          detail="Сверните окно и отмечайте модели клавишей Del в порядке снятия. Повторное нажатие снимает отметку. Отмечайте только до восстановления когеренции, затем нажмите «Завершить»."
           priority={5}>
-          <ul>{coherenceLosses.map(({ group, count }) => <li key={group[0].id}>
-            {group[0].unit} · отмечено {group.filter(model => markedLosses.includes(model.id)).length} из {count}
+          <ul>{coherenceLosses.map(group => <li key={group[0].id}>
+            {group[0].unit} · отмечено {group.filter(model => markedLosses.includes(model.id)).length}
           </li>)}</ul>
           {finishLosses}
         </DecisionPrompt>}
@@ -1129,7 +1127,7 @@ function App() {
               coherenceRemoval={coherenceLosses.length ? {
                 eligible: eligibleLosses, marked: new Set(markedLosses), onMark: markLosses,
                 controls: <div className="actions coherence-removal-toolbar" role="status">
-                  <strong>Потери за когеренцию · {markedLosses.length}/{requiredLosses}</strong>
+                  <strong>Потери за когеренцию · отмечено {markedLosses.length}</strong>
                   {finishLosses}
                 </div>,
               } : undefined}

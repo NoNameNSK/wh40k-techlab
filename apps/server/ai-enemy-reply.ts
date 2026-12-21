@@ -1,5 +1,5 @@
 import { baseDistance, boardModelProfile, closeDeepStrikeClearance, closeDeepStrikeOptions, declareChargeIssue, eligibleChargeTargets, enemyWithin, fitsBattlefield, gridPositions, hasKeyword, hasSubterraneanAssault,
-  isBurrowerUnit, mayEnterReserveInFirstRound, overlapsAt, registeredReserveExitPayments, registeredReserveExitStratagemNames, registeredReserveExitTargets,
+  isBurrowerUnit, mayEnterReserveInFirstRound, overlapsAt, recordRangedAttackTurn, registeredReserveExitPayments, registeredReserveExitStratagemNames, registeredReserveExitTargets,
   reserveExitStratagems, reservePlacementDenial, reserveReturnOptions, retreatBelowTargets,
   tunnelIngressOptions, tunnelIngressPlacementIssue, validateTerrain, withinTableEdge,
   type Command, type Seat, type Snapshot } from '@techlab/protocol';
@@ -26,8 +26,8 @@ export function reserveReplyThreat(state: Snapshot, actor: Seat, exposedUnit: st
   if (!targets.length) return;
   const anchor = targets[0].position;
   const candidates = (state.models ?? []).filter(model => model.owner === enemy && model.wounds > 0);
-  const end: Snapshot = { ...state, phase: 4, active: actor, pending: { type: 'transition', endTurn: true, approvals: [], reaction: null },
-    lastRangedAttackTurn: fired ? { ...state.lastRangedAttackTurn, [exposedUnit]: state.round * 2 + actor } : state.lastRangedAttackTurn };
+  const end: Snapshot = { ...state, phase: 4, active: actor, pending: { type: 'transition', endTurn: true, approvals: [], reaction: null } };
+  if (fired) recordRangedAttackTurn(end, exposedUnit);
   const starts = new Map<string, { state: Snapshot; exit?: string }>();
   for (const index of end.setup!.formations![enemy].reserves) {
     const id = enemy + '-' + index;
