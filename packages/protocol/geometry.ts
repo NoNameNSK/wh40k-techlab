@@ -217,6 +217,50 @@ export function outline(model: Shape, center: Point): Point[] {
   });
 }
 
+/** Exact minimum of an affine distance across the model's physical footprint.
+ * Sampled rendering outlines under-approximate rotated round/oval bases. */
+export function minimumFootprintProjection(model: Shape & { position: Position }, measure: (point: Point) => number): number {
+  const origin = measure({ x: 0, y: 0 });
+  const dx = measure({ x: 1, y: 0 }) - origin;
+  const dy = measure({ x: 0, y: 1 }) - origin;
+  return Math.min(...footprintPieces(model).map(piece => {
+    const radians = (piece.angle ?? 0) * Math.PI / 180;
+    const c = Math.cos(radians), s = Math.sin(radians);
+    const x = (dx * c + dy * s) * piece.width / 50.8;
+    const y = (-dx * s + dy * c) * piece.length / 50.8;
+    const extent = piece.shape === 'hull' ? Math.abs(x) + Math.abs(y) : Math.hypot(x, y);
+    return measure(piece.position) - extent;
+  }));
+}
+
+/** Exact horizontal distance from a point to the closed physical footprint.
+ * In particular, an oval is not the inscribed 32-vertex rendering polygon. */
+export function exactFootprintPointDistance(model: Shape & { position: Position }, target: Point): number {
+  return Math.min(...footprintPieces(model).map(piece => {
+    const a = piece.width / 50.8, b = piece.length / 50.8;
+    const theta = (piece.angle ?? 0) * Math.PI / 180;
+    const c = Math.cos(theta), s = Math.sin(theta);
+    const dx = target.x - piece.position.x, dy = target.y - piece.position.y;
+    const x = Math.abs(dx * c + dy * s), y = Math.abs(-dx * s + dy * c);
+    if (piece.shape === 'hull') return Math.hypot(Math.max(0, x - a), Math.max(0, y - b));
+    if (piece.shape === 'round') return Math.max(0, Math.hypot(dx, dy) - a);
+    if ((x / a) ** 2 + (y / b) ** 2 <= 1) return 0;
+    // For an exterior point the closest ellipse point solves a strictly
+    // decreasing Lagrange multiplier equation on [0, +infinity).
+    const aa = a * a, bb = b * b;
+    const equation = (t: number) => (a * x / (aa + t)) ** 2 + (b * y / (bb + t)) ** 2;
+    let lo = 0, hi = Math.max(aa, bb, a * x, b * y);
+    while (equation(hi) > 1) hi *= 2;
+    for (let i = 0; i < 56; i++) {
+      const mid = (lo + hi) / 2;
+      if (equation(mid) > 1) lo = mid;
+      else hi = mid;
+    }
+    const t = (lo + hi) / 2;
+    return Math.hypot(x - aa * x / (aa + t), y - bb * y / (bb + t));
+  }));
+}
+
 export function nearestFootprintPoint(model: Shape, center: Point, target: Point): Point {
   if (model.parts?.length) return footprintPieces({ ...model, position: center }).map(piece =>
     nearestFootprintPoint(piece, piece.position, target)).reduce((best, candidate) => distance(candidate, target) < distance(best, target) ? candidate : best);
@@ -756,7 +800,28 @@ export function crossesTallTerrain(spec: Layout, model: Piece, destination: Posi
 }
 
 export function fitsZone(model: Piece, destination: Position, angle: number, zone: Point[]) {
-  return footprintPieces({ ...model, position: destination, angle }).every(piece => containsOutline(zone, outline(piece, piece.position)));
+  return footprintPieces({ ...model, position: destination, angle }).every(piece => {
+    const a = piece.width / 50.8, b = piece.length / 50.8;
+    if (piece.shape === 'hull' || a <= 0 || b <= 0) {
+      return containsOutline(zone, outline(piece, piece.position));
+    }
+    // The footprint outline is an inscribed rendering polygon, not the
+    // physical round/oval base. For any simple (including concave) zone,
+    // a connected ellipse is wholly contained iff its centre is inside
+    // and no boundary segment passes through the ellipse's open interior.
+    // Work in normalized ellipse coordinates to test the finite segments,
+    // not their infinite supporting lines. Tangency remains legal.
+    if (!inside(piece.position, zone)) return false;
+    const radians = (piece.angle ?? 0) * Math.PI / 180;
+    const c = Math.cos(radians), s = Math.sin(radians);
+    const local = zone.map(point => {
+      const x = point.x - piece.position.x, y = point.y - piece.position.y;
+      return { x: (x * c + y * s) / a, y: (-x * s + y * c) / b };
+    });
+    const origin = { x: 0, y: 0 };
+    const tolerance = Math.max(0, 1 - epsilon / Math.max(a, b)) ** 2;
+    return local.every((p, i) => squaredPointSegment(origin, p, local[(i + 1) % local.length]) >= tolerance);
+  });
 }
 
 function containsOutline(zone: Point[], modelOutline: Point[]) {
@@ -929,6 +994,21 @@ export function disembarkIssues(model: Piece, position: Position, angle: number,
 export function touchesZone(model: Piece, destination: Position, angle: number, zone: Point[], distance = 0): boolean {
   if (model.parts?.length) return footprintPieces({ ...model, position: destination, angle }).some(part =>
     touchesZone(part, part.position!, part.angle ?? 0, zone, distance));
+  if (distance === 0 && model.shape !== 'hull' && model.width > 0 && model.length > 0) {
+    // A rendered polygon lies inside the physical round/oval base. For zero
+    // clearance, test the finite polygon edges against the exact ellipse:
+    // containment of the centre or any edge touching the unit circle.
+    if (inside(destination, zone)) return true;
+    const a = model.width / 50.8, b = model.length / 50.8;
+    const radians = angle * Math.PI / 180;
+    const c = Math.cos(radians), s = Math.sin(radians);
+    const local = zone.map(point => {
+      const x = point.x - destination.x, y = point.y - destination.y;
+      return { x: (x * c + y * s) / a, y: (-x * s + y * c) / b };
+    });
+    const tolerance = (1 + epsilon / Math.min(a, b)) ** 2;
+    return local.some((p, i) => squaredPointSegment({ x: 0, y: 0 }, p, local[(i + 1) % local.length]) <= tolerance);
+  }
   const shape = outline({ ...model, angle }, destination);
   const reach = distance + epsilon;
   let left = Infinity, right = -Infinity, top = Infinity, bottom = -Infinity;

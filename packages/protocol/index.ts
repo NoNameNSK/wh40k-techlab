@@ -1029,6 +1029,7 @@ export function canReroll(die: z.infer<typeof dieResult>, selection: z.infer<typ
 
 const approvalDetails = z.object({ allocationOrder: z.array(z.string().max(80)).min(1).max(600).optional(),
   phaseDamageOrder: z.array(z.string().max(180)).min(1).max(150).optional(),
+  declineSecondaries: z.array(z.string().max(100)).max(100).optional(),
   preserveControl: z.literal(true).optional(),
   commandReroll: z.literal(true).optional(),
   miracleSave: z.object({ die: miracleDieId, unit: z.string().max(80) }).optional() });
@@ -1738,7 +1739,8 @@ const proximityMoveWindow = z.object({ owner: seat, trigger: z.string(), next: z
 })).min(1) });
 
 const phaseTransition = z.object({ type: z.literal('transition'), approvals: z.array(seat), reaction: seat.nullable(),
-  guardians: z.array(z.string()).optional(), endTurn: z.literal(true).optional(), missionsSettled: z.literal(true).optional() });
+  guardians: z.array(z.string()).optional(), endTurn: z.literal(true).optional(), missionsSettled: z.literal(true).optional(),
+  declinedSecondaries: z.object({ '1': z.array(z.string().max(100)).optional(), '2': z.array(z.string().max(100)).optional() }).optional() });
 
 export const snapshot = z.object({
   phase: z.number().int().min(0).max(phases.length - 1),
@@ -5044,7 +5046,10 @@ export function boardModelProfile(snapshot: Pick<Snapshot, 'spawnedProfiles' | '
     profile = { ...profile, rules: instincts ? [...new Set([...(profile.rules ?? []), 'Infiltrators'])] : profile.rules,
       weapons: profile.weapons?.map(weapon => weapon.range !== null ? weapon : {
         ...weapon,
-        attacks: addDiceCharacteristic(weapon.attacks, Number(charging)),
+        // The December 11e Hypermorphic Fury amendment grants Sustained Hits 1,
+        // not the old +1 Attacks. Keep a weapon's existing stronger Sustained Hits.
+        keywords: charging && !weapon.keywords.some(keyword => /^\[?sustained hits\s+(?:d3|\d+)\]?\s*$/i.test(keyword))
+          ? [...weapon.keywords, 'Sustained Hits 1'] : weapon.keywords,
         damage: addDiceCharacteristic(weapon.damage, Number(biomorph)), ap: weapon.ap - Number(biomorph),
       }) };
   }
@@ -13547,6 +13552,27 @@ export function modelInObjectiveRange(model: BoardModel, objective: NonNullable<
     (customArea || (model.position.z ?? 0) <= 5 + 1e-7);
 }
 
+// Defend Stronghold pays at the end of an opponent's turn or at the end
+// of round five, not in the separate uncapped end-of-battle scoring window.
+// A secured objective remains controlled when no friendly model occupies it.
+export function defendStrongholdPoints(state: Snapshot, actor: Seat,
+  controls?: ReadonlyArray<{ controller: Seat | null }>) {
+  if (!state.firstPlayer || !state.layout || state.phase !== 4 || state.round < 2 || state.finalScoring || state.finished ||
+      state.active === actor && !(state.round === 5 && state.active !== state.firstPlayer)) return 0;
+  const defender = state.setup?.defender === actor;
+  const home = state.layout.objectives.findIndex(objective => objective.name.startsWith('Домашняя цель ' +
+    (defender ? 'защитника' : 'атакующего')));
+  if (home < 0) return 0;
+  const saved = state.objectiveState?.[home];
+  const controller = controls ? controls[home]?.controller :
+    saved?.override ? saved.override.controller : objectiveControlForState(state)[home]?.controller ?? saved?.secured;
+  if (controller !== actor) return 0;
+  const zone = state.layout.zones?.[defender ? 'defender' : 'attacker'];
+  const intruders = !zone || state.models?.some(model => model.owner !== actor && model.wounds > 0 &&
+    model.position && touchesZone(model, model.position, model.angle ?? 0, zone));
+  return intruders ? 3 : 5;
+}
+
 export function displayOfMightPoints(state: Snapshot, actor: Seat) {
   const zones = state.layout?.zones;
   if (!zones || !state.firstPlayer || state.phase !== 4) return 0;
@@ -15582,9 +15608,20 @@ export function cultChargeSupportTargets(state: Snapshot, actor: Seat, id: strin
   const live = fightGeometryModels(state).filter(model => model.position && model.wounds > 0);
   const chargers = live.filter(model => model.id.startsWith(unit + '-'));
   const enemies = live.filter(model => model.owner !== actor);
-  const support = live.filter(model => model.owner === actor && !model.id.startsWith(unit + '-') &&
-    hasRosterModelKeyword(state, model, rule === 'Divine Imperative' ? 'TYRANIDS' : 'CHARACTER') &&
-    (!requireNearby || distanceToUnit(model, chargers) <= 12 + 1e-7));
+  // Core §§03.04, 19.03: engagement and these keywords belong to the entire
+  // supporting unit. An attached CHARACTER need not personally be engaged.
+  const groups = new Map<string, BoardModel[]>();
+  for (const model of live) {
+    if (model.owner !== actor || model.id.startsWith(unit + '-')) continue;
+    const key = model.id.split('-').slice(0, 2).join('-');
+    const members = groups.get(key) ?? [];
+    members.push(model);
+    groups.set(key, members);
+  }
+  const keyword = rule === 'Divine Imperative' ? 'TYRANIDS' : 'CHARACTER';
+  const support = [...groups.values()].filter(members =>
+    members.some(model => hasRosterModelKeyword(state, model, keyword)) &&
+    (!requireNearby || members.some(model => distanceToUnit(model, chargers) <= 12 + 1e-7))).flat();
   return [...new Set(enemies.filter(enemy => inMeleeRange(enemy, support)).map(enemy => enemy.id.split('-').slice(0, 2).join('-')))];
 }
 
@@ -16983,7 +17020,7 @@ export function datasheetRedeployTarget(state: Snapshot, actor: Seat, id: string
 
 export function closeDeepStrikeStopsCharge(rule: CloseDeepStrikeRule, detachments?: string[]) {
   if (rule === 'Materialisation Matrices') return hasKeyword(detachments, 'Hearthguard Covenant');
-  if (rule === 'Tunnel Crawlers' || rule === 'Denizens of the Warp' || rule === 'The Shortened Blade' || rule === 'Through The Veil') return false;
+  if (rule === 'Denizens of the Warp' || rule === 'The Shortened Blade' || rule === 'Through The Veil') return false;
   return rule !== 'Warp Rifts' && rule !== 'Beckoning Blight' && rule !== 'Dark Apparitions' &&
     rule !== 'Standard Deep Strike' && rule !== 'Imposing Arrival' && rule !== 'Hallowed Beacon';
 }
@@ -17075,6 +17112,15 @@ export function hiddenAmongstTheDeadOptions(state: Snapshot, actor: Seat, id: st
   return rosterStratagemPayments(state, actor, [unit], 1).map(payment => ({ unit, payment, name: models[0].unit }));
 }
 
+// GSC FAQ: a later Strategic Reserves arrival can use Tunnel Crawlers
+// instead of deploying around a Cult Ambush marker.
+export function cultAmbushReserveTurn(state: Snapshot, id: string) {
+  const unit = id.split('-').slice(0, 2).join('-');
+  const ambush = state.cultAmbush?.units[unit];
+  return !!ambush && state.phase === 1 && unit.startsWith(state.active + '-') &&
+    battleTurnIndex(state) > ambush.turn;
+}
+
 export function closeDeepStrikeOptions(state: Snapshot, actor: Seat, id: string): CloseDeepStrikeRule[] {
   if (!state.firstPlayer || state.preBattle || state.finished || state.active !== actor || state.phase !== 1 || !id.startsWith(actor + '-')) return [];
   const unit = id.split('-').slice(0, 2).join('-');
@@ -17121,6 +17167,13 @@ export function closeDeepStrikeOptions(state: Snapshot, actor: Seat, id: string)
         (state.scores?.[actor]?.cp ?? 0) >= card.cost) imposingRules.push(rule);
   }
   if (!formation.deepStrike?.includes(index)) {
+    const tunnel = paidCloseDeepStrikeStratagems['Tunnel Crawlers'];
+    if (cultAmbushReserveTurn(state, unit) &&
+        hasKeyword(state.rosterDetachments?.[actor], tunnel.detachment) &&
+        members.some(model => hasRosterModelKeyword(state, model, tunnel.keyword)) &&
+        state.detachmentStratagemUses?.[actor + ':Tunnel Crawlers'] !== movementPhaseKey(state) &&
+        stratagemTargetAvailable(state, unit) && !stratagemBlockedByBattleShock(state, members) &&
+        (state.scores?.[actor]?.cp ?? 0) >= tunnel.cost) imposingRules.push('Tunnel Crawlers');
     // Mindhunger grants these units Deep Strike even when Scanner Gheist places
     // them in ordinary Strategic Reserves. Keep both ingress methods (Core 24.09).
     if (hasKeyword(state.rosterDetachments?.[actor], 'Ambush Predators') &&
@@ -21462,10 +21515,11 @@ export function drawnToTheSlaughterOptions(state: Snapshot, actor: Seat,
   return [...units].flatMap(unit => {
     if (!unit.startsWith(actor + '-') || !stratagemTargetAvailable(state, unit)) return [];
     const last = manualStratagemCasualty(state, unit);
-    if (!last || reinforcements && last.battleShocked) return [];
+    // Permission to target a destroyed unit does not waive the Battle-shock restriction (01.07).
+    if (!last || (reinforcements || regimental) && last.battleShocked) return [];
     const members = (state.models ?? []).filter(model => model.id.startsWith(unit + '-'));
     // Destruction triggers wait for the attached formation, but only eligible models are copied.
-    if (reinforcements && members.some(model => presentForDestructionTriggers(state, model))) return [];
+    if ((reinforcements || regimental) && members.some(model => presentForDestructionTriggers(state, model))) return [];
     const models = members.filter(model => {
       const profile = boardModelProfile(state, model);
       return !hasKeyword(profile?.keywords ?? model.keywords, 'CHARACTER') || reinforcements && !profile?.sourceUnit;
@@ -21570,9 +21624,16 @@ export function vengeanceForTheMartyrOptions(state: Snapshot, actor: Seat) {
       state.detachmentStratagemUses?.[actor + ':' + rule] === phase || state.manualStratagemCasualties?.phase !== phase) return [];
   const models = state.models ?? [];
   const key = (id: string) => id.split('-').slice(0, 2).join('-');
-  const payers = models.filter(model => model.owner === actor && model.position && model.wounds > 0 && !model.battleShocked &&
-    hasRosterModelKeyword(state, model, 'GENESTEALER CULTS') && hasRosterModelKeyword(state, model, 'CHARACTER') &&
-    stratagemTargetAvailable(state, model.id));
+  // GSC FAQ: another living CHARACTER may be on the battlefield or in Reserves.
+  const formation = state.setup?.formations?.[actor];
+  const payers = models.filter(model => {
+    const unit = key(model.id), index = Number(unit.split('-')[1]);
+    const inReserves = formation?.reserves.includes(index) && !state.arrivals?.[unit] &&
+      !formation.passengers.some(entry => entry.unit === index) && !state.cultAmbush?.units[unit];
+    return model.owner === actor && (model.position || inReserves) && model.wounds > 0 && !model.battleShocked &&
+      hasRosterModelKeyword(state, model, 'GENESTEALER CULTS') && hasRosterModelKeyword(state, model, 'CHARACTER') &&
+      stratagemTargetAvailable(state, model.id);
+  });
   return state.manualStratagemCasualties.models.flatMap(loss => {
     const target = loss.destroyedByUnit;
     const victim = models.find(model => model.id === loss.id && model.owner === actor && !presentForDestructionTriggers(state, model) &&
@@ -22136,12 +22197,13 @@ export function rosterStratagemTargets(state: Snapshot, actor: Seat, rule: Roste
             !state.manualStratagemCasualties.models.some(model => targetKey(model.id) === focus) ||
             state.models?.some(model => targetKey(model.id) === focus && presentForDestructionTriggers(state, model))) return [];
       }
-      if (rule === 'Hyperferocity' && manual?.owner === actor && manual.phase === period &&
+      if ((rule === 'Hyperferocity' || rule === 'Frenzied Devotion' || rule === 'Gene-twisted Muscle') && manual?.owner === actor && manual.phase === period &&
           manual.melee && manual.unit === unit) return [];
       // An external-dice declaration has already selected its shooting unit,
       // even though it has not produced a completed shooting record yet.
       if ((rule === 'Furious Fusillade' || rule === 'Flare Burst' || rule === 'Furious Cannonade' ||
-          rule === 'Veteran Sharpshooters' || rule === 'Clear and Secure') && manual?.owner === actor && manual.phase === period &&
+          rule === 'Veteran Sharpshooters' || rule === 'Clear and Secure' || rule === 'Transcendent Celerity' ||
+          rule === 'Symbiotic Destruction') && manual?.owner === actor && manual.phase === period &&
           !manual.melee && manual.unit === unit) return [];
       if (!ownShot && !ownManual && !attackBoost.canHaveAttacked && !attackBoost.onShootingCompletion &&
           (state.phase === 4 && attackBoost.onFightSelection ? !selectable.some(entry => entry.id === unit) :

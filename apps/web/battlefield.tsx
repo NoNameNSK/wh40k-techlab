@@ -2458,7 +2458,8 @@ export function Battlefield({ room, me, strategy, packDispositions, templates = 
     const deepStrike = formation?.deepStrike?.includes(index) || index === currentIndex &&
       (closeEntryRule === 'Standard Deep Strike' || closeEntryRule === 'Dark Apparitions' || closeEntryRule === 'Screaming Descent' ||
         closeEntryRule === 'Daring Riders' || closeEntryRule === 'Cosmic Precision' || closeEntryRule === 'Through The Veil');
-    const openIngress = index === currentIndex && closeEntryRule === 'Twisted Mirage';
+    const openIngress = index === currentIndex && (closeEntryRule === 'Twisted Mirage' ||
+      closeEntryRule === 'Tunnel Crawlers' && !!ambush);
     const assaulting = carrier && assaultIngressCarrier(room.snapshot, carrier);
     if (assaulting && enemyWithin(model, position, facing, models, 8)) return assaulting + ' · до противника должно быть больше 8″';
     if (!assaulting && (reserve || carrier && transportArrival(room.snapshot, carrier).justArrived &&
@@ -3636,7 +3637,7 @@ export function Battlefield({ room, me, strategy, packDispositions, templates = 
       });
     }
     if (summonOffers.length && summonTheCultSources(room.snapshot, me).some(model => model.id === radialTarget.id)) {
-      for (const marker of summonOffers) radialActions.push({ label: 'Summon the Cult · маркер ' + marker.id, disabled: !connected,
+      for (const marker of summonOffers.filter(offer => !offer.stratagem)) radialActions.push({ label: 'Summon the Cult · маркер ' + marker.id, disabled: !connected,
         run: () => { clearSelection(); setSummonMarker(marker.id); setError(''); } });
     }
     const servoScribes = guardOrderOptions(room.snapshot, me, radialTarget.id, 'servoScribes');
@@ -8075,8 +8076,7 @@ export function Battlefield({ room, me, strategy, packDispositions, templates = 
             const rule = closeEntries.find(option => option === event.target.value);
             setCloseEntry(rule ? { unit: currentIndex, rule } : undefined);
           }}>
-            <option value="">{closeEntries.includes('Standard Deep Strike') || closeEntries.includes('Imposing Arrival') &&
-              !formation?.deepStrike?.includes(currentIndex) ? 'Strategic Reserves' : 'Deep Strike'}</option>
+            <option value="">{formation?.deepStrike?.includes(currentIndex) ? 'Deep Strike' : 'Strategic Reserves'}</option>
             {closeEntries.map(rule => <option key={rule} value={rule}>
               {rule === 'Standard Deep Strike' ? 'Deep Strike · свыше 8″' : rule + ' · свыше ' + closeDeepStrikeClearance(room.snapshot, rule, unitModels) + '″'}{rule === 'Swooping Descent' ? ', 1 Pain token, без чарджа в пределах 8″ от врага'
                 : rule === 'Reletavistic Tether' ? ', без чарджа в пределах 8″ от врага'

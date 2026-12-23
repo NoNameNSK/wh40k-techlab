@@ -4,7 +4,7 @@ import { skullThroneBlessingReady } from '@techlab/protocol';
 import { declaredChargeModifiers } from './charge-modifiers.ts';
 import { broodProgenitorApplies, carnifexAlphaLeader, carnifexEnhancedSenses, guardianOrganismApplies, malignWardingsApplies, ritesOfReanimationApplies, sightGeometry, smokyGubbinzCover, stalwartProtectorModelCover, sumpSmogUnitCover, terrainCoverForAttack } from '@techlab/protocol';
 import { settleMissionScoring } from './mission-scoring-hook.ts';
-import { discardableSecondaries } from '@techlab/protocol';
+import { discardableSecondaries, secondaryCardMaximum } from '@techlab/protocol';
 import { missionTokenLabels, objectiveMissionActions, objectiveMissionRules, objectiveMissionTokenKind, deathTrapOptions, vanguardOperationOptions, vanguardOperationCompleted } from '@techlab/protocol';
 import { coherence, coherenceCasualtyUnits, enemyWithin, fitsZone, hasSecondaryTarget, incoherentUnits, initial, invalidMovementPositions, isEmptyDedicatedTransport, matchesMissionPair, needsTerrainHeight, overlapsAt, phases, primaryPair, routeLength, tacticalPool, totalPoints, touchesZone, traceTemporaryMovement, translatePosition, validateTerrain, strategicReserveEdgePlacement, inheritedIngressPlacement, largeSetupRestricted, type Command, type Layout, type MatchEvent, type MissionPack, type Seat, type Snapshot } from '@techlab/protocol';
 import { AsyncLocalStorage } from 'node:async_hooks';
@@ -105,7 +105,7 @@ import { dreadAbilities, dreadAbilityApplies, dreadChoiceWindow, dreadDelirium }
 import { canoptekCourtBearer, capturePowerMatrix, captureShadowOfChaos, inShadowOfChaos, plagueMiasmaOptions, powerMatrixAttack, shadowBattleShock } from '@techlab/protocol';
 import { activeMartialKatah, canReadyMartialKatah, martialKatahOptions, martialKatahPeriod, unitHasMartialKatah } from '@techlab/protocol';
 import { captureThrillSeekersEngagements, thrillSeekersTargetIssue } from '@techlab/protocol';
-import { activeAttackAbility, activeSolitaireBlitz, aerialDeploymentIngress, arrivalBlocksMovement, attackAbilityKey, attackAbilityOptions, availableOverwatchAbilities, blackRageStatus, brutalExampleCasualties, burdenGuardedObjectives, daemonicPatronsUnit, displayOfMightPoints, explodingHorrorsOptions, flickerjumpOption, fortificationEngagement, lethalObsessionTarget, mephistonPowerOption, overwatchAbilityRules, psychicBarrierActive, psychicBarrierOption, psychicVeilOption, rangedEngagementIssue, solitaireBlitzOption, unitActionPermissions, unitStartedAction } from '@techlab/protocol';
+import { activeAttackAbility, activeSolitaireBlitz, aerialDeploymentIngress, arrivalBlocksMovement, attackAbilityKey, attackAbilityOptions, availableOverwatchAbilities, blackRageStatus, brutalExampleCasualties, burdenGuardedObjectives, daemonicPatronsUnit, defendStrongholdPoints, displayOfMightPoints, explodingHorrorsOptions, flickerjumpOption, fortificationEngagement, lethalObsessionTarget, mephistonPowerOption, overwatchAbilityRules, psychicBarrierActive, psychicBarrierOption, psychicVeilOption, rangedEngagementIssue, solitaireBlitzOption, unitActionPermissions, unitStartedAction } from '@techlab/protocol';
 import { beaconDesignationOptions, beaconSecondaryPoints, cleansedObjectives, cleanseOptions, plunderOptions, plunderSecondaryPoints } from '@techlab/protocol';
 import { activeEversorOverkill, eversorOverkillOption, fliesForMove, ignoresVerticalInMove, pulseJetMove, pulseJetOption, skyMoveFor, skyMoveOption } from '@techlab/protocol';
 import { chargeMoveCrossesEnemy, crossesModels, crossesTallTerrain, normalMoveCrossesEnemy, proximityChoiceDuringTransition, superHeavyMobileOption, terrainBypassMode, unrestrictedModelMovement } from '@techlab/protocol';
@@ -2788,7 +2788,6 @@ function queueCultAmbush(before: Snapshot, after: Snapshot) {
   if (!before.firstPlayer || before.preBattle || after.finished || !after.setup?.formations) return '';
   const units = new Map<string, NonNullable<Snapshot['models']>>();
   for (const model of after.models ?? []) {
-    if (hasKeyword(model.keywords, 'CHARACTER')) continue;
     const id = unitKey(model.id);
     const entry = units.get(id) ?? [];
     entry.push(model);
@@ -2796,9 +2795,13 @@ function queueCultAmbush(before: Snapshot, after: Snapshot) {
   }
   const destroyed = new Set(before.models?.filter(model => model.position && presentForDestructionTriggers(before, model)).map(model => model.id));
   const labels: string[] = [];
-  for (const [unit, members] of units) {
-    if (members.some(model => presentForDestructionTriggers(after, model)) || !members.some(model => destroyed.has(model.id))) continue;
+  for (const [unit, group] of units) {
+    // Destruction triggers wait for the last original member of the attached unit (Core 19.02).
+    if (group.some(model => presentForDestructionTriggers(after, model)) || !group.some(model => destroyed.has(model.id))) continue;
+    // Attached Characters count for destruction, but are not part of the replacement or its price.
+    const members = group.filter(model => !hasKeyword(model.keywords, 'CHARACTER'));
     const [first] = members;
+    if (!first) continue;
     const profiles = members.map(model => boardModelProfile(after, model));
     const cost = resurgenceCosts.get(normalizeKeyword(profiles[0]?.sourceUnit ?? first.unit))?.[members.length];
     if (!cost || !profiles.every(model => model && hasKeyword(model.keywords, 'GENESTEALER CULTS') && hasModelRule(model, 'Cult Ambush'))) continue;
@@ -2898,13 +2901,21 @@ function clearIngressMarkersAfterMove(before: Snapshot, after: Snapshot, action:
     const origin = beforeModels.get(model.id)?.position;
     return !origin || origin.x !== model.position.x || origin.y !== model.position.y || origin.z !== model.position.z;
   }) ?? [];
+  // Ordinary movement can save an illegal endpoint as a draft. It does not end the move.
+  const isMovementDraftAction = before.phase === 1 &&
+    ['placeModel', 'moveUnit', 'reformUnit', 'positionSelection'].includes(action.type);
+  const invalidDraftUnits = isMovementDraftAction && moved.length && Object.keys(markers ?? {}).length
+    ? new Set(invalidMovementPositions(after).map(({ model }) => unitKey(model.id))) : undefined;
   const labels: string[] = [];
   for (const [id, marker] of Object.entries(markers ?? {})) {
-    const otherModels = moved.filter(model => model.owner !== marker.owner);
+    const otherModels = moved.filter(model => model.owner !== marker.owner && !invalidDraftUnits?.has(unitKey(model.id)));
     if (!enemyWithin(cultAmbushMarkerToken(marker.owner, marker.position), marker.position, 0, otherModels, 8)) continue;
     delete markers![id];
     const intrinsic = summonTheCultSources(after, marker.owner).length > 0;
-    const stratagem = intrinsic ? undefined : cultMarkerStratagem(after, marker.owner);
+    const available = cultMarkerStratagem(after, marker.owner);
+    // Evasive Vanguard precedes marker removal. The Iconward's optional
+    // replacement is checked afterwards for markers that are still threatened.
+    const stratagem = !intrinsic || available === 'Evasive Vanguard' ? available : undefined;
     if (intrinsic || stratagem) {
       (after.summonTheCult ??= []).push({ ...marker, id, stratagem });
       labels.push(' · ' + (stratagem ?? 'Summon the Cult') + ' · можно переместить маркер Cult Ambush');
@@ -5804,6 +5815,7 @@ function shootingPool(state: Snapshot, player: Seat, selection: Extract<Command[
       legacyOfTheAngel(state, attacker) && 'Legacy of the Angel',
       !melee && masterOfWolves(state, attacker, 'devastator') && 'Hunter’s Eye',
       boostRolls?.hitOnes,
+      purestrainTalons && 'Talons of the Sire',
       killer && 'Killer Reputation',
       (aspectMode === 'hit' || aspectMode === 'both') && 'Path of the Warrior',
       reaperWagerStanding(state, attacker.id) && 'Callous Competition',
@@ -10255,7 +10267,7 @@ function reduceAction(current: Snapshot, events: (Omit<MatchEvent, 'after'> & { 
     const score = scores[actor] ??= { primary: 0, secondary: 0, cp: 0 };
     const earned = card === undefined ? score.primary : mission?.earned[card] ?? 0;
     const maximum = card === undefined ? limits?.primaryMax : limits?.secondaryMax;
-    const cardMaximum = card !== undefined && mission?.mode === 'fixed' ? limits?.fixedCardMax : undefined;
+    const cardMaximum = card !== undefined && mission ? secondaryCardMaximum(state.missions?.pack, mission.mode) : undefined;
     const delta = action.delta === 1 ? Number(availableRoundVP(state, actor, category) > 0 &&
       score[category] < (maximum ?? 999) && earned < (cardMaximum ?? Infinity)) :
       -Number(earned > 0 && score[category] > 0);
@@ -14021,9 +14033,14 @@ function reduceAction(current: Snapshot, events: (Omit<MatchEvent, 'after'> & { 
         } else (state.summonTheCultUsed ??= []).push(actor);
         state.cultAmbush.markers[id] = { ...marker, position: relocation.position };
       }
-      state.summonTheCult = state.summonTheCult!.filter(marker => marker.owner !== actor);
-      if (!state.summonTheCult.length) delete state.summonTheCult;
-      return { state, label: rule + ' · ' + (relocation ? 'маркер перемещён' : 'пропущено · маркер снят') + paid };
+      const remaining = state.summonTheCult!.filter(marker => marker.owner !== actor);
+      const iconward = options[0].stratagem === 'Evasive Vanguard' && summonTheCultSources(state, actor).length > 0
+        ? options.filter(marker => marker.id !== relocation?.id).map(marker => ({ ...marker, stratagem: undefined }))
+        : [];
+      if (remaining.length || iconward.length) state.summonTheCult = [...remaining, ...iconward];
+      else delete state.summonTheCult;
+      return { state, label: rule + ' · ' + (relocation ? 'маркер перемещён' : iconward.length ? 'пропущено' : 'пропущено · маркер снят') + paid +
+        (iconward.length ? ' · доступна Summon the Cult' : '') };
     }
     case 'selectRaiderMode': {
       if (!canSelectRaiderMode(state, actor, action.id)) throw new MatchError('Выберите режим Raider в начале своей командной фазы');
@@ -17023,7 +17040,18 @@ function reduceAction(current: Snapshot, events: (Omit<MatchEvent, 'after'> & { 
         }
         const limits = state.missions?.pack.scoring;
         const maximum = limits?.secondaryMax;
-        const fixed = mission.mode === 'fixed' ? limits?.fixedCardMax : undefined;
+        const cardMaximum = secondaryCardMaximum(state.missions?.pack, mission.mode);
+        if (action.card === 'defend-stronghold') {
+          const available = defendStrongholdPoints(state, actor);
+          const capped = Math.max(0, Math.min(available, availableRoundVP(state, actor, 'secondary'),
+            maximum === undefined ? Infinity : maximum - (state.scores?.[actor]?.secondary ?? 0),
+            cardMaximum === undefined ? Infinity : cardMaximum - (mission.earned[action.card] ?? 0)));
+          if (!capped || action.points !== available && action.points !== capped ||
+              !pending && (currentFightMovement(state) || fightOrder(state).next) ||
+              pending?.type === 'transition' && !pending.missionsSettled) {
+            throw new MatchError('Defend Stronghold · в конце хода соперника или пятого раунда нужна домашняя цель; +2 VP только без врагов в зоне развёртывания');
+          }
+        }
         if (action.card === 'burden-of-trust') {
           const finalTurn = state.round === 5 && state.active !== state.firstPlayer;
           if ((!finalTurn && state.active === actor) || action.points > Math.min(5, burdenGuardedObjectives(state, actor).length * 2)) {
@@ -17033,7 +17061,7 @@ function reduceAction(current: Snapshot, events: (Omit<MatchEvent, 'after'> & { 
         const points = Math.max(0, Math.min(action.points,
           availableRoundVP(state, actor, 'secondary'),
           maximum === undefined ? Infinity : maximum - (state.scores?.[actor]?.secondary ?? 0),
-          fixed === undefined ? Infinity : fixed - (mission.earned[action.card] ?? 0)));
+          cardMaximum === undefined ? Infinity : cardMaximum - (mission.earned[action.card] ?? 0)));
         if (beacon || cleanse || plunder) {
           const completed = cleanse ? cleansedObjectives(state, actor).length : 0;
           const available = beacon ? beaconSecondaryPoints(state, actor) : plunder ? plunderSecondaryPoints(state, actor) :
@@ -19002,7 +19030,8 @@ function reduceAction(current: Snapshot, events: (Omit<MatchEvent, 'after'> & { 
         action.closeDeepStrike === 'Dark Apparitions' || action.closeDeepStrike === 'Standard Deep Strike' ||
         action.closeDeepStrike === 'Screaming Descent' || action.closeDeepStrike === 'Daring Riders' || action.closeDeepStrike === 'Cosmic Precision' ||
         action.closeDeepStrike === 'Through The Veil');
-      const openIngress = action.closeDeepStrike === 'Twisted Mirage';
+      const openIngress = action.closeDeepStrike === 'Twisted Mirage' ||
+        action.closeDeepStrike === 'Tunnel Crawlers' && !!ambush;
       const transportId = hekhtur ? demise!.id : formation?.passengers.find(entry => entry.unit === index)?.transport;
       if (action.closeDeepStrike && !closeDeepStrikeOptions(state, actor, action.id).includes(action.closeDeepStrike)) {
         throw new MatchError(action.closeDeepStrike + ' доступна только при подходящем Deep Strike');
@@ -21031,6 +21060,15 @@ function reduceAction(current: Snapshot, events: (Omit<MatchEvent, 'after'> & { 
         }
         state.phaseAreaDamageOrder = { phase: movementPhaseKey(state), keys: action.phaseDamageOrder };
       }
+      if (action.declineSecondaries !== undefined) {
+        const cards = state.missions?.players?.[actor]?.active;
+        if (pending.type !== 'transition' || state.phase !== phases.length - 1 || pending.guardians || pending.missionsSettled || !cards ||
+            new Set(action.declineSecondaries).size !== action.declineSecondaries.length ||
+            action.declineSecondaries.some(card => !cards.includes(card))) {
+          throw new MatchError('Отказ от начисления доступен только для своих активных вторичных миссий до подсчёта');
+        }
+        (pending.declinedSecondaries ??= {})[actor] = [...action.declineSecondaries];
+      }
       pending.approvals.push(actor);
       if (pending.approvals.length < 2) return { state, label: 'Подтверждено одним игроком' };
       if (pending.type === 'transition' && state.phase === 1 && state.models?.some(model => model.owner === state.active &&
@@ -22805,7 +22843,8 @@ function reduceAction(current: Snapshot, events: (Omit<MatchEvent, 'after'> & { 
       const simulacrum = generateSimulacrumDice(state);
       const chivalric = state.phase === phases.length - 1 ? finishChivalricTurn(state) : [];
       if (state.phase === phases.length - 1) {
-        const endTurn: Snapshot = { ...state, pending: { type: 'transition', approvals: [], reaction: null, endTurn: true } };
+        const endTurn: Snapshot = { ...state, pending: { type: 'transition', approvals: [], reaction: null, endTurn: true,
+          declinedSecondaries: pending.type === 'transition' ? pending.declinedSecondaries : undefined } };
         const offered = endTurnEffectsAvailable(endTurn);
         const notes = [...willOfIronLabels, ...areaDamage, ...chivalric, ...(!offered ? settleEndTurnMissions(endTurn) : [])];
         if (offered || state.missions?.players) return { state: endTurn, label: [offered

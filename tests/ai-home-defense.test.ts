@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { test } from 'node:test';
 import { initial, layout, missionPack, missionTerritory, objectiveControlForState, type Command, type ModelProfile, type Room, type Snapshot } from '@techlab/protocol';
-import { candidates, controlEffect, decisionHistory, homeDefenseValue, objectiveDenialChoices, secondaryScoringOptions } from '../apps/server/ai-policy.ts';
+import { candidates, centreGroundReceipt, controlEffect, decisionHistory, homeDefenseValue, objectiveDenialChoices, secondaryScoringOptions } from '../apps/server/ai-policy.ts';
 import { deploymentOptions } from '../apps/server/ai-deployment.ts';
 import { practiceOpponent } from '../apps/server/ai-room.ts';
 import type { Database } from '../apps/server/database.ts';
@@ -825,4 +825,204 @@ test('a reply that crosses to a fresh round does not reuse the completed round V
   assert.equal(score(held) - score(after), 5);
   assert.deepEqual(controlEffect(held, 1, after), { vp: 5, objectives: 2 });
   assert.deepEqual(controlEffect({ ...held, round: 5 }, 1, { ...after, round: 5 }), { vp: 0, objectives: 2 });
+});
+
+
+test('Overwhelming Force uses the full objective range at turn start, not horizontal range or the last location', () => {
+  for (const [height, start, endX, expected] of [[5, 2.8, 12, 3], [5.05, 2.8, 12, 0], [0, 3.05, 0, 0], [0, 3, 12, 3]]) {
+    const opening = prepare('Sabotage', false, ['overwhelming-force']);
+    const victim = opening.models!.find(model => model.owner === 2)!;
+    const marker = { name: 'Marker', marker: { x: 28, y: 25 } };
+    opening.layout = { ...board, objectives: [marker] };
+    victim.position = { x: 28 + (victim.width / 2 + 20) / 25.4 + start, y: 25, z: height };
+    const end = structuredClone(opening);
+    end.phase = 4;
+    const killed = end.models!.find(model => model.id === victim.id)!;
+    killed.position = { x: 28 + endX, y: 25 };
+    killed.wounds = 0;
+    const awards = secondaryScoringOptions(end, 1, opening).filter(a => a.card === 'overwhelming-force');
+    assert.equal(awards[0]?.points ?? 0, expected);
+  }
+});
+
+test('Outflank measures exact rotated footprints at the edge and diagonal territory', () => {
+  const opening = prepare('Sabotage', false, ['outflank']);
+  const layouts = JSON.parse(readFileSync(new URL('../data/armageddon-layout-v1.4.json', import.meta.url),'utf8'));
+  opening.layout = layout.parse(layouts.find((entry: { id: string }) => entry.id === 'armageddon-v1.3-p52'));
+  opening.missions!.pack=missionPack.parse(JSON.parse(readFileSync(new URL('../data/armageddon-mission-pack-2026-27.json',import.meta.url),'utf8')));
+  opening.phase = 4;
+  const unit=opening.models!.find(m=>m.owner===1)!;
+  opening.models!.filter(m=>m.owner===1&&m!==unit).forEach(m=>{m.position=null;m.wounds=0;});
+  unit.shape='round';unit.width=unit.length=50;
+  const r=unit.width/50.8, score=()=>secondaryScoringOptions(opening,1,opening).find(a=>a.card==='outflank')?.points??0;
+  for (const [angle,gap,expected] of [[0,6,3],[5.625,6,3],[5.625,6.05,0]]) {
+    unit.angle=angle;unit.position={x:r+gap,y:16};assert.equal(score(),expected);
+  }
+  const t=missionTerritory(opening,2)!;
+  const y=5, dx=t.signedDistance({x:1,y:0})-t.signedDistance({x:0,y:0}),
+    dy=t.signedDistance({x:0,y:1})-t.signedDistance({x:0,y:0});
+  unit.angle=(Math.atan2(-dy,-dx)*180/Math.PI+5.625+360)%360;
+  for(const [gap,expected] of [[.05,3],[0,0],[-.002,0]]){
+    unit.position={x:(r+gap-t.signedDistance({x:0,y}))/dx,y};assert.equal(score(),expected);
+  }
+});
+
+test('Centre Ground uses exact oval point distance for both friendly qualification and enemy denial', () => {
+  const state=prepare('Sabotage',false,['centre-ground']);state.phase=4;
+  state.missions!.pack=missionPack.parse(JSON.parse(readFileSync(new URL('../data/armageddon-mission-pack-2026-27.json',import.meta.url),'utf8')));
+  const own=state.models!.find(m=>m.owner===1)!,foe=state.models!.find(m=>m.owner===2)!;
+  for(const m of state.models!)if(m!==own&&m!==foe){m.position=null;m.wounds=0;}
+  own.shape=foe.shape='oval';own.width=foe.width=92;own.length=foe.length=120;
+  const centre={x:30,y:22}, a=92/50.8,b=120/50.8,t=Math.PI/32,c=Math.cos(t),s=Math.sin(t),n=Math.hypot(c/a,s/b);
+  const spot=(gap:number,sign:number,angle=0)=>{
+    const x=a*c+gap*c/a/n,y=b*s+gap*s/b/n,r=angle*Math.PI/180;
+    return {x:centre.x+sign*(x*Math.cos(r)-y*Math.sin(r)),y:centre.y+sign*(x*Math.sin(r)+y*Math.cos(r))};
+  };
+  const score=()=>{const points=secondaryScoringOptions(state,1,state).find(x=>x.card==='centre-ground')?.points??0;assert.equal(centreGroundReceipt(state,1),points);return points;};
+  foe.position=spot(14,1);
+  for(const angle of [0,37,90]){
+    own.angle=angle;
+    for(const [gap,expected] of [[2.999,5],[3,5],[3.05,0]]){own.position=spot(gap,-1,angle);assert.equal(score(),expected);}
+  }
+  own.angle=0;own.position=spot(2.6,-1);
+  for(const [gap,expected] of [[3,0],[3.05,3],[6,3],[6.05,5]]){foe.position=spot(gap,1);assert.equal(score(),expected);}
+});
+
+test('Behind Enemy Lines uses exact round and oval containment at real straight and concave deployment edges', async () => {
+  const { fitsZone } = await import('@techlab/protocol');
+  const state = prepare('Sabotage',false,['behind-enemy-lines']);state.phase=4;
+  const layouts=JSON.parse(readFileSync(new URL('../data/armageddon-layout-v1.4.json',import.meta.url),'utf8'));
+  const get=(id:string)=>layout.parse(layouts.find((e:{id:string})=>e.id===id));
+  state.layout=get('armageddon-v1.4-p16');
+  state.missions!.pack=missionPack.parse(JSON.parse(readFileSync(new URL('../data/armageddon-mission-pack-2026-27.json',import.meta.url),'utf8')));
+  const own=state.models!.find(x=>x.owner===1)!;
+  for(const m of state.models!)if(m!==own){m.position=null;m.wounds=0;}
+  own.shape='round';own.width=own.length=50;
+  const norm=Math.hypot(44,30),direction={x:-44/norm,y:-30/norm},alpha=Math.atan2(30,44)*180/Math.PI;
+  const score=()=>secondaryScoringOptions(state,1,state).find(x=>x.card==='behind-enemy-lines')?.points??0;
+  for(const shape of ['round','oval'] as const){
+    own.shape=shape;own.width=shape==='round'?50:92;own.length=shape==='round'?50:120;
+    for(const angle of [alpha,alpha+5.625,alpha+37])for(const [gap,expected] of [[-.002,0],[0,3],[.05,3]]){
+      own.angle=angle;
+      const theta=(alpha-angle)*Math.PI/180,extent=Math.hypot(own.width/50.8*Math.cos(theta),own.length/50.8*Math.sin(theta));
+      own.position={x:15+direction.x*(extent+gap),y:22+direction.y*(extent+gap)};
+      assert.equal(fitsZone(own,own.position,angle,state.layout.zones!.attacker),!!expected);assert.equal(score(),expected);
+    }
+  }
+  state.layout=get('armageddon-v1.4-p14');own.shape='round';own.width=own.length=50;
+  for(const angle of [0,5.625,37])for(const [gap,expected] of [[-.002,0],[0,3],[.05,3]]){
+    own.angle=angle;own.position={x:30-(50/50.8+gap)/Math.SQRT2,y:8-(50/50.8+gap)/Math.SQRT2};
+    assert.equal(score(),expected);
+  }
+  // The concave notch is not a global half-plane: both lobes and inward tangency are legal.
+  own.position={x:25,y:12};assert.equal(score(),3);
+  own.position={x:35,y:5};assert.equal(score(),3);
+  own.shape='hull';own.width=own.length=50;own.angle=0;
+  own.position={x:25,y:12};assert.equal(score(),3);
+  own.parts=[{kind:'platform',x:0,y:0,angle:0,width:50,length:50},{kind:'shield',x:0,y:3,angle:0,width:50,length:50}];
+  assert.equal(score(),0);
+});
+
+test('Engage on All Fronts and Reconnaissance Sweep use the physical base at the six-inch exclusion', () => {
+  const state=prepare('Reconnaissance Sweep',false,['engage-on-all-fronts']);
+  state.phase=4;state.layout={...board,objectives:[]};
+  state.missions!.pack=missionPack.parse(JSON.parse(readFileSync(new URL('../data/armageddon-mission-pack-2026-27.json', import.meta.url),'utf8')));
+  const sample=state.models!.find(x=>x.owner===1)!;
+  state.models=[...Array.from({length:4},(_,i)=>({...sample,id:'1-'+i+'-0-0',position:[{x:10,y:10},{x:48,y:10},{x:10,y:34},{x:48,y:34}][i]}))];
+  const fourth=state.models[3],centre={x:30,y:22};
+  const a=92/50.8,b=120/50.8,t=Math.PI/32,c=Math.cos(t),s=Math.sin(t),n=Math.hypot(c/a,s/b);
+  const score=()=>secondaryScoringOptions(state,1,state).find(x=>x.card==='engage-on-all-fronts')?.points??0;
+  for(const shape of ['oval','round'] as const){
+    fourth.shape=shape;fourth.width=shape==='oval'?92:50;fourth.length=shape==='oval'?120:50;
+    for(const angle of [37,48])for(const [gap,points] of [[5.999,3],[6,3],[6.05,5]]){
+      fourth.angle=angle;
+      const x=shape==='oval'?a*c+gap*c/a/n:(50/50.8+gap)*Math.SQRT1_2;
+      const y=shape==='oval'?b*s+gap*s/b/n:(50/50.8+gap)*Math.SQRT1_2;
+      const r=angle*Math.PI/180;
+      fourth.position=shape==='oval'?{x:centre.x+x*Math.cos(r)-y*Math.sin(r),y:centre.y+x*Math.sin(r)+y*Math.cos(r)}:{x:centre.x+x,y:centre.y+y};
+      assert.equal(score(),points);
+      const awards=awardMissionsAtTransition(structuredClone(state),'turn',[],state);
+      assert.equal(awards.find(a=>a.source==='Reconnaissance Sweep')?.delta,points===3?3:6);
+      assert.equal(awards.find(a=>a.source.toLowerCase()==='engage on all fronts')?.delta,points);
+    }
+  }
+  fourth.battleShocked=true;
+  assert.equal(score(),3);
+  const awards=awardMissionsAtTransition(structuredClone(state),'turn',[],state);
+  assert.equal(awards.find(a=>a.source==='Reconnaissance Sweep')?.delta,6);
+});
+
+test('Display of Might never counts a physical base touching either deployment zone', async () => {
+  const { touchesZone, displayOfMightPoints } = await import('@techlab/protocol');
+  const state = prepare('Sabotage',false,['display-of-might']);state.phase=4;
+  const layouts=JSON.parse(readFileSync(new URL('../data/armageddon-layout-v1.4.json',import.meta.url),'utf8'));
+  state.layout=layout.parse(layouts.find((e:{id:string})=>e.id==='armageddon-v1.4-p16'));
+  state.missions!.pack=missionPack.parse(JSON.parse(readFileSync(new URL('../data/armageddon-mission-pack-2026-27.json',import.meta.url),'utf8')));
+  const base=state.models!.find(x=>x.owner===1)!;
+  state.models=[{...base,id:'1-0-0-0',position:{x:29,y:24}},{...base,id:'1-1-0-0',position:{x:30,y:22}},
+    {...base,id:'2-0-0-0',owner:2,position:{x:40,y:14}}];
+  const m=state.models[1],n=Math.hypot(44,30),alpha=Math.atan2(30,44)*180/Math.PI;
+  for (const shape of ['round','oval'] as const) {
+    m.shape=shape;m.width=shape==='round'?50:92;m.length=shape==='round'?50:120;
+    for (const angle of [alpha,alpha+5.625,alpha+37])for(const [gap,points] of [[-.002,0],[0,0],[.05,2]]) {
+      m.angle=angle;const t=(alpha-angle)*Math.PI/180,extent=Math.hypot(m.width/50.8*Math.cos(t),m.length/50.8*Math.sin(t));
+      for(const zone of ['attacker','defender'] as const){
+        const o=zone==='attacker'?{x:15,y:22}:{x:45,y:22},sign=zone==='attacker'?1:-1;
+        m.position={x:o.x+sign*44/n*(extent+gap),y:o.y+sign*30/n*(extent+gap)};
+        assert.equal(touchesZone(m,m.position,angle,state.layout.zones![zone]),points===0);
+        assert.equal(displayOfMightPoints(state,1),points);
+      }
+    }
+  }
+});
+
+test('optional secondary award declines only selected cards in the current turn, without consuming them', () => {
+  const state=prepare('Sabotage',false,['display-of-might','engage-on-all-fronts']);
+  state.phase=4;state.round=3;state.active=1;
+  state.layout={...board,objectives:[],zones:{attacker:rect(0,0,60,5),defender:rect(0,39,60,44)}};
+  state.missions!.pack=missionPack.parse(JSON.parse(readFileSync(new URL('../data/armageddon-mission-pack-2026-27.json',import.meta.url),'utf8')));
+  const sample=state.models!.find(x=>x.owner===1)!;
+  state.models=[...Array.from({length:3},(_,i)=>({...sample,id:'1-'+i+'-0-0',position:[{x:10,y:10},{x:48,y:10},{x:10,y:34}][i]}))];
+  state.scores={1:{primary:0,secondary:0,cp:2},2:{primary:0,secondary:0,cp:2}};
+  state.pending={type:'transition',reaction:null,approvals:[],endTurn:true};
+  assert.throws(()=>applyAction(state,[],2,{type:'approve',declineSecondaries:['display-of-might']}),/своих активных/);
+  assert.throws(()=>applyAction(state,[],1,{type:'approve',declineSecondaries:['display-of-might','display-of-might']}),/своих активных/);
+  const approved=applyAction(state,[],1,{type:'approve',declineSecondaries:['display-of-might']}).state;
+  assert.deepEqual(approved.pending?.type==='transition'&&approved.pending.declinedSecondaries?.[1],['display-of-might']);
+  const awards=awardMissionsAtTransition(approved,'turn',[],state);
+  assert.equal(awards.find(a=>a.source==='Display of Might'),undefined);
+  assert.equal(awards.find(a=>a.source.toLowerCase()==='engage on all fronts')?.delta,3);
+  const mission=approved.missions!.players![1];
+  assert.ok(mission.active.includes('display-of-might'));assert.ok(!mission.spent.includes('display-of-might'));assert.equal(approved.scores![1]!.cp,2);
+  approved.active=2;approved.pending={type:'transition',reaction:null,approvals:[],endTurn:true};
+  const next=awardMissionsAtTransition(approved,'turn',[],state);
+  assert.equal(next.find(a=>a.source==='Display of Might')?.delta,5);
+  assert.ok(mission.spent.includes('display-of-might'));assert.equal(approved.scores![1]!.secondary,8);
+});
+
+test('Defend Stronghold uses the same legal window, objective control and cap for automatic and explicit awards', async () => {
+  const { defendStrongholdPoints } = await import('@techlab/protocol');
+  const state=practiceStronghold(30,0);state.phase=4;
+  state.pending={type:'transition',endTurn:true,missionsSettled:true,approvals:[],reaction:null};
+  const card='defend-stronghold',action={type:'scoreSecondary',card,points:3} as const;
+  assert.equal(defendStrongholdPoints(state,1),3);
+  assert.equal(secondaryScoringOptions(state,1,state).find(x=>x.card===card)?.points,3);
+  assert.throws(()=>applyAction(state,[],1,{...action,points:5}),/Defend Stronghold/);
+  assert.throws(()=>applyAction(state,[],1,{...action,points:1}),/Defend Stronghold/);
+  assert.throws(()=>applyAction({...state,active:1},[],1,action),/Defend Stronghold/);
+  assert.throws(()=>applyAction({...state,round:1},[],1,action),/Defend Stronghold/);
+  assert.throws(()=>applyAction({...state,round:5,active:1,firstPlayer:2,finalScoring:true},[],1,action),/Defend Stronghold/);
+  const paid=applyAction(state,[],1,action).state;assert.equal(paid.scores![1]!.secondary,33);
+  assert.ok(paid.missions!.players![1].spent.includes(card));
+  const sticky=structuredClone(state);sticky.models!.filter(m=>m.owner===1).forEach((m,i)=>m.position={x:8+2*i,y:20});
+  sticky.models!.find(m=>m.owner===2)!.position={x:14,y:40};
+  sticky.objectiveState=[{controller:1,secured:1},{controller:null},{controller:null}];
+  assert.equal(defendStrongholdPoints(sticky,1),3);
+  sticky.models!.find(m=>m.owner===2)!.position={x:14,y:30};
+  assert.equal(defendStrongholdPoints(sticky,1),5);
+  const capped={...sticky,round:5,active:1 as const,firstPlayer:2 as const,scoringByRound:{1:{'5':{secondary:14}}}};
+  assert.equal(secondaryScoringOptions(capped,1,capped).find(x=>x.card===card)?.points,1);
+  assert.equal(applyAction(capped,[],1,{...action,points:1}).state.scores![1]!.secondary,31);
+  assert.throws(()=>applyAction({...capped,finalScoring:true},[],1,{...action,points:5}),/Defend Stronghold/);
+  assert.equal(applyAction({...state,active:1},[],1,{type:'adjustMissionVP',card,delta:1,reason:'Explicit tabletop correction'}).state.scores![1]!.secondary,31);
 });

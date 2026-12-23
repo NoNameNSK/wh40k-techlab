@@ -1,4 +1,4 @@
-import { type RoomEvent, type Seat, type Snapshot } from '@techlab/protocol';
+import { secondaryCardMaximum, type RoomEvent, type Seat, type Snapshot } from '@techlab/protocol';
 import { decisionHistory, endOfBattlePrimaryOption, primaryScoringOption, secondaryScoringOptions } from './ai-policy.ts';
 import { recordMissionVP } from './match.ts';
 import type { MissionScoringTiming } from './mission-scoring-hook.ts';
@@ -42,13 +42,17 @@ export function awardMissionsAtTransition(state: Snapshot, timing: MissionScorin
     const mission = state.missions.players[seat];
     if (!mission) continue;
     for (const option of secondaryScoringOptions(state, seat, opening)) {
+      // Achieving Secondary Missions is optional. A player may keep a
+      // Tactical card active instead of taking the currently available VP.
+      // The explicit refusal is local to this end-of-turn window.
+      if (state.pending?.type === 'transition' && state.pending.declinedSecondaries?.[seat]?.includes(option.card)) continue;
       const limits = state.missions.pack.scoring;
       const total = state.scores?.[seat]?.secondary ?? 0;
       const roundTotal = state.scoringByRound?.[seat]?.[String(state.round)]?.secondary ?? 0;
-      const fixedTotal = mission.mode === 'fixed' ? mission.earned[option.card] ?? 0 : 0;
+      const cardMaximum = secondaryCardMaximum(state.missions.pack, mission.mode) ?? (mission.mode === 'fixed' ? 20 : Infinity);
       const points = Math.min(option.points, (limits?.secondaryMax ?? 45) - total,
         (limits?.secondaryPerRound ?? Infinity) - roundTotal,
-        mission.mode === 'fixed' ? (limits?.fixedCardMax ?? 20) - fixedTotal : Infinity);
+        cardMaximum - (mission.earned[option.card] ?? 0));
       if (points <= 0) continue;
       mission.earned[option.card] = (mission.earned[option.card] ?? 0) + points;
       (mission.scoredAt ??= {})[option.card] = state.round * 2 + player;

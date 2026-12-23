@@ -281,7 +281,9 @@ app.get<{Params:{code:string}}>('/api/rooms/:code/secondary-scoring', async requ
   if (!actor || !snapshot.firstPlayer || snapshot.finished || snapshot.finalScoring || snapshot.phase !== 4 ||
       coherenceCasualtyUnits(snapshot).length || currentFightMovement(snapshot) || fightOrder(snapshot).next) return { options: [] };
   const opening = await db.turnStartingState(code, snapshot.round, snapshot.active, version);
-  return { version, options: secondaryScoringOptions(snapshot, actor, opening ?? snapshot) };
+  const pending = snapshot.pending;
+  const allowPartial = pending?.type === 'transition' && !!pending.endTurn && !!pending.missionsSettled && !pending.reaction;
+  return { version, options: secondaryScoringOptions(snapshot, actor, opening ?? snapshot, undefined, { allowPartial }) };
 });
 
 app.get<{Params:{code:string}}>('/api/rooms/:code/codex-trace', async (request, reply) => {

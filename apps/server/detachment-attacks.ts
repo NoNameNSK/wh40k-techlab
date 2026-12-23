@@ -8,9 +8,22 @@ const sustainedByUnit = new WeakMap<Snapshot, Set<string>>();
 export function unitSustainedHits(state: Snapshot, id: string, cache = true) {
   let units = cache ? sustainedByUnit.get(state) : undefined;
   if (!units) {
-    units = new Set((state.models ?? []).flatMap(model => {
+    const models = state.models ?? [];
+    units = new Set(models.flatMap(model => {
       const profile = model.position && (model.wounds > 0 || retainedOnBattlefield(state, model)) && boardModelProfile(state, model);
-      return profile && hasModelRule(profile, 'Alpha Warrior') ? [model.id.split('-').slice(0, 2).join('-')] : [];
+      if (!profile || !hasModelRule(profile, 'Alpha Warrior')) return [];
+      const unit = model.id.split('-').slice(0, 2).join('-');
+      // Winged Prime grants the rule only while leading. The Lash Whip Prime's
+      // identically named rule applies to its own unit even when unattached.
+      if ((hasKeyword(profile.keywords, 'Winged Tyranid Prime') ||
+          normalizeKeyword(profile.name) === 'winged tyranid prime') &&
+          (!profile.sourceUnit || model.wounds <= 0 || !models.some(member => {
+            if (member.owner !== model.owner || !member.id.startsWith(unit + '-') ||
+                !member.position || member.wounds <= 0) return false;
+            const bodyguard = boardModelProfile(state, member);
+            return !!bodyguard && !bodyguard.sourceUnit;
+          }))) return [];
+      return [unit];
     }));
     if (cache) sustainedByUnit.set(state, units);
   }

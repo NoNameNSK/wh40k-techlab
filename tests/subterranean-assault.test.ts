@@ -2403,9 +2403,11 @@ test('Purestrain upgrade and Enemy Within are scoped to eligible models and the 
   assert.ok(!reserveReturnOptions(state, 1, other.id).some(option => option.rule === 'Enemy Within'));
 });
 
-test('Hypermorphic Fury grants eligible units +1 Charge and extra melee attacks only after moving successfully', () => {
+test('Hypermorphic Fury grants eligible units +1 Charge and Sustained Hits 1 only after moving successfully this turn', () => {
   const aberrant = { ...guard, keywords: ['Genestealer Cults', 'Aberrants'],
-    weapons: [{ ...guard.weapons![0], range: null }] };
+    weapons: [{ ...guard.weapons![0], range: null },
+      { ...guard.weapons![0], name: 'Ranged control', range: 12 },
+      { ...guard.weapons![0], name: 'Existing sustained hits', range: null, keywords: ['Sustained Hits 2'] }] };
   const roster = applyAction(initial, [], 1, { type: 'setRoster', detachments: ['Biosanctic Broodsurge'], roster: [
     { name: 'Aberrants', models: [aberrant] },
   ] }).state;
@@ -2413,9 +2415,15 @@ test('Hypermorphic Fury grants eligible units +1 Charge and extra melee attacks 
   const state: Snapshot = { ...roster, firstPlayer: 1, round: 1, phase: 4, active: 1 };
   assert.equal(detachmentChargeRollBonus(state, model), 1);
   state.charges = { '1-0': { phase: '1:1:3', dice: [4, 4], moved: true, successful: true, movedModels: [model.id] } };
-  assert.equal(boardModelProfile(state, model)?.weapons?.[0].attacks, 2);
+  assert.equal(boardModelProfile(state, model)?.weapons?.[0].attacks, 1);
+  assert.ok(boardModelProfile(state, model)?.weapons?.[0].keywords.includes('Sustained Hits 1'));
+  assert.ok(!boardModelProfile(state, model)?.weapons?.[1].keywords.includes('Sustained Hits 1'));
+  assert.deepEqual(boardModelProfile(state, model)?.weapons?.[2].keywords, ['Sustained Hits 2']);
+  assert.ok(!boardModelProfile({ ...state, active: 2 }, model)?.weapons?.[0].keywords.includes('Sustained Hits 1'));
+  assert.ok(!boardModelProfile({ ...state, phase: 2 }, model)?.weapons?.[0].keywords.includes('Sustained Hits 1'));
   state.charges['1-0'].successful = undefined;
   assert.equal(boardModelProfile(state, model)?.weapons?.[0].attacks, 1);
+  assert.ok(!boardModelProfile(state, model)?.weapons?.[0].keywords.includes('Sustained Hits 1'));
 });
 
 test('Outlander Claw improves Mounted objective control until the unit is Battle-shocked', () => {

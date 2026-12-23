@@ -9,6 +9,7 @@
     "primaryMax": 45,
     "secondaryMax": 45,
     "fixedCardMax": 20,
+    "tacticalCardMax": 5,
     "battleReadyBonus": 10,
     "primaryPerRound": 15,
     "secondaryPerRound": 15,

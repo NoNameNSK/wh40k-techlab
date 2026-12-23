@@ -21,6 +21,7 @@ export const missionPack = z.object({
     primaryMax: z.number().int().positive().max(999),
     secondaryMax: z.number().int().positive().max(999),
     fixedCardMax: z.number().int().positive().max(999).optional(),
+    tacticalCardMax: z.number().int().positive().max(999).optional(),
     battleReadyBonus: z.number().int().positive().max(999).optional(),
     primaryPerRound: z.number().int().positive().max(999).optional(),
     secondaryPerRound: z.number().int().positive().max(999).optional(),
@@ -41,6 +42,17 @@ export const missionPack = z.object({
   }
 });
 export type MissionPack = z.infer<typeof missionPack>;
+
+// Chapter Approved 2026/27 Tactical cards each award at most 5 VP.
+// Keep older saved snapshots of this exact official deck compatible; custom
+// mission packs opt in via their own scoring.tacticalCardMax.
+export function secondaryCardMaximum(pack: MissionPack | undefined, mode: 'tactical' | 'fixed') {
+  if (mode === 'fixed') return pack?.scoring?.fixedCardMax;
+  if (pack?.scoring?.tacticalCardMax !== undefined) return pack.scoring.tacticalCardMax;
+  if (pack?.name === 'Warhammer 40,000 - 11th Edition - Missions' &&
+      pack.source?.version === '2026.12.09-gdc-1008') return 5;
+}
+
 
 export function tacticalPool(pack: MissionPack, active: string[], spent: string[], round: number) {
   return pack.secondary.filter(card => !(round === 1 && card.skipRoundOne) &&

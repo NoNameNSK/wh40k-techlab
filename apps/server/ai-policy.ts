@@ -1,3 +1,4 @@
+import { secondaryCardMaximum } from '@techlab/protocol';
 import { canPassFight, footprintInTableQuarter } from '@techlab/protocol';
 import { skullThroneBlessingReady } from '@techlab/protocol';
 import { attackBoostChargeTargetIssue, attackDefenceFightOnDeath, broodProgenitorApplies, datasheetFightOnDeathOption, overwatchBlockOptions } from '@techlab/protocol';
@@ -40,9 +41,9 @@ import {
   canChooseDaemonicAllegiance, canSelectChivalricTyrant, canSelectFatedHero, canSelectSingularPurpose, canSelectVulkanObjective, canUseInsaneBravery, fatedHeroKeywords,
   canChooseNurglePlague, canUnleashShadowInTheWarp,
   chargeContacts, chargeDraftIssues, chargeFor, chargeLimit, chargeRunesOfFortune, chargeTargetUnits, closeDeepStrikeRules, coherenceCasualtyUnits, coherenceViolations, combatDisembarkOption, commandBattleShockTests, consolidationObjectives, counterchargeBaseCost, counterchargeIssue, counterchargeTargets, ctanPowerOption, deffFromShadowsOptions,
-  commanderModeOptions, currentFightMovement, daemonicPatronsUnit, declareChargeIssue, displayOfMightPoints, distanceToObjective, fightGeometryModels, fightMoveDistance, fightOrder, fightStanceOption, inevitableDeathOption,
+  commanderModeOptions, currentFightMovement, daemonicPatronsUnit, declareChargeIssue, defendStrongholdPoints, displayOfMightPoints, distanceToObjective, fightGeometryModels, fightMoveDistance, fightOrder, fightStanceOption, inevitableDeathOption,
   emergencyCircularLanding, emergencyLandingRank, enemyWithin, fallBackFor, fitsBattlefield, fitsZone, fixedAdvance, floatingDeathTargets, gridPositions, groundMineOptions, guardOrderOptions, hasDeepStrike, hasKeyword, hasModelRule, hasSecondaryTarget, helbruteFrenzyOptions, bossOfDaHuntEscort, isBossOfDaHunt, inMeleeRange, loneOperativeDistance, matchesMissionPair, mortalWoundTargets, transportDisembarkFormations,
-  inside, krootPackmatesOptions, lordOfTheStormOption, manualDefenceOptions, matriarchRelicOption, movementCharacteristic, movementPhaseKey, movementSpent, nearestFootprintPoint, neuralDisruptionTargets, neuroloidTargets, normalMoveCrossesEnemy, objectiveAreas, objectiveControlForState, phaseDefenceOption,
+  exactFootprintPointDistance, inside, krootPackmatesOptions, lordOfTheStormOption, manualDefenceOptions, matriarchRelicOption, minimumFootprintProjection, movementCharacteristic, movementPhaseKey, movementSpent, nearestFootprintPoint, neuralDisruptionTargets, neuroloidTargets, normalMoveCrossesEnemy, objectiveAreas, objectiveControlForState, phaseDefenceOption,
   outline, overlapsAt, parasiticInfectionOption, parasiticInfectionPlacementIssue, pileInAssessment, pileInTargets, primaryPair, rangedAttackBonuses, rangedEngagementIssue, reserveReturnRules, ripperSwarmTokens, scoutDraftIssues, scoutRange, seedSporeMinesIssue, seedSporeMinesModels,
   shootingPowerOptions, sightGeometry, simultaneousGroundMineOpening, sporeMinePlacementIssue, sporeMineTokens, stasisMovementOption, summonTheCultPlacementIssue, summonTheCultSources, supportsAutomaticMelee, supportsAutomaticShooting,
   tacticalPool, touchesZone, transportArrival, trappedPassengerUnits, unitActionPermissions, unitInSynapseRange, unitPsychicOptions, unitRangedAssault, unitStartedAction, validateTerrain, visibleToShooter, withinTableEdge, woundThreshold,
@@ -685,28 +686,36 @@ function unitQuarter(unit: Unit, requireMissionEligibility = true) {
   const position = unit[0].position;
   const quarter = Number(position.x > 30) + 2 * Number(position.y > 22);
   return unit.every(model => footprintInTableQuarter(model, quarter) &&
-    distance(nearestFootprintPoint(model, model.position, centre), centre) > 6) ? quarter : -1;
+    exactFootprintPointDistance(model, centre) > 6 + 1e-7) ? quarter : -1;
 }
 
 const edgeGaps = [(p: Point) => p.x, (p: Point) => 60 - p.x, (p: Point) => p.y, (p: Point) => 44 - p.y];
 
-function outflankTerritory(state: Snapshot, actor: Seat) {
+function outflankTerritoryDistance(state: Snapshot, actor: Seat) {
   const other = missionTerritory(state, enemySeat(actor));
-  if (other) return (point: Point) => other.signedDistance(point) > 1e-7;
+  if (other) return { measure: other.signedDistance, threshold: 1e-7 };
   const home = state.layout?.objectives[homeObjective(state, actor)];
   const enemy = state.layout?.objectives[homeObjective(state, enemySeat(actor))];
   const a = home && objectivePoint(home), b = enemy && objectivePoint(enemy);
   if (!a || !b) return;
   const dx = b.x - a.x, dy = b.y - a.y;
-  if (Math.abs(dx) > Math.abs(dy) * 2) return (p: Point) => (p.x - 30) * Math.sign(dx) > 0;
-  if (Math.abs(dy) > Math.abs(dx) * 2) return (p: Point) => (p.y - 22) * Math.sign(dy) > 0;
+  if (Math.abs(dx) > Math.abs(dy) * 2) return { measure: (p: Point) => (p.x - 30) * Math.sign(dx), threshold: 0 };
+  if (Math.abs(dy) > Math.abs(dx) * 2) return { measure: (p: Point) => (p.y - 22) * Math.sign(dy), threshold: 0 };
+}
+
+function outflankTerritory(state: Snapshot, actor: Seat) {
+  const distance = outflankTerritoryDistance(state, actor);
+  return distance && ((point: Point) => distance.measure(point) > distance.threshold);
 }
 
 function outflankStatus(state: Snapshot, actor: Seat, own: Map<string, Unit>) {
-  const beyond = outflankTerritory(state, actor);
-  return [...own].flatMap(([unit, members]) => members.every(eligibleForMission) ?
-    edgeGaps.flatMap((edge, index) => members.some(model => outline(model, model.position).some(point => edge(point) <= 6))
-      ? [{ unit, edge: index, outside: !!beyond && members.every(model => outline(model, model.position).every(beyond)) }] : []) : []);
+  const territory = outflankTerritoryDistance(state, actor);
+  return [...own].flatMap(([unit, members]) => {
+    if (!members.every(eligibleForMission)) return [];
+    const outside = !!territory && members.every(model => minimumFootprintProjection(model, territory.measure) > 1e-7);
+    return edgeGaps.flatMap((edge, index) => members.some(model => minimumFootprintProjection(model, edge) <= 6 + 1e-7)
+      ? [{ unit, edge: index, outside }] : []);
+  });
 }
 
 type TacticalAssignment = { card: string; point: Point; range: number; reached?: (members: Unit) => boolean };
@@ -855,7 +864,7 @@ function assignTactical(frame: DecisionFrame, own: Map<string, Unit>, guardian?:
   const beyond = outflankTerritory(state, actor);
   if (beyond && !outflankStatus(state, actor, own).some(status => status.outside)) add('outflank', flank.filter(beyond), 2, () => false);
   add('centre-ground', [centre], 2.5, unit => unit.every(eligibleForMission) &&
-    unit.some(model => distance(nearestFootprintPoint(model, model.position, centre), centre) <= 3));
+    unit.some(model => exactFootprintPointDistance(model, centre) <= 3 + 1e-7));
   const relevant = (indices: number[]) => indices.flatMap(index => {
     const point = layout.objectives[index] && objectivePoint(layout.objectives[index]);
     return point ? [point] : [];
@@ -1684,7 +1693,7 @@ function rearDefense(state: Snapshot, actor: Seat, own: Map<string, Unit>, enemy
 function centreGroundForecast(state: Snapshot, actor: Seat) {
   if (!state.layout || state.active !== actor) return (_replacement?: Unit) => 0;
   const origin = { x: 30, y: 22 };
-  const near = (m: Positioned, radius: number) => distance(nearestFootprintPoint(m, m.position, origin), origin) <= radius;
+  const near = (m: Positioned, radius: number) => exactFootprintPointDistance(m, origin) <= radius + 1e-7;
   const models = (state.models ?? []).filter(onField);
   const opponents = models.filter(m => m.owner !== actor);
   if (opponents.some(m => near(m, 3))) return (_replacement?: Unit) => 0;
@@ -1719,7 +1728,7 @@ function forecastTactical(state: Snapshot, actor: Seat, control: Controller[], g
     if (card === 'centre-ground') {
       if (centreReceipt !== undefined) score += centreReceipt;
       else if (group.every(eligibleForMission) &&
-        group.some(model => distance(nearestFootprintPoint(model, model.position, centre), centre) <= 3)) score += 2.5;
+        group.some(model => exactFootprintPointDistance(model, centre) <= 3 + 1e-7)) score += 2.5;
     }
     if (card === 'plunder' && group.every(eligibleForMission) &&
         (!advanceFor(state, group[0].id) || unitActionPermissions(state, group[0].id).advanced) &&
@@ -3402,54 +3411,56 @@ export function objectiveMissionValues(state: Snapshot, actor: Seat) {
   });
 }
 
-function secondaryAward(state: Snapshot, actor: Seat, award: number) {
+function secondaryAward(state: Snapshot, actor: Seat, award: number, allowPartial = false) {
   const limits = state.missions?.pack.scoring;
   const remaining = (limits?.secondaryMax ?? 45) - (state.scores?.[actor]?.secondary ?? 0);
   const roundRemaining = state.finalScoring ? Infinity :
     (limits?.secondaryPerRound ?? Infinity) - (state.scoringByRound?.[actor]?.[String(state.round)]?.secondary ?? 0);
   const value = Math.min(award, remaining);
-  if (state.missions?.players?.[actor]?.mode === 'tactical' && state.round < 5 && value > roundRemaining) return 0;
+  // Automatic scoring may keep a Tactical card rather than spend it for a reduced award.
+  if (!allowPartial && state.missions?.players?.[actor]?.mode === 'tactical' && state.round < 5 && value > roundRemaining) return 0;
   return Math.max(0, Math.min(value, roundRemaining));
 }
 
-function beaconDecision(state: Snapshot, actor: Seat) {
+function beaconDecision(state: Snapshot, actor: Seat, allowPartial = false) {
   const award = beaconSecondaryPoints(state, actor);
-  const points = secondaryAward(state, actor, award);
+  const points = secondaryAward(state, actor, award, allowPartial);
   if (points > 0) return describe({ type: 'scoreSecondary', card: 'beacon', points,
     reason: award === 5 ? 'Назначенный отряд вне своей территории' : 'Назначенный отряд вне своей зоны развёртывания' });
 }
 
-function cleanseDecision(state: Snapshot, actor: Seat) {
+function cleanseDecision(state: Snapshot, actor: Seat, allowPartial = false) {
   const cleansed = cleansedObjectives(state, actor);
   if (!cleansed.length) return;
-  const points = secondaryAward(state, actor, cleansed.length >= 2 ? 5 : 2);
+  const points = secondaryAward(state, actor, cleansed.length >= 2 ? 5 : 2, allowPartial);
   if (points > 0) return describe({ type: 'scoreSecondary', card: 'cleanse', points,
     reason: 'Очищены цели: ' + cleansed.map(entry => state.layout!.objectives[entry.objective].name).join(', ') });
 }
 
-function plunderDecision(state: Snapshot, actor: Seat) {
-  const points = secondaryAward(state, actor, plunderSecondaryPoints(state, actor));
+function plunderDecision(state: Snapshot, actor: Seat, allowPartial = false) {
+  const points = secondaryAward(state, actor, plunderSecondaryPoints(state, actor), allowPartial);
   if (points > 0) return describe({ type: 'scoreSecondary', card: 'plunder', points,
     reason: 'Plunder · действие выполнено на подложке вне своей территории' });
 }
 
-function secondaries(frame: Pick<DecisionFrame, 'state' | 'turnStart' | 'actor'>, own: Map<string, Unit>, sharedControl?: () => ReturnType<typeof effectiveControl>) {
+function secondaries(frame: Pick<DecisionFrame, 'state' | 'turnStart' | 'actor'>, own: Map<string, Unit>, sharedControl?: () => ReturnType<typeof effectiveControl>,
+  allowPartial = false) {
   const { state, turnStart, actor } = frame;
   const mission = state.missions?.players?.[actor];
   if (!mission || state.phase !== 4) return [];
   const turn = state.round * 2 + state.active;
   const fixed = mission.mode === 'fixed';
-  if (!secondaryAward(state, actor, 1)) return [];
+  if (!secondaryAward(state, actor, 1, allowPartial)) return [];
   const out: Decision[] = [];
-  const beacon = beaconDecision(state, actor);
+  const beacon = beaconDecision(state, actor, allowPartial);
   if (beacon) out.push(beacon);
-  const cleanse = cleanseDecision(state, actor);
+  const cleanse = cleanseDecision(state, actor, allowPartial);
   if (cleanse) out.push(cleanse);
-  const plunder = plunderDecision(state, actor);
+  const plunder = plunderDecision(state, actor, allowPartial);
   if (plunder) out.push(plunder);
   const add = (card: string, points: number, reason: string) => {
     if (points > 0 && mission.active.includes(card) && !mission.earned[card] && mission.scoredAt?.[card] !== turn) {
-      const value = secondaryAward(state, actor, points);
+      const value = secondaryAward(state, actor, points, allowPartial);
       if (value) out.push(describe({ type: 'scoreSecondary', card, points: value, reason }));
     }
   };
@@ -3458,18 +3469,14 @@ function secondaries(frame: Pick<DecisionFrame, 'state' | 'turnStart' | 'actor'>
     const home = homeObjective(state, actor);
     const hostileHome = homeObjective(state, enemySeat(actor));
     const zones = state.layout.zones;
-    const ownZone = zones?.[state.setup?.defender === actor ? 'defender' : 'attacker'];
     if (mission.active.includes('display-of-might')) add('display-of-might', displayOfMightPoints(state, actor),
       'Больше отрядов целиком в нейтральной зоне');
     if (state.active !== actor || (state.round === 5 && state.active !== state.firstPlayer)) {
       const guarded = burdenGuardedObjectives(state, actor);
       add('burden-of-trust', Math.min(5, guarded.length * 2), 'Охраняемые цели: ' +
         guarded.map(guard => state.layout!.objectives[guard.objective].name).join(', '));
-      if (state.round >= 2 && controls[home]?.controller === actor) {
-        const intruders = !ownZone || state.models?.some(model =>
-          model.owner !== actor && onField(model) && touchesZone(model, model.position, model.angle ?? 0, ownZone));
-        add('defend-stronghold', intruders ? 3 : 5, intruders ? 'Домашняя цель удержана' : 'Домашняя цель удержана, врагов в деплое нет');
-      }
+      const stronghold = defendStrongholdPoints(state, actor, controls);
+      add('defend-stronghold', stronghold, stronghold === 5 ? 'Домашняя цель удержана, врагов в деплое нет' : 'Домашняя цель удержана');
     }
     if (state.active === actor) {
       const tempting = mission.temptingTarget;
@@ -3503,8 +3510,9 @@ function secondaries(frame: Pick<DecisionFrame, 'state' | 'turnStart' | 'actor'>
     const eligible = (model: Positioned) => !model.battleShocked && !hasKeyword(model.keywords, 'AIRCRAFT');
     const enemy = (state.models ?? []).filter((model): model is Positioned => model.owner !== actor && onField(model));
     const nearCentre = (model: Positioned, range: number) =>
-      distance(nearestFootprintPoint(model, model.position, centre), centre) <= range;
-    if ([...own.values()].some(unit => unit.every(eligible) && unit.some(model => nearCentre(model, 3))) &&
+      exactFootprintPointDistance(model, centre) <= range + 1e-7;
+    if (mission.active.includes('centre-ground') &&
+        [...own.values()].some(unit => unit.every(eligible) && unit.some(model => nearCentre(model, 3))) &&
         !enemy.some(model => nearCentre(model, 3))) {
       add('centre-ground', enemy.some(model => nearCentre(model, 6)) ? 3 : 5, 'Центр прикрыт, вражеских моделей в центре нет');
     }
@@ -3531,7 +3539,7 @@ function secondaries(frame: Pick<DecisionFrame, 'state' | 'turnStart' | 'actor'>
     add('no-prisoners', Math.min(5, destroyedUnits.length * 2), 'Уничтожены отряды: ' + names);
     const objectives = turnStart.layout?.objectives ?? [];
     const onObjectives = destroyedUnits.filter(unit => unit.some(model => onField(model) &&
-      objectives.some(objective => distanceToObjective(model, objective) <= (objectiveAreas(objective).length ? 1e-7 : 3))));
+      objectives.some(objective => modelInObjectiveRange(model, objective))));
     add('overwhelming-force', Math.min(5, onObjectives.length * 3), 'Уничтожены отряды, начавшие ход у целей: ' + onObjectives.length);
   }
   const largeUnits = destroyedUnits.filter(unit => unit.filter(model => !turnStart.horrorSplitAdded?.includes(model.id)).length >= 13);
@@ -3539,7 +3547,7 @@ function secondaries(frame: Pick<DecisionFrame, 'state' | 'turnStart' | 'actor'>
     const reason = 'Уничтожены отряды с исходной численностью 13+ · ' + largeUnits.map(unit => unit[0].unit).join(', ');
     if (fixed && mission.active.includes('a-grievous-blow') && mission.scoredAt?.['a-grievous-blow'] !== turn) {
       const points = secondaryAward(state, actor, Math.min(largeUnits.length * 4,
-        (state.missions?.pack.scoring?.fixedCardMax ?? 20) - (mission.earned['a-grievous-blow'] ?? 0)));
+        (state.missions?.pack.scoring?.fixedCardMax ?? 20) - (mission.earned['a-grievous-blow'] ?? 0)), allowPartial);
       if (points > 0) out.push(describe({ type: 'scoreSecondary', card: 'a-grievous-blow', points, reason }));
     } else if (!fixed) add('a-grievous-blow', 5, reason);
   }
@@ -3577,13 +3585,14 @@ function secondaries(frame: Pick<DecisionFrame, 'state' | 'turnStart' | 'actor'>
   return out;
 }
 
-export function secondaryScoringOptions(state: Snapshot, actor: Seat, turnStart: Snapshot, sharedControl?: () => ReturnType<typeof effectiveControl>) {
-  return secondaries({ state, actor, turnStart }, unitsOf((state.models ?? []).filter(onField), actor), sharedControl)
+export function secondaryScoringOptions(state: Snapshot, actor: Seat, turnStart: Snapshot, sharedControl?: () => ReturnType<typeof effectiveControl>,
+  { allowPartial = false } = {}) {
+  return secondaries({ state, actor, turnStart }, unitsOf((state.models ?? []).filter(onField), actor), sharedControl, allowPartial)
     .flatMap(({ action }) => {
       if (action.type !== 'scoreSecondary') return [];
       const mission = state.missions?.players?.[actor];
-      const cap = mission?.mode === 'fixed' ? (state.missions?.pack.scoring?.fixedCardMax ?? 20) - (mission.earned[action.card] ?? 0) : Infinity;
-      const points = secondaryAward(state, actor, Math.min(action.points, cap));
+      const cap = mission ? (secondaryCardMaximum(state.missions?.pack, mission.mode) ?? (mission.mode === 'fixed' ? 20 : Infinity)) - (mission.earned[action.card] ?? 0) : Infinity;
+      const points = secondaryAward(state, actor, Math.min(action.points, cap), allowPartial);
       return points > 0 ? [{ ...action, points, reason: action.reason?.slice(0, 240) }] : [];
     });
 }

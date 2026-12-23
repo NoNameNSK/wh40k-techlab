@@ -19,7 +19,7 @@ export function Missions({ room, me, connected, act, compact, endTurnScoring, hi
   const [fixed, setFixed] = useState<string[]>([]);
   const [discardSelection, setDiscardSelection] = useState<{ turn: number; cards: string[] }>();
   const [scoreReasons, setScoreReasons] = useState<Record<string, string>>({});
-  const [enemyTurnAwards, setEnemyTurnAwards] = useState<{ version: number; options: SecondaryAward[] }>();
+  const [reviewAwards, setReviewAwards] = useState<{ version: number; options: SecondaryAward[] }>();
   const { missions, phase, active, round, pending, firstPlayer, finished, finalScoring } = room.snapshot;
   const hasPack = !!missions?.pack;
   const deck = missions?.pack ?? pack;
@@ -29,23 +29,23 @@ export function Missions({ room, me, connected, act, compact, endTurnScoring, hi
   const clock = finalScoring ? 0 : round * 2 + active;
   const discard = discardSelection?.turn === clock ? discardSelection.cards : [];
   const availableDiscard = connected && endTurnScoring ? discardableSecondaries(room.snapshot, me) : [];
-  const enemyTurnScoring = connected && !!endTurnScoring && !myTurn && pending?.type === 'transition' &&
-    !!pending.endTurn && !pending.reaction && !finished && !finalScoring;
+  const reviewScoring = connected && !!endTurnScoring && pending?.type === 'transition' &&
+    !!pending.endTurn && !!pending.missionsSettled && !pending.reaction && !finished && !finalScoring;
   useEffect(() => {
-    if (!enemyTurnScoring) return;
+    if (!reviewScoring) return;
     const controller = new AbortController();
     fetch('/api/rooms/' + room.code + '/secondary-scoring', { signal: controller.signal })
       .then(response => {
         if (!response.ok) throw Error('Не удалось проверить вторичные миссии');
         return response.json() as Promise<{ version: number; options: SecondaryAward[] }>;
       })
-      .then(result => { if (!controller.signal.aborted) setEnemyTurnAwards(result); })
+      .then(result => { if (!controller.signal.aborted) setReviewAwards(result); })
       .catch(() => {
         if (!controller.signal.aborted) reportError({ message: 'Не удалось проверить вторичные миссии.' });
       });
     return () => controller.abort();
-  }, [enemyTurnScoring, room.code, room.version, reportError]);
-  const availableAwards = enemyTurnScoring && enemyTurnAwards?.version === room.version ? enemyTurnAwards.options : [];
+  }, [reviewScoring, room.code, room.version, reportError]);
+  const availableAwards = reviewScoring && reviewAwards?.version === room.version ? reviewAwards.options : [];
   useEffect(() => {
     if (compact || hasPack) return;
     const controller = new AbortController();

@@ -9295,3 +9295,79 @@ test('Low Profile exempts the newest shot without discarding an attack in the pr
   const firstWasExempt = { ...onlyNewExempt, tauHiddenShots: { '1-0': 4 } };
   assert.equal(isHidden(firstWasExempt, attacker), true);
 });
+
+
+test('Transcendent Celerity cannot boost the unit already declared in an external shooting attack', () => {
+  const rule = 'Transcendent Celerity';
+  const state = lethalFixture('Xenocreed Congregation', ['GENESTEALER CULTS', 'ACOLYTE HYBRIDS', 'INFANTRY'], 'Acolyte Hybrids');
+  const [shooter] = state.models!;
+  state.armies![1]!.push(structuredClone(state.armies![1]![0]));
+  const alternate = { ...shooter, id: '1-1-0-0', position: { x: 20, y: 26 } };
+  state.models!.push(alternate);
+  const use = { type: 'useRosterStratagem', rule, units: ['1-0'] } as const;
+  const boost = (unit: string) => ({ ...use, units: [unit] });
+  assert.ok(rosterStratagemTargets(state, 1, rule).some(entry => entry.unit === '1-0'));
+  const declared = applyAction(state, [], 1, { type: 'declareManualAttack', id: shooter.id, targets: ['2-0'] }).state;
+  assert.equal(declared.manualAttack?.unit, '1-0');
+  assert.throws(() => applyAction(declared, [], 1, boost('1-0')), /Transcendent Celerity/);
+  assert.equal(declared.scores?.[1]?.cp, 1);
+  const paidOther = applyAction(declared, [], 1, boost('1-1')).state;
+  assert.equal(paidOther.manualAttack?.unit, '1-0');
+  assert.equal(paidOther.scores?.[1]?.cp, 0);
+  assert.equal(attackBoostWeaponGrant(paidOther, alternate, false)?.assault, true);
+  assert.notEqual(attackBoostWeaponGrant(paidOther, shooter, false)?.assault, true);
+  const cancelled = applyAction(declared, [], 1, { type: 'cancelManualAttack' }).state;
+  assert.equal(cancelled.manualAttack, undefined);
+  const paidBefore = applyAction(cancelled, [], 1, boost('1-0')).state;
+  assert.equal(attackBoostWeaponGrant(paidBefore, shooter, false)?.assault, true);
+  assert.notEqual(attackBoostWeaponGrant({ ...paidBefore, phase: 3 }, shooter, false)?.assault, true);
+});
+
+test('Frenzied Devotion cannot boost the unit selected for an external melee attack', () => {
+  const rule = 'Frenzied Devotion';
+  const state = lethalFixture('Xenocreed Congregation', ['GENESTEALER CULTS','ACOLYTE HYBRIDS','INFANTRY'], 'Acolyte Hybrids');
+  state.phase = 4;
+  const [source, target] = state.models!;
+  source.position = { x: 20, y: 20 };
+  target.position = { x: 22, y: 20 };
+  state.armies![1]![0].models[0].weapons![0].range = null;
+  const alternate = { ...source, id:'1-1-0-0', position:{ x:20, y:21.5 } };
+  state.armies![1]!.push(structuredClone(state.armies![1]![0]));
+  state.models!.push(alternate);
+  state.fightMovement = { phase:'1:1:4', pileIn:{passes:[1,2],moved:[]},consolidate:{passes:[],moved:[]} };
+  const boost = (unit:string) => ({type:'useRosterStratagem' as const,rule: rule as 'Frenzied Devotion',units:[unit]});
+  const declared = applyAction(state,[],1,{type:'declareManualAttack',id:source.id,melee:true,targets:['2-0']}).state;
+  assert.equal(declared.manualAttack?.unit,'1-0');
+  assert.throws(()=>applyAction(declared,[],1,boost('1-0')),/Frenzied Devotion/);
+  assert.equal(declared.scores?.[1]?.cp,1);
+  const other=applyAction(declared,[],1,boost('1-1')).state;
+  assert.equal(attackBoostWeaponGrant(other,alternate,true)?.hazardous,true);
+  assert.notEqual(attackBoostWeaponGrant(other,source,true)?.hazardous,true);
+  const cancelled=applyAction(declared,[],1,{type:'cancelManualAttack'}).state;
+  const paid=applyAction(cancelled,[],1,boost('1-0')).state;
+  assert.equal(attackBoostWeaponGrant(paid,source,true)?.hazardous,true);
+  assert.notEqual(attackBoostWeaponGrant({...paid,phase:0},source,true)?.hazardous,true);
+});
+
+test('Symbiotic Destruction cannot select either partner after an external shooting declaration', () => {
+  const rule = 'Symbiotic Destruction';
+  const state = lethalFixture('Brood Brothers Auxilia', ['GENESTEALER CULTS']);
+  const [cult] = state.models!;
+  const guard = { ...cult, id: '1-1-0-0', keywords: ['ASTRA MILITARUM'], position: { x:20, y:22 } };
+  const other = { ...cult, id: '1-2-0-0', position: { x:20, y:24 } };
+  state.models!.push(guard, other);
+  state.armies![1]!.push({ name:'Guard', models:[{...shooter, keywords:['ASTRA MILITARUM']}] },
+    { name:'Other Cult', models:[{...shooter, keywords:['GENESTEALER CULTS']}] });
+  const buy = (units: string[]) => ({type:'useRosterStratagem' as const,rule: rule as 'Symbiotic Destruction',units,enemyTarget:'2-0'});
+  for (const unit of [cult,guard]) {
+    const declared = applyAction(state,[],1,{type:'declareManualAttack',id:unit.id,targets:['2-0']}).state;
+    assert.equal(declared.manualAttack?.unit,unit.id.split('-').slice(0,2).join('-'));
+    for (const units of [['1-0','1-1'],['1-1','1-0']]) {
+      assert.throws(()=>applyAction(declared,[],1,buy(units)), /Symbiotic Destruction/);
+      assert.equal(declared.scores?.[1]?.cp,1);
+      const cancelled=applyAction(declared,[],1,{type:'cancelManualAttack'}).state;
+      assert.equal(applyAction(cancelled,[],1,buy(units)).state.scores?.[1]?.cp,0);
+    }
+    if (unit === cult) assert.equal(applyAction(declared,[],1,buy(['1-1','1-2'])).state.scores?.[1]?.cp,0);
+  }
+});

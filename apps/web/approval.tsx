@@ -138,6 +138,12 @@ export function Approval({ room, pending, me, connected, error, act, missionScor
   const [offerCommandReroll, setOfferCommandReroll] = useState(true);
   const [phaseDamagePriority, setPhaseDamagePriority] = useState<string[]>([]);
   const endTurn = pending.type === 'transition' && pending.endTurn;
+  const turnKey = room.snapshot.round + ':' + room.snapshot.active;
+  const [secondaryRefusal, setSecondaryRefusal] = useState<{ turn: string; cards: string[] }>();
+  const ownSecondaryCards = pending.type === 'transition' && room.snapshot.phase === 4 && !pending.reaction && !pending.guardians && !pending.missionsSettled
+    ? room.snapshot.missions?.players?.[me]?.active ?? [] : [];
+  const declineSecondaries = (secondaryRefusal?.turn === turnKey ? secondaryRefusal.cards :
+    pending.type === 'transition' ? pending.declinedSecondaries?.[me] ?? [] : []).filter(card => ownSecondaryCards.includes(card));
   const reaction = pending.type === 'transition' ? pending.reaction : null;
   const attackStratagems = pendingAttackStratagemOptions(room.snapshot);
   const sigilRetarget = pending.type === 'shot' ? pending.sigilRetarget : undefined;
@@ -593,6 +599,15 @@ export function Approval({ room, pending, me, connected, error, act, missionScor
       Чтобы остаться в фазе, отмените запрос.
     </p>}
     {endTurn && missionScoring}
+    {needsApproval && ownSecondaryCards.length > 0 && <fieldset>
+      <legend>Вторичные миссии: выбор начисления</legend>
+      <p>Очки начисляются автоматически за выполненные условия. Отметьте карты, за которые сейчас не хотите получать очки; они останутся активными.</p>
+      {ownSecondaryCards.map(card => <div className="actions" key={card}><label><input type="checkbox" checked={declineSecondaries.includes(card)}
+        disabled={!connected} onChange={event => setSecondaryRefusal({ turn: turnKey,
+          cards: event.target.checked ? [...declineSecondaries, card] : declineSecondaries.filter(id => id !== card) })} />
+        Не начислять сейчас — {room.snapshot.missions?.pack.secondary.find(entry => entry.id === card)?.name ?? card}
+      </label></div>)}
+    </fieldset>}
     <p role="status">{status}{orbNotice}{embarkNotice}{reserveNotice}{repairNotice}{orderNotice}{packmatesNotice}</p>
     {(retreatBelowAvailable || invisibleHunterAvailable || scannerGheistAvailable || warpPlungeAvailable || enfiladingAvailable || networkAvailable || micronodesAvailable || detachmentExits.length > 0) && <div className="actions">
       <span>До подтверждения перехода: {[retreatBelowAvailable && 'Retreat Below', invisibleHunterAvailable && 'Invisible Hunter', enfiladingAvailable && 'Enfilading Emergence',
@@ -652,6 +667,7 @@ export function Approval({ room, pending, me, connected, error, act, missionScor
       {needsApproval && <button type="button" className="approval-primary" disabled={!connected || packmates}
         onClick={() => act({ type: 'approve', allocationOrder: groupOrder.length ? groupOrder.map(group => group.id) : undefined,
           phaseDamageOrder: canOrderPhaseDamage ? phaseDamageOrder.map(entry => entry.key) : undefined,
+          declineSecondaries: ownSecondaryCards.length ? declineSecondaries : undefined,
           commandReroll: pending.type === 'shot' && pending.player !== me && offerCommandReroll ? true : undefined,
           miracleSave: miracleSave && { die: miracleSave.die, unit: miracleSave.unit } })}>
         {endTurn && room.snapshot.missions?.players ? missionScoring ? 'Завершить ход' : 'Завершить эффекты' : 'Подтвердить'}
