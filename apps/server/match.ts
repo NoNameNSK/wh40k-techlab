@@ -71,7 +71,7 @@ import { fightEmpowermentAttackBonus, manualPainAttackOptions, meleeChargeEffect
 import { canScuttle, mantaCarriesLoadedDevilfish, mantaDisembarkRequiresCombat, reservePointsStatus, sanctifiersAttachmentAllowed, scuttlingMoveIssue, strategicReserveUnits } from '@techlab/protocol';
 import { advanceFor, advanceIssue, canGainExtraCp, cpTurn, demiCompanyCommanderTargets, deploymentZoneIssue, disembarkIssues, distanceToUnit, fitsBattlefield, hasKeyword, maximumCharge, normalizeKeyword, solidTerrainAt, transportArrival } from '@techlab/protocol';
 import { ceramiteEntrenched, hiddenBeyondDetection, paidCloseDeepStrikeStratagem } from '@techlab/protocol';
-import { casualtyOrder } from './ai-casualties.ts';
+import { casualtyOrder } from './casualties.ts';
 import { temptingTargetChoices } from '@techlab/protocol';
 import { activePostShotEffects, archonsWillActive, canSelectArchonsWill, canSelectRaiderMode, chargeImpactRules, chargeMortalStratagemOptions, chargeMortalStratagems, combatEmbarkationOptions, timedShootingBan,
   embarkOptions, explosivesOptions, firingDeckSelections, fixedAdvance, madcapArtilleryEffect, modelInObjectiveRange, moveImpactRules,

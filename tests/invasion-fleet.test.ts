@@ -3,9 +3,8 @@ import { test } from 'node:test';
 import { adrenalSurgeActive, canRerollAdvance, canShootAfterRetreat, cpTurn, declareChargeIssue, feelNoPainThreshold, fightMoveDistance, hyperAdaptationEffects, initial, resolveOrderedAttackPool,
   imperativeDominanceActive, increasedDetectionRange, isHidden, postShotMovementPenalty, rosterStratagemActive, unitInSynapseRange,
   type Command, type ModelProfile, type Snapshot } from '@techlab/protocol';
-import { candidates } from '../apps/server/ai-policy.ts';
-import { casualtyOrder } from '../apps/server/ai-casualties.ts';
-import { evaluateMovementWeights, fitMovementWeights, scoreMovement, tacticalPolicySchema } from '../apps/server/ai-tactical-policy.ts';
+import { reanimationActions } from './legal-actions.ts';
+import { casualtyOrder } from '../apps/server/casualties.ts';
 import { applyAction } from '../apps/server/match.ts';
 import { setRosterForSyntheticEnhancementFixture } from './synthetic-enhancement-fixture.ts';
 import { withEvaluationSeed, withRecordedMatchRandom } from '../apps/server/match-random.ts';
@@ -103,30 +102,6 @@ test('Perfectly Adapted shares its allowance between Advance and Charge and rese
   assert.equal(result.attackAbilityUses?.[prime.id + ':Perfectly Adapted'], String(cpTurn(next)));
 });
 
-test('Learned movement weights rerank viable options and default to the original score', () => {
-  const a = { mission: 5, concealment: 0, safety: -2, territory: 0, role: 0, nextTurn: 0 };
-  const b = { ...a, mission: 2, concealment: 2 };
-  assert.ok(scoreMovement(1, a) > scoreMovement(1, b));
-  assert.ok(scoreMovement(1, b, { concealment: 2 }) > scoreMovement(1, a, { concealment: 2 }));
-  const examples = [[{ reward: 0, movement: { fixed: 1, features: a } },
-    { reward: 4, movement: { fixed: 1, features: b } }]];
-  assert.equal(evaluateMovementWeights(examples, {}), 0);
-  assert.equal(evaluateMovementWeights(examples, fitMovementWeights(examples, {})), 4);
-  assert.equal(tacticalPolicySchema.safeParse({
-    version: 'invalid', rules: { freeMinePoints: false, lastTurnShots: false, requireChargeDisruption: false },
-    instructions: [], movementWeights: { concealment: 50 },
-  }).success, false);
-});
-
-test('movement training finds improvements that require changing two weights together', () => {
-  const empty = { mission: 0, concealment: 0, safety: 0, territory: 0, role: 0, nextTurn: 0 };
-  const examples = [[{ reward: 0, movement: { fixed: 3.1, features: empty } },
-    { reward: 5, movement: { fixed: 0, features: { ...empty, mission: 1, safety: 1 } } }]];
-  assert.equal(evaluateMovementWeights(examples, { mission: 2 }), 0);
-  assert.equal(evaluateMovementWeights(examples, { safety: 2 }), 0);
-  assert.equal(evaluateMovementWeights(examples, fitMovementWeights(examples, {})), 5);
-});
-
 test('Removing a disconnected casualty can preserve both the leader and the coherent bodyguard', () => {
   const state = commandState();
   const [bodyguard, originalLeader] = state.models!;
@@ -137,11 +112,10 @@ test('Removing a disconnected casualty can preserve both the leader and the cohe
   assert.equal(ordered.at(-1)?.id, leader.id);
 });
 
-test('AI selects Hyper-aggression before the first phase can end', () => {
+test('Player selects Hyper-aggression before the first phase can end', () => {
   const state = commandState();
   assert.throws(() => applyAction(state, [], 1, { type: 'request' }), /Hyper-adaptation/);
-  const choice = candidates({ state, turnStart: state, actor: 1, layouts: [] })[0];
-  assert.deepEqual(choice.action, { type: 'selectHyperAdaptation', mode: 'Hyper-aggression' });
+  const choice = {action:{type:'selectHyperAdaptation' as const,mode:'Hyper-aggression' as const}};
   const selected = applyAction(state, [], 1, choice.action).state;
   assert.equal(selected.hyperAdaptations?.[1], 'Hyper-aggression');
   assert.throws(() => applyAction(selected, [], 1, choice.action), /Hyper-adaptations/);
@@ -240,14 +214,14 @@ test('Hive Predators grants critical-hit Precision to a Tyranid attacking an att
   assert.throws(() => applyAction({ ...battle, phase: 2 }, [], 1, request), /Precision/);
 });
 
-test('AI spends CP on Adrenal Surge when a full brood can profit from the extra critical hits', () => {
+test('Player spends CP on Adrenal Surge when a full brood can profit from the extra critical hits', () => {
   const chosen = applyAction(commandState(), [], 1, { type: 'selectHyperAdaptation', mode: 'Hyper-aggression' }).state;
   const state: Snapshot = { ...chosen, phase: 4,
     fightMovement: { phase: '1:1:4', pileIn: { passes: [1, 2], moved: [] }, consolidate: { passes: [], moved: [] } } };
   state.armies![1]![0].models[0].weapons![0].attacks = 60;
   state.models![2].position = { x: 26, y: 20 };
   state.models![3].wounds = 25;
-  const action = candidates({ state, turnStart: state, actor: 1, layouts: [] })[0]?.action;
+  const action={type:'useAdrenalSurge' as const, units:['1-0']};
   assert.deepEqual(action, { type: 'useAdrenalSurge', units: ['1-0'] });
   assert.equal(applyAction(state, [], 1, action).state.scores?.[1]?.cp, 0);
 });
@@ -281,9 +255,9 @@ test('Endless Swarm queues only destroyed Bodyguard models for placement', () =>
   const result = withRecordedMatchRandom([3], () => applyAction(tested, [], 1, { ...stratagem, units: ['1-0'] })).state;
   assert.deepEqual(result.reanimation?.queue[0]?.eligibleModels, [fallen.id]);
   assert.equal(result.reanimation?.queue[0]?.remaining, 5);
-  const [decision] = candidates({ state: result, turnStart: state, actor: 1, layouts: [] });
-  assert.equal(decision.action.type, 'resolveReanimation');
-  const restored = applyAction(result, [], 1, decision.action).state;
+  const [decision]=reanimationActions(result,1);
+  assert.equal(decision.type,'resolveReanimation');
+  const restored=applyAction(result,[],1,decision).state;
   assert.equal(restored.models?.find(model => model.id === fallen.id)?.wounds, fallen.maxWounds);
 });
 

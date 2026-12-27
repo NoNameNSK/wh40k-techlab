@@ -1,9 +1,9 @@
+import { exclusive, migrateRooms } from './room-migration.ts';
 import pg from 'pg';
 import { indexRoom, replayMigration } from './replay-index.ts';
 import { publicStep } from './replay-view.ts';
-import { AiRegistry } from './ai-registry.ts';
 import { createHash, randomBytes } from 'node:crypto';
-import { initial, manualStratagemAllowsOffBoard, manualStratagemCards, manualStratagemTargets, manualStratagemUsageIssue, phases, type Command, type Layout, type MatchEvent, type MissionPack, type PracticeRosterKey,
+import { initial, manualStratagemAllowsOffBoard, manualStratagemCards, manualStratagemTargets, manualStratagemUsageIssue, phases, type Command, type Layout, type MatchEvent, type MissionPack,
   type Room, type RoomEvent, type Seat, type Snapshot } from '@techlab/protocol';
 import { applyAction, MatchError } from './match.ts';
 import { withCurrentTerrain } from './configuration.ts';
@@ -15,9 +15,7 @@ import { withMissionScoring } from './mission-scoring-hook.ts';
 
 const digest = (token: string) => createHash('sha256').update(token).digest('hex');
 const secret = () => randomBytes(32).toString('base64url');
-type Row = { code: string; version: number; snapshot: Snapshot; practice_preset: PracticeRosterKey | null; attack_review: number | null;
-  codex_opponent: boolean; model_provider: 'deepseek' | null; codex_tactics: string | null; codex_plan: string | null;
-  deepseek_settings: Room['deepSeek'] | null };
+type Row = { code: string; version: number; snapshot: Snapshot };
 type Client = pg.PoolClient;
 const parallelSetupActions = new Set<Command['action']['type']>([
   'chooseDisposition', 'chooseMissions', 'declareFormation', 'readyForFirstTurn', 'setRosterDetachments',
@@ -34,7 +32,6 @@ function scoreChanges(round: number, before: Snapshot['scores'], after: Snapshot
 
 export class Database {
   readonly pool:pg.Pool;
-  readonly registry:AiRegistry;
 
   private readonly withMovementTraits: (snapshot: Snapshot) => Snapshot;
 
@@ -42,12 +39,13 @@ export class Database {
     this.pool=pool??new pg.Pool({
       connectionString: process.env.DATABASE_URL ?? 'postgres://techlab:techlab@127.0.0.1:55432/techlab',
     });
-    this.registry=new AiRegistry(this.pool);
     this.withMovementTraits = withMovementTraits;
   }
 
-  async migrate(rules?:string) {
-    await this.pool.query(`
+  async migrate() {
+    await exclusive(this.pool, async client => {
+      await migrateRooms(client);
+      await client.query(`
       CREATE TABLE IF NOT EXISTS rooms (
         code text PRIMARY KEY, version integer NOT NULL DEFAULT 0, snapshot jsonb NOT NULL
       );
@@ -72,16 +70,9 @@ export class Database {
       ALTER TABLE match_events ADD COLUMN IF NOT EXISTS prior_voided integer[];
       ALTER TABLE match_events ADD COLUMN IF NOT EXISTS action_type text;
       ALTER TABLE match_events ADD COLUMN IF NOT EXISTS mission_awards jsonb;
-      ALTER TABLE rooms ADD COLUMN IF NOT EXISTS practice_preset text;
-      ALTER TABLE rooms ADD COLUMN IF NOT EXISTS attack_review integer;
-      ALTER TABLE rooms ADD COLUMN IF NOT EXISTS codex_opponent boolean NOT NULL DEFAULT false;
-      ALTER TABLE rooms ADD COLUMN IF NOT EXISTS model_provider text;
-      ALTER TABLE rooms ADD COLUMN IF NOT EXISTS deepseek_settings jsonb;
-      ALTER TABLE rooms ADD COLUMN IF NOT EXISTS codex_tactics text;
-      ALTER TABLE rooms ADD COLUMN IF NOT EXISTS codex_plan text;
     `);
-    await this.pool.query(replayMigration);
-    await this.registry.migrate(rules);
+      await client.query(replayMigration);
+    });
   }
 
   private async transaction<T>(operation: (client: Client) => Promise<T>): Promise<T> {
@@ -109,22 +100,10 @@ export class Database {
     return { code, seat, recovery, token: await this.issueSession(client, code, seat) };
   }
 
-  async create(practicePreset?: PracticeRosterKey, imported?: {
-    action: Extract<Command['action'], { type: 'setRoster' }>; source?: NonNullable<Snapshot['botRosterSource']>;
-  }, codexOpponent = false, codexTactics?: string, modelProvider?: 'deepseek', deepSeek?: Room['deepSeek']) {
+  async create() {
     return this.transaction(async client => {
       const code = randomBytes(5).toString('hex').toUpperCase();
-      const roster = imported && applyAction(initial, [], 2, { ...imported.action,
-        roster: await enrichGdcRoster(imported.action.roster, true) });
-      const state = roster ? imported?.source ? { ...roster.state, botRosterSource: imported.source } : roster.state : initial;
-      await client.query('INSERT INTO rooms(code,version,snapshot,practice_preset,codex_opponent,codex_tactics,model_provider,deepseek_settings) VALUES ($1,$2,$3,$4,$5,$6,$7,$8)',
-        [code, roster ? 1 : 0, state, practicePreset ?? null, codexOpponent, codexOpponent ? codexTactics || null : null, modelProvider ?? null, deepSeek ?? null]);
-      if(practicePreset && !codexOpponent) await this.registry.bind(client,code);
-      if (roster) await client.query(
-        'INSERT INTO match_events(code,version,actor,label,after,before_state,action_type) VALUES ($1,1,2,$2,$3,$4,$5)',
-        [code, imported?.source ? 'ИИ · ростер с Listhammer · ' + imported.source.faction + ' · ' + imported.source.date : 'Codex · выбранный ростер', state, initial, 'setRoster']);
-      if (roster) await indexRoom(client, { code, version:1, snapshot:state, practice_preset:practicePreset, codex_opponent:codexOpponent });
-      if (practicePreset || codexOpponent) await client.query('INSERT INTO seats VALUES ($1,2,$2)', [code, digest(secret())]);
+      await client.query('INSERT INTO rooms(code,version,snapshot) VALUES ($1,0,$2)', [code, initial]);
       return this.addSeat(client, code, 1);
     });
   }
@@ -186,37 +165,11 @@ export class Database {
     const { rows: [count] } = await client.query<{ total: number }>(
       'SELECT count(*)::int AS total FROM seats WHERE code=$1', [row.code],
     );
-    const { practice_preset, attack_review, codex_opponent, codex_tactics, codex_plan, model_provider, deepseek_settings, ...data } = row;
-    return { ...data, seats: count.total, events, practice: practice_preset ?? undefined, attackReview: attack_review ?? undefined,
-      codexOpponent: codex_opponent ? true : undefined,
-      modelProvider: model_provider ?? undefined,
-      deepSeek: deepseek_settings ?? undefined,
-      codexTactics: codex_tactics ? { text: codex_tactics, version: digest(codex_tactics).slice(0, 12) } : undefined,
-      codexPlan: codex_plan ?? undefined };
+    return { code: row.code, version: row.version, snapshot: row.snapshot, seats: count.total, events };
   }
 
   async state(code: string) {
     return this.transaction(async client => this.projection(client, await this.lock(client, code)));
-  }
-
-  async configureDeepSeek(code: string, model: NonNullable<Room['deepSeek']>['model'], provideKey: boolean) {
-    return this.transaction(async client => {
-      const row = await this.lock(client, code);
-      if (row.model_provider !== 'deepseek' || row.snapshot.finished) throw new MatchError('Партия с DeepSeek недоступна');
-      const deepSeek = { model, ownKey: provideKey || !!row.deepseek_settings?.ownKey };
-      await client.query('UPDATE rooms SET deepseek_settings=$2, version=version+1 WHERE code=$1', [code, deepSeek]);
-      return this.projection(client, { ...row, version: row.version + 1, deepseek_settings: deepSeek });
-    });
-  }
-
-  async acknowledgeAttackReview(code: string, actor: Seat, review: number) {
-    if (actor !== 1) return;
-    return this.transaction(async client => {
-      const row = await this.lock(client, code);
-      if (!row.practice_preset || row.attack_review !== review) return;
-      await client.query('UPDATE rooms SET attack_review=NULL WHERE code=$1', [code]);
-      return this.projection(client, { ...row, attack_review: null });
-    });
   }
 
   async replayEvents(code: string) {
@@ -235,20 +188,15 @@ export class Database {
     return row?.after;
   }
 
-  async dispatch(code: string, actor: Seat, command: Command, layouts: Layout[], missionPack?: MissionPack, agentReason?: string, agentPlan?: string, exactVersion = false, expectedPolicy?:string) {
+  async dispatch(code: string, actor: Seat, command: Command, layouts: Layout[], missionPack?: MissionPack) {
     return this.transaction(async client => {
-      if(expectedPolicy) await this.registry.guard(client,code,expectedPolicy);
       const row = await this.lock(client, code);
       const { rows: [prior] } = await client.query<{result: { version: number }}>(
         'SELECT result FROM match_commands WHERE code=$1 AND seat=$2 AND id=$3', [code, actor, command.id],
       );
       if (prior) return { ...prior.result, duplicate: true, room: await this.projection(client, row) };
-      if (actor === 2 && (row.practice_preset || row.codex_opponent) && row.attack_review !== null) {
-        throw new MatchError('Ожидается просмотр результата атаки');
-      }
       const room = await this.projection(client, row);
       if (command.version !== row.version) {
-        if (exactVersion) throw new MatchError('Версия комнаты изменилась. Обновите состояние.', 409);
         const pending = row.snapshot.pending;
         const lastEvent = room.events.at(-1);
         const precedingOpponentAction = command.version === row.version - 1 &&
@@ -387,11 +335,11 @@ export class Database {
         return recorded.map(({ player, source, delta, reason }) => 'Авто VP · Игрок ' + player + ' · ' + source +
           ' · +' + delta + ' VP' + (reason && !reason.startsWith(source) ? ' · ' + reason : ''));
       }, () => applyAction(this.withMovementTraits(current), room.events, actor, action, layouts, missionPack,
-        false, false, false, undefined, undefined, formationRosters, row.practice_preset || row.codex_opponent ? [1] : [1, 2], false, opening));
+        false, false, false, undefined, undefined, formationRosters, [1, 2], false, opening));
       const awards = [...awardsByWindow.values()].flat();
       const { voidFrom } = result;
       const label = redo ? 'Игрок ' + actor + ' · отменил откат №' + redo.version :
-        agentReason ? result.label + ' · ИИ: ' + agentReason : result.label;
+        result.label;
       let state = result.state;
       let priorVoided: number[] | null = null;
       const version = row.version + 1;
@@ -419,17 +367,12 @@ export class Database {
       await client.query('INSERT INTO match_events(code,version,actor,label,after,before_state,prior_voided,action_type,mission_awards,replay_step) VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10)',
         [code, version, actor, label, state, current, priorVoided, command.action.type, awards.length ? JSON.stringify(awards) : null,
           publicStep({ version, actor, label, after:state, voided:false })]);
-      const newReport = row.practice_preset && state.lastShot?.dicePools?.length &&
-        state.lastShot.sequence !== current.lastShot?.sequence;
-      const attackReview = (!redo && voidFrom !== undefined) || state.finished ? null : newReport ? version : row.attack_review;
-      const codexPlan = voidFrom !== undefined ? null : row.codex_opponent && actor === 2 && agentPlan ? agentPlan : row.codex_plan;
-      await client.query('UPDATE rooms SET version=$2,snapshot=$3,attack_review=$4,codex_plan=$5 WHERE code=$1', [code, version, state, attackReview, codexPlan]);
+      await client.query('UPDATE rooms SET version=$2,snapshot=$3 WHERE code=$1', [code, version, state]);
       await client.query('INSERT INTO match_commands VALUES ($1,$2,$3,$4)', [code, actor, command.id, { version }]);
-      const next = { ...row, version, snapshot: state, attack_review: attackReview, codex_plan: codexPlan };
+      const next = { code, version, snapshot: state };
       await indexRoom(client, next);
       const published = voidFrom === undefined
-        ? { code, version, snapshot: state, seats: room.seats, practice: room.practice, codexOpponent: room.codexOpponent, modelProvider: room.modelProvider,
-          attackReview: attackReview ?? undefined, codexTactics: room.codexTactics, codexPlan: codexPlan ?? undefined, deepSeek: room.deepSeek,
+        ? { code, version, snapshot: state, seats: room.seats,
           events: [...room.events, { version, actor, label, voided: false, actionType: command.action.type,
             vp: scoreChanges(current.round, current.scores, state.scores, awards) }] }
         : await this.projection(client, next);

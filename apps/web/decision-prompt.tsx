@@ -4,21 +4,17 @@ import { createPortal } from 'react-dom';
 export const DecisionError = createContext<string | undefined>(undefined);
 const Decisions = createContext<{ first?: string; register: (id: string, priority: number) => () => void } | null>(null);
 
-export const BotGame = createContext(false);
-
-export function usePlayerDecision() {
-  return useContext(Decisions)?.first;
-}
+export const DecisionSession = createContext(false);
 
 export function DecisionNotice({ title }: { title: string }) {
-  const bot = useContext(BotGame);
+  const inSession = useContext(DecisionSession);
   useEffect(() => {
-    if (!bot) return;
+    if (!inSession) return;
     const original = document.title;
     document.title = 'Ваше решение · ' + title;
     return () => { document.title = original; };
-  }, [bot, title]);
-  return bot ? <strong className="decision-notice" role="status">Требуется ваше решение</strong> : null;
+  }, [inSession, title]);
+  return inSession ? <strong className="decision-notice" role="status">Требуется ваше решение</strong> : null;
 }
 
 export function DecisionQueue({ children }: { children: ReactNode }) {
@@ -41,10 +37,10 @@ export function useDecisionTurn(id: string, active: boolean, priority = 1) {
 // Map decisions stay non-modal so the player can still select models and positions.
 export function MapDecision({ title, active = true }: { title: string; active?: boolean }) {
   const id = useId();
-  const bot = useContext(BotGame);
+  const inSession = useContext(DecisionSession);
   const anchor = useRef<HTMLSpanElement>(null);
-  const first = useDecisionTurn(id, bot && active, -1);
-  if (!bot || !active || !first) return null;
+  const first = useDecisionTurn(id, inSession && active, -1);
+  if (!inSession || !active || !first) return null;
   return <>
     <span ref={anchor} className="decision-anchor" aria-hidden="true" />
     {createPortal(<aside className="map-decision" aria-label="Решение на поле">

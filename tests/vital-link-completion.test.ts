@@ -2,8 +2,7 @@ import assert from 'node:assert/strict';
 import {test} from 'node:test';
 import {initial,layout,missionPack,objectiveControlForState,objectiveMissionActions,type Command,type ModelProfile,type Snapshot} from '@techlab/protocol';
 import {applyAction} from '../apps/server/match.ts';
-import {candidates,decisionHistory,primaryScoringOption} from '../apps/server/ai-policy.ts';
-import {activeTacticalPolicy} from '../apps/server/ai-tactical-policy.ts';
+import {decisionHistory,primaryScoringOption} from '../apps/server/mission-options.ts';
 import {awardMissionsAtTransition} from '../apps/server/mission-scoring.ts';
 import {withMissionScoring} from '../apps/server/mission-scoring-hook.ts';
 
@@ -69,21 +68,14 @@ test('an eligible runner can finish Vital Link with a stronger allied holder, bu
 });
 
 
-test('Core 16 excludes the OC-zero runner regardless of the bot contributor preference',()=>{
+test('Core 16 excludes the OC-zero runner',()=>{
  const original=prepare(3,8,0);
  const opening={...original,models:original.models?.map(model=>model.unit==='Holder'?
    {...model,position:{x:26.5,y:26.4}}:model)};
  assert.equal(objectiveMissionActions(opening,actor).length,1);
- const pick=(missionActorContribution:boolean)=>candidates({
-   state:opening,turnStart:opening,actor,layouts:[board],missions:pack,
-   ...decisionHistory([],opening,actor),automaticMissionScoring:true,profile:'territory',
-   tacticalPolicy:{...activeTacticalPolicy,vitalLinkTeam:false,missionActorOpportunity:false,missionActorContribution},
- }).find(({action})=>action.type==='beginObjectiveMissionAction')?.action;
- const control=pick(false), candidate=pick(true);
- assert.deepEqual(control,{type:'beginObjectiveMissionAction',unit:'1-1',objective:1});
- assert.deepEqual(candidate,{type:'beginObjectiveMissionAction',unit:'1-1',objective:1});
- const base=finish(apply(opening,actor,control!)), experiment=finish(apply(opening,actor,candidate!));
- assert.equal(base.primaryObjectiveActions?.[0].completed,true);
+ const [choice]=objectiveMissionActions(opening,actor);
+ assert.equal(choice.unit,'1-1');
+ const experiment=finish(apply(opening,actor,{type:'beginObjectiveMissionAction',unit:choice.unit,objective:1}));
  assert.equal(experiment.primaryObjectiveActions?.[0].completed,true);
  assert.deepEqual(experiment.missionObjectiveTokens?.map(row=>row.objective),[1]);
 });

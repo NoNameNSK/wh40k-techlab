@@ -4,7 +4,7 @@ import {readFileSync} from 'node:fs';
 import {initial,layout,missionPack,objectiveMissionActions,sensorMarkerSetupOptions,sensorSweepRemovalOptions,sensorRelicSecured,type Snapshot,type Seat} from '@techlab/protocol';
 import {applyAction} from '../apps/server/match.ts';
 import {awardMissionsAtTransition} from '../apps/server/mission-scoring.ts';
-import {endOfBattlePrimaryOption,candidates} from '../apps/server/ai-policy.ts';
+import {endOfBattlePrimaryOption} from '../apps/server/mission-options.ts';
 const rect=(x:number,y:number,w:number,h:number)=>[{x,y},{x:x+w,y},{x:x+w,y:y+h},{x,y:y+h}];
 const board=layout.parse({id:'sensor-test',name:'Sensor test',terrain:[],terrainAreas:[rect(3,3,4,4),rect(10,3,4,4),rect(14,3,4,4),rect(25,3,4,4)],zones:{defender:rect(0,0,12,44),attacker:rect(48,0,12,44)},objectives:[{name:'Центральная цель 1',marker:{x:30,y:22}}]});
 const pack=missionPack.parse(JSON.parse(readFileSync(new URL('../data/armageddon-mission-pack-2026-27.json',import.meta.url),'utf8')));
@@ -28,7 +28,6 @@ test('Locate and Deny requires every available area when fewer than five lie out
 test('Sensor Sweep shares the last-marker condition but scores completion only for Extract Relic',()=>{
  let s={...state(),phase:2,round:1,phaseOpening:'1:1:2'};
  const choice=objectiveMissionActions(s,1)[0];assert.ok(choice);
- assert.ok(candidates({state:s,actor:1,turnStart:s,layouts:[board]}).some(x=>x.action.type==='beginObjectiveMissionAction'));
  s=applyAction(s,[],1,{type:'beginObjectiveMissionAction',unit:choice.unit,objective:choice.objective}).state as typeof s;
  assert.deepEqual(objectiveMissionActions(s,1),[]);
  const end:Snapshot={...s,phase:4,pending:{type:'transition',approvals:[],reaction:null,endTurn:true}};

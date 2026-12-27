@@ -6,7 +6,7 @@ import { ReplayViewer } from './replay-viewer';
 import './replay-library.css';
 
 export const statusNames = { live: 'В процессе', stopped: 'Прерван', finished: 'Завершён', unavailable: 'Недоступен' };
-const kinds = { human: 'Два игрока', bot: 'Игрок и бот', codex: 'Игрок и Codex', bots: 'Два бота', unknown: 'Запись' };
+const kinds = { human: 'Два игрока', unknown: 'Запись' };
 const date = new Intl.DateTimeFormat('ru-RU', {
   day: 'numeric',
   month: 'short',

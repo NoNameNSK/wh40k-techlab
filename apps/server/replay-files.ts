@@ -1,3 +1,4 @@
+import { existsSync } from 'node:fs';
 import { JSONParser } from '@streamparser/json';
 import { createHash } from 'node:crypto';
 import { open, readdir, realpath, stat, type FileHandle } from 'node:fs/promises';
@@ -6,10 +7,11 @@ import { fileURLToPath } from 'node:url';
 import { createGunzip } from 'node:zlib';
 import type pg from 'pg';
 import { event, snapshot, type Snapshot } from '@techlab/protocol';
-import { botStatus, emptySummary } from './replay-index.ts';
+import { emptySummary } from './replay-index.ts';
 import { publicStep, details, spectatorFrame } from './replay-view.ts';
 
 export const journalDir = fileURLToPath(new URL('../../test-results-ai-opponent/deepseek-self-play/', import.meta.url));
+export const archiveDir = process.env.TECHLAB_REPLAY_DIR || (existsSync(journalDir) ? journalDir : fileURLToPath(new URL('../../replays/', import.meta.url)));
 const limit = 256 * 1024 * 1024;
 class BadFile extends Error {}
 const corrupt = 'Повреждённая запись';
@@ -143,28 +145,7 @@ async function directory(path: string) {
   }
 }
 
-export async function restoreBots(pool: pg.Pool, running: (code: string) => boolean, dir = journalDir) {
-  const { rows } = await pool.query("SELECT source FROM replay_index WHERE kind='bots' AND status='live'");
-  const codes = new Set<string>(rows.map((row) => row.source));
-  const root = await directory(dir);
-  if (root)
-    for (const entry of await readdir(root, { withFileTypes: true })) {
-      if (!entry.isFile() || !/^[A-F0-9]{10}\.jsonl$/.test(entry.name)) continue;
-      const file = await open(join(root, entry.name), 'r');
-      try {
-        const { buffer, bytesRead } = await file.read(Buffer.alloc(4096), 0, 4096, 0);
-        if (JSON.parse(buffer.toString('utf8', 0, bytesRead).split('\n')[0]).localBots === true)
-          codes.add(entry.name.slice(0, 10));
-      } catch (err) {
-        if (!(err instanceof SyntaxError)) throw err;
-      } finally {
-        await file.close();
-      }
-    }
-  for (const code of codes) await botStatus(pool, code, running(code));
-}
-
-export function archiveScanner(pool: pg.Pool, dir = process.env.TECHLAB_REPLAY_DIR || journalDir) {
+export function archiveScanner(pool: pg.Pool, dir = archiveDir) {
   const observed = new Map<string, string>();
   return async function scan() {
     const root = await directory(dir);

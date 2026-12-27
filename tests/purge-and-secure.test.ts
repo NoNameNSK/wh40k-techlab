@@ -5,7 +5,7 @@ import { initial, missionPack, modelInObjectiveRange, mortalWoundTargets, watche
 import { prepareRoster } from '../apps/server/roster.ts';
 import { applyAction } from '../apps/server/match.ts';
 import { withRecordedMatchRandom } from '../apps/server/match-random.ts';
-import { primaryScoringOption } from '../apps/server/ai-policy.ts';
+import { primaryScoringOption } from '../apps/server/mission-options.ts';
 test('Purge and Secure attributes immediate, allocated and Watcher-resolved Explosives kills to the unit on the objective',async()=>{
  const card=async(name:string,faction:string,model:string,count:number,weapons:string[]) =>
   (await prepareRoster({armyData:{card:{name,factionKeywords:[faction],models:{models:{0:{name:model,number:count,weapons:weapons.map(name=>({name,number:1}))}}}}}}))[0];

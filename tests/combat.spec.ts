@@ -468,11 +468,11 @@ test('a charge with two selected targets must engage both and avoid a third unit
   const wing = { ...attacker, id: '1-0-0-1', position: { x: 5, y: 7 } };
   const first = { ...attacker, owner: 2 as const, unit: 'B', id: '2-0-0-0', position: { x: 10, y: 5 } };
   const second = { ...first, unit: 'C', id: '2-1-0-0', position: { x: 10, y: 10 } };
-  const third = { ...first, unit: 'D', id: '2-2-0-0', position: { x: 9, y: 8.25 } };
+  const third = { ...first, unit: 'D', id: '2-2-0-0', position: { x: 10.6, y: 8.25 } };
   const rolled: Snapshot = { ...initial, firstPlayer: 1, phase: 3, models: [attacker, wing, first, second],
     charges: { '1-0': { phase: '1:1:3', dice: [3, 3], moved: false } } };
   const move = { type: 'reformUnit' as const, id: attacker.id, moves: [
-    { id: attacker.id, position: { x: 8, y: 5.5 } }, { id: wing.id, position: { x: 8, y: 8 } },
+    { id: attacker.id, position: { x: 9, y: 6 } }, { id: wing.id, position: { x: 9, y: 8.5 } },
   ] };
   expect(() => applyAction(rolled, [], 1, move)).toThrow(/подтвердите цели/);
   const chosen = applyAction(rolled, [], 1, { type: 'chooseChargeTargets', id: attacker.id, targets: ['2-0', '2-1'] }).state;
@@ -609,6 +609,13 @@ test('approved shooting changes the shared target and rolls back with the match 
     await players[seat - 1].send(action, v, error);
     if (!error) await expect.poll(() => Math.min(...players.map(player => player.current().version))).toBe(v + 1);
   }
+
+  async function resolveTwinLinked() {
+    const roll=state().attackRollWindow;
+    if (roll?.rule !== 'Twin-linked') return;
+    const rerollIndices=roll.rerollDice?.filter(d=>d.failed).map(d=>d.index) ?? [];
+    await send(roll.owner,{type:'resolveAttackRoll',choice:rerollIndices.length ? {rerollIndices} : 'keep'});
+  }
   const roster: Roster = [{ name: 'Patrol', models: [{ name: 'Trooper', count: 1, movement: 6, wounds: 2,
     oc: 1, toughness: 4, save: 7, footprint: { shape: 'round', diameter: 32 }, keywords: ['INFANTRY', 'TYRANIDS'],
     weapons: [
@@ -719,8 +726,9 @@ test('approved shooting changes the shared target and rolls back with the match 
       await send(opponent, { type: 'approve' });
       if (state().attackRollWindow?.stage === 'lethalHits') {
         await page.getByRole('button', { name: 'Применить ко всем', exact: true }).click();
-        await expect.poll(() => state().lastShot?.weapon).toBe('Torrent, Long');
+        await expect.poll(() => state().attackRollWindow?.stage).not.toBe('lethalHits');
       }
+      await resolveTwinLinked();
       expect(state().lastShot?.weapon).toBe('Torrent, Long');
       expect(state().lastShot?.declarations?.map(entry => entry.targetId)).toEqual([opponent + '-0', opponent + '-1']);
       expect(players[1].current().snapshot.lastShot).toEqual(state().lastShot);
@@ -743,6 +751,7 @@ test('approved shooting changes the shared target and rolls back with the match 
     if (roll?.stage === 'lethalHits') {
       await send(roll.owner, { type: 'resolveAttackRoll', choice: { lethalAutoWounds: roll.lethalCriticalHits ?? 0 } });
     }
+    await resolveTwinLinked();
     const resolved = players[0].current().version;
     const result = state().lastShot!;
     expect(result.hitRolls).toHaveLength(12);
@@ -798,12 +807,28 @@ test('approved shooting changes the shared target and rolls back with the match 
         await expect.poll(() => state().fightMovement?.pileIn.moved).toContain(actor + '-1');
         await active.getByRole('button', { name: 'Завершить шаг', exact: true }).click();
         await defending.getByRole('button', { name: 'Завершить шаг', exact: true }).click();
+        const expandOptions = async (page: Page) => {
+          const closed = page.locator('.strategy-options:not([open]) > summary');
+          if (await closed.isVisible()) await closed.click();
+          const panel=page.locator('.map-action-panel:not([open]) > summary');
+          if (await panel.isVisible()) await panel.click();
+        };
+        await expandOptions(active);
         await active.getByLabel('Оружие модели').selectOption(actor + '-1-0-0:2');
         await active.getByLabel('Целевой отряд').selectOption(opponent + '-1-0-0');
+        await active.getByLabel('Предлагать Command Re-roll для бросков атаки').uncheck();
         await active.getByRole('button', { name: 'Предложить ближний бой' }).click();
+        await expect(defending.getByRole('dialog',{name:'Ближний бой'})).toBeVisible();
+        const saveReroll=defending.getByLabel('Предлагать Command Re-roll спасбросков');
+        if (await saveReroll.isVisible()) await saveReroll.uncheck();
         await defending.getByRole('dialog', { name: 'Ближний бой' }).getByRole('button', { name: 'Подтвердить' }).click();
         await expect.poll(() => state().fighting?.used).toContain(actor + '-1');
+        for (const client of [active,defending]) {
+          const report=client.getByRole('dialog',{name:'Результат атаки'});
+          if (await report.isVisible()) await report.getByRole('button',{name:'Закрыть',exact:true}).click();
+        }
         if (fightOrder(state()).next === opponent) {
+          await expandOptions(defending);
           await defending.getByText('Записать бой вручную', { exact: true }).click();
           await defending.getByLabel('Результат или причина отсутствия атак').fill('Ответный бой разыгран');
           await defending.getByRole('button', { name: 'Записать бой' }).click();

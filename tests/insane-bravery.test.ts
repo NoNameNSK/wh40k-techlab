@@ -2,12 +2,12 @@ import assert from 'node:assert/strict';
 import { randomUUID } from 'node:crypto';
 import { test } from 'node:test';
 import { canUseInsaneBravery, command, commandBattleShockTest, initial, movementPhaseKey, snapshot } from '@techlab/protocol';
-import { practiceRoster } from '../apps/server/ai-presets.ts';
+import { rosterFixture } from './fixture-roster.ts';
 import { Database } from '../apps/server/database.ts';
 import { applyAction, MatchError } from '../apps/server/match.ts';
 
 async function commandPhase() {
-  const roster = await practiceRoster('tyranids');
+  const roster = await rosterFixture('tyranids');
   const armies = applyAction(applyAction(initial, [], 1, roster).state, [], 2, roster).state;
   const state = snapshot.parse({ ...armies, firstPlayer: 1, scores: {
     1: { primary: 0, secondary: 0, cp: 2 }, 2: { primary: 0, secondary: 0, cp: 2 },
@@ -88,10 +88,11 @@ test('Insane Bravery rollback restores CP and availability, and voids its replay
     const database = new Database();
     let code: string | undefined;
     try {
-      code = (await database.create('tyranids')).code;
+      code = (await database.create()).code;
+      await database.join(code);
       await database.pool.query('UPDATE rooms SET snapshot=$2 WHERE code=$1', [code, state]);
       const action = { type: 'useInsaneBravery' as const, id: norn.id };
-      const spent = await database.dispatch(code, 1, { id: randomUUID(), version: 0, action }, []);
+      const spent = await database.dispatch(code, 1, { id: randomUUID(), version: 1, action }, []);
       assert.equal(spent.room.snapshot.scores?.[1]?.cp, 1);
       const undone = await database.dispatch(code, 1, { id: randomUUID(), version: spent.version,
         action: { type: 'rollback', target: spent.version },
@@ -106,7 +107,7 @@ test('Insane Bravery rollback restores CP and availability, and voids its replay
       try {
         if (code) {
           await database.pool.query(`WITH removed_sessions AS (DELETE FROM sessions WHERE code=$1),
-            removed_bindings AS (DELETE FROM ai_bindings WHERE code=$1),
+            removed_index AS (DELETE FROM replay_index WHERE source=$1),
             removed_events AS (DELETE FROM match_events WHERE code=$1),
             removed_commands AS (DELETE FROM match_commands WHERE code=$1),
             removed_seats AS (DELETE FROM seats WHERE code=$1)

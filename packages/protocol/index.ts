@@ -1781,7 +1781,6 @@ export const snapshot = z.object({
   rosterSources: z.object({ '1': roster.optional(), '2': roster.optional() }).optional(),
   rosterDetachments: z.object({ '1': detachmentNames.optional(), '2': detachmentNames.optional() }).optional(),
   armyFactions: z.object({ '1': armyFactionKeyword.optional(), '2': armyFactionKeyword.optional() }).optional(),
-  botRosterSource: z.object({ event: z.url(), date: z.string(), faction: z.string() }).optional(),
   detachmentStratagemUses: z.record(z.string(), z.string()).optional(),
   hyperAdaptations: z.object({
     '1': z.enum(['Swarming Instincts', 'Hyper-aggression', 'Hive Predators']).optional(),
@@ -17255,7 +17254,7 @@ export const replay = z.object({ format: z.literal(1), initial: snapshot, events
 export const replayStatus = z.enum(['live', 'finished', 'stopped', 'unavailable']);
 export const replaySide = z.object({ faction: z.string().optional(), detachments: z.array(z.string()), vp: z.number() });
 export const replayCard = z.object({
-  id: z.uuid(), revision: z.uuid(), date: z.string().nullable(), kind: z.enum(['human','bot','codex','bots','unknown']),
+  id: z.uuid(), revision: z.uuid(), date: z.string().nullable(), kind: z.enum(['human','unknown']),
   status: replayStatus, reason: z.string().optional(), count: z.int().nonnegative(),
   sides: z.tuple([replaySide, replaySide]), mission: z.string().optional(),
   round: z.int().positive(), active: seat.optional(), phase: z.string(),
@@ -17276,21 +17275,8 @@ export const replayFrames = z.object({
 });
 export const replayFailure = z.object({ error: z.string() });
 
-export const practiceRosterKey = z.enum(['tyranids', 'knights', 'tyranids-incursion', 'emperors-children', 'listhammer']);
-export type PracticeRosterKey = z.infer<typeof practiceRosterKey>;
-export const deepSeekModel = z.enum(['deepseek-flash', 'deepseek-v4-pro']);
-export const deepSeekSettings = z.object({ model: deepSeekModel, apiKey: z.string().trim().min(1).max(256).regex(/^\S+$/).optional() });
-export type DeepSeekModel = z.infer<typeof deepSeekModel>;
 export type Room = {
   code: string; version: number; snapshot: Snapshot; seats: number; events: RoomEvent[];
-  practice?: PracticeRosterKey;
-  codexOpponent?: true;
-  codexWaiting?: boolean;
-  modelProvider?: 'deepseek';
-  deepSeek?: { model: DeepSeekModel; ownKey: boolean };
-  codexTactics?: { text: string; version: string };
-  codexPlan?: string;
-  attackReview?: number;
 };
 
 export function floatingDeathTargets(state: Snapshot, mine: BoardModel) {

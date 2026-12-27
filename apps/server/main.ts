@@ -1,39 +1,26 @@
 import { registerReplayApi } from './replay-api.ts';
-import { archiveScanner, restoreBots } from './replay-files.ts';
-import { backfillRooms, botStatus } from './replay-index.ts';
+import { archiveScanner } from './replay-files.ts';
+import { backfillRooms } from './replay-index.ts';
 import { maskSnapshot } from './replay-view.ts';
 import { randomUUID } from 'node:crypto';
-import { spawn } from 'node:child_process';
-import { readFile } from 'node:fs/promises';
 import Fastify from 'fastify';
 import websocket from '@fastify/websocket';
 import staticFiles from '@fastify/static';
 import { fileURLToPath } from 'node:url';
 import { z } from 'zod';
 import type { WebSocket } from 'ws';
-import { boardMovementMode, coherenceCasualtyUnits, command, currentFightMovement, fightOrder, fitsBattlefield, initial, movementPreview, practiceRosterKey, templateAction,
+import { boardMovementMode, coherenceCasualtyUnits, command, currentFightMovement, fightOrder, fitsBattlefield, initial, movementPreview, templateAction,
   type MovementPreview, type Room, type Seat, type Snapshot, type TemplateToken } from '@techlab/protocol';
 import { Database } from './database.ts';
 import { MatchError } from './match.ts';
-import { secondaryScoringOptions } from './ai-policy.ts';
+import { secondaryScoringOptions } from './mission-options.ts';
 import { importRoster, loadMovementTraits, rosterPreview } from './roster.ts';
 import { loadConfiguration, withCurrentTerrain } from './configuration.ts';
-import { armyReference, detachmentSelection, gscDetachmentIssue } from './army-reference.ts';
+import { armyReference, detachmentSelection } from './army-reference.ts';
 import { gdcMissionCards } from './gdc-files.ts';
-import { practiceOpponent } from './ai-room.ts';
-import { armyFactionKeyword, detachmentNames, roster, rosterDispositions } from '@techlab/protocol';
-import { registerLocalCodex } from './local-codex-routes.ts';
-import { localCodexState } from './local-codex-game.ts';
-import { isLocalCodexRequest, localCodexToken } from './local-codex-access.ts';
-import { codexTraceForRoom, redactCodexTrace } from './codex-trace.ts';
-import { activeTacticalPolicy } from './ai-tactical-policy.ts';
 
 const requestedHost = process.env.HOST ?? '127.0.0.1';
-const localCodex = process.env.TECHLAB_LOCAL_CODEX === '1';
-if (localCodex && requestedHost !== '127.0.0.1' && requestedHost !== '::1')
-  throw new Error('TECHLAB_LOCAL_CODEX требует HOST=127.0.0.1 или ::1');
 const app = Fastify({ logger: true });
-const codexToken = localCodex ? await localCodexToken() : undefined;
 
 app.get('/api/mission-cards', () => gdcMissionCards());
 const withMovementTraits = await loadMovementTraits().catch(error => {
@@ -43,22 +30,6 @@ const withMovementTraits = await loadMovementTraits().catch(error => {
 const db = new Database(withMovementTraits);
 const { layouts, missions: configuredMissions } = await loadConfiguration(process.env.TECHLAB_LAYOUTS_FILE, process.env.TECHLAB_MISSIONS_FILE);
 const layoutById = new Map(layouts.map(layout => [layout.id, layout]));
-app.log.info({ policy: activeTacticalPolicy.version }, 'Practice AI ready');
-const queuePracticeOpponent = practiceOpponent(db, layouts, configuredMissions, publish, error => app.log.error(error),
-  undefined, undefined,
-  (code, status, detail) => {
-    if (status === 'error') app.log.warn({ code, detail: detail && redactCodexTrace(detail) }, 'Codex decision failed');
-    const message = JSON.stringify({ type: 'codex-status', status, detail });
-    for (const socket of listeners.get(code) ?? []) if (socket.readyState === 1) socket.send(message);
-  }, snapshot => publicSnapshot(snapshot, 2), undefined, undefined, (room, reason) => {
-    const message = JSON.stringify({ type: 'practice-pause', version: room.version, reason });
-    for (const socket of listeners.get(room.code) ?? []) {
-      if (listenerSeats.get(socket) === 1 && socket.readyState === 1) socket.send(message);
-    }
-  });
-function queueOpponent(room: Room) {
-  if (!room.codexOpponent) queuePracticeOpponent(room);
-}
 const listeners = new Map<string, Set<WebSocket>>();
 const listenerSeats = new WeakMap<WebSocket, Seat>();
 const templateRooms = new Map<string, { phase: string; version: number; tokens: TemplateToken[] }>();
@@ -70,9 +41,6 @@ const previewRooms = new Map<string, {
 function previewState(room: Room) {
   const previous = previewRooms.get(room.code);
   if (previous && previous.room.version >= room.version) {
-    if (previous.room.version === room.version && room.attackReview === undefined && previous.room.attackReview !== undefined) {
-      previous.room = room;
-    }
     return previous;
   }
   const next = { room, frames: new Map<Seat, { socket: WebSocket; frame: MovementPreview }>() };
@@ -132,10 +100,7 @@ function publicSnapshot(snapshot: Snapshot, viewer?: Seat): Snapshot {
 }
 
 function visible(room: Room, viewer?: Seat): Room {
-  const codexWaiting = localCodex && room.codexOpponent && !room.modelProvider
-    ? localCodexState(room, publicSnapshot(room.snapshot, 2), configuredMissions).state === 'codex'
-    : undefined;
-  return { ...room, codexPlan: undefined, codexWaiting, snapshot: publicSnapshot(room.snapshot, viewer) };
+  return { ...room, snapshot: publicSnapshot(room.snapshot, viewer) };
 }
 
 function publish(room: Room) {
@@ -169,56 +134,16 @@ app.setErrorHandler((error, request, reply) => {
   return reply.code(500).send({ error: 'Внутренняя ошибка' });
 });
 
-app.get('/api/local-codex/enabled', request => ({ enabled: localCodex && isLocalCodexRequest(request) }));
-
 app.get('/api/health', async () => {
   await db.pool.query('SELECT 1');
   return { status: 'ok' };
 });
 
 app.post('/api/create', { bodyLimit: 16_000_000 }, async (request, reply) => {
-  const { practice, codex, modelProvider, opponent, recentRosterIds = [], lastRosterFaction } = z.object({
-    practice: practiceRosterKey.optional(), codex: z.literal(true).optional(),
-    modelProvider: z.literal('deepseek').optional(),
-    opponent: z.discriminatedUnion('source', [
-      z.object({ source: z.literal('random') }),
-      z.object({ source: z.literal('selected'), roster: rosterAction }),
-    ]).optional(),
-    recentRosterIds: z.array(z.string().min(1).max(80)).max(12).optional(),
-    lastRosterFaction: z.string().max(80).optional(),
-  }).parse(request.body ?? {});
-  if (modelProvider || (codex && (!localCodex || !isLocalCodexRequest(request))))
-    throw new MatchError('Локальный Codex не включён для этого адреса', 403);
-  if (codex ? !opponent || !!practice : !!opponent)
-    throw new MatchError('Укажите один способ выбора соперника', 400);
-  let rosterSource: { id: string; faction: string } | undefined;
-  let imported: Parameters<Database['create']>[1];
-  if (opponent?.source === 'selected') {
-    const { roster: action } = opponent;
-    if (!action.detachments?.length || !action.dispositions?.length)
-      throw new MatchError('Укажите детачмент и Force Disposition соперника', 422);
-    if (action.roster.some(unit => unit.models.some(model => model.unresolvedWeapons?.length)))
-      throw new MatchError('В ростере соперника есть нераспознанное снаряжение', 422);
-    const issue = await gscDetachmentIssue(action.roster, action.detachments, action.armyFaction, 2000, action.dispositions);
-    if (issue) throw new MatchError(issue, 422);
-    const selection = await detachmentSelection(action.roster, action.detachments, action.armyFaction);
-    if (!selection.ready) throw new MatchError('Не удалось подтвердить детачменты: ' + selection.invalid.join(', '), 422);
-    const points = action.roster.reduce((sum, unit) => sum + (unit.points ?? 0), 0);
-    if (points <= 0 || points > 2000) throw new MatchError('Ростер должен стоить от 1 до 2000 очков', 422);
-    imported = { action: { ...action, detachments: selection.selected } };
-  } else if (practice === 'listhammer' || opponent?.source === 'random') {
-    const { practiceList } = await import('./listhammer.ts');
-    const roster = await practiceList(recentRosterIds ?? [],lastRosterFaction,error=>request.log.warn(error));
-    imported = roster;
-    rosterSource = { id: roster.source.id, faction: roster.source.faction };
-  }
-  const { code, seat, recovery, token } = await db.create(practice, imported, !!codex);
-  if (practice) queueOpponent(await db.state(code));
-  return reply.header('Set-Cookie', sessionHeaders({ code, token })).send({ code, seat, recovery,
-    rosterSource });
+  z.strictObject({}).parse(request.body === undefined ? {} : request.body);
+  const { code, seat, recovery, token } = await db.create();
+  return reply.header('Set-Cookie', sessionHeaders({ code, token })).send({ code, seat, recovery });
 });
-
-registerLocalCodex(app, { db, layouts, missions: configuredMissions, token: codexToken, publish, view: publicSnapshot });
 
 app.post('/api/join', async (request, reply) => {
   const { code } = z.object({ code: codeSchema }).parse(request.body);
@@ -291,113 +216,9 @@ app.get<{Params:{code:string}}>('/api/rooms/:code/secondary-scoring', async requ
     .filter(option => option.card !== 'plunder' || allowPartial) };
 });
 
-app.get<{Params:{code:string}}>('/api/rooms/:code/codex-trace', async (request, reply) => {
-  const code = codeSchema.parse(request.params.code);
-  const actor = await db.authenticate(code, tokenFrom(request.headers.cookie, code));
-  if (actor !== 1 || !(await db.state(code)).codexOpponent) throw new MatchError('Журнал доступен владельцу партии с Codex', 403);
-  return reply.header('Cache-Control', 'no-store')
-    .header('Content-Disposition', 'attachment; filename="codex-' + code + '.json"')
-    .send({ code, entries: codexTraceForRoom(code) });
-});
-
 app.get<{Params:{code:string}}>('/api/rooms/:code/replay', async (request, reply) => {
   const code = codeSchema.parse(request.params.code);
   await db.authenticate(code, tokenFrom(request.headers.cookie, code));
-  const events = await db.replayEvents(code);
-  return reply.header('Content-Disposition', 'attachment; filename="techlab-' + code + '.json"')
-    .send({ format: 1, initial, strategies:await db.registry.timeline(code), events: events.map(event => ({ ...event, after: publicSnapshot(event.after) })) });
-});
-
-const localBotMatches = new Map<string, 'running' | 'finished' | 'error'>();
-const localBotWorkers = new Set<ReturnType<typeof spawn>>();
-app.addHook('onClose', async () => {
-  for (const worker of localBotWorkers) worker.kill();
-});
-const rosterAction = z.object({ type: z.literal('setRoster'), roster, dispositions: rosterDispositions.optional(),
-  detachments: detachmentNames.optional(), armyFaction: armyFactionKeyword.optional() });
-
-app.post('/api/self-play/import', { bodyLimit: 8_000_000 }, async request => {
-  const source = z.discriminatedUnion('source', [
-    z.object({ source: z.literal('code'), code: z.string().trim().regex(/^[\da-fA-F]{8}$/) }),
-    z.object({ source: z.literal('file'), data: z.unknown() }),
-  ]).parse(request.body);
-  return source.source === 'code' ? importRoster(source.code) : rosterPreview(source.data);
-});
-
-app.post('/api/self-play', { bodyLimit: 16_000_000 }, async request => {
-  const input = z.discriminatedUnion('source', [
-    z.object({ source: z.literal('own'), rosters: z.tuple([rosterAction, rosterAction]) }),
-    z.object({ source: z.literal('listhammer') }),
-  ]).parse(request.body);
-  let rosters = input.source === 'own' ? input.rosters : undefined;
-  if (!rosters) {
-    try {
-      const { randomRecentListhammerRoster } = await import('./listhammer.ts');
-      const now = new Date();
-      const first = await randomRecentListhammerRoster(now, [], undefined, [], 14);
-      const second = first && await randomRecentListhammerRoster(now, [first.source.id], undefined, [], 14);
-      if (first && second) rosters = [first.action, second.action];
-    } catch (error) {
-      request.log.warn(error);
-      throw new MatchError('Не удалось загрузить ростеры с Listhammer', 503);
-    }
-    if (!rosters) throw new MatchError('На Listhammer не нашлось двух подходящих ростеров за последние 14 дней', 503);
-  }
-  const { code } = await db.create();
-  await db.join(code);
-  let room = await db.state(code);
-  for (const seat of [1, 2] as const) {
-    room = (await db.dispatch(code, seat, { id: randomUUID(), version: room.version, action: rosters[seat - 1] },
-      layouts, configuredMissions)).room;
-  }
-  await startLocalBots(code);
-  return { code };
-});
-
-async function startLocalBots(code: string) {
-  await botStatus(db.pool,code,true);
-  const worker = spawn(process.execPath, [fileURLToPath(new URL('../../scripts/deepseek-self-play.ts', import.meta.url)),
-    code, '--local-bots'], { windowsHide: true, stdio: ['ignore', 'ignore', 'inherit'] });
-  localBotWorkers.add(worker);
-  localBotMatches.set(code, 'running');
-  worker.once('error', error => {
-    localBotMatches.set(code, 'error');
-    app.log.error({ err: error, code }, 'Self-play worker failed');
-  });
-  worker.once('close', status => {
-    localBotWorkers.delete(worker);
-    void botStatus(db.pool,code,false).catch(error=>app.log.error(error));
-    localBotMatches.set(code, status === 0 ? 'finished' : 'error');
-  });
-}
-
-async function selfPlayStatus(code: string, ip: string) {
-  const status = localBotMatches.get(code);
-  if (status) return status;
-  const journal = new URL('../../test-results-ai-opponent/deepseek-self-play/' + code + '.jsonl', import.meta.url);
-  try {
-    const contents = await readFile(journal, 'utf8');
-    const firstLine = contents.split('\n', 1)[0];
-    if (firstLine && JSON.parse(firstLine).localBots === true) return 'offline';
-    if (process.env.TECHLAB_SELF_PLAY_SPECTATOR === '1' && ['127.0.0.1', '::1'].includes(ip)) return undefined;
-  } catch (error) {
-    if ((error as NodeJS.ErrnoException).code !== 'ENOENT') throw error;
-  }
-  throw new MatchError('Тренировочный матч не найден', 404);
-}
-
-app.get<{ Params: { code: string } }>('/api/self-play/:code', async (request, reply) => {
-  const code = codeSchema.parse(request.params.code);
-  const status = await selfPlayStatus(code, request.ip);
-  const room = await db.state(code);
-  return reply.header('Cache-Control', 'no-store').send({
-    code, status, version: room.version, seats: room.seats, snapshot: publicSnapshot(room.snapshot), events: room.events.slice(-12),
-  });
-});
-
-app.get<{ Params: { code: string } }>('/api/self-play/:code/replay', async (request, reply) => {
-  const code = codeSchema.parse(request.params.code);
-  await selfPlayStatus(code, request.ip);
   const events = await db.replayEvents(code);
   return reply.header('Content-Disposition', 'attachment; filename="techlab-' + code + '.json"')
     .send({ format: 1, initial, events: events.map(event => ({ ...event, after: publicSnapshot(event.after) })) });
@@ -439,21 +260,6 @@ app.get<{Params:{code:string}}>('/api/rooms/:code/live', {
     let commandId: string | undefined;
     try {
       const payload = JSON.parse(raw.toString());
-      if (payload.type === 'retryCodexOpponent') {
-        const room = await db.state(code);
-        if (await actor !== 1 || !room.codexOpponent) throw new MatchError('Повтор доступен игроку в партии с Codex');
-        queueOpponent(room);
-        return;
-      }
-      if (payload?.type === 'acknowledgeAttackReview') {
-        const review = z.number().int().positive().parse(payload.review);
-        const room = await db.acknowledgeAttackReview(code, await actor, review);
-        if (room) {
-          publish(room);
-          queueOpponent(room);
-        }
-        return;
-      }
       if (payload?.type === 'movementPreview') {
         const seat = await actor;
         const parsed = movementPreview.safeParse(payload);
@@ -505,7 +311,6 @@ app.get<{Params:{code:string}}>('/api/rooms/:code/live', {
       const result = await db.dispatch(code, await actor, message, layouts, configuredMissions);
       if (!result.duplicate) {
         publish(result.room);
-        queueOpponent(result.room);
       }
       send({ type: 'ack', id: message.id, version: result.version, duplicate: result.duplicate });
     } catch (error) {
@@ -521,7 +326,6 @@ app.get<{Params:{code:string}}>('/api/rooms/:code/live', {
   });
   Promise.all([db.state(code), actor]).then(([room, seat]) => {
     listenerSeats.set(socket, seat);
-    queueOpponent(room);
     const entry = previewState(room);
     send({ type: 'state', room: visible(entry.room, seat) });
     send({ type: 'templates', tokens: templateState(room).tokens });
@@ -543,20 +347,4 @@ async function refreshArchives() {
 app.addHook('onClose',async()=>{closing=true;clearTimeout(archiveTimer)});
 await app.listen({ host: requestedHost, port: Number(process.env.PORT ?? 4233) });
 
-// Operator-only recovery. A restart must not replay an old request after the room has advanced.
-for (const arg of process.argv.slice(2)) {
-  const match = /^--resume-self-play=([A-F0-9]{10}):([0-9]+)$/.exec(arg);
-  if (!match) continue;
-  const [, code, version] = match;
-  try {
-    if (await selfPlayStatus(code, '') !== 'offline') continue;
-    const room = await db.state(code);
-    if (room.version !== Number(version) || room.snapshot.finished || room.practice || room.codexOpponent) continue;
-    await startLocalBots(code);
-  } catch (err) {
-    app.log.error({ err, code }, 'Cannot resume self-play');
-  }
-}
-
-await restoreBots(db.pool,code=>localBotMatches.get(code)==='running');
 void refreshArchives();

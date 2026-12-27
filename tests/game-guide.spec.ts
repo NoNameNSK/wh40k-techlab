@@ -62,10 +62,9 @@ test('guide in a connected match keeps game shortcuts away from window listeners
   await expect(guide.getByRole('heading', { name: 'Карта и измерения' })).toBeVisible();
 });
 
-test('all chapters fit the narrow spectator screen', async ({ page }) => {
+test('all chapters fit the narrow lobby screen', async ({ page }) => {
   await page.setViewportSize({ width: 320, height: 640 });
-  await page.goto('/#watch=new');
-  await expect(page.getByText('Свои ростеры', { exact: true })).toBeVisible();
+  await page.goto('/');
   const guide = await openGuide(page);
   const select = guide.getByRole('combobox');
   for (const title of await select.locator('option').allTextContents()) {
@@ -75,5 +74,5 @@ test('all chapters fit the narrow spectator screen', async ({ page }) => {
       .every(el => el.scrollWidth <= el.clientWidth + 1)), title).toBeTruthy();
   }
   await guide.getByRole('button', { name: 'Закрыть инструкцию' }).click();
-  await expect(page).toHaveURL(/#watch=new$/);
+  await expect(page).toHaveURL('/');
 });

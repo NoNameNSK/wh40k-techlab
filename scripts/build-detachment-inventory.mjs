@@ -22,7 +22,7 @@ const implemented = {
     ['apps/web/main.tsx', 'apps/web/model-datasheet.tsx'], ['tests/subterranean-assault.test.ts', 'tests/detachment-redeployment.spec.ts']),
   Mindhunger: evidence('verified', ['packages/protocol/index.ts', 'apps/server/match.ts'],
     ['apps/web/deployment.tsx', 'apps/web/attack-dice.tsx'], ['tests/subterranean-assault.test.ts', 'tests/detachment-redeployment.spec.ts']),
-  'Hyper-adaptations': evidence('verified', ['packages/protocol/index.ts', 'apps/server/match.ts', 'apps/server/ai-policy.ts'],
+  'Hyper-adaptations': evidence('verified', ['packages/protocol/index.ts', 'apps/server/match.ts'],
     ['apps/web/battlefield.tsx', 'apps/web/scoring.tsx'], ['tests/invasion-fleet.test.ts', 'tests/detachment-redeployment.spec.ts']),
   'Leader-beasts': evidence('verified', ['packages/protocol/index.ts'], ['apps/web/model-datasheet.tsx'],
     ['tests/warrior-bioform.test.ts', 'tests/detachment-redeployment.spec.ts']),
@@ -39,15 +39,15 @@ const implemented = {
     ['apps/web/battlefield.tsx', 'apps/web/scoring.tsx'], ['tests/invasion-fleet.test.ts']),
   'Soul Forge Boons': evidence('verified', ['packages/protocol/index.ts'], ['apps/web/model-datasheet.tsx', 'apps/web/battlefield.tsx'],
     ['tests/attack-stratagems.test.ts', 'tests/attack-stratagems.spec.ts']),
-  'Slaves to None': evidence('verified', ['packages/protocol/index.ts', 'apps/server/match.ts', 'apps/server/ai-policy.ts'],
+  'Slaves to None': evidence('verified', ['packages/protocol/index.ts', 'apps/server/match.ts'],
     ['apps/web/battlefield.tsx', 'apps/web/attack-dice.tsx'], ['tests/csm-detachments.test.ts', 'tests/attack-stratagems.test.ts', 'tests/attack-stratagems.spec.ts']),
-  'Focus of Hatred': evidence('verified', ['packages/protocol/index.ts', 'apps/server/match.ts', 'apps/server/ai-policy.ts'],
+  'Focus of Hatred': evidence('verified', ['packages/protocol/index.ts', 'apps/server/match.ts'],
     ['apps/web/battlefield.tsx', 'apps/web/attack-dice.tsx'], ['tests/attack-stratagems.test.ts', 'tests/attack-stratagems.spec.ts']),
   'Debt to the Soul Forge': evidence('verified', ['packages/protocol/index.ts', 'apps/server/match.ts'],
     ['apps/web/combat.tsx', 'apps/web/attack-dice.tsx'], ['tests/attack-stratagems.test.ts', 'tests/attack-stratagems.spec.ts']),
   'Desperate Devotion': evidence('verified', ['packages/protocol/index.ts', 'apps/server/match.ts'],
     ['apps/web/battlefield.tsx'], ['tests/attack-stratagems.test.ts', 'tests/attack-stratagems.spec.ts']),
-  'Experimental Augmentations': evidence('verified', ['packages/protocol/index.ts', 'apps/server/match.ts', 'apps/server/ai-policy.ts'],
+  'Experimental Augmentations': evidence('verified', ['packages/protocol/index.ts', 'apps/server/match.ts'],
     ['apps/web/battlefield.tsx', 'apps/web/model-datasheet.tsx'], ['tests/attack-stratagems.test.ts', 'tests/attack-stratagems.spec.ts']),
 };
 const tyranidEnhancements = new Set(['Synaptic Strategy', 'Tremor Senses', 'Vanguard Intellect', 'Trygon Prime']);
@@ -294,13 +294,13 @@ for (const faction of factions) {
         sections: rule.rules.map(section => Object.fromEntries(
           Object.entries(section).map(([key, value]) => [key, english(value)]))),
         ...(detachment.name === 'Pantheon of Woe' && name === 'Cosmic Distortion'
-          ? evidence('verified', ['packages/protocol/index.ts', 'apps/server/match.ts', 'apps/server/ai-policy.ts'],
+          ? evidence('verified', ['packages/protocol/index.ts', 'apps/server/match.ts'],
             ['apps/web/battlefield.tsx', 'apps/web/scoring.tsx'], ['tests/subterranean-assault.test.ts', 'tests/detachment-redeployment.spec.ts'])
           : detachment.name === 'Canoptek Court' && name === 'Power Matrix'
           ? evidence('verified', ['packages/protocol/index.ts', 'apps/server/match.ts'],
             ['apps/web/scoring.tsx', 'apps/web/approval.tsx'], ['tests/subterranean-assault.test.ts', 'tests/detachment-redeployment.spec.ts'])
           : detachment.name === 'Obeisance Phalanx' && name === 'Worthy Foes'
-          ? evidence('verified', ['packages/protocol/index.ts', 'apps/server/match.ts', 'apps/server/ai-policy.ts'],
+          ? evidence('verified', ['packages/protocol/index.ts', 'apps/server/match.ts'],
             ['apps/web/battlefield.tsx', 'apps/web/scoring.tsx'], ['tests/subterranean-assault.test.ts', 'tests/detachment-redeployment.spec.ts'])
           : detachment.sourceFile === 'adeptuscustodes' && name === 'Flare Shields'
           ? evidence('verified', ['packages/protocol/index.ts', 'apps/server/match.ts'], ['apps/web/attack-dice.tsx'],
@@ -317,62 +317,62 @@ for (const faction of factions) {
           ? evidence('verified', ['packages/protocol/index.ts'], ['apps/web/battlefield.tsx'],
             ['tests/subterranean-assault.test.ts'])
           : detachment.name === 'Shadowkeepers' && name === 'Wardens of the Dark Cells'
-          ? evidence('verified', ['packages/protocol/index.ts', 'apps/server/match.ts', 'apps/server/ai-policy.ts'],
+          ? evidence('verified', ['packages/protocol/index.ts', 'apps/server/match.ts'],
             ['apps/web/attack-dice.tsx', 'apps/web/battlefield.tsx'], ['tests/subterranean-assault.test.ts', 'tests/proximity-reactions.spec.ts'])
           : detachment.name === 'Emperor’s Chosen' && name === 'Magna Imperator'
           ? evidence('verified', ['packages/protocol/index.ts', 'apps/server/match.ts'], ['apps/web/attack-dice.tsx', 'apps/web/battlefield.tsx'],
             ['tests/subterranean-assault.test.ts', 'tests/proximity-reactions.spec.ts'])
           : detachment.sourceFile === 'adeptuscustodes' && ['Heralds of the Throne', 'Assemblage of Might', 'Martial Mastery', 'Silent Sisterhood'].includes(name)
-          ? evidence('verified', ['packages/protocol/index.ts', 'apps/server/match.ts', 'apps/server/ai-policy.ts'],
+          ? evidence('verified', ['packages/protocol/index.ts', 'apps/server/match.ts'],
             ['apps/web/battlefield.tsx', 'apps/web/model-datasheet.tsx', 'apps/web/scoring.tsx'], ['tests/subterranean-assault.test.ts'])
           : detachment.name === 'Haloscreed Battle Clade' && name === 'Noospheric Transference'
-          ? evidence('verified', ['packages/protocol/index.ts', 'apps/server/match.ts', 'apps/server/ai-policy.ts'],
+          ? evidence('verified', ['packages/protocol/index.ts', 'apps/server/match.ts'],
             ['apps/web/battlefield.tsx', 'apps/web/scoring.tsx'], ['tests/subterranean-assault.test.ts', 'tests/detachment-redeployment.spec.ts'])
           : detachment.sourceFile === 'adeptusmechanicus' && ['Murderous Imperative', 'Stealth Optimisation'].includes(name)
           ? evidence('verified', ['packages/protocol/index.ts', 'apps/server/match.ts'], ['apps/web/model-datasheet.tsx', 'apps/web/attack-dice.tsx'],
             ['tests/subterranean-assault.test.ts'])
           : detachment.name === 'Cohort Acquisitus' && name === 'Noospheric Recon'
-          ? evidence('verified', ['packages/protocol/index.ts', 'packages/protocol/sight.ts', 'apps/server/match.ts', 'apps/server/ai-policy.ts'],
+          ? evidence('verified', ['packages/protocol/index.ts', 'packages/protocol/sight.ts', 'apps/server/match.ts'],
             ['apps/web/model-datasheet.tsx', 'apps/web/battlefield.tsx'], ['tests/subterranean-assault.test.ts'])
           : detachment.name === 'Reaper’s Wager' && name === 'Callous Competition'
           ? evidence('verified', ['packages/protocol/index.ts', 'apps/server/match.ts'], ['apps/web/scoring.tsx'],
             ['tests/subterranean-assault.test.ts', 'tests/detachment-redeployment.spec.ts'])
           : detachment.sourceFile === 'drukhari' && ['Alliance of Agony', 'Rain of Cruelty', 'Stitchflesh Abominations', 'Murderous Agenda'].includes(name)
-          ? evidence('verified', ['packages/protocol/index.ts', 'apps/server/match.ts', 'apps/server/ai-policy.ts'],
+          ? evidence('verified', ['packages/protocol/index.ts', 'apps/server/match.ts'],
             ['apps/web/battlefield.tsx', 'apps/web/deployment.tsx', 'apps/web/scoring.tsx'], ['tests/subterranean-assault.test.ts'])
           : detachment.sourceFile === 'drukhari' && ['Contracted Harvest', 'Darkest Artifice', 'Exacting Cruelty'].includes(name)
           ? evidence('verified', ['packages/protocol/index.ts', 'apps/server/match.ts'],
             ['apps/web/attack-dice.tsx'], ['tests/subterranean-assault.test.ts'])
           : detachment.name === 'Spectacle of Spite' && name === 'Combat Drugs'
-          ? evidence('verified', ['packages/protocol/index.ts', 'apps/server/match.ts', 'apps/server/ai-policy.ts'],
+          ? evidence('verified', ['packages/protocol/index.ts', 'apps/server/match.ts'],
             ['apps/web/battlefield.tsx', 'apps/web/scoring.tsx'], ['tests/subterranean-assault.test.ts'])
           : detachment.sourceFile === 'aeldari' && ['Acrobatic Onslaught', 'Dance of Distortion', 'Far-reaching Doom', 'Skilled Crews'].includes(name)
-          ? evidence('verified', ['packages/protocol/index.ts', 'packages/protocol/sight.ts', 'apps/server/match.ts', 'apps/server/ai-policy.ts'],
+          ? evidence('verified', ['packages/protocol/index.ts', 'packages/protocol/sight.ts', 'apps/server/match.ts'],
             ['apps/web/battlefield.tsx', 'apps/web/model-datasheet.tsx'], ['tests/subterranean-assault.test.ts'])
           : detachment.sourceFile === 'aeldari' && ['Path of the Warrior', 'Defend At All Costs', 'Martial Grace',
             'Yriel’s Own', 'Veterans of the Void', 'Relentless Raiders', 'Boons of the Brood', 'Ride the Wind',
             'Shepherds of the Dead', 'Strength from Death', 'Strands of Fate'].includes(name)
-          ? evidence('verified', ['packages/protocol/index.ts', 'apps/server/match.ts', 'apps/server/ai-policy.ts'],
+          ? evidence('verified', ['packages/protocol/index.ts', 'apps/server/match.ts'],
             ['apps/web/battlefield.tsx', 'apps/web/deployment.tsx', 'apps/web/attack-dice.tsx'], ['tests/subterranean-assault.test.ts'])
           : detachment.sourceFile === 'tau' && ['Bonded Heroes', 'Killing Blow', 'Integrated Command Structure', 'Hunter’s Instincts',
             'Skirmish Fighters', 'expert fieldcraft', 'Superior Craftsmanship', 'Patient Hunter'].includes(name)
-          ? evidence('verified', ['packages/protocol/index.ts', 'packages/protocol/sight.ts', 'apps/server/match.ts', 'apps/server/ai-policy.ts'],
+          ? evidence('verified', ['packages/protocol/index.ts', 'packages/protocol/sight.ts', 'apps/server/match.ts'],
             ['apps/web/battlefield.tsx', 'apps/web/deployment.tsx', 'apps/web/attack-dice.tsx'], ['tests/subterranean-assault.test.ts'])
           : detachment.sourceFile === 'gsc' && ['Integrated Tactics', 'Brood Brothers', 'Enemy Within', 'Hypermorphic Fury',
             'Rapid Takeover', 'Psionic Parasitism', 'Unquestioning Fanaticism', 'Killer Reputation', 'Hordes of the Faithful', 'A Perfect Ambush'].includes(name)
           ? evidence('verified',
-            ['packages/protocol/index.ts', 'apps/server/match.ts', 'apps/server/ai-policy.ts'],
+            ['packages/protocol/index.ts', 'apps/server/match.ts'],
             ['apps/web/battlefield.tsx', 'apps/web/attack-dice.tsx', 'apps/web/scoring.tsx'], ['tests/subterranean-assault.test.ts'])
           : detachment.sourceFile === 'greyknights' && ['Prescient Redeployment', 'Searing Soulflame', 'Channelled Force', 'Echojump',
             'Hallowed Ground', 'Fury of Titan', 'Duty Before All', 'Dauntless Champions', 'Mailed Fist'].includes(name)
-          ? evidence('verified', ['packages/protocol/index.ts', 'apps/server/match.ts', 'apps/server/ai-policy.ts'],
+          ? evidence('verified', ['packages/protocol/index.ts', 'apps/server/match.ts'],
             ['apps/web/battlefield.tsx', 'apps/web/attack-dice.tsx'], ['tests/subterranean-assault.test.ts'])
           : detachment.sourceFile === 'agents' && ['At All Costs', 'Deathwatch Mission Tactics', 'Root out Heresy', 'Destroy the Daemonic',
             'Extremis Sanction'].includes(name)
-          ? evidence('verified', ['packages/protocol/index.ts', 'apps/server/match.ts', 'apps/server/ai-policy.ts'],
+          ? evidence('verified', ['packages/protocol/index.ts', 'apps/server/match.ts'],
             ['apps/web/battlefield.tsx', 'apps/web/main.tsx', 'apps/web/scoring.tsx', 'apps/web/deployment.tsx'], ['tests/subterranean-assault.test.ts'])
           : detachment.name === 'Coterie of the Conceited' && name === 'Pledges to the Dark Prince'
-          ? evidence('verified', ['packages/protocol/index.ts', 'apps/server/match.ts', 'apps/server/ai-policy.ts'],
+          ? evidence('verified', ['packages/protocol/index.ts', 'apps/server/match.ts'],
             ['apps/web/main.tsx', 'apps/web/scoring.tsx'], ['tests/invasion-fleet.test.ts'])
           : detachment.sourceFile === 'emperors_children' && ['Frantic Focus', 'Entitled to Victory', 'Eager to Kill', 'Mechanised Murder',
             'Quicksilver Grace', 'Exquisite Swordsmanship', 'Daemonic Empowerment', 'Sensational Performance', 'Master of the Pageant',
@@ -385,7 +385,7 @@ for (const faction of factions) {
           ? evidence('verified', ['packages/protocol/index.ts', 'packages/protocol/sight.ts', 'apps/server/match.ts'],
             ['apps/web/battlefield.tsx', 'apps/web/model-datasheet.tsx'], ['tests/subterranean-assault.test.ts'])
           : detachment.sourceFile === 'thousandsons' && name === 'Kindred Sorcery'
-          ? evidence('verified', ['packages/protocol/index.ts', 'apps/server/match.ts', 'apps/server/ai-policy.ts'],
+          ? evidence('verified', ['packages/protocol/index.ts', 'apps/server/match.ts'],
             ['apps/web/main.tsx', 'apps/web/attack-dice.tsx'], ['tests/subterranean-assault.test.ts'])
           : detachment.sourceFile === 'thousandsons' && name === 'Ensorcelled Animus'
           ? evidence('verified', ['packages/protocol/index.ts', 'apps/server/match.ts'],
@@ -397,7 +397,7 @@ for (const faction of factions) {
           ? evidence('verified', ['packages/protocol/index.ts', 'apps/server/match.ts'],
             ['apps/web/attack-dice.tsx'], ['tests/subterranean-assault.test.ts'])
           : detachment.sourceFile === 'thousandsons' && ['Infernal Pacts', 'Warpmeld Sacrifice'].includes(name)
-          ? evidence('verified', ['packages/protocol/index.ts', 'apps/server/match.ts', 'apps/server/ai-policy.ts'],
+          ? evidence('verified', ['packages/protocol/index.ts', 'apps/server/match.ts'],
             ['apps/web/approval.tsx', 'apps/web/battlefield.tsx'], ['tests/subterranean-assault.test.ts'])
           : detachment.sourceFile === 'chaos_spacemarines' && name === 'Tyrannical Motivation'
           ? evidence('verified', ['packages/protocol/index.ts', 'apps/server/match.ts'], ['apps/web/battlefield.tsx'],
@@ -434,7 +434,7 @@ for (const faction of factions) {
           ? evidence('verified', ['packages/protocol/index.ts', 'apps/server/match.ts'], ['apps/web/battlefield.tsx'], ['tests/ork-detachments.test.ts'])
           : detachment.sourceFile === 'worldeaters' && ['Relentless Rage', 'Brazen Fury', 'Adamantine Avalanche', 'Blood Tithe',
             'Idols of Khorne', 'Rush to the Fray', 'Rampaging Terrors', 'Wrath of Khorne'].includes(name)
-          ? evidence('verified', ['packages/protocol/index.ts', 'apps/server/match.ts', 'apps/server/ai-policy.ts'],
+          ? evidence('verified', ['packages/protocol/index.ts', 'apps/server/match.ts'],
             ['apps/web/main.tsx', 'apps/web/battlefield.tsx'], ['tests/world-eaters-detachments.test.ts'])
           : detachment.sourceFile === 'thousandsons' && name.startsWith('Sorcerous Invigoration')
           ? evidence('verified', ['packages/protocol/index.ts', 'apps/server/match.ts'],
@@ -444,15 +444,15 @@ for (const faction of factions) {
             ['apps/web/model-datasheet.tsx', 'apps/web/attack-dice.tsx'], ['tests/subterranean-assault.test.ts'])
           : detachment.sourceFile === 'deathguard' && ['Worldblight', 'Hypervirulent Strains', 'Manifold Maladies',
             'Reverberant Rancidity', 'Warped and Rusted Animus', 'Deadly Vectors', 'Verminous Haze', 'Miasmic Bombardment', 'Numberless Horde'].includes(name)
-          ? evidence('verified', ['packages/protocol/index.ts', 'apps/server/match.ts', 'apps/server/ai-policy.ts'],
+          ? evidence('verified', ['packages/protocol/index.ts', 'apps/server/match.ts'],
             ['apps/web/battlefield.tsx'], ['tests/subterranean-assault.test.ts'])
           : detachment.sourceFile === 'chaosknights' && ['Paragons of Terror', 'Scenting Fear', 'Annihilate the Unworthy', 'Marked Prey', 'Wretched Thralls', 'Masters of the Pack', 'Tyrannical Court', 'Malefic Surge'].includes(name)
-          ? evidence('verified', ['packages/protocol/index.ts', 'apps/server/match.ts', 'apps/server/ai-policy.ts'],
+          ? evidence('verified', ['packages/protocol/index.ts', 'apps/server/match.ts'],
             ['apps/web/main.tsx'], ['tests/subterranean-assault.test.ts'])
           : detachment.sourceFile === 'imperialknights'
           ? evidence(['Bold Gallantry', 'Cogbound Alliance', 'Dauntless Defenders', 'Knightly Teachings', 'Heroes of Legend',
             'Driven from their Lairs', 'Valour’s Reward', 'Rain of Devastation', 'Knights of Legend'].includes(name) ? 'verified' : 'partial',
-            ['packages/protocol/index.ts', 'apps/server/match.ts', 'apps/server/chivalry.ts', 'apps/server/ai-policy.ts'],
+            ['packages/protocol/index.ts', 'apps/server/match.ts', 'apps/server/chivalry.ts'],
             ['apps/web/battlefield.tsx', 'apps/web/chivalric-oath.tsx'], ['tests/subterranean-assault.test.ts'])
           : detachment.sourceFile === 'astramilitarum' && ['Born Soldiers', 'Absolutist Principles', 'Designated Targets', 'Ruthless Discipline',
             'Fire Zone Purge', 'Armoured Fist', 'Masters of Camouflage', 'Ceaseless Cannonade', 'Squadron Command',
@@ -467,14 +467,14 @@ for (const faction of factions) {
           ? evidence('verified', ['packages/protocol/index.ts', 'packages/protocol/combat.ts', 'apps/server/match.ts'],
             ['apps/web/battlefield.tsx', 'apps/web/approval.tsx', 'apps/web/scoring.tsx'], ['tests/subterranean-assault.test.ts'])
           : detachment.name === 'Dread Host' && name === 'Instruments of the Emperor’s Wrath'
-          ? evidence('verified', ['packages/protocol/index.ts', 'apps/server/match.ts', 'apps/server/ai-policy.ts'], ['apps/web/battlefield.tsx'],
+          ? evidence('verified', ['packages/protocol/index.ts', 'apps/server/match.ts'], ['apps/web/battlefield.tsx'],
             ['tests/subterranean-assault.test.ts', 'tests/proximity-reactions.spec.ts'])
           : detachment.name === 'Cursed Legion' && name === 'Cold Fervour'
           ? evidence('verified', ['packages/protocol/index.ts', 'apps/server/match.ts'],
             ['apps/web/scoring.tsx', 'apps/web/model-datasheet.tsx'],
             ['tests/subterranean-assault.test.ts', 'tests/detachment-redeployment.spec.ts'])
           : detachment.name === 'Cryptek Conclave' && name === 'Technosorcerous Augmentations'
-          ? evidence('verified', ['packages/protocol/index.ts', 'apps/server/match.ts', 'apps/server/ai-policy.ts'],
+          ? evidence('verified', ['packages/protocol/index.ts', 'apps/server/match.ts'],
             ['apps/web/combat.tsx', 'apps/web/model-datasheet.tsx'],
             ['tests/subterranean-assault.test.ts', 'tests/detachment-redeployment.spec.ts'])
           : detachment.name === 'Annihilation Legion' && name === 'Annihilation Protocol'
@@ -660,7 +660,7 @@ for (const faction of factions) {
           'Ignis Judicium', 'Daemon Slayer', 'Grimoire of True Names (Aura)', 'Amulet of Auto-chastisement', 'Intraneural Biotech',
           'Esoteric Explosives', 'Micromelta Rounds', 'Fleetmaster', 'Digital Weapons', 'Liber Heresius', 'No Escape (Aura)',
           'Witch Hunter', 'Universal Anathema', 'Beacon Angelis', 'Decoy Targets'].includes(name)
-        ? evidence('verified', ['packages/protocol/index.ts', 'apps/server/match.ts', 'apps/server/ai-policy.ts'],
+        ? evidence('verified', ['packages/protocol/index.ts', 'apps/server/match.ts'],
           [['Combat Landers', 'Clandestine Operation'].includes(name) ? 'apps/web/deployment.tsx' : 'apps/web/battlefield.tsx'],
           ['tests/subterranean-assault.test.ts'])
         : detachment.name === 'Coterie of the Conceited' && ['Pledge of Eternal Servitude', 'Pledge of Dark Glory', 'Pledge of Mortal Pain',
@@ -690,7 +690,7 @@ for (const faction of factions) {
           'Warp-Cursed Runemaster', 'Arcane Might', 'Empowered Manifestation', 'Empyric Onslaught', 'Noctilith Mantle',
           'Nethershriek Mind-Eater', 'Diabolic Savant', 'Duplicitous Malediction', 'Tome of True Names', 'Warpmeld Dagger',
           'Diamond of Distortion', 'Bray Lord', 'Flowing Flesh'].includes(name)
-        ? evidence('verified', ['packages/protocol/index.ts', 'apps/server/match.ts', 'apps/server/ai-policy.ts'],
+        ? evidence('verified', ['packages/protocol/index.ts', 'apps/server/match.ts'],
           ['apps/web/model-datasheet.tsx', 'apps/web/deployment.tsx', 'apps/web/battle-shock.tsx', 'apps/web/battlefield.tsx'], ['tests/subterranean-assault.test.ts'])
         : detachment.sourceFile === 'chaos_spacemarines' && name === 'Soul Link'
         ? evidence('verified', ['packages/protocol/index.ts', 'packages/protocol/combat.ts', 'apps/server/match.ts'], ['apps/web/battlefield.tsx'],
@@ -734,7 +734,7 @@ for (const faction of factions) {
           'It Came from da Drops', 'Glory Hog', 'Cybork Boosta', 'Ferocious Show-off', 'Mekwaaagh! Mastermind'].includes(name)
         ? evidence('unverified', ['packages/protocol/index.ts', 'packages/protocol/sight.ts', 'apps/server/match.ts'], ['apps/web/model-datasheet.tsx'], [])
         : detachment.sourceFile === 'worldeaters'
-        ? evidence('verified', ['packages/protocol/index.ts', 'apps/server/match.ts', 'apps/server/ai-policy.ts'],
+        ? evidence('verified', ['packages/protocol/index.ts', 'apps/server/match.ts'],
           ['apps/web/main.tsx', 'apps/web/battlefield.tsx'], ['tests/world-eaters-detachments.test.ts'])
         : detachment.sourceFile === 'deathguard' && ['Furnace of Plagues', 'Revolting Regeneration', 'Daemon Weapon of Nurgle', 'Arch Contaminator',
           'Rejuvenating Swarm', 'Host of the Hybridised Pox', 'Cornucophagus', 'Fell Harvester', 'Lancet of the Worldsore (Upgrade)',
@@ -742,7 +742,7 @@ for (const faction of factions) {
           'Insectile Murmuration (Upgrade)', 'Plagueveil (Upgrade)', 'Eye of Affliction', 'Bilemaw Blight', 'Shriekworm Familiar', 'Tendrilous Emissions',
           'Entropic Knell', 'Tome of Bounteous Blessings', 'Final Ingredient', 'Visions of Virulence', 'Witherbone Pipes', 'Lord of the Walking Pox',
           'Sorrowsyphon', 'Talisman of Burgeoning'].includes(name)
-        ? evidence('verified', ['packages/protocol/index.ts', 'apps/server/match.ts', 'apps/server/ai-policy.ts'],
+        ? evidence('verified', ['packages/protocol/index.ts', 'apps/server/match.ts'],
           ['apps/web/battlefield.tsx', 'apps/web/deployment.tsx'], ['tests/subterranean-assault.test.ts'])
         : detachment.sourceFile === 'chaosknights' &&
           ['Nightmare’s Master', 'Tyrant’s Shadow', 'Malevolent Heraldry', 'Veil of Medrengard', 'Pterrorshade Rookery',
@@ -751,7 +751,7 @@ for (const faction of factions) {
             'Hunter’s Helm', 'Octagram of Conjuration', 'Aspect of the Beast', 'Throne Tyrannicus', 'Throne Mechanicum of Skulls',
             'Blade of Celerity', 'Putrid Carapace', 'Mirror of Fates', 'Blessing of the Dark Master', 'Warp-borne Stalker',
             'Knight Diabolus', 'Blasphemous Engine', 'Fleshmetal Fusion', 'Bestial Aspect'].includes(name)
-        ? evidence('verified', ['packages/protocol/index.ts', 'apps/server/match.ts', 'apps/server/ai-policy.ts'],
+        ? evidence('verified', ['packages/protocol/index.ts', 'apps/server/match.ts'],
           ['apps/web/main.tsx', 'apps/web/battlefield.tsx'], ['tests/subterranean-assault.test.ts', 'tests/faction-mechanics.test.ts'])
         : detachment.sourceFile === 'imperialknights'
         ? evidence(['Knight of the Opus Machina (Aura)', 'Vengeful Tread', 'Mentor’s Pride', 'Wyrmslayer Divination',
@@ -760,7 +760,7 @@ for (const faction of factions) {
           'Bearer of the Lancer’s Sigil', 'Herald of Triumph', 'Acquisitor-at-Arms', 'Archeotech Autoloaders',
           'Bringer of Justice', 'Purgation’s Hand', 'Augury Halo', 'Fables of Nightmare', 'Pennant of Silvered Fury',
           'Crushing Condemnation', 'Tales of Heroism', 'Martial Tuition', 'Ancestral Overbleed (Upgrade)'].includes(name) ? 'verified' : 'partial',
-          ['packages/protocol/index.ts', 'apps/server/match.ts', 'apps/server/ai-policy.ts'],
+          ['packages/protocol/index.ts', 'apps/server/match.ts'],
           ['apps/web/battlefield.tsx', 'apps/web/model-datasheet.tsx'], ['tests/subterranean-assault.test.ts', 'tests/faction-mechanics.test.ts'])
         : detachment.sourceFile === 'astramilitarum' && (['Death Mask of Ollanius', 'Drill Commander', 'Reactive Command',
           'Sharp Eyes (Upgrade)', 'Exemplar of Duty (Upgrade)', 'Long-range Scout (Upgrade)', 'Recon Star (Upgrade)', 'Abhuman Detail',
@@ -899,7 +899,7 @@ for (const faction of factions) {
           ['apps/web/battlefield.tsx', 'apps/web/approval.tsx'], ['tests/subterranean-assault.test.ts'])
         : ['ce516bc3-a9ba-59df-853d-85c5bbe938e7', '877748b4-170a-5aa3-89e9-0b0793ad1495',
           '11218ffe-0a57-5ef5-9993-6885d2e8bfd9', '04d9bfa3-563b-5a05-82d4-1766bee351dd'].includes(enhancement.id)
-        ? evidence('verified', ['packages/protocol/index.ts', 'apps/server/match.ts', 'apps/server/ai-policy.ts'],
+        ? evidence('verified', ['packages/protocol/index.ts', 'apps/server/match.ts'],
           ['apps/web/battlefield.tsx'], ['tests/subterranean-assault.test.ts'])
         : ['11f5aa0f-ac7e-55b5-8e77-d0094a920102', 'ca31d43e-a9e0-52b4-8004-5ddc2a0ef00b',
           '4c1bd012-bccf-524e-bf0b-47a51d6f5330', '7530314d-9f4b-5d49-9588-f319b6b5ac93',
@@ -908,7 +908,7 @@ for (const faction of factions) {
           ['apps/web/model-datasheet.tsx', 'apps/web/combat.tsx'], ['tests/subterranean-assault.test.ts'])
         : ['597afefd-6a24-59d1-ab53-ec77c42d9d8a', '9b92ce83-f70d-592e-a80b-2083b86a5fde',
           'bb775f64-d532-58aa-9b25-29acff767551', '87a5dd44-56d8-5c0f-87ef-6e50556b56b7'].includes(enhancement.id)
-        ? evidence('verified', ['packages/protocol/index.ts', 'apps/server/match.ts', 'apps/server/ai-policy.ts'],
+        ? evidence('verified', ['packages/protocol/index.ts', 'apps/server/match.ts'],
           ['apps/web/battlefield.tsx', 'apps/web/model-datasheet.tsx'], ['tests/subterranean-assault.test.ts'])
         : ['2a1fe1d6-aa31-52e5-b3d7-faa424a5d764', 'c906b566-ac27-5ce5-ae6a-810af0c7504a',
           '8bb12efa-cb37-5d47-9adb-8c0d028e3b70', 'e8f70a67-70e3-575b-abbd-b6089d68bfae',
@@ -918,7 +918,7 @@ for (const faction of factions) {
           '1c209ac4-caad-530b-a451-74ee90cc7023', '724c5a16-7e69-5c8a-a42c-740d990c99c8',
           '8b7961d1-c958-56f9-81b9-c8b2bef7a234', '281b01dc-31cf-5ce3-8209-58211a44e3d7',
           '2309a6f3-fb44-584d-a5e1-55e4b098fc41', 'c483686e-57fc-5335-a7c5-f3346e1a8c0e'].includes(enhancement.id)
-        ? evidence('verified', ['packages/protocol/index.ts', 'apps/server/match.ts', 'apps/server/ai-policy.ts'],
+        ? evidence('verified', ['packages/protocol/index.ts', 'apps/server/match.ts'],
           ['apps/web/battlefield.tsx', 'apps/web/model-datasheet.tsx', 'apps/web/deployment.tsx'], ['tests/subterranean-assault.test.ts'])
         : ['d2f4f362-9376-57a0-b82b-27a8354e0ffa', '27cb2ce6-0704-52c1-8d9e-ba302d0f5243',
           'cd459bd8-7b9f-5536-a60e-5bbd8174c87e', '04afb711-4711-5e17-b933-9cc5eeaaa77d',
@@ -937,7 +937,7 @@ for (const faction of factions) {
           '308679b6-4c85-5487-8f1c-cbc9378997cf', '64e4827d-be8c-5daf-97e8-bfd359eb9f49',
           'a120f0dd-6c8c-5fd3-b08c-7e6196717f49', '7dd44d35-1fce-5225-ba30-2967e312dd83',
           '28e3eafa-354d-5dc6-a682-da25de3dd291', '5e3d9be9-98d2-5cf1-9d03-876d0554cdcc'].includes(enhancement.id)
-        ? evidence('verified', ['packages/protocol/index.ts', 'apps/server/match.ts', 'apps/server/ai-policy.ts'],
+        ? evidence('verified', ['packages/protocol/index.ts', 'apps/server/match.ts'],
           ['apps/web/battlefield.tsx', 'apps/web/deployment.tsx', 'apps/web/model-datasheet.tsx'], ['tests/subterranean-assault.test.ts'])
         : [
           '73ea0ea2-34a4-5d6e-95b2-f3407609d394',
@@ -952,7 +952,7 @@ for (const faction of factions) {
           'b04b1c2c-bda9-5f12-a73b-50b97e9a0c66', '3ae2bca2-7d57-509c-b8ed-e7e615157fef',
           '8c644daa-ee8e-5929-bfa6-b51405ffcc36'
         ].includes(enhancement.id)
-        ? evidence('verified', ['packages/protocol/index.ts', 'apps/server/match.ts', 'apps/server/ai-policy.ts'],
+        ? evidence('verified', ['packages/protocol/index.ts', 'apps/server/match.ts'],
           ['apps/web/battlefield.tsx', 'apps/web/scoring.tsx'], ['tests/subterranean-assault.test.ts'])
         : [
           '6ddf03da-bea2-574b-a9e0-9d7bab291bfd', '50829442-b8f8-5239-b6ff-cd0c76363cbd',
@@ -994,7 +994,7 @@ for (const faction of factions) {
         ? evidence('verified', ['packages/protocol/index.ts', 'apps/server/match.ts'],
           ['apps/web/model-datasheet.tsx', 'apps/web/battlefield.tsx', 'apps/web/attack-dice.tsx'], ['tests/subterranean-assault.test.ts'])
         : ['0616ceea-d499-5485-a2c0-dc449f35d920', 'e7c78b88-ec05-5f1f-909d-fc001a0da0db'].includes(enhancement.id)
-        ? evidence('verified', ['packages/protocol/index.ts', 'apps/server/match.ts', 'apps/server/ai-policy.ts'], ['apps/web/battlefield.tsx'],
+        ? evidence('verified', ['packages/protocol/index.ts', 'apps/server/match.ts'], ['apps/web/battlefield.tsx'],
           ['tests/subterranean-assault.test.ts', 'tests/detachment-redeployment.spec.ts'])
         : ['50cde7aa-5a4d-51cc-9beb-46815b9fb6dd', 'e808b70f-763d-5432-be25-582d2987558e'].includes(enhancement.id)
         ? evidence('verified', ['packages/protocol/index.ts', 'apps/server/match.ts'],
@@ -1039,7 +1039,7 @@ for (const faction of factions) {
           [name === 'Soulless Reaper' ? 'apps/web/battlefield.tsx' : name === 'Eternal Madness' ? 'apps/web/combat.tsx' : 'apps/web/approval.tsx'],
           ['tests/subterranean-assault.test.ts', 'tests/detachment-redeployment.spec.ts'])
         : ['d9459c14-56d6-5b6b-ab5e-5fefbcff8849', '2374c36f-54cc-56eb-b688-4468cea68c4b'].includes(enhancement.id)
-        ? evidence('verified', ['packages/protocol/index.ts', 'apps/server/match.ts', 'apps/server/ai-policy.ts'],
+        ? evidence('verified', ['packages/protocol/index.ts', 'apps/server/match.ts'],
           ['apps/web/battlefield.tsx', 'apps/web/scoring.tsx'], ['tests/subterranean-assault.test.ts', 'tests/detachment-redeployment.spec.ts'])
         : ['a6b333fd-72fe-53ad-93c0-9f9c00236a98', '50c90a4f-3cfd-5872-a313-4b6ea82a57f1'].includes(enhancement.id)
         ? evidence('verified', ['packages/protocol/index.ts', 'apps/server/match.ts'],
@@ -1050,7 +1050,7 @@ for (const faction of factions) {
           ['apps/web/model-datasheet.tsx', 'apps/web/battle-shock.tsx'],
           ['tests/subterranean-assault.test.ts', 'tests/detachment-redeployment.spec.ts'])
         : enhancement.id === '27892177-61f2-5c79-8304-9909a85a632b'
-        ? evidence('verified', ['packages/protocol/index.ts', 'apps/server/match.ts', 'apps/server/ai-policy.ts'],
+        ? evidence('verified', ['packages/protocol/index.ts', 'apps/server/match.ts'],
           ['apps/web/combat.tsx'], ['tests/subterranean-assault.test.ts', 'tests/detachment-redeployment.spec.ts'])
         : ['c7ebd9fd-8127-57b4-bd07-2d1b8c9ff151', '462defc9-b7b3-5347-9a11-c30d5f3abc9b'].includes(enhancement.id)
         ? evidence('verified', ['packages/protocol/index.ts'],
@@ -1062,7 +1062,7 @@ for (const faction of factions) {
           ['apps/web/attack-dice.tsx', ...(name === 'Phasal Subjugator (Aura)' ? [] : ['apps/web/model-datasheet.tsx'])],
           ['tests/subterranean-assault.test.ts', 'tests/detachment-redeployment.spec.ts'])
         : enhancement.id === '76df9640-be70-5ada-86fe-dd11ec875208'
-        ? evidence('verified', ['packages/protocol/index.ts', 'apps/server/match.ts', 'apps/server/ai-policy.ts'],
+        ? evidence('verified', ['packages/protocol/index.ts', 'apps/server/match.ts'],
           ['apps/web/battlefield.tsx'], ['tests/warrior-bioform.test.ts', 'tests/detachment-redeployment.spec.ts'])
         : ['511f5830-d001-541d-aae1-d7c308d515d9', 'b2784ac7-9bf6-5adb-a87a-c99b746cf8c2'].includes(enhancement.id)
         ? evidence('verified', ['packages/protocol/index.ts', 'apps/server/match.ts'],
@@ -1116,7 +1116,7 @@ for (const faction of factions) {
           ['apps/web/model-datasheet.tsx', ...(name === 'Fire and Fury' ? ['apps/web/attack-dice.tsx'] : [])],
           ['tests/subterranean-assault.test.ts', 'tests/detachment-redeployment.spec.ts'])
         : enhancement.id === 'dbc93e34-9b18-5eda-bf54-fa44a06d98cb'
-        ? evidence('verified', ['packages/protocol/index.ts', 'apps/server/match.ts', 'apps/server/ai-policy.ts'],
+        ? evidence('verified', ['packages/protocol/index.ts', 'apps/server/match.ts'],
           ['apps/web/battlefield.tsx', 'apps/web/scoring.tsx'], ['tests/subterranean-assault.test.ts', 'tests/detachment-redeployment.spec.ts'])
         : hallowedMartyrEnhancements.has(enhancement.id)
         ? evidence('verified', ['packages/protocol/index.ts', 'apps/server/match.ts',
@@ -1201,7 +1201,7 @@ for (const faction of factions) {
             ['tests/subterranean-assault.test.ts', 'tests/detachment-redeployment.spec.ts'])
         : ingressCombatEnhancementIds.has(enhancement.id)
           ? evidence(['Purity of Purpose', 'Arisen Tyrant'].includes(name) ? 'verified' : 'partial',
-            ['packages/protocol/index.ts', 'apps/server/match.ts', ...(name === 'Arisen Tyrant' ? ['packages/protocol/combat.ts', 'apps/server/ai-policy.ts'] : [])],
+            ['packages/protocol/index.ts', 'apps/server/match.ts', ...(name === 'Arisen Tyrant' ? ['packages/protocol/combat.ts'] : [])],
             name === 'Arisen Tyrant' ? ['apps/web/approval.tsx', 'apps/web/attack-dice.tsx'] : ['apps/web/battlefield.tsx'],
             ['tests/subterranean-assault.test.ts', 'tests/detachment-redeployment.spec.ts'])
         : deepStrikeEnhancementIds.has(enhancement.id)

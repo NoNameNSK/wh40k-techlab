@@ -15,11 +15,5 @@
 !data/armageddon.env
 !data/gdc-11th/
 !data/gdc-11th/**
-!playtest/
-!playtest/league/
-!playtest/league/d2537efeae366d59b7.json
-!playtest/league/7a64cb97dbe0b1e660.json
-!playtest/league/incursion-tyranids.json
-!playtest/league/incursion-emperors-children.json
 **/node_modules
 **/dist

@@ -24,7 +24,6 @@ import { captureHallowedGround, gateOfInfinityRemaining, purgationSnapThreshold,
 import { channelledForceOption, greyKnightEnhancementOptions, greyKnightMoveOptions, sigilOfExigenceOptions } from '@techlab/protocol';
 import { availableOverwatchAbilities, battleFocusReactionOption, chargeMoveCrossesEnemy, commandRerollOffers, conductorOfTormentOption, fallBackOptions, guidingPresenceOptions, leaderAdvanceReroll, overwatchHitThreshold, painEmpowered, phantasmalSmoke, reaperWagerStanding, scoutRange } from '@techlab/protocol';
 import { detachmentSelection } from '../apps/server/army-reference.ts';
-import { candidates } from '../apps/server/ai-policy.ts';
 import { withEvaluationSeed, withRecordedMatchRandom } from '../apps/server/match-random.ts';
 import { finishChivalricRound, finishChivalricTurn } from '../apps/server/chivalry.ts';
 import { battleTurnIndex, bondsmanOptions, crushingImpactOptions, dreadAbilities, dreadAbilityApplies, dreadChoiceWindow, hasChivalricQuality, knightDefensiveLine, objectiveStratagemPayments, onKnightDefensiveLine, questorisEnhancementOptions,
@@ -4379,7 +4378,6 @@ test('Dread Host grants charge rerolls, applies the favoured stance and upgrades
   assert.equal(freeChargeRerollRule(fight, 1, exemplar.id), 'Instruments of the Emperor’s Wrath');
   assert.equal(fightMoveDistance(fight, enemy), 3);
   const select = { type: 'selectMartialKatah', id: exemplar.id, stance: 'Dacatarai' } as const;
-  assert.deepEqual(candidates({ state: fight, turnStart: fight, actor: 1, layouts: [] })[0]?.action, select);
   const stance = applyAction(fight, [], 1, select).state;
   assert.equal(fightMoveDistance(stance, enemy), 1);
   assert.deepEqual(boardModelProfile(stance, exemplar)?.weapons?.[0].keywords, []);
@@ -4522,7 +4520,6 @@ test('Solar Watch charges after Falling Back and grants the targeted advance cha
   const roll = { type: 'rollCharge', id: eagles.id, targets: ['2-0'] } as const;
   assert.throws(() => applyAction(charge, [], 1, { ...roll, targets: [...roll.targets] }), /Advance/);
   const select = { type: 'selectSallyForth', id: captain.id, target: '1-0' } as const;
-  assert.deepEqual(candidates({ state: charge, turnStart: charge, actor: 1, layouts: [] })[0]?.action, select);
   const nominated = applyAction(charge, [], 1, select).state;
   const rolled = withRecordedMatchRandom([4, 4], () => applyAction(nominated, [], 1, { ...roll, targets: [...roll.targets] }));
   assert.equal(rolled.state.charges?.['1-0']?.bonus, 1);
@@ -4561,7 +4558,6 @@ test('Shadowkeepers protect an objective, shock one engaged unit and can select 
   const roll = withRecordedMatchRandom([6, 1], () => applyAction(pending, [], 1, { type: 'approve' })).state;
   assert.equal(roll.lastShot?.dicePools?.[0]?.wound.threshold, 4);
   const select = { type: 'selectMartialKatah', id: destroyer.id, stance: 'Kaptaris', target: '2-0' } as const;
-  assert.deepEqual(candidates({ state, turnStart: state, actor: 1, layouts: [] })[0]?.action, select);
   const shocked = withRecordedMatchRandom([1, 1], () => applyAction(state, [], 1, select)).state;
   assert.equal(shocked.models?.find(model => model.id === enemy.id)?.battleShocked, true);
 });
@@ -4749,7 +4745,6 @@ test('Null Maiden Vigil promotes Prosecutors, offers a Warlord and applies its m
   assert.equal(shocked.models?.find(model => model.id === enemy.id)?.battleShocked, true);
   const move: Snapshot = { ...command, phase: 1, active: 1 };
   const hunt = { type: 'useMoraleAbility', id: huntress.id, rule: 'Huntress’ Eye', target: '2-0' } as const;
-  assert.deepEqual(candidates({ state: move, turnStart: move, actor: 1, layouts: [] })[0]?.action, hunt);
   const hunted = withRecordedMatchRandom([3, 4], () => applyAction(move, [], 1, hunt)).state;
   assert.equal(hunted.models?.find(model => model.id === enemy.id)?.battleShocked, true);
   assert.throws(() => applyAction(hunted, [], 1, hunt));
@@ -5097,7 +5092,6 @@ test('Explorator Maniple marks an objective and resolves the four Tech-Priest en
   state.phaseOpening = movementPhaseKey(state);
   const pick = { type: 'selectAcquisitionObjective', index: 0 } as const;
   assert.throws(() => applyAction(state, [], 1, { type: 'request' }), /Acquisition objective/);
-  assert.deepEqual(candidates({ state, turnStart: state, actor: 1, layouts: [] })[0]?.action, pick);
   const marked = applyAction(state, [], 1, pick).state;
   const completed = withRecordedMatchRandom([5], () => applyAction({ ...marked,
     pending: { type: 'transition', approvals: [1], reaction: null } }, [], 2, { type: 'approve' }));
@@ -6819,8 +6813,6 @@ test('Chaplet of Sacrifice rerolls up to three dice at Command end only below St
   assert.throws(() => applyAction(full, [], 1, selection));
   const injured = { ...command, models: [{ ...canoness, wounds: 3 }, enemy] };
   const offered = snapshot.parse(applyAction(injured, [], 1, { type: 'request' }).state);
-  assert.deepEqual(candidates({ state: offered, turnStart: offered, actor: 1, layouts: [] })[0]?.action,
-    { type: 'resolveChapletOfSacrifice', miracles: [1, 2, 3] });
   assert.throws(() => applyAction(offered, [], 2, selection));
   assert.throws(() => applyAction(offered, [], 1, { ...selection, miracles: [1, 1] }));
   const rerolled = withRecordedMatchRandom([6, 5, 2], () => applyAction(offered, [], 1, selection)).state;

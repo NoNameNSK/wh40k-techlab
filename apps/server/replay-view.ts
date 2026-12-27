@@ -10,6 +10,7 @@ import {
 
 export function maskSnapshot(snapshot: Snapshot, viewer?: Seat) {
   const visible = { ...snapshot };
+  Reflect.deleteProperty(visible, 'botRosterSource');
   if (snapshot.missions?.privateChoices || snapshot.missions?.privateDispositions) {
     const { privateChoices: _private, privateDispositions: _dispositions, ...missions } = snapshot.missions;
     visible.missions = missions;
@@ -47,7 +48,7 @@ export function maskSnapshot(snapshot: Snapshot, viewer?: Seat) {
 }
 
 export function spectatorFrame(state: Snapshot): Snapshot {
-  const { rosterSources, botRosterSource, ...visible } = maskSnapshot(state);
+  const { rosterSources, ...visible } = maskSnapshot(state);
   return visible;
 }
 

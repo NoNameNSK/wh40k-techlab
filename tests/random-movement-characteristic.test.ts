@@ -37,20 +37,14 @@ test('Core 03.01.03 one shared roll committed to a move mode; repeat/wrong seat/
  s=applyAction(s,[],1,move(9)).state;assert.ok(s.models!.every(m=>m.position!.x===29));
  assert.equal(randomMovementRecord(s,id)?.completed,true);assert.equal(pendingRandomMovementUnit(s,1),undefined);
 });
-test('Bot selects the random Move roll before planning and can finish the selected unit',async()=>{
- const {candidates}=await import('../apps/server/ai-policy.ts');
+test('Random movement roll sets the legal move distance',async()=>{
  const prepared=await enrichRegisteredRoster(await prepareRoster([raw('D6+3')]));
  let s=applyAction(initial,[],1,{type:'setRoster',roster:prepared}).state;
  s=applyAction(s,[],2,{type:'setRoster',roster:[{...prepared[0],name:'Custom fixed enemy',models:[{...prepared[0].models[0],name:'Custom fixed enemy',movement:6,randomMovement:undefined}]}]}).state;
  s={...s,round:2,active:1,firstPlayer:1,phase:1,layout:{id:'test',name:'Test',terrain:[],objectives:[{name:'Centre',marker:{x:30,y:20}}]},
   models:s.models!.map((m,i)=>({...m,position:{x:m.owner===1?20:45,y:20+(i%2)*1.5}}))};
- const frame={state:s,actor:1 as const,turnStart:s,layouts:[s.layout!],autoFinish:true};
- const action=candidates(frame)[0]?.action;
- assert.equal(action?.type,'rollRandomMovement');
- if(action?.type!=='rollRandomMovement')throw Error('expected random movement');
+ const action={type:'rollRandomMovement' as const,id:s.models![0].id,mode:'normal' as const};
  const result=withRecordedMatchRandom([4],()=>applyAction(s,[],1,action).state,true);
  assert.equal(randomMovementRecord(result,action.id)?.distance,7);
- const legal=candidates({...frame,state:result}).filter(d=>['moveUnit','reformUnit','abandonRandomMovement'].includes(d.action.type));
- assert.ok(legal.length>0);
- assert.doesNotThrow(()=>applyAction(result,[],1,legal[0].action));
+ assert.doesNotThrow(()=>applyAction(result,[],1,{type:'moveUnit',id:action.id,position:{x:26.95,y:20}}));
 });

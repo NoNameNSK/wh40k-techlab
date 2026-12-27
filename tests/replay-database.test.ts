@@ -5,14 +5,14 @@ import { mkdtemp, writeFile, unlink, readFile, rm, symlink } from 'node:fs/promi
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { gzipSync } from 'node:zlib';
-import { archiveScanner, restoreBots } from '../apps/server/replay-files.ts';
+import { archiveScanner } from '../apps/server/replay-files.ts';
 import { catalogSelection } from '../apps/server/replay-index.ts';
 import { test, type TestContext } from 'node:test';
 import assert from 'node:assert/strict';
 import pg from 'pg';
 import { randomUUID } from 'node:crypto';
 import { Database } from '../apps/server/database.ts';
-import { backfillRooms, indexRoom, botStatus } from '../apps/server/replay-index.ts';
+import { backfillRooms, indexRoom } from '../apps/server/replay-index.ts';
 import { initial, type Command } from '@techlab/protocol';
 
 const connectionString = process.env.REPLAY_TEST_DATABASE;
@@ -79,46 +79,12 @@ test('Создание, импорт, остановка, продолжение
   assert.equal(first.status, 'live');
   await send(1, { type: 'rollback', target: 2 });
   await send(1, { type: 'endMatch', reason: 'Проверка' });
-  await botStatus(pool, code, false);
-  assert.equal((await read()).status, 'stopped');
-  await botStatus(pool, code, true);
-  assert.equal((await read()).status, 'live');
   await send(2, { type: 'approve' });
-  await botStatus(pool, code, false);
   await backfillRooms(pool);
   assert.equal((await read()).status, 'finished');
   assert.equal((await read()).id, first.id);
   await send(1, { type: 'rollback', target: 5 });
   assert.equal((await read()).status, 'live');
-  const imported = await db.create(
-    undefined,
-    {
-      action: {
-        type: 'setRoster',
-        armyFaction: 'Death Guard',
-        roster: [
-          {
-            name: 'Unit',
-            models: [
-              {
-                name: 'Model',
-                count: 1,
-                movement: 5,
-                wounds: 1,
-                oc: 1,
-                footprint: { shape: 'round', diameter: 32 },
-                keywords: ['Death Guard'],
-              },
-            ],
-          },
-        ],
-      },
-    },
-    true
-  );
-  const row = await read(imported.code);
-  assert.equal(row.kind, 'codex');
-  assert.equal(row.summary.sides[1].faction, 'Death Guard');
 });
 
 test('Архивы, дубли, состояние после перезапуска и замена файла', options, async (t) => {
@@ -138,7 +104,6 @@ test('Архивы, дубли, состояние после перезапус
   const archive = join(dir, 'saved.json.gz');
   await writeFile(join(dir, code + '-replay.json'), native);
   await writeFile(join(dir, 'copy.json'), native);
-  await writeFile(join(dir, code + '.jsonl'), '{"localBots":true}\n');
   await writeFile(join(dir, 'bad.json'), '{');
   await writeFile(join(dir, 'incompatible.json'), '{"format":2}');
   await writeFile(join(dir, 'a-result.json'), '{}');
@@ -148,11 +113,7 @@ test('Архивы, дубли, состояние после перезапус
     if (err.code !== 'EPERM') throw err;
   });
   const list = async () => (await pool.query(catalogSelection)).rows;
-  await restoreBots(pool, () => false, dir);
   await scan();
-  assert.equal((await list()).length, 1);
-  assert.equal((await list())[0].status, 'stopped');
-  await restoreBots(pool, () => true, dir);
   await scan();
   const cards = await list();
   assert.equal(cards.length, 4);
@@ -198,9 +159,7 @@ test('Публичный HTTP, страницы, диапазоны, откат 
       scores: { 1: { primary: i, secondary: 1, cp: 2 } },
     };
     await pool.query(
-      `INSERT INTO rooms(code,version,snapshot,codex_opponent,practice_preset,codex_plan,deepseek_settings)
-      VALUES($1,11,$2,$3,$4,'secret','{"apiKey":"secret"}')`,
-      [code, state, i === 0, i === 1 ? 'listhammer' : null]
+      `INSERT INTO rooms(code,version,snapshot) VALUES($1,11,$2)`,[code,state]
     );
     await pool.query(
       `INSERT INTO match_events(code,version,actor,label,after,replay_time)
@@ -209,7 +168,6 @@ test('Публичный HTTP, страницы, диапазоны, откат 
     );
   }
   await backfillRooms(pool);
-  await botStatus(pool, 'TEST2', false);
   const response = await get();
   assert.doesNotMatch(response.body, /secret|TEST|frames|opening/);
   const page = replayPage.parse(response.json());
@@ -218,13 +176,13 @@ test('Публичный HTTP, страницы, диапазоны, откат 
   const all = [...page.items, ...tail.items];
   assert.equal(new Set(all.map((c) => c.id)).size, 22);
   assert.equal(tail.items.at(-1)?.date, null);
-  assert.equal((await get('/api/replays?faction=Death%20Guard&status=stopped')).json().items.length, 1);
+  assert.equal((await get('/api/replays?faction=Death%20Guard&status=stopped')).json().items.length, 0);
   assert.equal(
     (await get('/api/replays?faction=Death%20Guard&status=live&order=asc')).json().items[0].date,
     new Date(10000).toISOString()
   );
-  for (const kind of ['bot', 'bots', 'human', 'codex']) {
-    const c = all.find((row) => row.kind === kind)!;
+  for (const c of all) {
+    assert.equal(c.kind,'human');
     const url = '/api/replays/' + c.id;
     const meta = await get(url);
     assert.doesNotMatch(meta.body, /secret|TEST/);

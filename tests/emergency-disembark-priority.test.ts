@@ -33,7 +33,7 @@ test('Emergency Disembark prioritizes actual hull-edge distance, not nearest cen
  assert.match(emergencyDisembarkPriorityIssue(s,carrier,[farther])??'',/3″/);
  assert.equal(emergencyDisembarkPriorityIssue(s,carrier,[nearer]),undefined);
 });
-test('Emergency Disembark suggests and validates a rotated Carnifex, including for the bot',async()=>{
+test('Emergency Disembark suggests and validates a rotated Carnifex',async()=>{
  const [tyr,carn,fex]=await Promise.all([card('Tyrannocyte','Tyranids',row('Tyrannocyte',1,'Flensing whips')),card('Carnifexes','Tyranids',row('Carnifex',1,'Carnifex scything talons')),card('Tyrannofex','Tyranids',row('Tyrannofex',1,'Rupture cannon','Powerful limbs'))]);
  let s=applyAction(applyAction(initial,[],1,{type:'setRoster',roster:[tyr,carn]}).state,[],2,{type:'setRoster',roster:[fex]}).state;
  const [carrier,pass,foe]=s.models!;
@@ -46,10 +46,6 @@ test('Emergency Disembark suggests and validates a rotated Carnifex, including f
  assert.ok(baseDistance(near,carrier)<3);assert.ok(baseDistance(far,carrier)>3);
  const hint=emergencyCircularLanding(s,pass,carrier);assert.ok(hint);assert.equal(hint.angle,90);assert.ok(baseDistance({...pass,position:hint.position,angle:hint.angle},carrier)<=3);
  assert.match(emergencyDisembarkPriorityIssue(s,carrier,[far])??'',/3″/);
- const {candidates}=await import('../apps/server/ai-policy.ts');
- const decision=candidates({state:s,turnStart:s,actor:1,layouts:[layout]}).find(c=>c.action.type==='arriveUnit');
- assert.ok(decision&&decision.action.type==='arriveUnit');
- assert.equal(decision.action.placements[0].angle,90);
- const landed=applyAction(s,[],1,decision.action).state;
+ const landed=applyAction(s,[],1,{type:'arriveUnit',id:pass.id,placements:[{id:pass.id,...hint}]}).state;
  assert.equal(landed.models?.find(m=>m.id===pass.id)?.angle,90);
 });

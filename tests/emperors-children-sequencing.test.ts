@@ -2,7 +2,6 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { freeChargeRerollRule, initial, objectiveControlForState, type Snapshot, type ModelProfile } from '@techlab/protocol';
 import { applyAction } from '../apps/server/match.ts';
-import { candidates } from '../apps/server/ai-policy.ts';
 import { withRecordedMatchRandom } from '../apps/server/match-random.ts';
 
 test('Lethal Obsession marks a chargeable hit without blocking the point-taking charge', () => {
@@ -23,15 +22,14 @@ test('Lethal Obsession marks a chargeable hit without blocking the point-taking 
       ...(also?{additionalWeapons:[{attacker:source.id,weapon:1,target:near.id}]}:{})}).state;
     return withRecordedMatchRandom(Array(20).fill(4),()=>applyAction(pending,[],2,{type:'approve'})).state;
   };
-  const decide=(s:Snapshot)=>candidates({state:s,actor:1,turnStart:state,layouts:[layout]})[0]?.action;
   const bothHit = shot(true);
   assert.deepEqual(bothHit.postShotChoice?.[0]?.targets, ['2-0', '2-1']);
-  const use = decide(bothHit);
+ const use={type:'resolvePostShotImpact' as const,id:source.id,target:'2-1'};
   assert.equal(use?.type, 'resolvePostShotImpact');
   assert.equal(use?.type === 'resolvePostShotImpact' && use.target, '2-1');
   const reordered = structuredClone(bothHit);
   reordered.postShotChoice![0].targets.reverse();
-  assert.deepEqual(decide(reordered), use);
+ assert.doesNotThrow(()=>applyAction(reordered,[],1,use));
 
   const wrong = applyAction(bothHit, [], 1, { type: 'resolvePostShotImpact', id: source.id, target: '2-0' }).state;
   const roll = { type: 'rollCharge', id: source.id, targets: [near.id] } as const;
@@ -40,7 +38,7 @@ test('Lethal Obsession marks a chargeable hit without blocking the point-taking 
   const charge = (resolved: Snapshot) => {
     const rolled = withRecordedMatchRandom([5, 5], () =>
       applyAction({ ...resolved, phase: 3 }, [], 1, { ...roll, targets: [...roll.targets] })).state;
-    const move = decide(rolled);
+ const move={type:'reformUnit' as const,id:source.id,moves:[{id:source.id,position:{x:26.34,y:22.06}}]};
     if (move?.type !== 'reformUnit') throw new Error('No executable charge move');
     return objectiveControlForState(applyAction(rolled, [], 1, move).state)[0];
   };
@@ -53,7 +51,7 @@ test('Lethal Obsession marks a chargeable hit without blocking the point-taking 
 
   const farOnly = shot(false);
   assert.deepEqual(farOnly.postShotChoice?.[0]?.targets, ['2-0']);
-  const skip = decide(farOnly);
+ const skip={type:'resolvePostShotImpact' as const,id:source.id,target:undefined};
   if (skip?.type !== 'resolvePostShotImpact') throw new Error('No explicit decline action');
   assert.equal(skip.target, undefined);
   const preserved = applyAction(farOnly, [], 1, skip).state;
@@ -64,9 +62,7 @@ test('Lethal Obsession marks a chargeable hit without blocking the point-taking 
   reachableFar.models!.find(model => model.id === far.id)!.position = { x: 28, y: 29 };
   const otherFlank = shot(false, reachableFar);
   assert.deepEqual(otherFlank.postShotChoice?.[0]?.targets, ['2-0']);
-  const chosen = decide(otherFlank);
-  assert.equal(chosen?.type, 'resolvePostShotImpact');
-  assert.equal(chosen?.type === 'resolvePostShotImpact' && chosen.target, undefined);
+ assert.doesNotThrow(()=>applyAction(otherFlank,[],1,skip));
   const farMarked = applyAction(otherFlank, [], 1,
     { type: 'resolvePostShotImpact', id: source.id, target: '2-0' }).state;
   assert.doesNotThrow(() => withRecordedMatchRandom([6, 6], () =>

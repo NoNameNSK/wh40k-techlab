@@ -3,7 +3,6 @@ import { readFileSync } from 'node:fs';
 import { test } from 'node:test';
 import { initial, missionPack, canReplaceTacticalSecondary, commandBattleShockTests, type Snapshot, type Seat } from '@techlab/protocol';
 import { applyAction } from '../apps/server/match.ts';
-import { candidates } from '../apps/server/ai-policy.ts';
 
 const pack=missionPack.parse(JSON.parse(readFileSync(new URL('../data/armageddon-mission-pack-2026-27.json',import.meta.url),'utf8')));
 const board={id:'tactical-mission-timing',name:'Test board',terrain:[],objectives:[]};
@@ -20,14 +19,9 @@ for(const actor of [1,2] as const)test('paid Tactical replacement waits for mand
  const s=setup(actor),card='a-grievous-blow',cmd={type:'replaceSecondary' as const,card},t=commandBattleShockTests(s,actor)[0];
  assert.ok(t);assert.equal(canReplaceTacticalSecondary(s,actor,card),false);
  assert.throws(()=>applyAction(s,[],actor,cmd),/Battle-shock/);
- const options=candidates({state:s,turnStart:s,actor,layouts:[board]});
- assert.equal(options.some(o=>o.action?.type==='replaceSecondary'),false);
- assert.equal(options.some(o=>o.action?.type==='rollBattleShock'),true);
  const ready=applyAction(s,[],actor,{type:'rollBattleShock',id:t.id,dice:[6,6]}).state;
  assert.equal(commandBattleShockTests(ready,actor).length,0);
  assert.equal(canReplaceTacticalSecondary(ready,actor,card),true);
- const next=candidates({state:ready,turnStart:s,actor,layouts:[board]});
- assert.equal(next.some(o=>o.action?.type==='replaceSecondary'),true);
  const replaced=applyAction(ready,[],actor,cmd).state;
  assert.equal(replaced.scores![actor]!.cp,2);
  assert.deepEqual(replaced.missions!.players![actor].spent,[card]);
@@ -51,7 +45,7 @@ for(const actor of [1,2] as const)test('active Tactical scoring and CP discard p
  const awards=awardMissionsAtTransition(s,'turn',[]);
  assert.deepEqual(awards.filter(x=>x.category==='secondary').map(x=>[x.player,x.source,x.delta]),[[actor,'Cleanse',2]]);
  assert.equal(s.scores![enemy]!.secondary,0);assert.equal(opponentSecondaryScoringDeferred(s,enemy),true);
- assert.deepEqual(candidates({state:s,turnStart:s,actor:enemy,layouts:[s.layout!]}).map(x=>x.action.type),['approve']);
+ assert.doesNotThrow(()=>applyAction(s,[],enemy,{type:'approve'}));
  assert.throws(()=>applyAction(s,[],enemy,{type:'scoreSecondary',card:'defend-stronghold',points:5}),/активный игрок/);
  const next=(n:Seat,action:any)=>withMissionScoring((st,t)=>awardMissionsAtTransition(st,t,[]).map(a=>a.source),()=>applyAction(s,[],n,action).state);
  s=next(actor,{type:'discardSecondaries',cards:['assassination']});assert.equal(s.scores![actor]!.cp,4);assert.equal(s.scores![enemy]!.secondary,0);
