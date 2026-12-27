@@ -1,0 +1,27 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { initial, type Snapshot, type Seat, boardModelProfile, hasModelRule, reserveReturnOptions, requiredReserveIngress, mayEnterReserveInFirstRound } from '@techlab/protocol';
+import { applyAction } from '../apps/server/match.ts';
+import { prepareRoster,enrichRegisteredRoster } from '../apps/server/roster.ts';
+const f='Thousand Sons',det='Grand Coven',rule='Umbralefic Crystal';
+const build=async()=>enrichRegisteredRoster(await prepareRoster({armyData:{u:{name:'Sorcerer',factionKeywords:[f],enhancements:[rule],models:{models:{m:{name:'Sorcerer',number:1,weapons:['Pandaemonic Delusion','Inferno bolt pistol','Force weapon'].map(name=>({name,number:1}))}}}}}}));
+const apply=(s:Snapshot,seat:Seat,a:Parameters<typeof applyAction>[3])=>applyAction(s,[],seat,a).state;
+for(const owner of [1,2] as const)test('Umbralefic Crystal can activate from already declared Strategic Reserves R1 seat '+owner,async()=>{
+ const roster=await build(), rival:Seat=owner===1?2:1;
+ const state=apply(initial,owner,{type:'setRoster',roster,armyFaction:f,detachments:[det]});
+ state.firstPlayer=owner;state.active=owner;state.phase=0;state.round=1;
+ state.setup={defender:owner,sideWinner:owner,ready:[1,2],formations:{1:{reserves:[],passengers:[]},2:{reserves:[],passengers:[]}}};
+ state.setup.formations![owner].reserves=[0];const m=state.models![0];m.position=null;
+ const act={type:'returnToReserves' as const,id:m.id,mode:'deepStrike' as const,source:{kind:'datasheet' as const,rule:'Umbralefic Crystal' as const}};
+ assert.ok(reserveReturnOptions(state,owner,m.id).some(o=>o.rule===rule));
+ const result=apply(state,owner,act);
+ assert.deepEqual(result.setup!.formations![owner].reserves,[0]);assert.deepEqual(result.setup!.formations![owner].deepStrike,[0]);
+ assert.ok(hasModelRule(boardModelProfile(result,result.models![0])!,'Deep Strike'));
+ assert.ok(result.reserveReturnsUsed?.includes(owner+':'+rule));
+ assert.throws(()=>apply(result,owner,act),/Umbralefic Crystal/);
+ assert.throws(()=>apply({...state,active:rival},owner,act),/Umbralefic Crystal/);
+ const inMovement:Snapshot={...result,phase:1};assert.ok(requiredReserveIngress(inMovement,m.id));assert.ok(mayEnterReserveInFirstRound(inMovement,m.id));
+ const notInReserve:Snapshot={...state,setup:{...state.setup,formations:{...state.setup.formations!,[owner]:{reserves:[],passengers:[]}}}};
+ assert.equal(reserveReturnOptions(notInReserve,owner,m.id).length,0);
+ assert.throws(()=>apply(notInReserve,owner,act),/Umbralefic Crystal/);
+});

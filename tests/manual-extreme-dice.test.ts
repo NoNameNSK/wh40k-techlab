@@ -1,0 +1,24 @@
+import assert from 'node:assert/strict';
+import {test} from 'node:test';
+import {initial,extremeDiceIndices,manualExtremeDiceOption,type Snapshot} from '@techlab/protocol';
+import {applyAction} from '../apps/server/match.ts';
+import {withRecordedMatchRandom} from '../apps/server/match-random.ts';
+test('Core 01.05.07 manual pool permits exactly one of tied extreme dice, active seat chooses either pool',()=>{
+ assert.deepEqual(extremeDiceIndices([6,2,6,2],'highest'),[0,2]);assert.deepEqual(extremeDiceIndices([6,2,6,2],'lowest'),[1,3]);
+ let state:Snapshot={...initial,round:2,phase:1,active:2,firstPlayer:2};
+ state=withRecordedMatchRandom([6,2,6,2],()=>applyAction(state,[],1,{type:'roll',count:4,model:null}).state,true);
+ assert.equal(manualExtremeDiceOption(state,1,1),undefined);
+ assert.deepEqual(manualExtremeDiceOption(state,2,1)?.highest,[0,2]);
+ const select={type:'selectExtremeDie' as const,owner:1 as const,model:null,mode:'highest' as const,index:2};
+ assert.throws(()=>applyAction(state,[],1,select),/крайн.*куб|активн/i);
+ assert.throws(()=>applyAction(state,[],2,{...select,index:1}),/крайн.*куб|активн/i);
+ state=applyAction(state,[],2,select).state;
+ assert.deepEqual(state.dicePools?.[1]?.extremeChoice,{mode:'highest',index:2,value:6,selectedBy:2});
+ assert.deepEqual(state.dicePools?.[1]?.dice.map(d=>d.value),[6,2,6,2]);
+ assert.equal(state.diceStats?.[1]?.d6?.count,4);
+ state=applyAction(state,[],2,{...select,mode:'lowest',index:3}).state;
+ assert.deepEqual(state.dicePools?.[1]?.extremeChoice,{mode:'lowest',index:3,value:2,selectedBy:2});
+ state=withRecordedMatchRandom([3,6],()=>applyAction(state,[],1,{type:'rerollDice',model:null,selection:{mode:'equal',value:2}}).state,true);
+ assert.equal(state.dicePools?.[1]?.extremeChoice,undefined);
+ assert.throws(()=>applyAction(state,[],2,{...select,index:1}),/крайн.*куб|активн/i);
+});

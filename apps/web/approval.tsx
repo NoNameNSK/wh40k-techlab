@@ -1,6 +1,6 @@
 import { attackHudUnits, hudUnit, profileDamageEstimate, unspentChargeUnits } from './battle-hud';
 import { useEffect, useId, useMemo, useRef, useState } from 'react';
-import { daemonDetachmentAbilityOptions } from '@techlab/protocol';
+import { sensorSweepRemovalOptions, consecrateOptions, daemonDetachmentAbilityOptions, totalPoints } from '@techlab/protocol';
 import { attackDefenceStratagem, attackDefenceStratagemNames, pendingAttackStratagemOptions, rosterStratagemPayments, rosterStratagemTargets } from '@techlab/protocol';
 import { choosesMultipleRerolls, fightStanceOption, unitPsychicOptions, warpmeldSacrificeOptions } from '@techlab/protocol';
 import { playerLabel } from './player-label';
@@ -58,7 +58,9 @@ function requestDetails(room: Room, pending: Pending, me: Seat) {
       return { title: 'Очки за миссию', detail: playerLabel(pending.player, me) + ' · +' + pending.points + ' VP · ' +
         (snapshot.missions?.pack.secondary.find(card => card.id === pending.card)?.name ?? pending.card) };
     case 'finish':
-      return { title: 'Завершение партии', detail: pending.reason };
+      return { title: 'Завершение партии', detail: pending.reason + ' · ' +
+        playerLabel(1, me) + ' ' + totalPoints(snapshot.scores?.[1]) + ' VP / ' +
+        playerLabel(2, me) + ' ' + totalPoints(snapshot.scores?.[2]) + ' VP' };
     case 'manualShooting':
     case 'manualFight':
       return { title: (pending.type === 'manualFight' ? 'Ближний бой' : snapshot.manualOverwatch?.owner === pending.player ? 'Fire Overwatch' : 'Стрельба') +
@@ -409,7 +411,7 @@ export function Approval({ room, pending, me, connected, error, act, missionScor
   </aside>);
   if (attackRoll?.stage === 'hazard') return rollPrompt('Hazardous', <aside className="approval-notice" aria-label="Hazardous">
     <div role="status"><strong>Hazardous</strong><span>{playerLabel(attackRoll.owner, me)} · D6: {attackRoll.value}
-      {!!attackRoll.hazardPenalty && ' − ' + attackRoll.hazardPenalty}</span></div>
+      {!!attackRoll.hazardPenalty && (attackRoll.hazardPenalty > 0 ? ' − ' + attackRoll.hazardPenalty : ' + ' + (-attackRoll.hazardPenalty))}</span></div>
     {attackRoll.owner === me && <div className="actions">
       {attackRoll.hazardRerolls?.map(offer => <button key={offer.source} type="button" disabled={!connected}
         onClick={() => act({ type: 'resolveAttackRoll', choice: { hazardReroll: offer.source } })}>
@@ -443,7 +445,9 @@ export function Approval({ room, pending, me, connected, error, act, missionScor
         const selected = new FormData(event.currentTarget).get('die');
         if (!connected || !(button instanceof HTMLButtonElement) || typeof selected !== 'string') return;
         const offer = attackRoll.commandRerolls?.[Number(button.value)];
-        if (offer) act({ type: 'resolveAttackRoll', choice: { commandReroll: offer.source, rerollIndex: Number(selected) } });
+        const miracle = new FormData(event.currentTarget).get('miracle');
+        if (offer) act({ type: 'resolveAttackRoll', choice: { commandReroll: offer.source, rerollIndex: Number(selected),
+          ...(typeof miracle === 'string' && miracle ? { miracle: Number(miracle) } : {}) } });
       }}>
         <label>Куб для переброса <select name="die" disabled={!connected}
           defaultValue={attackRoll.rerollDice.find(die => die.failed)?.index ?? attackRoll.rerollDice[0]?.index}>
@@ -451,6 +455,10 @@ export function Approval({ room, pending, me, connected, error, act, missionScor
             {(attackRoll.diceStage?.index ?? die.index) + 1} · {die.value}{die.failed ? ' · провал' : ''}
           </option>)}
         </select></label>
+        {!!attackRoll.miracleRerollDice?.length && <label>Miracle Die для переброса <select name="miracle" disabled={!connected} defaultValue="">
+          <option value="">Обычный переброс</option>
+          {attackRoll.miracleRerollDice.map(die => <option key={die.id} value={die.id}>{die.value}</option>)}
+        </select></label>}
         {attackRoll.commandRerolls.map((offer, index) => <button type="submit" key={offer.source} value={index} disabled={!connected}>
           {offer.source === 'Fates in Flux' ? offer.name + ' · 1 Flux token' :
             offer.source === 'Perfectly Adapted' ? offer.name : 'Перебросить один куб · ' + offer.cost + ' CP' + (offer.source ? ' · ' + offer.name : '')}
@@ -466,18 +474,35 @@ export function Approval({ room, pending, me, connected, error, act, missionScor
       <AttackDiceWindow window={attackRoll} />
       {attackRoll.owner === me && <form key={attackRoll.choices.length} onSubmit={event => {
         event.preventDefault();
-        const rerollIndices = new FormData(event.currentTarget).getAll('die').map(Number);
-        act({ type: 'resolveAttackRoll', choice: rerollIndices.length ? { rerollIndices } : 'keep' });
+        const data = new FormData(event.currentTarget);
+        const rerollIndices = attackRoll.mandatoryReroll ? attackRoll.rerollDice!.map(die => die.index) : data.getAll('die').map(Number);
+        const miracle = data.get('miracle');
+        const miracleIndex = data.get('miracleIndex');
+        if (typeof miracle === 'string' && miracle && typeof miracleIndex === 'string' && miracleIndex) {
+          const index = Number(miracleIndex);
+          if (!rerollIndices.includes(index)) rerollIndices.push(index);
+          act({ type: 'resolveAttackRoll', choice: { rerollIndices, miracle: Number(miracle), miracleIndex: index } });
+        } else act({ type: 'resolveAttackRoll', choice: rerollIndices.length ? { rerollIndices } : 'keep' });
       }}>
         <fieldset disabled={!connected}>
-          <legend>Кубы для переброса</legend>
+          <legend>{attackRoll.mandatoryReroll ? 'Обязательный переброс всех указанных кубов' : 'Кубы для переброса'}</legend>
           {attackRoll.rerollDice.map(({ index, value, failed }) => <label key={index}>
-            <input type="checkbox" name="die" value={index} defaultChecked={failed} />
+            <input type="checkbox" name="die" value={index} defaultChecked={!!attackRoll.mandatoryReroll || failed} disabled={!!attackRoll.mandatoryReroll} />
             {index + 1} · D6: {value}{failed ? ' · провал' : ''}
           </label>)}
         </fieldset>
+        {!!attackRoll.miracleRerollDice?.length && <>
+          <label>Miracle Die для переброса <select name="miracle" disabled={!connected} defaultValue="">
+            <option value="">Обычный переброс</option>
+            {attackRoll.miracleRerollDice.map(die => <option key={die.id} value={die.id}>{die.value}</option>)}
+          </select></label>
+          <label>Куб для Miracle Die <select name="miracleIndex" disabled={!connected}
+            defaultValue={attackRoll.rerollDice.find(die => die.failed)?.index ?? attackRoll.rerollDice[0]?.index}>
+            {attackRoll.rerollDice.map(die => <option key={die.index} value={die.index}>{die.index + 1} · {die.value}</option>)}
+          </select></label>
+        </>}
         <button type="submit" disabled={!connected}>Подтвердить выбор</button>
-        <button type="button" disabled={!connected} onClick={() => act({ type: 'resolveAttackRoll', choice: 'keep' })}>Оставить кубы</button>
+        <button type="button" disabled={!connected} onClick={() => act({ type: 'resolveAttackRoll', choice: 'keep' })}>{attackRoll.mandatoryReroll ? 'Обычный переброс всех' : 'Оставить кубы'}</button>
       </form>}
     </aside>);
   if (attackRoll?.rerollDice) return rollPrompt(attackRoll.rule, <aside className="approval-notice" aria-label={attackRoll.rule}>
@@ -511,7 +536,7 @@ export function Approval({ room, pending, me, connected, error, act, missionScor
   const mortalStratagem = attackRoll && (shieldOfFaith || attackDefenceStratagem(attackRoll.rule)?.mortalFeelNoPain) ? attackRoll.value : undefined;
   if (attackRoll) return rollPrompt(attackRoll.rule, <aside className="approval-notice" aria-label={attackRoll.rule}>
     <div role="status"><strong>{attackRoll.rule}</strong>
-      <span>{playerLabel(attackRoll.owner, me)} · {(isDestinedByFate || necromechanic) && attackRoll.diceStage ?
+      <span>{playerLabel(attackRoll.owner, me)} · {(isDamageAllocation || isDestinedByFate || necromechanic) && attackRoll.diceStage ?
         (models.find(model => model.id === attackRoll.target)?.name ?? attackRoll.target) + ' · сейв ' +
         attackRoll.diceStage.rolls[0] + ' при ' + attackRoll.diceStage.threshold + '+' :
         adeptOmnissiah ? 'Выбранная цель · ' + (models.find(model => model.id === attackRoll.target)?.unit ?? attackRoll.target) :
@@ -599,6 +624,19 @@ export function Approval({ room, pending, me, connected, error, act, missionScor
       Чтобы остаться в фазе, отмените запрос.
     </p>}
     {endTurn && missionScoring}
+    {sensorSweepRemovalOptions(room.snapshot,me).length > 0 && <fieldset>
+      <legend>Sensor Sweep · снимите маркер операции</legend>
+      {sensorSweepRemovalOptions(room.snapshot,me).map(marker=><button type="button" key={marker.owner+':'+marker.area}
+        disabled={!connected} onClick={()=>act({type:'resolveSensorSweep',...marker})}>Область {marker.area+1} · игрок {marker.owner}</button>)}
+    </fieldset>}
+    {consecrateOptions(room.snapshot, me).length > 0 && <fieldset>
+      <legend>Consecrate · выберите цель освящения</legend>
+      <p>Можно сохранить право освящения на будущий ход, завершив эффекты без выбора.</p>
+      {consecrateOptions(room.snapshot, me).map(option => <button type="button" key={option.unit + ':' + option.objective}
+        disabled={!connected} onClick={() => act({ type: 'consecrateObjective', unit: option.unit, objective: option.objective })}>
+        Consecrate · {option.unitName} ({option.unit}) → {option.objectiveName}
+      </button>)}
+    </fieldset>}
     {needsApproval && ownSecondaryCards.length > 0 && <fieldset>
       <legend>Вторичные миссии: выбор начисления</legend>
       <p>Очки начисляются автоматически за выполненные условия. Отметьте карты, за которые сейчас не хотите получать очки; они останутся активными.</p>

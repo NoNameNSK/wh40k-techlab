@@ -31,16 +31,16 @@ test('Lords of the Warp increase Leadership, OC and the Swollen bearer’s actua
 
 test('Blood Legion gives the bearer a charge bonus and the aura grants Lance to non-Monster units', () => {
   const khorne = { ...daemon, keywords: [...daemon.keywords, 'KHORNE'] };
-  const state = battlefield('Blood Legion', [
-    { name: 'Bloodmaster', models: [khorne], enhancements: ['Brazenmaw', 'Slaughterthirst (Aura)'] },
+  const make = (enhancement: string) => battlefield('Blood Legion', [
+    { name: 'Bloodmaster', models: [khorne], enhancements: [enhancement] },
     { name: 'Bloodthirster', models: [{ ...khorne, keywords: [...khorne.keywords, 'MONSTER'] }] },
     { name: 'Bloodletters', models: [{ ...khorne, keywords: ['LEGIONES DAEMONICA', 'INFANTRY', 'KHORNE', 'BATTLELINE'] }] },
   ]);
-  const [source, monster, infantry] = state.models!;
-  assert.equal(detachmentChargeRollBonus(state, source), 2);
-  assert.equal(detachmentChargeRollBonus(state, infantry), 0);
-  assert.equal(automaticWeaponAbilities(boardModelProfile(state, monster)!.weapons![1])?.lance, undefined);
-  assert.equal(automaticWeaponAbilities(boardModelProfile(state, infantry)!.weapons![1])?.lance, true);
+  const charge = make('Brazenmaw'), aura = make('Slaughterthirst (Aura)');
+  assert.equal(detachmentChargeRollBonus(charge, charge.models![0]), 2);
+  assert.equal(detachmentChargeRollBonus(charge, charge.models![2]), 0);
+  assert.equal(automaticWeaponAbilities(boardModelProfile(aura, aura.models![1])!.weapons![1])?.lance, undefined);
+  assert.equal(automaticWeaponAbilities(boardModelProfile(aura, aura.models![2])!.weapons![1])?.lance, true);
 });
 
 test('Warptide opens Advance and Charge for Battleline and Cavalcade applies the mounted Move upgrade', () => {
@@ -83,16 +83,16 @@ test('Improbable Shield applies against psychic and mortal damage to a friendly 
 
 test('Maggot Maws tests Battle-shock and Cankerblight gives the target owner control of the model loss', () => {
   const state = battlefield('Plague Legion', [{ name: 'Poxbringer', models: [{ ...daemon, keywords: [...daemon.keywords, 'NURGLE'] }],
-    enhancements: ['Maggot Maws', 'Cankerblight (Aura)'] }]);
-  const [source, target] = state.models!;
-  target.position = { x: 15, y: 10 };
+    enhancements: ['Maggot Maws'] }, { name: 'Second Poxbringer', models: [{ ...daemon, keywords: [...daemon.keywords, 'NURGLE'] }], enhancements: ['Cankerblight (Aura)'] }]);
+  const [source, aura, target] = state.models!;
+  aura.position = { x: 13, y: 12 }; target.position = { x: 15, y: 10 };
   const shooting = { ...state, phase: 2 };
   const tested = withRecordedMatchRandom([1, 1, 1], () => applyAction(shooting, [], 1,
     { type: 'useDaemonDetachmentAbility', id: source.id, rule: 'Maggot Maws', target: '2-0' })).state;
   assert.ok(tested.models?.find(model => model.id === target.id)?.battleShocked);
   assert.equal(tested.postShotChoice?.[0].rule, 'Cankerblight');
   assert.equal(tested.collateralDamageQueue, undefined);
-  const accepted = applyAction(tested, [], 1, { type: 'resolvePostShotImpact', id: source.id, target: '2-0' }).state;
+  const accepted = applyAction(tested, [], 1, { type: 'resolvePostShotImpact', id: aura.id, target: '2-0' }).state;
   assert.equal(accepted.callousSacrificeLoss?.cause, 'Cankerblight');
   assert.throws(() => applyAction(accepted, [], 1, { type: 'resolveCallousSacrificeLoss', id: target.id }));
   const resolved = applyAction(accepted, [], 2, { type: 'resolveCallousSacrificeLoss', id: target.id }).state;

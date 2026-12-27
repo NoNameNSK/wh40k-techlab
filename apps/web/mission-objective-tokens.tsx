@@ -1,7 +1,22 @@
 import { useState } from 'react';
-import { cpTurn, deathTrapAreas, inside, missionTokenLabels, objectiveAreas, objectiveMissionActions, objectiveMissionRules, objectiveMissionTokenKind,
+import { sensorMarkerSetupOptions, sensorMission, cpTurn, deathTrapAreas, inside, missionTokenLabels, objectiveAreas, objectiveMissionActions, objectiveMissionRules, objectiveMissionTokenKind, surveilActions,
   type Command, type Seat, type Snapshot } from '@techlab/protocol';
 
+export function SensorMarkerSetup({snapshot,seat,connected,act}:{
+ snapshot:Snapshot;seat:Seat;connected:boolean;act:(action:Command['action'])=>unknown
+}){
+ const [chosen,setChosen]=useState<number[]>([]);
+ const options=sensorMarkerSetupOptions(snapshot,seat);
+ if(!options)return null;
+ const selected=chosen.filter(area=>options.areas.includes(area));
+ return <fieldset><legend>Locate and Deny · выберите {options.count} областей операции</legend>
+   {options.areas.map(area=><label key={area}><input type="checkbox" checked={selected.includes(area)}
+     disabled={!connected||(!selected.includes(area)&&selected.length>=options.count)}
+     onChange={e=>setChosen(old=>e.target.checked?[...old,area]:old.filter(x=>x!==area))}/>Область {area+1}</label>)}
+   <button type="button" disabled={!connected||selected.length!==options.count}
+     onClick={()=>act({type:'chooseSensorOperationMarkers',areas:selected})}>Разместить маркеры операции</button>
+ </fieldset>;
+}
 export function MissionObjectiveTokenToolbar({ snapshot, seat, connected, act }: {
   snapshot: Snapshot; seat: Seat; connected: boolean; act: (action: Command['action']) => unknown;
 }) {
@@ -12,7 +27,9 @@ export function MissionObjectiveTokenToolbar({ snapshot, seat, connected, act }:
   const kind = objectiveMissionTokenKind(snapshot, seat);
   const count = snapshot.missionObjectiveTokens?.filter(token => token.owner === seat && token.objective === objective && token.kind === kind).length ?? 0;
   const options = objectiveMissionActions(snapshot, seat).filter(option => option.objective === objective);
-  const locked = kind === 'trap' && objectiveAreas(points[objective]).length > 0 || !connected || !!snapshot.finished || !!snapshot.finalScoring ||
+  const surveil = surveilActions(snapshot, seat);
+  const surveilled = (snapshot.surveilActions ?? []).filter(entry => entry.turn === cpTurn(snapshot));
+  const locked = sensorMission(snapshot.missions.players[seat]?.primary) || kind === 'trap' || kind === 'link' || kind === 'decoy' || kind === 'consecrated' || kind === 'triangulated' || kind === 'intel' || snapshot.missions.players[seat]?.primary === 'Surveil the Foe' || !connected || !!snapshot.finished || !!snapshot.finalScoring ||
     !!snapshot.pending && (snapshot.pending.type !== 'transition' || !!snapshot.pending.endTurn);
   return <details className="mission-token-controls">
     <summary>Токены миссии</summary>
@@ -22,6 +39,11 @@ export function MissionObjectiveTokenToolbar({ snapshot, seat, connected, act }:
       </select>
       {options.map(option => <button key={option.unit} type="button" disabled={!connected} onClick={() =>
         act({ type: 'beginObjectiveMissionAction', unit: option.unit, objective })}>{option.name} · {option.unitName}</button>)}
+      {surveil.map(option => <button key={option.unit + ':' + option.target} type="button" disabled={!connected} onClick={() =>
+        act({ type: 'beginSurveil', unit: option.unit, target: option.target })}>Surveil the Foe · {option.unitName} ({option.unit}) → {option.targetName} ({option.target})</button>)}
+      {(snapshot.consecrationUnits ?? []).filter(unit => unit.startsWith(seat + '-')).map(unit =>
+        <span key={unit} className="status-pill">Consecration · {snapshot.models?.find(model => model.id.startsWith(unit + '-'))?.unit ?? unit} ({unit})</span>)}
+      {surveilled.map(entry => <span key={entry.target} className="status-pill">Surveilled · {(snapshot.models ?? []).find(model => model.id.startsWith(entry.target + '-'))?.unit ?? entry.target} ({entry.target})</span>)}
       <button type="button" disabled={locked || count > 0 && kind !== 'link'}
         onClick={() => act({ type: 'setMissionObjectiveToken', objective, present: true })}>Поставить {missionTokenLabels[kind]}</button>
       <button type="button" disabled={locked || !count}
@@ -40,8 +62,28 @@ export function MissionObjectiveTokenOverlay({ snapshot }: { snapshot?: Snapshot
   ];
   const traps = snapshot.deathTraps ?? [];
   const trapAreas = traps.length ? deathTrapAreas(snapshot.layout) : [];
-  if (!tokens.length && !traps.length) return null;
+  const sensor = snapshot.sensorOperationMarkers ?? [];
+  const choices=([1,2] as const).flatMap(n=>sensorMarkerSetupOptions(snapshot,n)?.areas??[]);
+  if (!tokens.length && !traps.length && !sensor.length && !choices.length) return null;
   return <svg className="mission-objective-tokens" viewBox="0 0 60 44" preserveAspectRatio="none" role="img" aria-label="Токены миссии на карте">
+    {/* Numbered areas make the setup and end-turn choices correspond to the map. */}
+    {choices.map(area=>{
+      const zone=snapshot.layout?.terrainAreas?.[area];if(!zone?.length)return null;
+      const center=zone.reduce((p,q)=>({x:p.x+q.x/zone.length,y:p.y+q.y/zone.length}),{x:0,y:0});
+      const point=inside(center,zone)?center:zone[0];
+      return <g key={'sensor-option:'+area} className="mission-token-side-1 is-pending" transform={'translate('+point.x+' '+point.y+')'} aria-label={'Доступная область '+(area+1)}><circle r={.86}/><text textAnchor="middle" dominantBaseline="central">{area+1}</text></g>;
+    })}
+    {sensor.map(({area,owner})=>{
+      const zone=snapshot.layout?.terrainAreas?.[area];
+      if(!zone?.length)return null;
+      const center=zone.reduce((p,q)=>({x:p.x+q.x/zone.length,y:p.y+q.y/zone.length}),{x:0,y:0});
+      const point=inside(center,zone)?center:zone[0];
+      return <g key={'sensor:'+area+':'+owner} className={'mission-token-side-'+owner}
+        transform={'translate('+point.x+' '+point.y+')'} aria-label={'Область '+(area+1)+' · Маркер операции '+owner}>
+        <title>Область {area+1} · Маркер операции · Игрок {owner}</title>
+        <circle r={.86}/><text textAnchor="middle" dominantBaseline="central">{area+1}</text>
+      </g>;
+    })}
     {traps.map(({ area, owner }) => {
       const zone = trapAreas[area]?.area;
       if (!zone?.length) return null;

@@ -3669,7 +3669,7 @@ for (const rule of ['Inevitable Annihilation', 'Bearers of His Light', 'Spoor of
 
 for (const rule of attackBoostStratagemNames) {
   const base = attackBoostStratagems[rule];
-  if (rule === 'Chosen for Glory' || base.pairKeywords || base.partner || base.afterTargetsSelected || base.expires) continue;
+  if (rule === 'Chosen for Glory' || rule === 'Fanatical Hail' || base.pairKeywords || base.partner || base.afterTargetsSelected || base.expires) continue;
   const variants = [base, ...(base.variants ?? []).map(variant => ({ ...base, ...variant }))];
   for (const config of variants.filter(variant => variant.reroll && !variant.upgradeRerollFrom)) test(
     rule + ' (' + config.detachment + ') records its reroll source and checks targets', () => {
@@ -4419,6 +4419,21 @@ test('Lethal Dosage feeds the normal attack resolver and records the automatic w
   const pending = applyAction(powered, [], 1, { type: 'proposeShot', attacker: source.id, target: target.id, weapon: 0 }).state;
   const result = withRecordedMatchRandom([6, 1, 1], () => applyAction(pending, [], 2, { type: 'approve' })).state;
   assert.equal(result.lastShot?.automaticWounds, 1);
+});
+
+test('Close-range Shoot-out grants two independent critical-hit effects only after selecting the unit', () => {
+  const state = lethalFixture('Outlander Claw', ['GENESTEALER CULTS', 'MOUNTED']);
+  const [source, target] = state.models!;
+  const rule = 'Close-range Shoot-out' as const;
+  const pay = { type: 'useRangedLethalStratagem' as const, rule, unit: '1-0' };
+  assert.throws(() => applyAction(state, [], 1, pay));
+  const selected = applyAction(state, [], 1, { type: 'selectShootingUnit', id: source.id }).state;
+  const powered = applyAction(selected, [], 1, pay).state;
+  const pending = applyAction(powered, [], 1, { type: 'proposeShot', attacker: source.id, target: target.id, weapon: 0 }).state;
+  const result = withRecordedMatchRandom([6, 1, 1, 1], () => applyAction(pending, [], 2, { type: 'approve' })).state;
+  assert.equal(result.lastShot?.automaticWounds, 1);
+  assert.equal(result.lastShot?.extraHits, 1);
+  assert.equal(result.lastShot?.dicePools?.[0]?.wound.rolls.length, 1);
 });
 
 test('Blitzing Firepower upgrades innate Sustained Hits 1 at 12 inches', () => {
@@ -7540,11 +7555,14 @@ test('Crushed Like Vermin follows the actual Normal Move path and only shocks af
   state.armies![1]![0].models[0].rules = ['Titanic Strides'];
   state.armies![2]![0].models[0].keywords = ['INFANTRY'];
   const [knight, target] = state.models!;
-  target.position = { x: 22.5, y: 20 };
+  // An eligible Normal Move must start and finish outside Engagement Range.
+  knight.movement = 8;
+  state.armies![1]![0].models[0].movement = 8;
+  target.position = { x: 24, y: 20 };
   target.keywords = ['INFANTRY'];
   target.wounds = 2;
-  state.models!.push({ ...target, id: '2-0-0-1', position: { x: 22.5, y: 22 }, wounds: target.maxWounds });
-  const action = { type: 'reformUnit', id: knight.id, moves: [{ id: knight.id, position: { x: 26, y: 20 } }] } as const;
+  state.models!.push({ ...target, id: '2-0-0-1', position: { x: 24, y: 22 }, wounds: target.maxWounds });
+  const action = { type: 'reformUnit', id: knight.id, moves: [{ id: knight.id, position: { x: 28, y: 20 } }] } as const;
   const moved = applyAction(state, [], 1, { ...action, moves: [...action.moves] }).state;
   assert.equal(moved.moveImpacts?.[0]?.rule, 'Crushed Like Vermin');
   assert.deepEqual(moved.moveImpacts?.[0]?.targets, ['2-0']);
@@ -9370,4 +9388,227 @@ test('Symbiotic Destruction cannot select either partner after an external shoot
     }
     if (unit === cult) assert.equal(applyAction(declared,[],1,buy(['1-1','1-2'])).state.scores?.[1]?.cp,0);
   }
+});
+
+test('Primed and Readied December: 1 CP, selected shooting unit only, strength not critical threshold', () => {
+  const rule = 'Primed and Readied' as const;
+  const state = lethalFixture('Host of Ascension', ['GENESTEALER CULTS', 'INFANTRY']);
+  const [source, target] = state.models!;
+  const buy = { type: 'useRosterStratagem' as const, rule, units: ['1-0'] };
+  state.armies![1]![0].models[0].weapons![0].strength = 3;
+  state.armies![2]![0].models[0].toughness = 4;
+  assert.throws(() => applyAction(state, [], 1, buy), /Primed and Readied/);
+  const selected = applyAction(state, [], 1, { type: 'selectShootingUnit', id: source.id }).state;
+  const declared = applyAction(selected, [], 1, { type: 'declareManualAttack', id: source.id, targets: ['2-0'] }).state;
+  assert.throws(() => applyAction(declared, [], 1, buy), /Primed and Readied/);
+  const cancelled = applyAction(declared, [], 1, { type: 'cancelManualAttack' }).state;
+  const paid = applyAction(cancelled, [], 1, buy).state;
+  assert.equal(paid.scores?.[1]?.cp, 0);
+  const effects = attackBoostRollEffects(paid, source, [target], state.armies![1]![0].models[0].weapons![0]);
+  assert.equal(effects?.strengthBonus, 1);
+  assert.equal(effects?.criticalHit, undefined);
+  assert.throws(() => applyAction(paid, [], 1, buy), /Primed and Readied/);
+});
+
+test('Primed and Readied December: Fight selection cannot be reopened after external targeting', () => {
+  const rule = 'Primed and Readied' as const;
+  const state = lethalFixture('Host of Ascension', ['GENESTEALER CULTS', 'INFANTRY']);
+  state.phase = 4;
+  const [source,target] = state.models!;
+  target.position = {x:21,y:20};
+  state.armies![1]![0].models[0].weapons![0].range = null;
+  state.fightMovement = {phase:'1:1:4',pileIn:{passes:[1,2],moved:[]},consolidate:{passes:[],moved:[]}};
+  const buy = {type:'useRosterStratagem' as const,rule,units:['1-0']};
+  const declared = applyAction(state, [], 1, {type:'declareManualAttack',id:source.id,melee:true,targets:['2-0']}).state;
+  assert.throws(() => applyAction(declared, [], 1, buy), /Primed and Readied/);
+  const cancelled = applyAction(declared, [], 1, {type:'cancelManualAttack'}).state;
+  const paid = applyAction(cancelled, [], 1, buy).state;
+  assert.equal(paid.fightActivation?.unit, '1-0');
+  assert.equal(paid.scores?.[1]?.cp, 0);
+});
+
+test('Coordinated Trap permits army-unit selection in Shooting, not off-board attacks or Fight engagement', () => {
+  const rule = 'Coordinated Trap';
+  const state = lethalFixture('Host of Ascension', ['GENESTEALER CULTS']);
+  state.phaseOpening = movementPhaseKey(state);
+  state.scores![1]!.cp = 2;
+  const [source, victim] = state.models!;
+  state.armies![1]!.push(structuredClone(state.armies![1]![0]));
+  const reserve = { ...source, id: '1-1-0-0', position: null };
+  state.models!.push(reserve);
+  state.setup = { defender: 2, sideWinner: 1, ready: [1, 2],
+    formations: { 1: { reserves: [1], deepStrike: [], passengers: [] },
+      2: { reserves: [], deepStrike: [], passengers: [] } } };
+  const buy = { type: 'useRosterStratagem' as const, rule, units: ['1-0', '1-1'], enemyTarget: '2-0' };
+  const paid = applyAction(state, [], 1, buy).state;
+  assert.equal(paid.scores?.[1]?.cp, 0);
+  assert.equal(rosterStratagemActive(paid, rule, '1-1'), true);
+  assert.equal(attackBoostRollEffects(paid, source, [victim], shooter.weapons![0])?.woundBonus, true);
+  assert.throws(() => applyAction(paid, [], 1, { type: 'proposeShot', attacker: reserve.id, target: victim.id, weapon: 0 }));
+  const fight = { ...state, phase: 4, phaseOpening: '1:1:4' };
+  assert.throws(() => applyAction(fight, [], 1, buy), /Coordinated Trap/);
+  const enemyReserve = structuredClone(state);
+  enemyReserve.models!.find(model => model.id === victim.id)!.position = null;
+  enemyReserve.setup!.formations![2]!.reserves = [0];
+  assert.equal(applyAction(enemyReserve, [], 1, buy).state.scores?.[1]?.cp, 0);
+});
+
+test('Surging Broodworship: selection window closes when external targets are declared in Shooting or Fight', () => {
+  const rule = 'Surging Broodworship';
+  for (const melee of [false,true]) {
+    const state = lethalFixture('Heroes of the Uprising', ['GENESTEALER CULTS','KILLER']);
+    const [source,target] = state.models!;
+    const buy = {type:'useRosterStratagem' as const,rule,units:['1-0']};
+    if (melee) {
+      state.phase = 4;
+      target.position = {x:21,y:20};
+      state.armies![1]![0].models[0].weapons![0].range = null;
+      state.fightMovement = {phase:'1:1:4',pileIn:{passes:[1,2],moved:[]},consolidate:{passes:[],moved:[]}};
+    }
+    const selected = melee ? state : applyAction(state,[],1,{type:'selectShootingUnit',id:source.id}).state;
+    const declared = applyAction(selected,[],1,{type:'declareManualAttack',id:source.id,targets:['2-0'],...(melee?{melee:true}:{})}).state;
+    assert.throws(()=>applyAction(declared,[],1,buy),/Surging Broodworship/);
+    assert.equal(declared.scores?.[1]?.cp,1);
+    const cancelled = applyAction(declared,[],1,{type:'cancelManualAttack'}).state;
+    const paid = applyAction(cancelled,[],1,buy).state;
+    assert.equal(paid.scores?.[1]?.cp,0);
+    assert.equal(attackBoostWeaponGrant(paid,source,melee,[target])?.devastatingWounds,true);
+  }
+});
+
+test('Loyal to the End offers only a targeted KILLER after an external Fight declaration and before results', () => {
+  const rule = 'Loyal to the End';
+  const state = lethalFixture('Heroes of the Uprising', ['GENESTEALER CULTS', 'KILLER']);
+  const [target, attacker] = state.models!;
+  state.active = 2;
+  state.phase = 4;
+  attacker.position = { x: 21, y: 20 };
+  state.armies![2]![0].models[0].weapons![0].range = null;
+  state.fightMovement = { phase: '1:2:4', pileIn: { passes: [1, 2], moved: [] }, consolidate: { passes: [], moved: [] } };
+  const buy = {type:'useRosterStratagem' as const, rule, units:['1-0']};
+  assert.throws(() => applyAction(state, [], 1, buy), /Loyal to the End/);
+  const declared = applyAction(state, [], 2, {type:'declareManualAttack', id:attacker.id, targets:['1-0'], melee:true}).state;
+  assert.deepEqual(rosterStratagemTargets(declared,1,rule).map(t=>t.unit), ['1-0']);
+  assert.deepEqual(rosterStratagemTargets(declared,2,rule), []);
+  assert.deepEqual(rosterStratagemTargets({...declared, manualAttack:{...declared.manualAttack!,targets:['1-9']}},1,rule), []);
+  assert.deepEqual(rosterStratagemTargets({...declared, manualAttack:{...declared.manualAttack!,melee:undefined}},1,rule), []);
+  const paid = applyAction(declared, [], 1, buy).state;
+  assert.equal(paid.scores?.[1]?.cp,0);
+  assert.equal(rosterStratagemActive(paid,rule,target.id),true);
+  assert.throws(()=>applyAction(paid,[],1,buy),/Loyal to the End/);
+  const proposed=applyAction(declared,[],2,{type:'proposeManualFight',attacker:attacker.id,targets:[{unit:'1-0',hit:false}],remaining:[]}).state;
+  assert.throws(()=>applyAction(proposed,[],1,buy),/Loyal to the End/);
+});
+
+test('Fanatical Hail closes at external declaration, then offers optional scoped hit dice after spending the last CP', () => {
+  const rule='Fanatical Hail';
+  const state=lethalFixture('Xenocult Masses',['GENESTEALER CULTS','NEOPHYTE HYBRIDS'],'Neophyte Hybrids');
+  state.armies![1]![0].models[0].weapons![0].attacks=2;
+  const [source,target]=state.models!;
+  const buy={type:'useRosterStratagem' as const,rule,units:['1-0'],enemyTarget:'2-0'};
+  assert.throws(()=>applyAction(state,[],1,buy),/Fanatical Hail/);
+  const selected=applyAction(state,[],1,{type:'selectShootingUnit',id:source.id}).state;
+  const declared=applyAction(selected,[],1,{type:'declareManualAttack',id:source.id,targets:['2-0']}).state;
+  assert.throws(()=>applyAction(declared,[],1,buy),/Fanatical Hail/);
+  assert.equal(declared.scores?.[1]?.cp,1);
+  const cancelled=applyAction(declared,[],1,{type:'cancelManualAttack'}).state;
+  const paid=applyAction(cancelled,[],1,buy).state;
+  assert.equal(paid.scores?.[1]?.cp,0);
+  assert.equal(attackBoostRollEffects(paid,source,[target],state.armies![1]![0].models[0].weapons![0])?.hit,rule);
+  assert.equal(attackBoostRollEffects(paid,source,[{...target,id:'2-1-0-0'}],state.armies![1]![0].models[0].weapons![0]),undefined);
+  const proposal=applyAction(paid,[],1,{type:'proposeShot',attacker:source.id,target:target.id,weapon:0}).state;
+  const pause=withEvaluationSeed(290,()=>applyAction(proposal,[],2,{type:'approve'})).state;
+  assert.equal(pause.attackRollWindow?.rule,rule);
+  assert.equal(pause.attackRollWindow?.stage,'hit');
+  assert.equal(pause.attackRollWindow?.rerollDice?.length,2);
+  assert.throws(()=>applyAction(pause,[],2,{type:'resolveAttackRoll',choice:{rerollIndices:[0]}}));
+  const keep=withEvaluationSeed(290,()=>applyAction(pause,[],1,{type:'resolveAttackRoll',choice:'keep'})).state;
+  assert.deepEqual(keep.lastShot?.dicePools?.[0].hitRerolls,[]);
+  const changed=withEvaluationSeed(290,()=>applyAction(pause,[],1,{type:'resolveAttackRoll',choice:{rerollIndices:[0]}})).state;
+  assert.equal(changed.attackRollWindow,undefined);
+  assert.deepEqual(changed.lastShot?.dicePools?.[0].hitRerolls?.map(d=>[d.index,d.source]),[[0,rule]]);
+  assert.deepEqual(changed.lastShot?.dicePools?.[0].woundRerolls,[]);
+});
+
+test('Fanatical Hail allows selecting an enemy in reserves, but not shooting it or choosing destroyed units', () => {
+  const rule='Fanatical Hail';
+  const state=lethalFixture('Xenocult Masses',['GENESTEALER CULTS','NEOPHYTE HYBRIDS'],'Neophyte Hybrids');
+  const [source,target]=state.models!;
+  state.armies![2]!.push(structuredClone(state.armies![2]![0]));
+  state.models!.push({...target,id:'2-1-0-0',position:{x:32,y:24}});
+  state.setup={sideWinner:1,defender:1,ready:[1,2],formations:{1:{reserves:[],passengers:[]},2:{reserves:[0],passengers:[]}}};
+  target.position=null;
+  const selected=applyAction(state,[],1,{type:'selectShootingUnit',id:source.id}).state;
+  const buy={type:'useRosterStratagem' as const,rule,units:['1-0'],enemyTarget:'2-0'};
+  const paid=applyAction(selected,[],1,buy).state;
+  assert.equal(paid.scores?.[1]?.cp,0);
+  assert.throws(()=>applyAction(paid,[],1,{type:'proposeShot',attacker:source.id,target:target.id,weapon:0}));
+  const dead=structuredClone(selected);dead.models!.find(m=>m.id===target.id)!.wounds=0;
+  assert.throws(()=>applyAction(dead,[],1,buy),/Fanatical Hail/);
+});
+
+test('Harmonised Exorcism closes at external target declaration and is scoped to the marked enemy', () => {
+  const rule='Harmonised Exorcism';
+  const state=lethalFixture('Chorus of Condemnation',['ADEPTA SORORITAS','EXORCIST','VEHICLE'],'Exorcist');
+  const [source,target]=state.models!;
+  const flyer={...source,id:'1-1-0-0',unit:'Seraphim Squad',keywords:['ADEPTA SORORITAS','INFANTRY','FLY'],position:{x:28,y:22}};
+  state.models!.push(flyer);
+  state.armies![1]!.push({name:'Seraphim Squad',models:[{...structuredClone(shooter),keywords:flyer.keywords}]});
+  const buy={type:'useRosterStratagem' as const,rule,units:['1-0'],enemyTarget:'2-0'};
+  assert.throws(()=>applyAction(state,[],1,buy),/Harmonised Exorcism/);
+  const selected=applyAction(state,[],1,{type:'selectShootingUnit',id:source.id}).state;
+  const declared=applyAction(selected,[],1,{type:'declareManualAttack',id:source.id,targets:['2-0']}).state;
+  assert.throws(()=>applyAction(declared,[],1,buy),/Harmonised Exorcism/);
+  assert.equal(declared.scores?.[1]?.cp,1);
+  const cancelled=applyAction(declared,[],1,{type:'cancelManualAttack'}).state;
+  const paid=applyAction(cancelled,[],1,buy).state;
+  assert.equal(paid.scores?.[1]?.cp,0);
+  const weapon=state.armies![1]![0].models[0].weapons![0];
+  assert.equal(attackBoostRollEffects(paid,source,[target],weapon)?.hitBonus,true);
+  assert.equal(attackBoostRollEffects(paid,source,[{...target,id:'2-1-0-0'}],weapon)?.hitBonus,undefined);
+});
+
+test('Harmonised Exorcism uses unit-level visibility and range independently, not across units', () => {
+  const rule='Harmonised Exorcism';
+  const state=lethalFixture('Chorus of Condemnation',['ADEPTA SORORITAS','EXORCIST','VEHICLE'],'Exorcist');
+  const [source,target]=state.models!;
+  source.position={x:10,y:20}; target.position={x:34.25,y:20};
+  target.diameter=40;target.width=40;target.length=40;target.shape='round';
+  const keywords=['ADEPTA SORORITAS','INFANTRY','FLY'];
+  const near={...source,id:'1-1-0-0',unit:'Seraphim Squad',diameter:32,width:32,length:32,shape:'round' as const,keywords,position:{x:24,y:20}};
+  const far={...near,id:'1-1-0-1',position:{x:22.7,y:22.25}};
+  state.models!.push(near,far);
+  state.armies![1]!.push({name:'Seraphim Squad',models:[{...structuredClone(shooter),count:2,keywords}]});
+  const polygon=[{x:29,y:19.15},{x:29.3,y:19.15},{x:29.3,y:20.85},{x:29,y:20.85}];
+  state.layout={id:'chorus-geometry',name:'Opaque wall',objectives:[],terrain:[{name:'Opaque wall',category:'light',height:12,polygon,platforms:[]}]};
+  assert.ok(baseDistance(near,target)<=9);
+  assert.ok(baseDistance(far,target)>9);
+  assert.equal(visibleToShooter(state,near,target),false);
+  assert.equal(visibleToShooter(state,far,target),true);
+  const buy={type:'useRosterStratagem' as const,rule,units:['1-0'],enemyTarget:'2-0'};
+  const selected=applyAction(state,[],1,{type:'selectShootingUnit',id:source.id}).state;
+  assert.equal(applyAction(selected,[],1,buy).state.scores?.[1]?.cp,0);
+  const separate=structuredClone(state);separate.models!.find(m=>m.id===far.id)!.id='1-2-0-0';
+  separate.armies![1]!.push(structuredClone(separate.armies![1]![1]));
+  assert.throws(()=>applyAction(separate,[],1,{type:'selectShootingUnit',id:source.id}),/стрельб/);
+});
+
+test('Condemnatory Psalms uses independently visible and in-range members of the same flying unit', () => {
+  const rule='Condemnatory Psalms';
+  const state=lethalFixture('Chorus of Condemnation',['ADEPTA SORORITAS','INFANTRY','FLY'],'Seraphim Squad');
+  const [source,target]=state.models!;
+  source.position={x:24,y:20};source.diameter=32;source.width=32;source.length=32;source.shape='round';
+  target.position={x:37.25,y:20};target.diameter=40;target.width=40;target.length=40;target.shape='round';
+  const far={...source,id:'1-0-0-1',position:{x:22.7,y:22.25}};
+  state.models!.push(far);state.armies![1]![0].models[0].count=2;
+  const polygon=[{x:30,y:19.15},{x:30.3,y:19.15},{x:30.3,y:20.85},{x:30,y:20.85}];
+  state.layout={id:'psalms-geometry',name:'Opaque wall',objectives:[],terrain:[{name:'Opaque wall',category:'light',height:12,polygon,platforms:[]}]};
+  assert.ok(baseDistance(source,target)<=12);assert.ok(baseDistance(far,target)>12);
+  assert.equal(visibleToShooter(state,source,target),false);assert.equal(visibleToShooter(state,far,target),true);
+  const mark={type:'markForTimedEffect' as const,id:source.id,rule,target:'2-0',visible:true as const};
+  const applied=applyAction(state,[],1,mark).state;
+  assert.equal(increasedDetectionRange(applied,1,target),3);
+  const separate=structuredClone(state);separate.models!.find(m=>m.id===far.id)!.id='1-1-0-0';
+  separate.armies![1]!.push(structuredClone(separate.armies![1]![0]));
+  assert.throws(()=>applyAction(separate,[],1,mark),/Condemnatory Psalms/);
 });

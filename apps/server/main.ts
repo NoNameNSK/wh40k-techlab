@@ -18,7 +18,7 @@ import { MatchError } from './match.ts';
 import { secondaryScoringOptions } from './ai-policy.ts';
 import { importRoster, loadMovementTraits, rosterPreview } from './roster.ts';
 import { loadConfiguration, withCurrentTerrain } from './configuration.ts';
-import { armyReference, detachmentSelection } from './army-reference.ts';
+import { armyReference, detachmentSelection, gscDetachmentIssue } from './army-reference.ts';
 import { gdcMissionCards } from './gdc-files.ts';
 import { practiceOpponent } from './ai-room.ts';
 import { armyFactionKeyword, detachmentNames, roster, rosterDispositions } from '@techlab/protocol';
@@ -199,6 +199,8 @@ app.post('/api/create', { bodyLimit: 16_000_000 }, async (request, reply) => {
       throw new MatchError('Укажите детачмент и Force Disposition соперника', 422);
     if (action.roster.some(unit => unit.models.some(model => model.unresolvedWeapons?.length)))
       throw new MatchError('В ростере соперника есть нераспознанное снаряжение', 422);
+    const issue = await gscDetachmentIssue(action.roster, action.detachments, action.armyFaction, 2000, action.dispositions);
+    if (issue) throw new MatchError(issue, 422);
     const selection = await detachmentSelection(action.roster, action.detachments, action.armyFaction);
     if (!selection.ready) throw new MatchError('Не удалось подтвердить детачменты: ' + selection.invalid.join(', '), 422);
     const points = action.roster.reduce((sum, unit) => sum + (unit.points ?? 0), 0);
@@ -280,10 +282,13 @@ app.get<{Params:{code:string}}>('/api/rooms/:code/secondary-scoring', async requ
   const { snapshot, version } = await db.state(code);
   if (!actor || !snapshot.firstPlayer || snapshot.finished || snapshot.finalScoring || snapshot.phase !== 4 ||
       coherenceCasualtyUnits(snapshot).length || currentFightMovement(snapshot) || fightOrder(snapshot).next) return { options: [] };
-  const opening = await db.turnStartingState(code, snapshot.round, snapshot.active, version);
   const pending = snapshot.pending;
+  if (pending?.type === 'transition' && (pending.opponentSecondariesPending && actor !== snapshot.active ||
+      pending.activeMissionReviewDone && actor === snapshot.active)) return { version, options: [] };
+  const opening = await db.turnStartingState(code, snapshot.round, snapshot.active, version);
   const allowPartial = pending?.type === 'transition' && !!pending.endTurn && !!pending.missionsSettled && !pending.reaction;
-  return { version, options: secondaryScoringOptions(snapshot, actor, opening ?? snapshot, undefined, { allowPartial }) };
+  return { version, options: secondaryScoringOptions(snapshot, actor, opening ?? snapshot, undefined, { allowPartial })
+    .filter(option => option.card !== 'plunder' || allowPartial) };
 });
 
 app.get<{Params:{code:string}}>('/api/rooms/:code/codex-trace', async (request, reply) => {

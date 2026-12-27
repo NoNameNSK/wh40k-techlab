@@ -23,7 +23,7 @@ export function canApproveEmptyAiPhase(room: Room, actor: Seat, requestReason: s
 }
 
 const objectiveActionPrimaries = new Set(['Death Trap', 'Smoke and Mirrors', 'Triangulation', 'Surveil the Foe',
-  'Gather Intel', 'Secure Asset', 'Vital Link', 'Extract Relic', 'Vanguard Operation', 'Sabotage']);
+  'Gather Intel', 'Secure Asset', 'Vital Link', 'Extract Relic', 'Locate and Deny', 'Vanguard Operation', 'Sabotage']);
 type Model = NonNullable<Snapshot['models']>[number];
 
 function grouped(models: Model[]) {

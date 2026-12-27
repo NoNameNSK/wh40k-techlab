@@ -9,7 +9,7 @@ import { applyAction, MatchError } from './match.ts';
 import { withCurrentTerrain } from './configuration.ts';
 import { isRedoEvent, isRollbackEvent } from '@techlab/protocol';
 import { enrichGdcRoster, enrichRegisteredRoster, shadowAssignmentRoster } from './roster.ts';
-import { armyReference, detachmentSelection } from './army-reference.ts';
+import { armyReference, detachmentSelection, gscDetachmentIssue } from './army-reference.ts';
 import { awardMissionsAtTransition, type MissionAward } from './mission-scoring.ts';
 import { withMissionScoring } from './mission-scoring-hook.ts';
 
@@ -167,7 +167,7 @@ export class Database {
   private async projection(client: Client, row: Row): Promise<Room> {
     const { rows } = await client.query<RoomEvent & { round: number; previous: Snapshot['scores']; scores: Snapshot['scores'];
       primary_correction: Record<string, number> | null; mission_awards: MissionAward[] | null }>(
-      `SELECT version,actor,label,voided,mission_awards,
+      `SELECT version,actor,label,voided,mission_awards,action_type AS "actionType",
         COALESCE((before_state->>'round')::int, (after->>'round')::int) AS round,
         before_state->'scores' AS previous, after->'scores' AS scores,
         CASE WHEN action_type='correctPrimaryHistory' THEN (
@@ -304,8 +304,24 @@ export class Database {
         if (issue) throw new MatchError(issue);
         action = { ...action, allowOffBoard: allowOffBoard ? true : undefined };
       }
-      if (action.type === 'setRoster') action = { ...action, roster: await enrichRegisteredRoster(action.roster) };
+      const checkGsc = async (seat: Seat, pointLimit?: number, dispositions?: readonly string[]) => {
+        const issue = await gscDetachmentIssue(current.armies?.[seat], current.rosterDetachments?.[seat],
+          current.armyFactions?.[seat], pointLimit, dispositions ?? current.armyDispositions?.[seat]);
+        if (issue) throw new MatchError(issue);
+      };
+      const knownLimit = current.setup?.formations?.[1]?.pointLimit ?? current.setup?.formations?.[2]?.pointLimit ??
+        current.setup?.privateFormations?.[1]?.pointLimit ?? current.setup?.privateFormations?.[2]?.pointLimit ??
+        (/incursion/i.test(current.missions?.pack.name ?? '') ? 1000 : undefined);
+      if (action.type === 'setRoster') {
+        action = { ...action, roster: await enrichRegisteredRoster(action.roster) };
+        const issue = await gscDetachmentIssue(action.roster, action.detachments, action.armyFaction, knownLimit, action.dispositions);
+        if (issue) throw new MatchError(issue);
+      }
+      if (action.type === 'chooseDisposition' && !current.firstPlayer) await checkGsc(actor, knownLimit, [action.disposition]);
       if (action.type === 'setRosterDetachments' && !current.firstPlayer) {
+        const issue = await gscDetachmentIssue(current.armies?.[actor], action.detachments, current.armyFactions?.[actor],
+          knownLimit, current.armyDispositions?.[actor]);
+        if (issue) throw new MatchError(issue);
         const selection = await detachmentSelection(current.armies?.[actor], action.detachments, current.armyFactions?.[actor]);
         if (!selection.ready) {
           if (selection.unavailable) throw new MatchError('Каталог детачментов временно недоступен');
@@ -317,6 +333,7 @@ export class Database {
         action = { ...action, detachments: selection.selected };
       }
       if (action.type === 'readyForFirstTurn' && !current.firstPlayer && current.armies?.[1]?.length && current.armies?.[2]?.length) {
+        await Promise.all(([1, 2] as const).map(seat => checkGsc(seat, knownLimit)));
         const checks = await Promise.all(([1, 2] as const).map(seat =>
           detachmentSelection(current.armies?.[seat], current.rosterDetachments?.[seat], current.armyFactions?.[seat])));
         if (checks.some(check => check.unavailable)) throw new MatchError('Каталог детачментов временно недоступен');
@@ -325,6 +342,10 @@ export class Database {
       }
       const formationRosters: NonNullable<Snapshot['armies']> = {};
       if (action.type === 'declareFormation' && current.armies?.[actor]) {
+        const format = action.formation.pointLimit ?? knownLimit;
+        await checkGsc(actor, format);
+        const opponent: Seat = actor === 1 ? 2 : 1;
+        if (current.setup?.privateFormations?.[opponent]) await checkGsc(opponent, format);
         current = { ...current, armies: { ...current.armies, [actor]: await enrichGdcRoster(current.armies[actor]) } };
         for (const seat of [1, 2] as const) {
           const choices = (seat === actor ? action.formation : current.setup?.privateFormations?.[seat])?.shadowAssignments;
@@ -335,18 +356,38 @@ export class Database {
       const awardsByWindow = new Map<string, MissionAward[]>();
       const closingTurn = current.phase === phases.length - 1 && current.pending?.type === 'transition' &&
         !current.pending.reaction && !current.pending.missionsSettled && (action.type === 'approve' || action.type === 'settleTurnMissions');
-      const opening = closingTurn ? await this.turnStartingState(code, current.round, current.active, row.version, client) : undefined;
+      const needsKillHistory = action.type === 'scoreSecondary' && ['no-prisoners', 'overwhelming-force'].includes(action.card);
+      const opening = closingTurn || needsKillHistory ? await this.turnStartingState(code, current.round, current.active, row.version, client) : undefined;
       const previousRound = current.round - Number(current.firstPlayer === current.active);
       const previousOpening = closingTurn && current.round >= 2 ?
         await this.turnStartingState(code, previousRound, current.active === 1 ? 2 : 1, row.version, client) : undefined;
+      // Legacy Secure Asset and Vanguard bot actions identify the selected
+      // unit/area in a generated event label. Recover their actual before/after
+      // snapshots; never credit a replacement or an action in the wrong phase.
+      const legacyPrimary = current.missions?.players?.[current.active]?.primary;
+      const legacyVersions = closingTurn && (legacyPrimary === 'Secure Asset' || legacyPrimary === 'Vanguard Operation')
+        ? room.events.filter(event => !event.voided && event.actor === current.active && event.actionType === 'setUnitAction' &&
+            (legacyPrimary === 'Secure Asset'
+              ? event.label.includes(' · Экшен · ИИ: Secure Asset · цель ') &&
+                event.label.endsWith(' · ход ' + current.round + ':' + current.active)
+              : event.label.includes(' · Экшен · ИИ: Vanguard Operation · unit ') &&
+                event.label.endsWith(' · turn ' + current.round + ':' + current.active))).map(event => event.version)
+        : [];
+      const legacySnapshots = legacyVersions.length ? new Map((await client.query<{version: number, after: Snapshot, before_state: Snapshot | null}>(
+        'SELECT version,after,before_state FROM match_events WHERE code=$1 AND NOT voided AND version=ANY($2::int[])',
+        [code, legacyVersions])).rows.map(event => [event.version, event])) : undefined;
+      const scoringHistory = legacySnapshots ? room.events.map(event => {
+        const historical = legacySnapshots.get(event.version);
+        return historical ? { ...event, after: historical.after, before: historical.before_state ?? undefined } : event;
+      }) : room.events;
       const result = withMissionScoring((state, timing) => {
-        const recorded = awardMissionsAtTransition(state, timing, room.events, opening && currentTerrain(opening),
+        const recorded = awardMissionsAtTransition(state, timing, scoringHistory, opening && currentTerrain(opening),
           previousOpening && currentTerrain(previousOpening));
         awardsByWindow.set(timing, recorded);
         return recorded.map(({ player, source, delta, reason }) => 'Авто VP · Игрок ' + player + ' · ' + source +
           ' · +' + delta + ' VP' + (reason && !reason.startsWith(source) ? ' · ' + reason : ''));
       }, () => applyAction(this.withMovementTraits(current), room.events, actor, action, layouts, missionPack,
-        false, false, false, undefined, undefined, formationRosters, row.practice_preset || row.codex_opponent ? [1] : [1, 2]));
+        false, false, false, undefined, undefined, formationRosters, row.practice_preset || row.codex_opponent ? [1] : [1, 2], false, opening));
       const awards = [...awardsByWindow.values()].flat();
       const { voidFrom } = result;
       const label = redo ? 'Игрок ' + actor + ' · отменил откат №' + redo.version :
@@ -389,7 +430,7 @@ export class Database {
       const published = voidFrom === undefined
         ? { code, version, snapshot: state, seats: room.seats, practice: room.practice, codexOpponent: room.codexOpponent, modelProvider: room.modelProvider,
           attackReview: attackReview ?? undefined, codexTactics: room.codexTactics, codexPlan: codexPlan ?? undefined, deepSeek: room.deepSeek,
-          events: [...room.events, { version, actor, label, voided: false,
+          events: [...room.events, { version, actor, label, voided: false, actionType: command.action.type,
             vp: scoreChanges(current.round, current.scores, state.scores, awards) }] }
         : await this.projection(client, next);
       return { version, duplicate: false, room: published };

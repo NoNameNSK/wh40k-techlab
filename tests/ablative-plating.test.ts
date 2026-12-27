@@ -16,3 +16,13 @@ test('Damage reduction triggered by allocation is not a Devastating Wounds modif
   const combined = resolveOrderedAttackPool(weapon, 9, [{ ...target, damageReduction: 1 }], () => otherDice.shift()!, { devastatingWounds: true });
   assert.deepEqual(combined.remainingWounds, [8]);
 });
+
+test('mandatory wound ones reroll before optional Twin-linked without rerolling a die twice', () => {
+  const weapon = { weapons: 1, attacks: 3, hit: null, strength: 3, ap: 0, damage: 1 };
+  const target = {save:3,remainingWounds:10};
+  const dice=[1,2,5,6,1,1,1,1];
+  const result=resolveOrderedAttackPool(weapon,3,[target],()=>dice.shift()!,{torrent:true,twinLinked:true},{
+    rerollWoundOnes:true,mandatoryWoundOnes:true,manualTwinLinked:true,rerollSources:{woundOnes:'Industrialised Destruction'}});
+  assert.deepEqual(result.woundRerolls,[{index:0,value:6,source:'Industrialised Destruction'}]);
+  assert.deepEqual(result.resolvedWounds,[6,2,5]);
+});

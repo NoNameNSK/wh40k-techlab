@@ -5,7 +5,7 @@ import { useEffect, useState } from 'react';
 import { DecisionPrompt } from './decision-prompt';
 import { useReportGameError } from './game-errors';
 import { secondaryAreas, type SecondaryAreaSelection } from './secondary-areas';
-import { forceDisposition, canGainExtraCp, discardableSecondaries, hasSecondaryTarget, primaryPair, tacticalPool, type Command, type MissionPack, type Room, type Seat } from '@techlab/protocol';
+import { forceDisposition, canGainExtraCp, canReplaceTacticalSecondary, activeSecondaryReviewClosed, opponentSecondaryScoringDeferred, discardableSecondaries, hasSecondaryTarget, primaryPair, tacticalPool, type Command, type MissionPack, type Room, type Seat } from '@techlab/protocol';
 
 type Props = { room: Room; me: Seat; connected: boolean; compact?: boolean; endTurnScoring?: boolean; act: (action: Command['action']) => void;
   highlighted?: SecondaryAreaSelection; onToggleArea?: (selection: SecondaryAreaSelection) => void };
@@ -30,7 +30,8 @@ export function Missions({ room, me, connected, act, compact, endTurnScoring, hi
   const discard = discardSelection?.turn === clock ? discardSelection.cards : [];
   const availableDiscard = connected && endTurnScoring ? discardableSecondaries(room.snapshot, me) : [];
   const reviewScoring = connected && !!endTurnScoring && pending?.type === 'transition' &&
-    !!pending.endTurn && !!pending.missionsSettled && !pending.reaction && !finished && !finalScoring;
+    !!pending.endTurn && !!pending.missionsSettled && !pending.reaction && !finished && !finalScoring &&
+    !opponentSecondaryScoringDeferred(room.snapshot, me) && !activeSecondaryReviewClosed(room.snapshot, me);
   useEffect(() => {
     if (!reviewScoring) return;
     const controller = new AbortController();
@@ -63,6 +64,8 @@ export function Missions({ room, me, connected, act, compact, endTurnScoring, hi
   const pair = primaryPair(missions);
   const staged = deck.stagedSelection;
   const lockedDisposition = missions?.dispositions?.[me];
+  const dispositionConfirmed = !!missions?.dispositionQueued?.includes(me);
+  const missionConfirmed = !!missions?.queued.includes(me);
   const registered = room.snapshot.armyDispositions?.[me];
   const permitted = deck.dispositions.filter(name => !registered || registered.some(entry => entry === name));
   const source = room.snapshot.rosterSources?.[me] ?? room.snapshot.armies?.[me];
@@ -83,8 +86,11 @@ export function Missions({ room, me, connected, act, compact, endTurnScoring, hi
   </fieldset>;
   const toggle = (list: string[], key: string) => list.includes(key) ? list.filter(item => item !== key) : [...list, key];
   return <div className={compact ? "mission-panel mission-panel-compact" : "mission-panel"} aria-label={compact ? "Вторичные миссии" : undefined}>
+    {endTurnScoring && opponentSecondaryScoringDeferred(room.snapshot, me) && <p role="status">Ожидайте завершения начисления и сброса Tactical активным игроком.</p>}
     {!compact && <h2>{deck.source ? <a href={deck.source.url} target="_blank" rel="noreferrer">{deck.name} · {deck.source.version}</a> : deck.name}</h2>}
-    {staged && !missions?.dispositions && room.snapshot.armies?.[me] && <DecisionPrompt title="Выберите Force Disposition"
+    {staged && !missions?.dispositions && room.snapshot.armies?.[me] && dispositionConfirmed &&
+      <p role="status">Force Disposition подтверждён. Ожидаем второго игрока.</p>}
+    {staged && !missions?.dispositions && room.snapshot.armies?.[me] && !dispositionConfirmed && <DecisionPrompt title="Выберите Force Disposition"
       active={idle && !missions?.dispositionQueued?.includes(me)}><form onSubmit={event => {
       event.preventDefault();
       if (!idle || !chosen || missions?.dispositionQueued?.includes(me)) return;
@@ -105,7 +111,9 @@ export function Missions({ room, me, connected, act, compact, endTurnScoring, hi
     </form></DecisionPrompt>}
     {staged && pair && !choices && <p>Основные миссии · {playerLabel(1, me)} — {pair[0]} · {playerLabel(2, me)} — {pair[1]}</p>}
     {!compact && lockedDisposition && <p className="disposition-card">Ваша Force Disposition · <strong>{lockedDisposition}</strong></p>}
-    {!choices && !firstPlayer && room.snapshot.armies?.[me] && (!staged || !!lockedDisposition && !!room.snapshot.setup?.defender) &&
+    {!choices && !firstPlayer && room.snapshot.armies?.[me] && (!staged || !!lockedDisposition && !!room.snapshot.setup?.defender) && missionConfirmed &&
+      <p role="status">Скрытый выбор подтверждён. Ожидаем второго игрока.</p>}
+    {!choices && !firstPlayer && room.snapshot.armies?.[me] && (!staged || !!lockedDisposition && !!room.snapshot.setup?.defender) && !missionConfirmed &&
       <DecisionPrompt title="Выберите Tactical или Fixed" detail="При выборе Fixed отметьте две карты. Выбор откроется после подтверждения обоих игроков."
         active={idle && !missions?.queued.includes(me)}><form className="mission-picker" onSubmit={event => {
       event.preventDefault();
@@ -155,7 +163,7 @@ export function Missions({ room, me, connected, act, compact, endTurnScoring, hi
           const award = own ? availableAwards.find(option => option.card === id) : undefined;
           const guide = onToggleArea && secondaryAreas(room.snapshot, player, id);
           const areaShown = highlighted?.player === player && highlighted.card === id;
-          const adjust = connected && own && !finished
+          const adjust = connected && own && !finished && pending?.type !== 'finish'
             ? (delta: 1 | -1) => act({ type: 'adjustMissionVP', card: id, delta, reason: scoreReasons[id]?.trim() || undefined })
             : undefined;
           return <div key={id} className="actions secondary-mission">
@@ -189,8 +197,7 @@ export function Missions({ room, me, connected, act, compact, endTurnScoring, hi
               <input aria-label={'За что VP (' + (card?.name ?? id) + ')'} maxLength={240} value={scoreReasons[id] ?? ''}
                 onChange={event => setScoreReasons({ ...scoreReasons, [id]: event.target.value })} />
             </details>}
-            {able && tactical && myTurn && phase === 0 && mission.lastDraw === clock && !mission.replaced &&
-              (room.snapshot.scores?.[me]?.cp ?? 0) > 0 && canDraw &&
+            {able && canReplaceTacticalSecondary(room.snapshot, me, id) &&
               <button onClick={() => act({ type: 'replaceSecondary', card: id })}>Заменить за 1 CP</button>}
             {own && availableDiscard.includes(id) &&
               <label><input type="checkbox" checked={discard.includes(id)}
@@ -207,7 +214,7 @@ export function Missions({ room, me, connected, act, compact, endTurnScoring, hi
             const card = deck.secondary.find(entry => entry.id === id);
             return <li key={id} className="secondary-mission-score">
               <MissionName name={card?.name ?? id} url={card?.url} kind="secondary" version={deck.source?.version}
-                onAdjust={connected && own && !finished ? delta => act({ type: 'adjustMissionVP', card: id, delta }) : undefined} />
+                onAdjust={connected && own && !finished && pending?.type !== 'finish' ? delta => act({ type: 'adjustMissionVP', card: id, delta }) : undefined} />
               <span>{mission.earned[id]} VP</span>
             </li>;
           })}</ul>

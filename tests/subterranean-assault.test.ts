@@ -5,9 +5,10 @@ import { activeAtonementVow, advanceFor, boardModelProfile, canChargeAfterAdvanc
   initial, isBurrowerUnit, layout, mayEnterReserveInFirstRound, mindhungerApplies, movementCharacteristic, movementPhaseKey, objectiveControlForState, rapidIngressOptions, snapshot,
   reservePlacementDenial, reservePointsStatus, stratagemDiscounts, tunnelIngressOptions, unitActionPermissions, type ModelProfile, type Snapshot } from '@techlab/protocol';
 import { applyAction } from '../apps/server/match.ts';
+import { setRosterForSyntheticEnhancementFixture } from './synthetic-enhancement-fixture.ts';
 import { agentsFormationOptions, agentsPriorityActive, agentsPriorityOptions, canOutflankIntoEnemyZone, combatDoctrineOptions, eversorOverkillOption,
   fallBackLeadershipRules, fightStrikeOption,
-  extremisSurcharge, formidableResolveTargets, guardOrderOptions, hasModelRule, missionTacticsActive, timedEnemyMarkOptions, unitLeadershipCharacteristic } from '@techlab/protocol';
+  extremisSurcharge, formidableResolveTargets, guardOrderOptions, hasGuardOrder, hasModelRule, missionTacticsActive, timedEnemyMarkOptions, unitLeadershipCharacteristic } from '@techlab/protocol';
 import { lethalSurgeOption, reserveIngressRound, reserveReturnOptions, rosterStratagemPayments } from '@techlab/protocol';
 import { artillerySupportAffects, artillerySupportOptions, attackBoostChargePenalty,
   masterManoeuvristOptions, terrainBypassMode, unrestrictedModelMovement, votannAssailed, votannDeploymentOptions,
@@ -16,7 +17,7 @@ import { tauPrototypeOptions, tauSupportOptions } from '@techlab/protocol';
 import { cabalRitualOptions, cabalRitualTargets, captureFlowOfMagic, changehostAuraApplies, empoweredManifestationActive, kindredSorceryOptions,
   diamondOfDistortionApplies, moraleAbilityOptions, phaseDefenceOption, phaseDefenceSave, unravelledFatesTargets, warpmeldSacrificeOptions, whollyInFlowOfMagic } from '@techlab/protocol';
 import { activePlague, contagionRange, hasActivePlague, miasmicBombardmentOptions } from '@techlab/protocol';
-import { ascensionArrivalApplies, detachmentChargeRollBonus, ourTimeIsNighOption, xenocreedLedUnit } from '@techlab/protocol';
+import { ascensionArrivalApplies, supportsAutomaticMelee, detachmentChargeRollBonus, ourTimeIsNighOption, xenocreedLedUnit } from '@techlab/protocol';
 import { integratedTacticsTarget, psionicParasitismApplies, psionicParasitismOptions, timedEnemyMarkModifiers } from '@techlab/protocol';
 import { commanderMoraleReroll, ordinaryOverwatchHitThreshold } from '@techlab/protocol';
 import { captureHallowedGround, gateOfInfinityRemaining, purgationSnapThreshold, whollyInHallowedGround } from '@techlab/protocol';
@@ -531,7 +532,7 @@ test('Hunting Warpack applies the two ranged upgrades and can scent one visible 
 test('Bastions of Tyranny detects before shooting and prioritizes Battle-shocked targets with rerollable Attacks', () => {
   const tyrant: ModelProfile = { ...knight, name: 'Knight Tyrant', keywords: ['Chaos Knights', 'Vehicle', 'Knight Tyrant'],
     weapons: [{ ...knight.weapons![0], attacks: 'D6' }] };
-  const roster = applyAction(initial, [], 1, { type: 'setRoster', armyFaction: 'Chaos Knights', detachments: ['Bastions of Tyranny'],
+  const roster = setRosterForSyntheticEnhancementFixture(initial, [], 1, { type: 'setRoster', armyFaction: 'Chaos Knights', detachments: ['Bastions of Tyranny'],
     roster: [{ name: tyrant.name, models: [tyrant], enhancements: ['Pterrorshade Rookery', 'Hate-filled Dominion'] }] }).state;
   const both = applyAction(roster, [], 2, { type: 'setRoster', roster: [{ name: 'Enemy', models: [guard] }] }).state;
   const [source, target] = both.models!;
@@ -552,7 +553,7 @@ test('Bastions of Tyranny detects before shooting and prioritizes Battle-shocked
 
 test('Houndpack Lance applies Marked Prey, Final Howl, ranged Assault and the Walker upgrade', () => {
   const warDog = { ...knight, name: 'War Dog', keywords: ['Chaos Knights', 'War Dog', 'Vehicle'] };
-  const roster = applyAction(initial, [], 1, { type: 'setRoster', armyFaction: 'Chaos Knights', detachments: ['Houndpack Lance'],
+  const roster = setRosterForSyntheticEnhancementFixture(initial, [], 1, { type: 'setRoster', armyFaction: 'Chaos Knights', detachments: ['Houndpack Lance'],
     roster: [{ name: warDog.name, models: [warDog], enhancements: ['Preyslayer’s Mantle', 'Loping Predator', 'Panoply of the Cursed Knights'] },
       { name: warDog.name, models: [warDog], enhancements: ['Final Howl (Aura)'] }] }).state;
   const opposing = { ...guard, weapons: [{ ...guard.weapons![0], strength: 12, ap: -2 }] };
@@ -579,9 +580,9 @@ test('Iconoclast Fiefdom caps Damned allies and applies Leadership, movement and
   const damned = { ...guard, name: 'Cultist', keywords: ['Heretic Astartes', 'Infantry', 'Damned'] };
   const roster = [{ name: lord.name, models: [lord], enhancements: ['Cruel Lashmaster (Aura)', 'Iconoclast Idol (Aura)'] },
     { name: 'Cultist Mob', points: 100, models: [damned] }];
-  const ready = applyAction(initial, [], 1, { type: 'setRoster', armyFaction: 'Chaos Knights', detachments: ['Iconoclast Fiefdom'], roster }).state;
+  const ready = setRosterForSyntheticEnhancementFixture(initial, [], 1, { type: 'setRoster', armyFaction: 'Chaos Knights', detachments: ['Iconoclast Fiefdom'], roster }).state;
   assert.throws(() => applyAction(initial, [], 1, { type: 'setRoster', armyFaction: 'Chaos Knights', detachments: ['Iconoclast Fiefdom'],
-    roster: [roster[0], { ...roster[1], points: 501 }] }), /500/);
+    roster: [{ ...roster[0], enhancements: ['Cruel Lashmaster (Aura)'] }, { ...roster[1], points: 501 }] }), /500/);
   const [source, target] = ready.models!;
   source.position = { x: 10, y: 10 }; target.position = { x: 15, y: 10 };
   const move: Snapshot = { ...ready, firstPlayer: 1, active: 1, phase: 1,
@@ -601,7 +602,7 @@ test('Helhunt Lance extends War Dog auras, applies a personal Dread, and trigger
     rules: ['Taskmaster (Aura)', 'Harbingers of Dread'] };
   const abominant = { ...leader, name: 'Knight Abominant', keywords: [...leader.keywords, 'Knight Abominant'], rules: ['Harbingers of Dread'] };
   const dog = { ...knight, name: 'War Dog', keywords: ['Chaos Knights', 'War Dog'] };
-  const roster = applyAction(initial, [], 1, { type: 'setRoster', armyFaction: 'Chaos Knights', detachments: ['Helhunt Lance'],
+  const roster = setRosterForSyntheticEnhancementFixture(initial, [], 1, { type: 'setRoster', armyFaction: 'Chaos Knights', detachments: ['Helhunt Lance'],
     roster: [{ name: leader.name, models: [leader], enhancements: ['Throne Tyrannicus', 'Aspect of the Beast'] },
       { name: abominant.name, models: [abominant], enhancements: ['Octagram of Conjuration'] },
       { name: dog.name, models: [dog], enhancements: ['Hunter’s Helm'] }, { name: dog.name, models: [dog] }] }).state;
@@ -631,7 +632,7 @@ test('Helhunt Lance extends War Dog auras, applies a personal Dread, and trigger
 
 test('Lords of Dread supports Objective Control, free dedication, healing, Advance and Charge, and Fights First', () => {
   const lord = { ...knight, name: 'Knight Desecrator', keywords: ['Chaos Knights', 'Vehicle', 'Character', 'Warlord'] };
-  const roster = applyAction(initial, [], 1, { type: 'setRoster', armyFaction: 'Chaos Knights', detachments: ['Lords of Dread'],
+  const roster = setRosterForSyntheticEnhancementFixture(initial, [], 1, { type: 'setRoster', armyFaction: 'Chaos Knights', detachments: ['Lords of Dread'],
     roster: [{ name: lord.name, models: [lord], enhancements: ['Throne Mechanicum of Skulls', 'Blade of Celerity', 'Putrid Carapace'] }] }).state;
   const [source] = roster.models!;
   source.position = { x: 10, y: 10 }; source.wounds = 15;
@@ -659,7 +660,7 @@ test('Lords of Dread supports Objective Control, free dedication, healing, Advan
 
 test('Lords of Dread offers Mirror’s tax and once-per-battle saving throw damage cancellation', () => {
   const lord = { ...knight, name: 'Knight Desecrator', keywords: ['Chaos Knights', 'Vehicle', 'Character'] };
-  const roster = applyAction(initial, [], 1, { type: 'setRoster', armyFaction: 'Chaos Knights', detachments: ['Lords of Dread'],
+  const roster = setRosterForSyntheticEnhancementFixture(initial, [], 1, { type: 'setRoster', armyFaction: 'Chaos Knights', detachments: ['Lords of Dread'],
     roster: [{ name: lord.name, models: [lord], enhancements: ['Mirror of Fates', 'Blessing of the Dark Master'] }] }).state;
   const gun = { ...guard, weapons: [{ ...guard.weapons![0], strength: 12, ap: -6, damage: 4 }] };
   const both = applyAction(roster, [], 2, { type: 'setRoster', roster: [{ name: 'Enemy', models: [gun] }] }).state;
@@ -682,7 +683,7 @@ test('Lords of Dread offers Mirror’s tax and once-per-battle saving throw dama
 test('Infernal Lance empowers a unit after a Leadership reroll and permits exactly one Surge use', () => {
   const lord: ModelProfile = { ...knight, name: 'Knight Desecrator', keywords: ['Chaos Knights', 'Vehicle', 'Character'],
     weapons: [knight.weapons![0], { ...knight.weapons![0], name: 'Claws', range: null }] };
-  const roster = applyAction(initial, [], 1, { type: 'setRoster', armyFaction: 'Chaos Knights', detachments: ['Infernal Lance'],
+  const roster = setRosterForSyntheticEnhancementFixture(initial, [], 1, { type: 'setRoster', armyFaction: 'Chaos Knights', detachments: ['Infernal Lance'],
     roster: [{ name: lord.name, models: [lord], enhancements: ['Knight Diabolus', 'Blasphemous Engine', 'Fleshmetal Fusion', 'Bestial Aspect'] }] }).state;
   const both = applyAction(roster, [], 2, { type: 'setRoster', roster: [{ name: 'Enemy', models: [{ ...guard,
     weapons: [{ ...guard.weapons![0], strength: 12, ap: -1 }] }] }] }).state;
@@ -728,7 +729,7 @@ test('Infernal Lance empowers a unit after a Leadership reroll and permits exact
 test('Virulent Vectorium secures an infected objective at Command end and projects the bearer weapon upgrades', () => {
   const lord: ModelProfile = { ...guard, name: 'Chaos Lord', keywords: ['Death Guard', 'Infantry', 'Character'],
     rules: ['Nurgle’s Gift (Aura)'], weapons: [{ ...guard.weapons![0], range: null }] };
-  const roster = applyAction(initial, [], 1, { type: 'setRoster', armyFaction: 'Death Guard', detachments: ['Virulent Vectorium'],
+  const roster = setRosterForSyntheticEnhancementFixture(initial, [], 1, { type: 'setRoster', armyFaction: 'Death Guard', detachments: ['Virulent Vectorium'],
     roster: [{ name: lord.name, models: [lord], enhancements: ['Furnace of Plagues', 'Revolting Regeneration'] }] }).state;
   const both = applyAction(roster, [], 2, { type: 'setRoster', roster: [{ name: 'Enemy', models: [guard] }] }).state;
   const [source, target] = both.models!;
@@ -783,7 +784,7 @@ test('Death Guard supports a new round plague and keeps Host and Cornucophagus c
 test('Death Guard attack modifiers show Arch Contaminator, Daemon Weapon and Rejuvenating Swarm in dice', () => {
   const lord: ModelProfile = { ...guard, name: 'Lord of Poxes', keywords: ['Death Guard', 'Infantry', 'Character'],
     weapons: [{ ...guard.weapons![0], range: null }, { ...guard.weapons![0], strength: 6 }] };
-  const one = applyAction(initial, [], 1, { type: 'setRoster', armyFaction: 'Death Guard', detachments: ['Virulent Vectorium'],
+  const one = setRosterForSyntheticEnhancementFixture(initial, [], 1, { type: 'setRoster', armyFaction: 'Death Guard', detachments: ['Virulent Vectorium'],
     roster: [{ name: lord.name, models: [lord], enhancements: ['Daemon Weapon of Nurgle', 'Arch Contaminator'] }] }).state;
   const both = applyAction(one, [], 2, { type: 'setRoster', armyFaction: 'Death Guard', detachments: ['Paragons of Putrescence'],
     roster: [{ name: lord.name, models: [lord], enhancements: ['Rejuvenating Swarm'] }] }).state;
@@ -806,7 +807,7 @@ test('Death Guard attack modifiers show Arch Contaminator, Daemon Weapon and Rej
 
 test('Contagion Engines gains Assault and Mobile and restores a damaged engine after fighting', () => {
   const engine = { ...knight, name: 'Helbrute', keywords: ['Death Guard', 'Vehicle', 'Helbrute'] };
-  const own = applyAction(initial, [], 1, { type: 'setRoster', armyFaction: 'Death Guard', detachments: ['Contagion Engines'],
+  const own = setRosterForSyntheticEnhancementFixture(initial, [], 1, { type: 'setRoster', armyFaction: 'Death Guard', detachments: ['Contagion Engines'],
     roster: [{ name: engine.name, models: [engine], enhancements: ['Lancet of the Worldsore (Upgrade)', 'Parasitic Woe‑reaper (Upgrade)'] }] }).state;
   const both = applyAction(own, [], 2, { type: 'setRoster', roster: [{ name: 'Enemy', models: [guard] }] }).state;
   const [source, target] = both.models!;
@@ -844,7 +845,7 @@ test('Deadly Vectors rolls once for each Afflicted unit at the start of the oppo
 test('Terminator leadership shares Vile Vigour and the Fly King’s targeting limit while bodyguards remain', () => {
   const bodyguard = { ...guard, name: 'Deathshroud Terminator', keywords: ['Death Guard', 'Infantry', 'Terminator'] };
   const leader = { ...bodyguard, name: 'Lord of Contagion', sourceUnit: 'Lord of Contagion', keywords: [...bodyguard.keywords, 'Character'] };
-  const roster = applyAction(initial, [], 1, { type: 'setRoster', armyFaction: 'Death Guard', detachments: ['Death Lord’s Chosen'],
+  const roster = setRosterForSyntheticEnhancementFixture(initial, [], 1, { type: 'setRoster', armyFaction: 'Death Guard', detachments: ['Death Lord’s Chosen'],
     roster: [{ name: 'Deathshroud', models: [bodyguard, leader], enhancements: ['Vile Vigour', 'Helm of The Fly King'] }] }).state;
   const [body, captain] = roster.models!;
   body.position = { x: 10, y: 10 }; captain.position = { x: 12, y: 10 };
@@ -878,7 +879,7 @@ test('Tallyband Summoners shares contagion with nearby Plague Legions and projec
 
 test('Flyblown Host grants Infiltrators to selected Plague Marines, with detection and wound reroll upgrades', () => {
   const marine = { ...guard, name: 'Plague Marine', keywords: ['Death Guard', 'Infantry', 'Plague Marines'], rules: ['Nurgle’s Gift (Aura)'] };
-  const own = applyAction(initial, [], 1, { type: 'setRoster', armyFaction: 'Death Guard', detachments: ['Flyblown Host'],
+  const own = setRosterForSyntheticEnhancementFixture(initial, [], 1, { type: 'setRoster', armyFaction: 'Death Guard', detachments: ['Flyblown Host'],
     roster: [{ name: 'Plague Marines', models: [marine], enhancements: ['Insectile Murmuration (Upgrade)', 'Plagueveil (Upgrade)'] },
       { name: 'Plague Marines', models: [marine] }] }).state;
   const both = applyAction(own, [], 2, { type: 'setRoster', roster: [{ name: 'Enemy', models: [guard] }] }).state;
@@ -902,7 +903,7 @@ test('Mortarion’s Hammer selects distant units, extends Plague Wind, protects 
     weapons: [{ ...guard.weapons![0], name: 'Plague Wind', range: 12 }] };
   const lord = { ...guard, name: 'Lord of Virulence', keywords: ['Death Guard', 'Character', 'Lord of Virulence'] };
   const tank = { ...guard, name: 'Plagueburst Crawler', keywords: ['Death Guard', 'Vehicle'] };
-  const own = applyAction(initial, [], 1, { type: 'setRoster', armyFaction: 'Death Guard', detachments: ['Mortarion’s Hammer'],
+  const own = setRosterForSyntheticEnhancementFixture(initial, [], 1, { type: 'setRoster', armyFaction: 'Death Guard', detachments: ['Mortarion’s Hammer'],
     roster: [{ name: caster.name, models: [caster], enhancements: ['Bilemaw Blight', 'Shriekworm Familiar', 'Eye of Affliction'] },
       { name: lord.name, models: [lord], enhancements: ['Tendrilous Emissions'] }, { name: tank.name, models: [tank] }] }).state;
   const both = applyAction(own, [], 2, { type: 'setRoster', roster: [{ name: 'Near', models: [guard] },
@@ -937,7 +938,7 @@ test('Shamblerot reinforces with ten Poxwalkers and shares its lead bonuses and 
   const pox = { ...guard, name: 'Poxwalker', wounds: 1, keywords: ['Death Guard', 'Infantry', 'Poxwalkers'], rules: ['Nurgle’s Gift (Aura)'] };
   const priest = { ...guard, name: 'Noxious Blightbringer', sourceUnit: 'Noxious Blightbringer', leadership: 7,
     keywords: ['Death Guard', 'Infantry', 'Character', 'Noxious Blightbringer'] };
-  const own = applyAction(initial, [], 1, { type: 'setRoster', armyFaction: 'Death Guard', detachments: ['Shamblerot Vectorium'],
+  const own = setRosterForSyntheticEnhancementFixture(initial, [], 1, { type: 'setRoster', armyFaction: 'Death Guard', detachments: ['Shamblerot Vectorium'],
     roster: [{ name: 'Poxwalkers', models: [pox, priest], enhancements: ['Witherbone Pipes', 'Talisman of Burgeoning', 'Lord of the Walking Pox'] }] }).state;
   const both = applyAction(own, [], 2, { type: 'setRoster', roster: [{ name: 'Enemy', models: [guard] }] }).state;
   const [body, leader, target] = both.models!;
@@ -1202,7 +1203,7 @@ test('Spearhead-at-Arms grants Bondsman to three targets and loses the teaching 
   const sourceProfile = { ...knight, name: 'Knight Errant', rules: ['Errant’s Duty'] };
   const armiger: ModelProfile = { ...knight, name: 'Armiger Warglaive', keywords: ['Imperial Knights', 'Vehicle', 'Armiger'],
     weapons: [{ ...knight.weapons![0], range: null }] };
-  const roster = applyAction(initial, [], 1, { type: 'setRoster', armyFaction: 'Imperial Knights', detachments: ['Spearhead-at-Arms'],
+  const roster = setRosterForSyntheticEnhancementFixture(initial, [], 1, { type: 'setRoster', armyFaction: 'Imperial Knights', detachments: ['Spearhead-at-Arms'],
     roster: [{ name: sourceProfile.name, models: [sourceProfile], enhancements: ['Mentor’s Pride', 'Fables of Nightmare', 'Martial Tuition', 'Tales of Heroism'] },
       ...Array.from({ length: 3 }, () => ({ name: armiger.name, models: [armiger] }))], }).state;
   const [source, a, b, c] = roster.models!;
@@ -1318,7 +1319,7 @@ test('Gate Warden Lance marks two foundations and permits a free Crushing Impact
   const field = layout.parse({ id: 'gate', name: 'Clear', terrain: [], objectives: [
     { name: 'West', marker: { x: 8, y: 10 } }, { name: 'East', marker: { x: 25, y: 10 } },
   ] });
-  const own = applyAction(initial, [], 1, { type: 'setRoster', armyFaction: 'Imperial Knights', detachments: ['Gate Warden Lance'],
+  const own = setRosterForSyntheticEnhancementFixture(initial, [], 1, { type: 'setRoster', armyFaction: 'Imperial Knights', detachments: ['Gate Warden Lance'],
     roster: [{ name: knight.name, models: [knight], enhancements: ['Vengeful Tread', 'Augury Halo'] }] }).state;
   const both = applyAction(own, [], 2, { type: 'setRoster', roster: [{ name: 'Enemy', models: [guard] }] }).state;
   const [source, enemy] = both.models!;
@@ -1432,7 +1433,7 @@ test('Combined Arms applies Born Soldiers, Drill Commander and Death Mask and gr
   const soldier: ModelProfile = { ...guard, name: 'Soldier', keywords: ['Astra Militarum', 'Infantry', 'Regiment'], oc: 2 };
   const officer: ModelProfile = { ...soldier, name: 'Officer', sourceUnit: 'Officer', keywords: [...soldier.keywords, 'Officer', 'Character'],
     officerOrders: { limit: 1, range: 6, targets: ['Regiment'] } };
-  const own = applyAction(initial, [], 1, { type: 'setRoster', detachments: ['Combined Arms'], roster: [
+  const own = setRosterForSyntheticEnhancementFixture(initial, [], 1, { type: 'setRoster', detachments: ['Combined Arms'], roster: [
     { name: 'Platoon', models: [soldier, officer], enhancements: ['Death Mask of Ollanius', 'Drill Commander', 'Grand Strategist', 'Reactive Command'] },
   ] }).state;
   const both = applyAction(own, [], 2, { type: 'setRoster', roster: [
@@ -1469,7 +1470,7 @@ test('Grizzled Company adds the printed Orders, extends their range and rerolls 
   const infantry: ModelProfile = { ...guard, keywords: ['Astra Militarum', 'Infantry', 'Regiment'] };
   const officer: ModelProfile = { ...infantry, name: 'Commissar', keywords: [...infantry.keywords, 'Officer', 'Commissar', 'Character'],
     officerOrders: { limit: 1, range: 6, targets: ['Regiment'] } };
-  const own = applyAction(initial, [], 1, { type: 'setRoster', detachments: ['Grizzled Company'], roster: [
+  const own = setRosterForSyntheticEnhancementFixture(initial, [], 1, { type: 'setRoster', detachments: ['Grizzled Company'], roster: [
     { name: 'Commissar', models: [officer], enhancements: ['Aquilan Eye', 'Spec Ops Veteran', 'Laud Hailer', 'Abhuman Detail'] },
     { name: 'Bullgryn Squad', models: [{ ...infantry, keywords: ['Astra Militarum', 'Infantry', 'Ogryn'] }] },
   ] }).state;
@@ -1492,7 +1493,7 @@ test('Bridgehead Strike buffs Scions and arrivals, and Bombast issues a shared O
   const scions: ModelProfile = { ...guard, keywords: ['Astra Militarum', 'Militarum Tempestus', 'Tempestus Scions', 'Infantry', 'Regiment'] };
   const officer: ModelProfile = { ...scions, name: 'Tempestor Prime', keywords: [...scions.keywords, 'Officer', 'Character', 'Warlord'],
     masterVox: true, officerOrders: { limit: 1, range: 6, targets: ['Regiment'] } };
-  const own = applyAction(initial, [], 1, { type: 'setRoster', detachments: ['Bridgehead Strike'], roster: [
+  const own = setRosterForSyntheticEnhancementFixture(initial, [], 1, { type: 'setRoster', detachments: ['Bridgehead Strike'], roster: [
     { name: officer.name, models: [officer], enhancements: ['Bombast-class Vox-array', 'Priority Drop Beacon'] },
     ...Array.from({ length: 3 }, () => ({ name: 'Tempestus Scions', models: [scions] })),
   ] }).state;
@@ -1523,7 +1524,7 @@ test('Mechanised Assault disembarks an enhanced Officer after Advance, secures f
   const transport = { ...guard, keywords: ['Astra Militarum', 'Vehicle', 'Transport'],
     weapons: guard.weapons?.map(weapon => ({ ...weapon, keywords: ['Assault'] })),
     transport: { accepts: ['Infantry'], capacity: 6 } };
-  const own = applyAction(initial, [], 1, { type: 'setRoster', detachments: ['Mechanised Assault'], roster: [
+  const own = setRosterForSyntheticEnhancementFixture(initial, [], 1, { type: 'setRoster', detachments: ['Mechanised Assault'], roster: [
     { name: 'Officer', models: [infantry], enhancements: ['Vanguard Honours', 'Bold Leadership', 'Smoke Grenades'] },
     { name: 'Enginseer', models: [engine], enhancements: ['Sacred Unguents'] },
     { name: 'Carrier', models: [transport] },
@@ -1568,7 +1569,7 @@ test('Mechanised Assault disembarks an enhanced Officer after Advance, secures f
 
 test('Recon Element allows bearer Scouts and resolves Scare Gas and Tripwires during the enemy turn', () => {
   const scout = { ...guard, keywords: ['Astra Militarum', 'Infantry', 'Officer', 'Character'] };
-  const own = applyAction(initial, [], 1, { type: 'setRoster', detachments: ['Recon Element'], roster: [
+  const own = setRosterForSyntheticEnhancementFixture(initial, [], 1, { type: 'setRoster', detachments: ['Recon Element'], roster: [
     { name: 'Recon Officer', models: [scout], enhancements: ['Survival Gear', 'Scare Gas Grenades', 'Tripwires', 'Guerrilla Honours'] },
     { name: 'Titanic', models: [{ ...guard, keywords: ['Astra Militarum', 'Vehicle', 'Titanic'] }] },
     { name: 'Recon Soldiers', models: [{ ...guard, keywords: ['Astra Militarum', 'Infantry'] }] },
@@ -1600,7 +1601,7 @@ test('Steel Hammer grants command, applies Engine Speaker, allows the Assault Ha
     weapons: guard.weapons?.map(weapon => ({ ...weapon, damage: 'D6' as const, keywords: ['Blast'] })),
     transport: { accepts: ['Infantry'], capacity: 6 } };
   const engine = { ...guard, keywords: ['Astra Militarum', 'Tech-Priest Enginseer', 'Character'], rules: ['Omnissiah’s Blessing'] };
-  const own = applyAction(initial, [], 1, { type: 'setRoster', detachments: ['Steel Hammer'], roster: [
+  const own = setRosterForSyntheticEnhancementFixture(initial, [], 1, { type: 'setRoster', detachments: ['Steel Hammer'], roster: [
     { name: tank.name, models: [tank], enhancements: ['Battalion Commander', 'Assault Hatches', 'Titan Killer'] },
     { name: 'Enginseer', models: [engine], enhancements: ['Engine Speaker'] },
     { name: 'Passenger', models: [guard] },
@@ -1636,7 +1637,7 @@ test('Steel Hammer grants command, applies Engine Speaker, allows the Assault Ha
 test('Armoured Infantry orders a Squadron, copies an Officer order and embarks at the end of the enemy Fight phase', () => {
   const officer: ModelProfile = { ...guard, keywords: ['Astra Militarum', 'Infantry', 'Officer', 'Character', 'Regiment'],
     officerOrders: { limit: 2, range: 6, targets: ['Regiment'] } };
-  const own = applyAction(initial, [], 1, { type: 'setRoster', detachments: ['Armoured Infantry'], roster: [
+  const own = setRosterForSyntheticEnhancementFixture(initial, [], 1, { type: 'setRoster', detachments: ['Armoured Infantry'], roster: [
     { name: 'Officer', models: [officer], enhancements: ['Grand Strategist', 'Exemplary Officer', 'Master Manoeuvrist'] },
     { name: 'Sentinel', models: [{ ...guard, keywords: ['Astra Militarum', 'Vehicle', 'Squadron', 'Armoured Skirmisher'] }] },
     { name: 'Platoon', models: [{ ...guard, keywords: ['Astra Militarum', 'Infantry', 'Regiment', 'Platoon'] }] },
@@ -1677,7 +1678,7 @@ test('Hammer of the Emperor sets an automatic Advance and shares Calm Under Fire
   const tank: ModelProfile = { ...guard, keywords: ['Astra Militarum', 'Vehicle', 'Squadron', 'Officer', 'Character'],
     officerOrders: { limit: 2, range: 6, targets: ['Squadron'] } };
   const wing = { ...guard, keywords: ['Astra Militarum', 'Vehicle', 'Squadron'] };
-  const own = applyAction(initial, [], 1, { type: 'setRoster', detachments: ['Hammer of the Emperor'], roster: [
+  const own = setRosterForSyntheticEnhancementFixture(initial, [], 1, { type: 'setRoster', detachments: ['Hammer of the Emperor'], roster: [
     { name: 'Vehicle Officer', models: [tank], enhancements: ['Calm Under Fire', 'Indomitable Steed', 'Regimental Banner', 'Veteran Crew'] },
     { name: 'Tank One', models: [wing] }, { name: 'Tank Two', models: [wing] },
   ] }).state;
@@ -1703,7 +1704,7 @@ test('Hammer of the Emperor sets an automatic Advance and shares Calm Under Fire
 test('Siege Regiment resolves all Artillery Support modes at the start of the round with live range and size limits', () => {
   const officer = { ...guard, keywords: ['Astra Militarum', 'Infantry', 'Officer', 'Character'],
     weapons: guard.weapons?.map(weapon => ({ ...weapon, keywords: ['Pistol'] })) };
-  const own = applyAction(initial, [], 1, { type: 'setRoster', detachments: ['Siege Regiment'], roster: [
+  const own = setRosterForSyntheticEnhancementFixture(initial, [], 1, { type: 'setRoster', detachments: ['Siege Regiment'], roster: [
     { name: 'Officer', models: [officer], enhancements: ['Legacy Sidearm', 'Flash Grenades'] },
   ] }).state;
   const both = applyAction(own, [], 2, { type: 'setRoster', roster: [
@@ -1757,7 +1758,7 @@ test('Siege Regiment grants led Regiment Scouts and Stalwart protection without 
   const line = { ...guard, keywords: ['Astra Militarum', 'Infantry', 'Regiment'] };
   const officer: ModelProfile = { ...line, name: 'Officer', sourceUnit: 'Officer', keywords: [...line.keywords, 'Officer', 'Character'],
     officerOrders: { limit: 1, range: 6, targets: ['Regiment'] } };
-  const own = applyAction(initial, [], 1, { type: 'setRoster', detachments: ['Siege Regiment'], roster: [
+  const own = setRosterForSyntheticEnhancementFixture(initial, [], 1, { type: 'setRoster', detachments: ['Siege Regiment'], roster: [
     { name: 'Regiment', models: [line, officer], enhancements: ['Eager Advance', 'Stalwart’s Honours'] },
   ] }).state;
   const both = applyAction(own, [], 2, { type: 'setRoster', roster: [{ name: 'Enemy', models: [guard] }] }).state;
@@ -1775,7 +1776,7 @@ test('Siege Regiment grants led Regiment Scouts and Stalwart protection without 
 
 test('Armoured Trailblazers gives Sagitaur Scouts and applies the two roster upgrades to weapons and horizontal traversal', () => {
   const sagitaur = { ...guard, name: 'Sagitaur', keywords: ['Leagues of Votann', 'Sagitaur', 'Vehicle', 'Transport'] };
-  const own = applyAction(initial, [], 1, { type: 'setRoster', detachments: ['Armoured Trailblazers'], roster: [
+  const own = setRosterForSyntheticEnhancementFixture(initial, [], 1, { type: 'setRoster', detachments: ['Armoured Trailblazers'], roster: [
     { name: 'Sagitaur', models: [sagitaur], enhancements: ['Saturation Rounds (Upgrade)', 'Optimised Attack Lines (Upgrade)'] },
   ] }).state;
   const source = own.models![0];
@@ -1812,7 +1813,7 @@ test('Brandfast Oathband grants free Overwatch and distinguishes passive aura, p
   const khl = { ...guard, name: 'Kâhl', keywords: ['Leagues of Votann', 'Kâhl', 'Character', 'Infantry'] };
   const carrier = { ...guard, name: 'Sagitaur', keywords: ['Leagues of Votann', 'Vehicle', 'Transport'],
     transport: { accepts: ['Infantry'], capacity: 6 } };
-  const own = applyAction(initial, [], 1, { type: 'setRoster', detachments: ['Brandfast Oathband'], roster: [
+  const own = setRosterForSyntheticEnhancementFixture(initial, [], 1, { type: 'setRoster', detachments: ['Brandfast Oathband'], roster: [
     { name: khl.name, models: [khl], enhancements: ['Trivärg Cyber Implant', 'Precursive Judgement', 'Tactical Alchemy'] },
     { name: 'Sagitaur', models: [carrier] },
   ] }).state;
@@ -1863,7 +1864,7 @@ test('Brandfast Signature Restoration adds one wound to Forgewrought Expertise',
 
 test('Hearthguard Covenant grants Ironskein and close-range wound rerolls, and retains an unfought fighter from High Kâhl', () => {
   const leader = { ...guard, name: 'Kâhl', keywords: ['Leagues of Votann', 'Kâhl', 'Character'] };
-  const own = applyAction(initial, [], 1, { type: 'setRoster', detachments: ['Hearthguard Covenant'], roster: [
+  const own = setRosterForSyntheticEnhancementFixture(initial, [], 1, { type: 'setRoster', detachments: ['Hearthguard Covenant'], roster: [
     { name: leader.name, models: [leader], enhancements: ['Ironskein', 'High Kâhl'] },
   ] }).state;
   const both = applyAction(own, [], 2, { type: 'setRoster', roster: [{ name: 'Enemy', models: [guard] }] }).state;
@@ -1882,7 +1883,7 @@ test('Hearthguard Covenant grants Ironskein and close-range wound rerolls, and r
 test('Hearthband uses the nearest target for AP and rerolls, and protects the declared target with a paid Bastion Shield', () => {
   const khl = { ...guard, name: 'Kâhl', keywords: ['Leagues of Votann', 'Kâhl', 'Character'],
     weapons: guard.weapons?.map(weapon => ({ ...weapon, ap: -2 })) };
-  const own = applyAction(initial, [], 1, { type: 'setRoster', detachments: ['Hearthband'], roster: [
+  const own = setRosterForSyntheticEnhancementFixture(initial, [], 1, { type: 'setRoster', detachments: ['Hearthband'], roster: [
     { name: khl.name, models: [khl], enhancements: ['Quake Multigenerator', 'Bastion Shield', 'Ironskein'] },
   ] }).state;
   const both = applyAction(own, [], 2, { type: 'setRoster', roster: [
@@ -1913,7 +1914,7 @@ test('Hearthfyre Arsenal gains off-home objective Yield, adds led OC and pays fo
   const leader = { ...guard, name: 'Memnyr Strategist', sourceUnit: 'Memnyr Strategist',
     keywords: ['Leagues of Votann', 'Memnyr Strategist', 'Infantry', 'Character'] };
   const smith = { ...guard, name: 'Iron-master', keywords: ['Leagues of Votann', 'Iron-master', 'Brôkhyr', 'Character'] };
-  const own = applyAction(initial, [], 1, { type: 'setRoster', detachments: ['Hearthfyre Arsenal'], roster: [
+  const own = setRosterForSyntheticEnhancementFixture(initial, [], 1, { type: 'setRoster', detachments: ['Hearthfyre Arsenal'], roster: [
     { name: body.name, models: [body, leader], enhancements: ['Mantle of Elders', 'Calculated Tenacity', 'Fârstrydr Node'] },
     { name: smith.name, models: [smith], enhancements: ['Graviton Vault'] },
   ] }).state;
@@ -1948,7 +1949,7 @@ test('Hearthfyre Arsenal gains off-home objective Yield, adds led OC and pays fo
 
 test('Persecution Prospect restricts fire to the marked target, pins repeat hits, generates Yield and redeploys Hernkyn', () => {
   const pioneer = { ...guard, name: 'Prospector', keywords: ['Leagues of Votann', 'Hernkyn', 'Infantry', 'Character'] };
-  const own = applyAction(initial, [], 1, { type: 'setRoster', detachments: ['Persecution Prospect'], roster: [
+  const own = setRosterForSyntheticEnhancementFixture(initial, [], 1, { type: 'setRoster', detachments: ['Persecution Prospect'], roster: [
     { name: 'Prospector', models: [pioneer], enhancements: ['Eye for Weakness', 'Writ of Acquisition', 'Surgical Saboteur', 'Nomad Strategist'] },
     { name: 'Hernkyn', models: [{ ...pioneer, keywords: ['Leagues of Votann', 'Hernkyn', 'Infantry'] }] },
   ] }).state;
@@ -1993,7 +1994,7 @@ test('Persecution Prospect restricts fire to the marked target, pins repeat hits
 test('Dêlve Assault Shift grants formation Deep Strike, restores non-characters and accelerates a Cthonian reserve', () => {
   const sourceProfile = { ...guard, name: 'Navigator', keywords: ['Leagues of Votann', 'Character', 'Infantry'] };
   const beserk = { ...guard, name: 'Beserk', count: 3, keywords: ['Leagues of Votann', 'Cthonian', 'Cthonian Beserks', 'Infantry'] };
-  const own = applyAction(initial, [], 1, { type: 'setRoster', detachments: ['Dêlve Assault Shift'], roster: [
+  const own = setRosterForSyntheticEnhancementFixture(initial, [], 1, { type: 'setRoster', detachments: ['Dêlve Assault Shift'], roster: [
     { name: sourceProfile.name, models: [sourceProfile], enhancements: ['Dêlvewerke Navigator', 'Multiwave System Jammer', 'Quake Supervisor', 'Piledriver'] },
     { name: 'Cthonian Beserks', models: [beserk] },
     { name: 'Cthonian Reserve', models: [{ ...beserk, count: 1 }] },
@@ -2022,7 +2023,7 @@ test('Dêlve Assault Shift grants formation Deep Strike, restores non-characters
 test('Needgaârd Oathband records kills, spends Yield on activation and discounts Command Re-roll once per turn', () => {
   const sourceProfile = { ...guard, name: 'Speculator', keywords: ['Leagues of Votann', 'Character', 'Infantry'],
     weapons: guard.weapons?.map(weapon => ({ ...weapon, name: 'Autoch-pattern combi-bolter' })) };
-  const own = applyAction(initial, [], 1, { type: 'setRoster', detachments: ['Needgaârd Oathband'], roster: [
+  const own = setRosterForSyntheticEnhancementFixture(initial, [], 1, { type: 'setRoster', detachments: ['Needgaârd Oathband'], roster: [
     { name: sourceProfile.name, models: [sourceProfile], enhancements: ['Oathbound Speculator', 'Iron Ambassador', 'Dead Reckoning', 'Ancestral Crest'] },
   ] }).state;
   const both = applyAction(own, [], 2, { type: 'setRoster', roster: [{ name: 'Enemy', models: [guard] }] }).state;
@@ -2054,7 +2055,7 @@ test('Needgaârd Oathband records kills, spends Yield on activation and discount
 
 test('Mercenary Oathband can toggle doctrine, suppress enemy control and earn Yield from a Prospector kill', () => {
   const fighter = { ...guard, name: 'Kâhl', keywords: ['Leagues of Votann', 'Kâhl', 'Character', 'Infantry'] };
-  const own = applyAction(initial, [], 1, { type: 'setRoster', detachments: ['Mercenary Oathband'], roster: [
+  const own = setRosterForSyntheticEnhancementFixture(initial, [], 1, { type: 'setRoster', detachments: ['Mercenary Oathband'], roster: [
     { name: fighter.name, models: [fighter], enhancements: ['Asset Manipulator', 'Mercenary Prospector', 'Etacarn SB9 Targeting Implant'] },
   ] }).state;
   const both = applyAction(own, [], 2, { type: 'setRoster', roster: [{ name: 'Enemy', models: [{ ...guard, wounds: 1 }] }] }).state;
@@ -2094,7 +2095,7 @@ test('Metaphysical Brokerage tops up Yield earned this turn independently of the
 
 test('Imperialis Fleet grants formation abilities only to eligible units and respects round timing for At All Costs', () => {
   const captain = { ...guard, name: 'Voidmaster', keywords: ['Agents of the Imperium', 'Voidfarers', 'Infantry', 'Character'] };
-  const own = applyAction(initial, [], 1, { type: 'setRoster', detachments: ['Imperialis Fleet'], roster: [
+  const own = setRosterForSyntheticEnhancementFixture(initial, [], 1, { type: 'setRoster', detachments: ['Imperialis Fleet'], roster: [
     { name: captain.name, models: [captain], enhancements: ['Combat Landers', 'Clandestine Operation'] },
     { name: 'Voidfarers', models: [{ ...captain, keywords: captain.keywords.slice(0, 3) }] },
     { name: 'Grey Knights Terminator Squad', models: [{ ...captain, keywords: ['Agents of the Imperium', 'Infantry'] }] },
@@ -2138,7 +2139,7 @@ test('Formidable Resolve improves the Inquisitor and removes nearby Battle-shock
 test('Deathwatch Mission Tactics last until the next own turn and expend each tactic once', () => {
   const watch = { ...guard, name: 'Watch Master', keywords: ['Agents of the Imperium', 'Deathwatch', 'Watch Master', 'Character'],
     weapons: [guard.weapons![0], { ...guard.weapons![0], range: null }] };
-  const own = applyAction(initial, [], 1, { type: 'setRoster', detachments: ['Ordo Xenos, Alien Hunters'], roster: [
+  const own = setRosterForSyntheticEnhancementFixture(initial, [], 1, { type: 'setRoster', detachments: ['Ordo Xenos, Alien Hunters'], roster: [
     { name: watch.name, models: [watch], enhancements: ['Blackweave Shroud', 'Universal Anathema'] },
     { name: 'Agents', models: [{ ...guard, keywords: ['Agents of the Imperium', 'Infantry'] }] },
   ] }).state;
@@ -2186,7 +2187,7 @@ test('Root out Heresy and Ordo Malleus enhancements apply only the relevant weap
   assert.deepEqual(boardModelProfile(hereticus, hereticus.models![0])?.weapons?.[0].keywords,
     ['Ignores Cover', 'Devastating Wounds', 'Melta 1', 'Precision']);
   assert.deepEqual(boardModelProfile(hereticus, hereticus.models![0])?.weapons?.[1].keywords, []);
-  const malleus = applyAction(initial, [], 1, { type: 'setRoster', detachments: ['Ordo Malleus, Daemon Hunters'], roster: [
+  const malleus = setRosterForSyntheticEnhancementFixture(initial, [], 1, { type: 'setRoster', detachments: ['Ordo Malleus, Daemon Hunters'], roster: [
     { name: inquisitor.name, models: [inquisitor], enhancements: ['Daemon Slayer', 'Grimoire of True Names (Aura)'] },
   ] }).state;
   const both = applyAction(malleus, [], 2, { type: 'setRoster', roster: [{ name: 'Daemon', models: [guard] }] }).state;
@@ -2203,7 +2204,7 @@ test('Root out Heresy and Ordo Malleus enhancements apply only the relevant weap
 test('Hereticus lets the Inquisitor redeploy Agents, tests nearby Fall Back and rerolls Hits against Psykers while leading', () => {
   const agents = { ...guard, keywords: ['Agents of the Imperium', 'Inquisitorial Agents', 'Infantry'] };
   const leader = { ...agents, name: 'Inquisitor', sourceUnit: 'Inquisitor', keywords: [...agents.keywords, 'Inquisitor', 'Character'] };
-  const own = applyAction(initial, [], 1, { type: 'setRoster', detachments: ['Ordo Hereticus, Purgation Force'], roster: [
+  const own = setRosterForSyntheticEnhancementFixture(initial, [], 1, { type: 'setRoster', detachments: ['Ordo Hereticus, Purgation Force'], roster: [
     { name: 'Agents', models: [agents, leader], enhancements: ['Liber Heresius', 'No Escape (Aura)', 'Witch Hunter'] },
     { name: 'Grey Knights', models: [{ ...guard, keywords: ['Grey Knights'] }] },
   ] }).state;
@@ -2351,9 +2352,10 @@ test('Decoy Targets relocates the Callidus and suppresses the sacrificed model�
 
 test('Xenocreed rerolls require a living attached leader and only that leader gains protection', () => {
   const cult = { ...guard, keywords: ['Genestealer Cults', 'Infantry'] };
-  const magus = { ...cult, name: 'Magus', sourceUnit: 'Magus', keywords: [...cult.keywords, 'Character', 'Magus'] };
+  const magus = { ...cult, name: 'Magus', keywords: [...cult.keywords, 'Character', 'Magus'] };
   const own = applyAction(initial, [], 1, { type: 'setRoster', detachments: ['Xenocreed Congregation'], roster: [
-    { name: 'Neophyte Hybrids', models: [cult, magus], enhancements: ['Incendiary Inspiration'] },
+    { name: 'Neophyte Hybrids', models: [cult] },
+    { name: 'Magus', models: [magus], attachedTo: 0, enhancements: ['Incendiary Inspiration'] },
   ] }).state;
   const [bodyguard, leader] = own.models!;
   assert.equal(xenocreedLedUnit(own, bodyguard.id), true);
@@ -2461,6 +2463,34 @@ test('Brood Brothers designate a visible target and impose an exclusive shooting
   assert.deepEqual(timedEnemyMarkModifiers(supported, cadian, target.id), [{ rule: 'Martial Espionage', effect: 'broodPenetration' }]);
   assert.throws(() => applyAction(supported, [], 1, { type: 'markForTimedEffect', id: neophyte.id, target: '1-0', rule: 'Martial Espionage' }));
   assert.throws(() => applyAction(marked, [], 1, { type: 'proposeShot', attacker: cadian.id, target: other.id, weapon: 0 }), /Integrated Tactics/);
+  for(const targets of [['2-1'],['2-0','2-1']]) {
+    assert.throws(()=>applyAction(marked,[],1,{type:'declareManualAttack',id:cadian.id,targets}),/Integrated Tactics/);
+    assert.throws(()=>applyAction(marked,[],1,{type:'proposeManualShooting',attacker:cadian.id,targets:targets.map(unit=>({unit,hit:false})),remaining:[]}),/Integrated Tactics/);
+  }
+  assert.ok(applyAction(marked,[],1,{type:'declareManualAttack',id:cadian.id,targets:['2-0']}).state.manualAttack);
+  const short=structuredClone(marked);
+  short.armies![1]![0].models[0].weapons![0].range=3;
+  assert.throws(()=>applyAction(short,[],1,{type:'declareManualAttack',id:cadian.id,targets:['2-0']}),/Integrated Tactics/);
+  const doubled={...marked,timedEnemyMarks:{...marked.timedEnemyMarks,'1-9:Integrated Tactics':{...marked.timedEnemyMarks!['1-0:Integrated Tactics']}}};
+  assert.deepEqual(timedEnemyMarkModifiers(doubled,neophyte,target.id),[{rule:'Integrated Tactics',effect:'hit'}]);
+});
+
+test('Integrated Tactics combines unit range and sight without granting an individual out-of-range shot', async()=>{
+  const {baseDistance,visibleToShooter}=await import('@techlab/protocol');
+  const profile={...guard,count:2,keywords:['Astra Militarum','Infantry'],footprint:{shape:'round' as const,diameter:25}};
+  const cultist={...guard,keywords:['Genestealer Cults','Infantry']};
+  const own=applyAction(initial,[],1,{type:'setRoster',detachments:['Brood Brothers Auxilia'],roster:[{name:'Cadians',models:[profile]},{name:'Cult',models:[cultist]}]}).state;
+  const both=applyAction(own,[],2,{type:'setRoster',roster:[{name:'Target',models:[{...guard,footprint:{shape:'round',diameter:25}}]}]}).state;
+  const [near,far,cult,enemy]=both.models!;
+  near.position={x:16.5,y:18};far.position={x:15.4,y:20.6};cult.position={x:8,y:8};enemy.position={x:35.2,y:18};
+  const polygon=[{x:22,y:16.5},{x:22.5,y:16.5},{x:22.5,y:19.3},{x:22,y:19.3}];
+  const state={...both,firstPlayer:1 as const,active:1 as const,phase:2,round:2,layout:layout.parse({id:'integrated',name:'Integrated',objectives:[],terrain:[{name:'Wall',category:'light',polygon,height:12,platforms:[]}]})};
+  assert.ok(baseDistance(near,enemy)<=18);assert.ok(baseDistance(far,enemy)>18);
+  assert.equal(visibleToShooter(state,near,enemy),false);assert.equal(visibleToShooter(state,far,enemy),true);
+  const selected=applyAction(state,[],1,{type:'selectShootingUnit',id:near.id}).state;
+  const marked=applyAction(selected,[],1,{type:'markForTimedEffect',id:near.id,rule:'Integrated Tactics',target:'2-0',visible:true}).state;
+  assert.equal(integratedTacticsTarget(marked,near.id),'2-0');
+  assert.throws(()=> applyAction(marked,[],1,{type:'declareManualAttack',id:near.id,targets:['2-0']}),/Integrated Tactics/);
 });
 
 test('Final Day sacrifices a legal Cult unit, doubles healing with Synaptic Auger and scopes the Hit bonus', () => {
@@ -2517,7 +2547,13 @@ test('Xenocult heals its Neophytes inside a terrain area and their upgrade reduc
   assert.equal(increasedDetectionRange(ready, 2, first), -3);
   const started = withRecordedMatchRandom([6, 1], () => applyAction(ready, [], 1, { type: 'readyForFirstTurn' })).state;
   assert.equal(started.active, 1);
-  assert.deepEqual(started.models?.filter(model => model.owner === 1).map(model => model.wounds), [3, 2]);
+  assert.deepEqual(started.reanimation?.queue, [{ unit: '1-0', rule: 'Hordes of the Faithful', remaining: 3 }]);
+  // Unit healing chooses an injured model per wound; an unambiguous last wound is automatic.
+  const selected = applyAction(started, [], 1, { type: 'resolveReanimation', unit: '1-0', target: first.id }).state;
+  assert.equal(selected.reanimation?.queue[0].remaining, 2);
+  const healed = applyAction(selected, [], 1, { type: 'resolveReanimation', unit: '1-0', target: first.id }).state;
+  assert.equal(healed.reanimation, undefined);
+  assert.deepEqual(healed.models?.filter(model => model.owner === 1).map(model => model.wounds), [3, 2]);
 });
 
 test('Cult allies respect Warlord, points and keyword requirements', () => {
@@ -2526,11 +2562,47 @@ test('Cult allies respect Warlord, points and keyword requirements', () => {
   const assign = (profile: ModelProfile, points = 400) => applyAction(initial, [], 1, { type: 'setRoster',
     detachments: ['Brood Brothers Auxilia'], roster: [{ name: 'Primus', models: [warlord] }, { name: profile.name, points, models: [profile] }] }).state;
   assert.throws(() => assign({ ...allied, keywords: [...allied.keywords, 'AIRCRAFT'] }), /Brood Brothers/);
+  assert.throws(() => assign({ ...allied, name: 'Ratlings', keywords: [...allied.keywords, 'RATLINGS'] }), /Brood Brothers/);
+  assert.throws(() => assign({ ...allied, keywords: ['ORKS','INFANTRY'] }), /Genestealer Cults/);
+  assert.throws(() => applyAction(initial, [], 1, { type: 'setRoster', armyFaction:'Genestealer Cults',
+    detachments:['Host of Ascension'], roster:[{name:'Primus',models:[warlord]},{name:allied.name,models:[allied]}] }), /Brood Brothers/);
   assert.throws(() => assign({ ...allied, keywords: [...allied.keywords, 'WARLORD'] }), /Warlord/);
   const own = assign(allied, 501);
   assert.deepEqual(factionWarlordOptions(own, 1).map(model => model.unit), ['Primus']);
   const ready: Snapshot = { ...own, setup: { sideWinner: 1, defender: 1, ready: [] } };
   assert.throws(() => applyAction(ready, [], 1, { type: 'declareFormation', formation: { pointLimit: 1000, reserves: [], passengers: [] } }), /Brood Brothers.*500/);
+});
+
+test('Brood Brothers recheck a sealed size-less roster and require a Cult Warlord at readiness', () => {
+  const cult:ModelProfile = {...guard,name:'Cult trooper',keywords:['GENESTEALER CULTS','INFANTRY']};
+  const cast:ModelProfile = {...guard,name:'Castellan',keywords:['ASTRA MILITARUM','CHARACTER','INFANTRY']};
+  const own = applyAction(initial, [], 1, {type:'setRoster',armyFaction:'Genestealer Cults',detachments:['Brood Brothers Auxilia'],
+    roster:[{name:'Cult',models:[cult],points:70},{name:'Allies',models:[cast],points:505}]}).state;
+  const both = applyAction(own, [], 2, {type:'setRoster',armyFaction:'Astra Militarum',detachments:['Combined Arms'],
+    roster:[{name:'Castellan',models:[cast],points:55}]}).state;
+  const setup: Snapshot = {...both,setup:{sideWinner:1,defender:1,ready:[]}};
+  assert.throws(()=>applyAction(setup,[],1,{type:'readyForFirstTurn'}),/Warlord/);
+  const sealed = applyAction(setup,[],1,{type:'declareFormation',formation:{reserves:[],passengers:[]}}).state;
+  assert.throws(()=>applyAction(sealed,[],2,{type:'declareFormation',formation:{pointLimit:1000,reserves:[],passengers:[]}}),/Brood Brothers.*500/);
+});
+
+test('Battle-shocked Kasrkin can select Warrior Elite, but a new Battle-shock ends the order', () => {
+  const kas:ModelProfile = {...guard,name:'Kasrkin',keywords:['ASTRA MILITARUM','INFANTRY'],rules:['Warrior Elite']};
+  const cult:ModelProfile = {...guard,name:'Magus',keywords:['GENESTEALER CULTS','CHARACTER']};
+  const own = applyAction(initial, [], 1, {type:'setRoster',armyFaction:'Genestealer Cults',detachments:['Brood Brothers Auxilia'],
+    roster:[{name:'Kasrkin',models:[kas]},{name:'Magus',models:[cult]}]}).state;
+  const [m,c]=own.models!;m.position={x:15,y:20};c.position={x:10,y:10};m.battleShocked=true;
+  const open:Snapshot={...own,firstPlayer:1,active:1,phase:1,round:2,phaseOpening:'2:1:1'};
+  assert.ok(guardOrderOptions(open,1,m.id,'warriorElite'));
+  const order={type:'issueGuardOrder',id:m.id,target:'1-0',source:'warriorElite',order:'Move! Move! Move!'} as const;
+  const selected=applyAction(open,[],1,order).state;
+  assert.ok(hasGuardOrder(selected,selected.models![0],'Move! Move! Move!'));
+  assert.equal(movementCharacteristic(selected,selected.models![0]),m.movement+3);
+  const cleared=applyAction(selected,[],1,{type:'setBattleShock',id:m.id,shocked:false}).state;
+  const shocked=applyAction(cleared,[],1,{type:'setBattleShock',id:m.id,shocked:true}).state;
+  assert.equal(hasGuardOrder(shocked,shocked.models![0],'Move! Move! Move!'),false);
+  assert.equal(shocked.warriorEliteOrders?.['1-0']?.round,2);
+  assert.throws(()=>applyAction(shocked,[],1,order),/приказ/);
 });
 
 test('GSC profile enhancements scope defensive rerolls, Overwatch and offensive benefits to their bearers', () => {
@@ -2784,7 +2856,7 @@ test('Grey Knight enhancements apply only to their eligible profiles and Mailed 
   const knight = { ...guard, name: 'Brother-Captain', keywords: ['Grey Knights', 'Terminator', 'Infantry', 'Character'],
     weapons: [guard.weapons![0], { ...guard.weapons![0], name: 'Blade', range: null }] };
   const vehicle = { ...guard, name: 'Dreadnought', keywords: ['Grey Knights', 'Vehicle', 'Walker', 'Character'] };
-  const own = applyAction(initial, [], 1, { type: 'setRoster',
+  const own = setRosterForSyntheticEnhancementFixture(initial, [], 1, { type: 'setRoster',
     detachments: ['Hallowed Conclave', 'Sanctic Spearhead', 'Fires of Purgation', 'Brotherhood Strike'], roster: [
       { name: knight.name, models: [knight], enhancements: ['Sanctic Reaper', 'Eye of the Augurium', 'Nemesis Rounds'] },
       { name: vehicle.name, models: [vehicle], enhancements: ['Driven by Duty'] },
@@ -2815,7 +2887,7 @@ test('Grey Knight enhancements apply only to their eligible profiles and Mailed 
 test('Warpbane captures Hallowed Ground at phase opening and applies Purifier bubbles and enhancements', () => {
   const knight = { ...guard, name: 'Brother-Captain', keywords: ['Grey Knights', 'Infantry', 'Character'],
     weapons: [{ ...guard.weapons![0], name: 'Nemesis weapon', range: null }] };
-  const own = applyAction(initial, [], 1, { type: 'setRoster', detachments: ['Warpbane Task Force'], roster: [
+  const own = setRosterForSyntheticEnhancementFixture(initial, [], 1, { type: 'setRoster', detachments: ['Warpbane Task Force'], roster: [
     { name: 'Champion', models: [knight], enhancements: ['Radiant Champion', 'Mandulian Reliquary', 'Phial of the Abyss'] },
     { name: 'Purifier Squad', models: [{ ...knight, keywords: ['Grey Knights', 'Purifier Squad', 'Infantry'] }] },
   ] }).state;
@@ -2840,7 +2912,7 @@ test('Warpbane captures Hallowed Ground at phase opening and applies Purifier bu
 test('Grey Knight opening enhancements last for their intended phase or round', () => {
   const knight = { ...guard, name: 'Brother-Captain', keywords: ['Grey Knights', 'Terminator', 'Infantry', 'Character'],
     weapons: [{ ...guard.weapons![0], name: 'Nemesis weapon', range: null }] };
-  const state = applyAction(initial, [], 1, { type: 'setRoster', detachments: ['Augurium Task Force', 'Warpbane Task Force'], roster: [
+  const state = setRosterForSyntheticEnhancementFixture(initial, [], 1, { type: 'setRoster', detachments: ['Augurium Task Force', 'Warpbane Task Force'], roster: [
     { name: 'Champion', models: [knight], enhancements: ['Grimoire of Conjunctions', 'Shield of Prophecy', 'Paragon of Sanctity'] },
     { name: 'Warrior', models: [{ ...knight, keywords: ['Grey Knights', 'Infantry'] }] },
   ] }).state;
@@ -2863,7 +2935,7 @@ test('Grey Knight opening enhancements last for their intended phase or round', 
 test('Grey Knights open proper movement windows and Prescient Redeployment requires spare Gate of Infinity capacity', () => {
   const knight = { ...guard, name: 'Brother-Captain', keywords: ['Grey Knights', 'Terminator', 'Infantry', 'Character'],
     rules: ['Gate of Infinity'] };
-  const own = applyAction(initial, [], 1, { type: 'setRoster', detachments: ['Augurium Task Force', 'Banishers'], roster: [
+  const own = setRosterForSyntheticEnhancementFixture(initial, [], 1, { type: 'setRoster', detachments: ['Augurium Task Force', 'Banishers'], roster: [
     { name: knight.name, models: [knight], enhancements: ['One Foot in the Future', 'Ephemeral Tome'] },
   ] }).state;
   const [bearer] = own.models!;
@@ -2933,7 +3005,7 @@ test('Sigil of Exigence prevents close placement and lets the attacker select a 
 test('Grey Knight movement and weapon benefits honor deployment, disembarkation and Psychic targeting', () => {
   const knight = { ...guard, name: 'Interceptor', keywords: ['Grey Knights', 'Infantry', 'Character'],
     rules: ['Deep Strike', 'Personal Teleporters'] };
-  const own = applyAction(initial, [], 1, { type: 'setRoster',
+  const own = setRosterForSyntheticEnhancementFixture(initial, [], 1, { type: 'setRoster',
     detachments: ['Immaterial Interdiction', 'Sanctic Spearhead', 'Argent Assault'], roster: [
       { name: 'Interceptor Squad', models: [knight], enhancements: ['Predestined Coordinates (Upgrade)', 'Astral Overlap (Upgrade)'] },
       { name: 'Champion', models: [{ ...knight, keywords: [...knight.keywords, 'Terminator'] }],
@@ -2969,7 +3041,7 @@ test('Grey Knight movement and weapon benefits honor deployment, disembarkation 
 test('Grey Knights resolve Searing Soulflame, Pyresoul and Inescapable Judgement with their specific roll timings', () => {
   const knight = { ...guard, name: 'Brother-Captain', keywords: ['Grey Knights', 'Infantry', 'Character'],
     rules: ['Righteous Persecution'] };
-  const own = applyAction(initial, [], 1, { type: 'setRoster', detachments: ['Fires of Purgation', 'Banishers', 'Hallowed Conclave'], roster: [
+  const own = setRosterForSyntheticEnhancementFixture(initial, [], 1, { type: 'setRoster', detachments: ['Fires of Purgation', 'Banishers', 'Hallowed Conclave'], roster: [
     { name: 'Purgation Squad', models: [knight], enhancements: ['Pyresoul (Psychic)', 'Inescapable Judgement (Psychic)'] },
   ] }).state;
   const both = applyAction(own, [], 2, { type: 'setRoster', roster: [{ name: 'Enemy', models: [{ ...guard, wounds: 12 }] }] }).state;
@@ -3036,7 +3108,7 @@ test('Doomseer’s Amulet requires its bearer to arrive from Reinforcements and 
 test('Banishers and Argent Assault apply attack modifiers only in their correct attack windows', () => {
   const knight = { ...guard, name: 'Librarian', keywords: ['Grey Knights', 'Infantry', 'Character'],
     weapons: [guard.weapons![0], { ...guard.weapons![0], name: 'Blade', range: null }] };
-  const own = applyAction(initial, [], 1, { type: 'setRoster', detachments: ['Banishers', 'Argent Assault'], roster: [
+  const own = setRosterForSyntheticEnhancementFixture(initial, [], 1, { type: 'setRoster', detachments: ['Banishers', 'Argent Assault'], roster: [
     { name: 'Paladin Squad', models: [knight], enhancements: ['Sigil of the Hunt', 'Sixty-sixth Seal'] },
   ] }).state;
   const both = applyAction(own, [], 2, { type: 'setRoster', roster: [{ name: 'Enemy', models: [{ ...guard, toughness: 6 }] }] }).state;
@@ -3132,8 +3204,8 @@ test('Hymns of Battle excludes only the Sanctified Orators upgrade from the army
   const character = { ...guard, keywords: ['ADEPTA SORORITAS', 'CHARACTER'] };
   const roster = applyAction(initial, [], 1, { type: 'setRoster', detachments: ['Sanctified Orators', 'Chorus of Condemnation'], roster: [
     { name: 'Canoness', enhancements: ['Hagiomnifex (Upgrade)'], models: [character] },
-    { name: 'Second Character', enhancements: ['Clarion of Urgency'], models: [
-      { ...character, rules: ['Enhancement: Clarion of Urgency', 'Enhancement: Hagiomnifex'] },
+    { name: 'Canoness with Jump Pack', enhancements: ['Clarion of Urgency'], models: [
+      { ...character, keywords: [...character.keywords, 'CANONESS', 'JUMP PACK'], rules: ['Enhancement: Clarion of Urgency', 'Enhancement: Hagiomnifex'] },
     ] },
   ] }).state;
   assert.equal(armyEnhancementCount(snapshot.parse(roster), 1), 1);
@@ -3723,7 +3795,7 @@ test('Hand of the Dynasty permits actions or ranged fire after Advance and grant
   const rifle = { ...ravener.weapons![0], range: 24, attacks: 1, keywords: [] };
   const blade = { ...rifle, range: null };
   const necron = { ...ravener, name: 'Necron', keywords: ['Necrons', 'Infantry'], rules: [], weapons: [rifle, blade] };
-  const own = applyAction(initial, [], 1, { type: 'setRoster', detachments: ['Hand of the Dynasty'], roster: [
+  const own = setRosterForSyntheticEnhancementFixture(initial, [], 1, { type: 'setRoster', detachments: ['Hand of the Dynasty'], roster: [
     { name: 'Immortals', models: [necron], enhancements: ['Tools of Dominion (Upgrade)'] },
     { name: 'Necron Warriors', models: [necron], enhancements: ['Enlivened Sentinels (Upgrade)'] },
     { name: 'Lychguard', models: [necron], enhancements: ['Tools of Dominion (Upgrade)', 'Enlivened Sentinels (Upgrade)'] },
@@ -5258,7 +5330,8 @@ for (const [rule, detachment, keywords] of [
 ] as const) test(rule + ' returns an unengaged unit to Strategic Reserves at the end of the opposing turn', () => {
   const profile = { ...ravener, keywords: [...keywords], rules: ['Deep Strike'] };
   const own = applyAction(initial, [], 1, { type: 'setRoster', detachments: [detachment], roster: [
-    { name: 'Eligible', models: [profile] }, { name: 'Ineligible', models: [guard] },
+    { name: 'Eligible', models: [profile] }, { name: 'Ineligible', models: [rule === 'Enemy Within' ?
+      { ...guard, keywords: ['Genestealer Cults', 'Infantry', 'Neophyte Hybrids'] } : guard] },
   ] }).state;
   const army = applyAction(own, [], 2, { type: 'setRoster', roster: [{ name: 'Enemy', models: [guard] }] }).state;
   const [source, ineligible, enemy] = army.models!;
@@ -5284,7 +5357,7 @@ for (const [rule, detachment, keywords] of [
 });
 
 for (const [rule, detachment, keywords, once] of [
-  ['Clarion of Urgency', 'Chorus of Condemnation', ['Canoness', 'Jump Pack'], false],
+  ['Clarion of Urgency', 'Chorus of Condemnation', ['Adepta Sororitas', 'Canoness', 'Jump Pack'], false],
   ['Warp-Fuelled Thrusters', 'Dread Talons', ['Chaos Lord', 'Jump Pack'], false],
   ['Warp-fuelled Thrusters', 'Nightmare Hunt', ['Chaos Lord', 'Jump Pack'], false],
   ['Warprot Talisman', 'Death Lord\u2019s Chosen', ['Terminator'], true],
@@ -5386,7 +5459,7 @@ for (const [rule, detachment, faction, inCommand] of [
   ['Veil of Darkness', 'Awakened Dynasty', 'Necrons', false],
   ['Umbralefic Crystal', 'Grand Coven', 'Thousand Sons', true],
 ] as const) test(rule + ' requires ingress in the owner’s next Movement phase and spends its army use', () => {
-  const roster = applyAction(initial, [], 1, { type: 'setRoster', detachments: [detachment],
+  const roster = setRosterForSyntheticEnhancementFixture(initial, [], 1, { type: 'setRoster', detachments: [detachment],
     roster: [0, 1].map(index => ({ name: 'Bearer ' + index, enhancements: [rule], models: [
       { ...ravener, keywords: ['Character', faction] },
     ] })),
@@ -5788,7 +5861,7 @@ test('Covenite Coterie extends Fear Incarnate, awards Pain and changes stronger-
 test('Harlequin detachments apply crossing only to charges and expose their deployment and combat bonuses', () => {
   const troupe = { ...guard, keywords: ['Aeldari', 'Harlequins', 'Infantry', 'Troupe Master'] };
   const trait = (detachment: string, name: string, enhancements: string[]) =>
-    applyAction(initial, [], 1, { type: 'setRoster', detachments: [detachment], roster: [{ name, models: [troupe], enhancements }] }).state;
+    setRosterForSyntheticEnhancementFixture(initial, [], 1, { type: 'setRoster', detachments: [detachment], roster: [{ name, models: [troupe], enhancements }] }).state;
   const fateful = trait('Fateful Performance', 'Troupe Master', ['A Foot in the Future']);
   const formed = applyAction(fateful, [], 2, { type: 'setRoster', roster: [{ name: 'Enemy', models: [guard] }] }).state;
   const [harlequin, enemy] = formed.models!;
@@ -5841,7 +5914,7 @@ test('Armoured Warhost applies ranged Assault, grants nearby protection and guid
 
 test('Path of the Outcast detects farther and retains camouflage after a shot', () => {
   const ranger = { ...guard, keywords: ['Aeldari', 'Rangers', 'Infantry'] };
-  const own = applyAction(initial, [], 1, { type: 'setRoster', detachments: ['Path of the Outcast'], roster: [
+  const own = setRosterForSyntheticEnhancementFixture(initial, [], 1, { type: 'setRoster', detachments: ['Path of the Outcast'], roster: [
     { name: 'Rangers', models: [ranger], enhancements: ['Camouflaged Snipers (Upgrade)', "Assassins' Eye (Upgrade)"] },
     { name: 'Other', models: [guard] },
   ] }).state;
@@ -6877,7 +6950,7 @@ test('Sacred Champions grants skill, movement and control to the eligible joined
   const rifle = { ...guard.weapons![0], hit: 4 };
   const blade = { ...rifle, name: 'Blade', range: null };
   const profile = { ...guard, keywords: ['ADEPTA SORORITAS', 'CELESTIAN', 'CELESTIAN SACRESANTS'], weapons: [rifle, blade] };
-  const own = applyAction(initial, [], 1, { type: 'setRoster', detachments: ['Sacred Champions'], roster: [
+  const own = setRosterForSyntheticEnhancementFixture(initial, [], 1, { type: 'setRoster', detachments: ['Sacred Champions'], roster: [
     { name: 'Celestian Sacresants', enhancements: ['Writ of Compunction (Upgrade)'], models: [profile] },
     { name: 'Palatine', attachedTo: 0, enhancements: ['Perfervid Haste'], models: [
       { ...profile, keywords: ['ADEPTA SORORITAS', 'CHARACTER', 'PALATINE'] },
@@ -7238,4 +7311,99 @@ test('Final Day Darting Attacks can select a live army reserve unit, with the or
   assert.equal(applyAction(chargePhase, [], 1, card).state.scores?.[1]?.cp, 0);
   const dead = { ...plan, models: plan.models!.map((model, i) => i === 0 ? { ...model, wounds: 0 } : model) };
   assert.throws(() => applyAction(decline(dead), [], 1, card), /цели|стратагем/i);
+});
+
+test('Nexus of Devotion grants protection to the attached unit and surviving Iconward (Core 19.04)', () => {
+  for (const [name,threshold] of [['Acolyte Hybrids with Autopistols',5],['Hybrid Metamorphs',4]] as const) {
+    const cult = { ...guard, name, keywords: ['GENESTEALER CULTS', 'INFANTRY', name.startsWith('Hybrid') ? 'HYBRID METAMORPHS' : 'ACOLYTE HYBRIDS'] };
+    const icon = { ...cult, name: 'Acolyte Iconward', sourceUnit: 'Acolyte Iconward', keywords: ['GENESTEALER CULTS', 'CHARACTER', 'ACOLYTE ICONWARD'] };
+    const state = applyAction(initial, [], 1, { type:'setRoster', detachments:['Host of Ascension'], roster:[{name,models:[cult,icon]}]}).state;
+    const [body,leader] = state.models!;
+    assert.equal(feelNoPainThreshold(state,body),threshold);
+    assert.equal(feelNoPainThreshold(state,leader),threshold);
+    leader.wounds=0;
+    assert.equal(feelNoPainThreshold(state,body),undefined);
+    leader.wounds=leader.maxWounds;body.wounds=0;
+    assert.equal(feelNoPainThreshold(state,leader),5);
+  }
+});
+
+test('Locus Bodyguard protects other attached characters, not itself or non-characters, and Xenocreed stacks by best threshold', () => {
+  const body = {...guard,name:'Acolyte Hybrid',keywords:['GENESTEALER CULTS','INFANTRY','ACOLYTE HYBRIDS']};
+  const character = (name:string)=>({...body,name,sourceUnit:name,keywords:['GENESTEALER CULTS','CHARACTER',name.toUpperCase()]});
+  const state = applyAction(initial,[],1,{type:'setRoster',detachments:['Host of Ascension'],roster:[{name:'Acolyte Hybrids with Autopistols',models:[body,character('Primus'),character('Locus')]}]}).state;
+  const [a,p,l] = state.models!;
+  assert.equal(feelNoPainThreshold(state,p),4);
+  assert.equal(feelNoPainThreshold(state,l),undefined);
+  assert.equal(feelNoPainThreshold(state,a),undefined);
+  state.rosterDetachments={1:['Xenocreed Congregation']};
+  assert.equal(feelNoPainThreshold(state,p),3);
+  state.rosterDetachments={1:['Host of Ascension']};
+  l.wounds=0;assert.equal(feelNoPainThreshold(state,p),undefined);
+  l.wounds=l.maxWounds;a.wounds=0;assert.equal(feelNoPainThreshold(state,p),4);
+});
+
+test('A Perfect Ambush projects effective weapons until the next own Fight without stacking or leaking to other units', () => {
+  const cult = { ...guard, name: 'Magus', keywords: ['Genestealer Cults', 'Infantry', 'Character', 'Magus'],
+    weapons: [guard.weapons![0], { ...guard.weapons![0], name: 'Force stave', range: null },
+      { ...guard.weapons![0], name: 'Existing sustained weapon', keywords: ['Sustained Hits 2', 'Ignores Cover'] }] };
+  const roster = applyAction(initial, [], 1, { type: 'setRoster', detachments: ['Host of Ascension'], roster: [
+    { name: cult.name, models: [cult], enhancements: ['A Chink In Their Armour'] },
+    { name: cult.name, models: [cult] },
+  ] }).state;
+  const [unit, control] = roster.models!;
+  const during: Snapshot = { ...roster, firstPlayer: 1, active: 1, round: 3, phase: 2,
+    arrivals: { '1-0': { round: 2, active: 2, method: 'reserve', rapid: true } } };
+  const profiles = (state: Snapshot, model = unit) => boardModelProfile(state, model)!.weapons!.map(weapon => weapon.keywords);
+  const affected = [['Sustained Hits 1', 'Ignores Cover', 'Lethal Hits'], ['Sustained Hits 1', 'Ignores Cover'],
+    ['Sustained Hits 2', 'Ignores Cover', 'Lethal Hits']];
+  const base = [[], [], ['Sustained Hits 2', 'Ignores Cover']];
+  assert.deepEqual(profiles(during), affected);
+  assert.equal(supportsAutomaticMelee(boardModelProfile(during, unit)!.weapons![1]), true);
+  assert.deepEqual(profiles({ ...during, phase: 4 }), affected);
+  assert.deepEqual(profiles(during, control), base);
+  assert.deepEqual(profiles({ ...during, active: 2 }), base);
+  assert.deepEqual(profiles({ ...during, arrivals: { '1-0': { round: 3, active: 1, method: 'transport' } } }), base);
+});
+
+test('GSC Sudden Assault and Twisted Science project each living attached source to all members, also after loss of original bodyguards', () => {
+  const body={...guard,name:'Acolyte Hybrid',keywords:['GENESTEALER CULTS','INFANTRY','ACOLYTE HYBRIDS'],
+    weapons:[guard.weapons![0],{...guard.weapons![0],range:null}]};
+  const char=(name:string)=>({...body,name,sourceUnit:name,keywords:['GENESTEALER CULTS','CHARACTER',name.toUpperCase()]});
+  const locus={...char('Locus'),rules:['Fights First','Sudden Assault']};
+  const bio={...char('Biophagus'),rules:['Twisted Science']};
+  const state=applyAction(initial,[],1,{type:'setRoster',detachments:['Host of Ascension'],roster:[
+    {name:'Acolyte Hybrids with Autopistols',models:[body,char('Primus'),locus]},
+    {name:'Acolyte Hybrids with Autopistols',models:[body,char('Primus'),bio]},
+    {name:'Locus',models:[{...locus,sourceUnit:undefined}]},
+    {name:'Biophagus',models:[{...bio,sourceUnit:undefined}]}
+  ]}).state;
+  const [a,p,l,b,q,c,soloL,soloB]=state.models!;
+  const first=(m:typeof a)=>hasModelRule(boardModelProfile(state,m)!, 'Fights First');
+  const lethal=(m:typeof a,melee=true)=>boardModelProfile(state,m)!.weapons!.find(w=>(w.range===null)===melee)!.keywords.includes('Lethal Hits');
+  assert.equal(first(a),true);assert.equal(first(p),true);assert.equal(first(l),true);
+  assert.equal(first(b),false);assert.equal(first(soloL),true);
+  assert.equal(lethal(b),true);assert.equal(lethal(q),true);assert.equal(lethal(c),true);
+  assert.equal(lethal(c,false),false);assert.equal(lethal(a),false);assert.equal(lethal(soloB),false);
+  a.wounds=0;b.wounds=0;assert.equal(first(p),true);assert.equal(lethal(q),true);assert.equal(lethal(c),true);
+  l.wounds=0;c.wounds=0;assert.equal(first(p),false);assert.equal(lethal(q),false);
+});
+
+test('December Cult Demagogue grants full hit rerolls to originally attached models, not a standalone or dead Primus', async () => {
+  const {gscCultDemagogueApplies, choosesMultipleRerolls} = await import('@techlab/protocol');
+  const body={...guard,name:'Acolyte Hybrid',keywords:['GENESTEALER CULTS','INFANTRY','ACOLYTE HYBRIDS'],
+    weapons:[{...guard.weapons![0],name:'Autopistol'}]};
+  const primus={...body,name:'Primus',sourceUnit:'Primus',keywords:['GENESTEALER CULTS','CHARACTER','PRIMUS'],rules:['Cult Demagogue']};
+  const state=applyAction(initial,[],1,{type:'setRoster',detachments:['Host of Ascension'],roster:[
+    {name:'Acolyte Hybrids with Autopistols',models:[body,primus]}, {name:'Primus',models:[{...primus,sourceUnit:undefined}]},
+    {name:'Acolyte Hybrids with Autopistols',models:[body]}
+  ]}).state;
+  const [a,p,solo,other]=state.models!;
+  assert.equal(gscCultDemagogueApplies(state,a),true);assert.equal(gscCultDemagogueApplies(state,p),true);
+  assert.equal(gscCultDemagogueApplies(state,solo),false);assert.equal(gscCultDemagogueApplies(state,other),false);
+  assert.ok(boardModelProfile(state,a)!.rules!.includes('Cult Demagogue (Hit re-rolls)'));
+  assert.equal(choosesMultipleRerolls('Cult Demagogue'),true);
+  a.wounds=0;assert.equal(gscCultDemagogueApplies(state,p),true);
+  p.wounds=0;a.wounds=a.maxWounds;assert.equal(gscCultDemagogueApplies(state,a),false);
+  assert.equal(boardModelProfile(state,a)!.rules?.includes('Cult Demagogue (Hit re-rolls)')??false,false);
 });

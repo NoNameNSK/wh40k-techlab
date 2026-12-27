@@ -718,3 +718,132 @@ test('Restoration upgrades change the actual reanimation allowance and preserve 
   assert.equal(boosted.state.models![0].wounds, recursive().state.models![0].wounds + 1);
   assert.match(boosted.label, /Recursive Reanimation/);
 });
+
+test('Patriarch Supreme Commander enforces one model and compulsory Warlord on real catalogue imports', async () => {
+  const roster = await prepareRoster({units:{pat:{name:'Patriarch',models:{models:{pat:{name:'Patriarch',number:1}}}},prim:{name:'Primus',models:{models:{prim:{name:'Primus',number:1}}}}}});
+  const [pat,prim]=roster;
+  const impostor={...prim,models:prim.models.map(m=>({...m,keywords:[...m.keywords,'WARLORD']}))};
+  const set=(roster:typeof pat[])=>applyAction(initial,[],1,{type:'setRoster',roster,armyFaction:'Genestealer Cults',detachments:['Host of Ascension']}).state;
+  assert.throws(()=>set([pat,pat]),/Supreme Commander/);
+  assert.throws(()=>set([{...pat,models:pat.models.map(m=>({...m,count:2}))}]),/Supreme Commander/);
+  assert.throws(()=>set([pat,impostor]),/Supreme Commander/);
+  const state=set([pat,prim]);
+  assert.deepEqual(factionWarlordOptions(state,1).map(m=>m.name),['Patriarch']);
+  const [patModel,primModel]=state.models!;
+  assert.throws(()=>applyAction(state,[],1,{type:'selectFactionWarlord',id:primModel.id}));
+  const selected=applyAction(state,[],1,{type:'selectFactionWarlord',id:patModel.id}).state;
+  assert.deepEqual(selected.models!.filter(m=>m.keywords?.includes('WARLORD')).map(m=>m.name),['Patriarch']);
+  assert.deepEqual(factionWarlordOptions(selected,1),[]);
+});
+test('Patriarch can correct a previously saved illegal Warlord before battle without affecting opponent', async () => {
+  const [pat,prim,pure]=await prepareRoster({units:{pat:{name:'Patriarch',models:{models:{pat:{name:'Patriarch',number:1}}}},prim:{name:'Primus',models:{models:{prim:{name:'Primus',number:1}}}},pure:{name:'Purestrain Genestealers',models:{models:{pure:{name:'Purestrain Genestealer',number:5}}}}}});
+  const state=applyAction(initial,[],1,{type:'setRoster',roster:[pure,{...pat,attachedTo:0},prim],armyFaction:'Genestealer Cults',detachments:['Host of Ascension']}).state;
+  const boss=state.models!.find(m=>m.name==='Patriarch')!,wrong=state.models!.find(m=>m.name==='Primus')!;
+  wrong.keywords!.push('WARLORD');
+  state.rosterSources![1]![2].models[0].keywords.push('WARLORD');
+  const selected=applyAction(state,[],1,{type:'selectFactionWarlord',id:boss.id}).state;
+  assert.deepEqual(selected.models!.filter(m=>m.keywords?.includes('WARLORD')).map(m=>m.name),['Patriarch']);
+  assert.deepEqual(selected.rosterSources![1]!.flatMap(u=>u.models).filter(m=>m.keywords.includes('WARLORD')).map(m=>m.name),['Patriarch']);
+});
+
+test('Claimed for the Cult rolls once per controlled marker and respects Strategic Commander round cap', async () => {
+  const [aco,prim]=await prepareRoster({units:{
+    aco:{name:'Acolyte Hybrids with Autopistols',models:{models:{aco:{name:'Acolyte Hybrid',number:5}}}},
+    prim:{name:'Primus',warlord:true,models:{models:{prim:{name:'Primus',number:1}}}}
+  }});
+  const testState=(withWarlord:boolean):Snapshot=>{
+    const seeded=applyAction(initial,[],1,{type:'setRoster',roster:[aco,aco,...(withWarlord?[prim]:[])],armyFaction:'Genestealer Cults',detachments:['Host of Ascension']}).state;
+    const models=seeded.models!.map((m,i)=>({...m,position:{x:i<5?20:i<10?40:10,y:15+(i%5-2)*1.3}}));
+    return {...seeded,models,firstPlayer:1,active:1,phase:0,preBattle:{next:2,passes:1},
+      layout:{id:'claimed',name:'Claimed',terrain:[],objectives:[{name:'A',marker:{x:20,y:15}},{name:'B',marker:{x:40,y:15}}]}};
+  };
+  let success=false,failure=false;
+  for(let seed=1;seed<80&&!(success&&failure);seed++){
+    const result=withEvaluationSeed(seed,()=>applyAction(testState(false),[],2,{type:'passPreBattle'}));
+    const rolls=/Claimed for the Cult · D6: (\d), (\d)/.exec(result.label);
+    assert.ok(rolls);
+    const won=Number(rolls[1])>=4||Number(rolls[2])>=4;
+    success||=won;failure||=!won;
+    assert.equal(result.state.scores![1]!.cp,won?2:1);
+    const capped=withEvaluationSeed(seed,()=>applyAction(testState(true),[],2,{type:'passPreBattle'}));
+    assert.match(capped.label,/Strategic Commander/);
+    assert.match(capped.label,/Claimed for the Cult · D6: \d, \d/);
+    assert.equal(capped.state.scores![1]!.cp,2);
+    assert.equal(canGainExtraCp(capped.state,1),false);
+  }
+  assert.ok(success&&failure);
+});
+
+test('Patriarch Might From Beyond grants real Purestrain melee Devastating Wounds only while leading', async () => {
+  const {boardModelProfile,automaticWeaponAbilities}=await import('@techlab/protocol');
+  const [pure,pat]=await prepareRoster({units:{
+    pure:{name:'Purestrain Genestealers',models:{models:{pure:{name:'Purestrain Genestealer',number:5,weapons:[{name:'Cult claws and talons',number:1}]}}}},
+    pat:{name:'Patriarch',warlord:true,models:{models:{pat:{name:'Patriarch',number:1,weapons:[{name:'Patriarch’s claws',number:1}]}}}}
+  }});
+  const set=(attached:boolean)=>applyAction(initial,[],1,{type:'setRoster',roster:[pure,attached?{...pat,attachedTo:0}:pat],armyFaction:'Genestealer Cults',detachments:['Host of Ascension']}).state;
+  const melee=(s:Snapshot,m:NonNullable<Snapshot['models']>[number])=>boardModelProfile(s,m)!.weapons!.find(w=>w.range===null)!;
+  const joined=set(true);
+  const leader=joined.models!.find(m=>m.name==='Patriarch')!;
+  const bodies=joined.models!.filter(m=>m!==leader);
+  assert.equal(melee(joined,bodies[0]).attacks,4);
+  assert.ok(bodies.every(m=>automaticWeaponAbilities(melee(joined,m))?.devastatingWounds));
+  assert.equal(melee(joined,leader).keywords.filter(k=>k==='Devastating Wounds').length,1);
+  const dead=structuredClone(joined);dead.models!.find(m=>m.name==='Patriarch')!.wounds=0;
+  assert.ok(dead.models!.filter(m=>m.name!=='Patriarch').every(m=>!automaticWeaponAbilities(melee(dead,m))?.devastatingWounds));
+  const separate=set(false);
+  assert.ok(separate.models!.filter(m=>m.name!=='Patriarch').every(m=>!automaticWeaponAbilities(melee(separate,m))?.devastatingWounds));
+  assert.ok(automaticWeaponAbilities(melee(separate,separate.models!.find(m=>m.name==='Patriarch')!))?.devastatingWounds);
+  // The leading rule only applies to melee weapon profiles.
+  const extra=structuredClone(pure);extra.models[0].weapons!.push({name:'Ranged test control',range:12,count:1,attacks:1,hit:3,strength:3,ap:0,damage:1,keywords:[]});
+  const synthetic=applyAction(initial,[],1,{type:'setRoster',roster:[extra,{...pat,attachedTo:0}],armyFaction:'Genestealer Cults',detachments:['Host of Ascension']}).state;
+  assert.equal(!!automaticWeaponAbilities(boardModelProfile(synthetic,synthetic.models![0])!.weapons!.find(w=>w.range!==null)!)?.devastatingWounds,false);
+});
+
+test('Swift and Deadly enables Advance and Charge for its living Purestrain unit, including its attached leader', async () => {
+  const P=await import('@techlab/protocol');
+  const [pure,pat,aco]=await prepareRoster({units:{
+    pure:{name:'Purestrain Genestealers',models:{models:{pure:{name:'Purestrain Genestealer',number:5}}}},
+    pat:{name:'Patriarch',warlord:true,models:{models:{pat:{name:'Patriarch',number:1}}}},
+    aco:{name:'Acolyte Hybrids with Autopistols',models:{models:{aco:{name:'Acolyte Hybrid',number:5}}}}
+  }});
+  const joined=applyAction(initial,[],1,{type:'setRoster',roster:[pure,{...pat,attachedTo:0},aco],armyFaction:'Genestealer Cults',detachments:['Host of Ascension']}).state;
+  const bodies=joined.models!.filter(m=>m.name==='Purestrain Genestealer');
+  const boss=joined.models!.find(m=>m.name==='Patriarch')!;
+  const others=joined.models!.filter(m=>!m.id.startsWith('1-0-'));
+  assert.ok(bodies.every(m=>P.hasModelRule(P.boardModelProfile(joined,m)!,'Swift and Deadly')));
+  assert.equal(P.canChargeAfterAdvance(joined,1,[...bodies,boss]),true);
+  assert.equal(P.canChargeAfterAdvance(joined,1,bodies),true);
+  assert.equal(P.canChargeAfterAdvance(joined,1,[boss]),false);
+  assert.equal(P.canChargeAfterAdvance(joined,1,others),false);
+  assert.equal(P.canChargeAfterAdvance(joined,1,[others[0],...bodies]),false);
+  assert.equal(P.canChargeAfterAdvance(joined,2,bodies),false);
+  const dead=structuredClone(joined);dead.models!.filter(m=>m.name==='Purestrain Genestealer').forEach(m=>{m.wounds=0;m.position=null;});
+  assert.equal(P.canChargeAfterAdvance(dead,1,dead.models!.filter(m=>m.id.startsWith('1-0-'))),false);
+  // Forecast also recognizes the rule; this is permission, not a charge
+  // declaration, and will not enable an off-board or engaged unit.
+  assert.equal(P.canChargeAfterAdvance(joined,1,bodies,true),true);
+});
+
+test('Industrialised Destruction belongs to living Hand Flamer Acolytes and tests all living targets near any objective', async () => {
+  const P=await import('@techlab/protocol');
+  const [hand,auto,prim]=await prepareRoster({units:{
+    hand:{name:'Acolyte Hybrids with Hand Flamers',models:{models:{a:{name:'Acolyte Hybrid',number:5}}}},
+    auto:{name:'Acolyte Hybrids with Autopistols',models:{models:{a:{name:'Acolyte Hybrid',number:5}}}},
+    prim:{name:'Primus',models:{models:{p:{name:'Primus',number:1}}}}
+  }});
+  let state=applyAction(initial,[],1,{type:'setRoster',roster:[hand,{...prim,attachedTo:0},auto],armyFaction:'Genestealer Cults',detachments:['Host of Ascension']}).state;
+  state=applyAction(state,[],2,{type:'setRoster',roster:[auto],armyFaction:'Genestealer Cults',detachments:['Host of Ascension']}).state;
+  state.layout={id:'industrialised',name:'Industrialised',terrain:[],objectives:[{name:'Objective',marker:{x:30,y:22}}]};
+  const own=state.models!.filter(m=>m.owner===1&&m.id.startsWith('1-0-'));
+  const leader=own.find(m=>m.name==='Primus')!,body=own.find(m=>m.name==='Acolyte Hybrid')!,negative=state.models!.find(m=>m.id.startsWith('1-1-'))!;
+  const enemies=state.models!.filter(m=>m.owner===2);enemies.forEach((m,i)=>m.position={x:40+i,y:22});
+  assert.equal(P.gscIndustrialisedDestruction(state,body,enemies[0]),'ones');
+  assert.equal(P.gscIndustrialisedDestruction(state,leader,enemies[0]),'ones');
+  assert.equal(P.gscIndustrialisedDestruction(state,negative,enemies[0]),undefined);
+  enemies[1].position={x:30,y:22,z:5};assert.equal(P.gscIndustrialisedDestruction(state,body,enemies[0]),'all');
+  enemies[1].position.z=5.05;assert.equal(P.gscIndustrialisedDestruction(state,body,enemies[0]),'ones');
+  enemies[1].position.z=0;enemies[1].wounds=0;assert.equal(P.gscIndustrialisedDestruction(state,body,enemies[0]),'ones');
+  assert.ok(P.hasModelRule(P.boardModelProfile(state,leader)!,'Industrialised Destruction'));
+  own.filter(m=>m!==leader).forEach(m=>{m.wounds=0;m.position=null;});assert.equal(P.gscIndustrialisedDestruction(state,leader,enemies[0]),undefined);
+  assert.equal(P.choosesMultipleRerolls('Industrialised Destruction'),true);
+});

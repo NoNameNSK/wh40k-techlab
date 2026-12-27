@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import {
   officialPhaseNames,
+  effectiveReplaySteps,
   phases,
   resultLabel,
   replayTimeline,
@@ -58,11 +59,8 @@ function ReplayScoring({
 }) {
   const missions = snapshot.missions;
   const categories = ['primary', 'secondary', 'battleReady'] as const;
-  const scores = record.events
-    .slice(0, frame)
-    .flatMap((entry, index) => {
-      if (entry.voided) return [];
-      const previous = index ? record.events[index - 1].after : record.initial;
+  const scores = Array.from(effectiveReplaySteps(record.initial, record.events.slice(0, frame)))
+    .flatMap(({ event: entry, index, before: previous }) => {
       const changed = categories.some((category) =>
         ([1, 2] as const).some(
           (player) => (entry.after.scores?.[player]?.[category] ?? 0) !== (previous.scores?.[player]?.[category] ?? 0)

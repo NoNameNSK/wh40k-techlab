@@ -62,28 +62,28 @@ test('an eligible runner can finish Vital Link with a stronger allied holder, bu
  const together=finish(supporting);
  assert.equal(together.primaryObjectiveActions?.[0].completed,true);
  assert.equal(together.missionObjectiveTokens?.[0].kind,'link');
- const noContribution=finish(start(prepare(3,8,0)));
+ const noContribution=prepare(3,8,0);
  assert.equal(objectiveControlForState(noContribution)[1].controller,actor);
- assert.equal(noContribution.primaryObjectiveActions?.[0].completed,false);
+ assert.throws(()=>start(noContribution),/действие миссии/);
  assert.equal(noContribution.missionObjectiveTokens?.length??0,0);
 });
 
 
-test('the contributor preference changes a legal but non-scoring AI assignment',()=>{
+test('Core 16 excludes the OC-zero runner regardless of the bot contributor preference',()=>{
  const original=prepare(3,8,0);
  const opening={...original,models:original.models?.map(model=>model.unit==='Holder'?
    {...model,position:{x:26.5,y:26.4}}:model)};
- assert.equal(objectiveMissionActions(opening,actor).length,2);
+ assert.equal(objectiveMissionActions(opening,actor).length,1);
  const pick=(missionActorContribution:boolean)=>candidates({
    state:opening,turnStart:opening,actor,layouts:[board],missions:pack,
    ...decisionHistory([],opening,actor),automaticMissionScoring:true,profile:'territory',
    tacticalPolicy:{...activeTacticalPolicy,vitalLinkTeam:false,missionActorOpportunity:false,missionActorContribution},
  }).find(({action})=>action.type==='beginObjectiveMissionAction')?.action;
  const control=pick(false), candidate=pick(true);
- assert.deepEqual(control,{type:'beginObjectiveMissionAction',unit:'1-0',objective:1});
+ assert.deepEqual(control,{type:'beginObjectiveMissionAction',unit:'1-1',objective:1});
  assert.deepEqual(candidate,{type:'beginObjectiveMissionAction',unit:'1-1',objective:1});
  const base=finish(apply(opening,actor,control!)), experiment=finish(apply(opening,actor,candidate!));
- assert.equal(base.primaryObjectiveActions?.[0].completed,false);
+ assert.equal(base.primaryObjectiveActions?.[0].completed,true);
  assert.equal(experiment.primaryObjectiveActions?.[0].completed,true);
  assert.deepEqual(experiment.missionObjectiveTokens?.map(row=>row.objective),[1]);
 });

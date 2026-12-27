@@ -1,7 +1,7 @@
 import { baseDistance, boardModelProfile, closeDeepStrikeClearance, closeDeepStrikeOptions, declareChargeIssue, eligibleChargeTargets, enemyWithin, fitsBattlefield, gridPositions, hasKeyword, hasSubterraneanAssault,
   isBurrowerUnit, mayEnterReserveInFirstRound, overlapsAt, recordRangedAttackTurn, registeredReserveExitPayments, registeredReserveExitStratagemNames, registeredReserveExitTargets,
   reserveExitStratagems, reservePlacementDenial, reserveReturnOptions, retreatBelowTargets,
-  tunnelIngressOptions, tunnelIngressPlacementIssue, validateTerrain, withinTableEdge,
+  tunnelIngressOptions, tunnelIngressPlacementIssue, validateTerrain, withinTableEdgeUnion,
   type Command, type Seat, type Snapshot } from '@techlab/protocol';
 import type { OpponentCapabilities } from './ai-opponent-understanding.ts';
 
@@ -99,7 +99,7 @@ export function reserveReplyThreat(state: Snapshot, actor: Seat, exposedUnit: st
         return !fitsBattlefield(model, p, angle) || overlapsAt(model, p, angle, field) || validateTerrain(layout!, model, p, angle, []).length ||
           (marker ? !!tunnelIngressPlacementIssue(board, model, p, angle, marker) :
             enemyWithin(model, p, angle, field, closeDeepStrikeClearance(board, close, models)) ||
-            !!reservePlacementDenial(board, model, p, angle) || !deep && !withinTableEdge(model, p, angle, 6));
+            !!reservePlacementDenial(board, model, p, angle) || !deep && !withinTableEdgeUnion(model, p, angle, 6));
       })) continue;
       const placed = models.map((model, index) => ({ ...model, angle, position: positions[index] }));
       const damage = limit > 4 ? estimate(shootingBoard(board), placed, targets) + chargeDamage(board, placed) : -baseDistance(placed[0], targets[0]);

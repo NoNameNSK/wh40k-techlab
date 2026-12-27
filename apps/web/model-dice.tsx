@@ -1,5 +1,5 @@
 import { Fragment, useState } from 'react';
-import { canReroll, matchesDiceSelection, type Command, type PlayerDiceStats, type Seat, type Snapshot } from '@techlab/protocol';
+import { canReroll, matchesDiceSelection, manualExtremeDiceOption, type ExtremeDiceMode, type Command, type PlayerDiceStats, type Seat, type Snapshot } from '@techlab/protocol';
 
 type Selection = Extract<Command['action'], { type: 'rerollDice' }>['selection'];
 type Dice = NonNullable<NonNullable<Snapshot['dicePools']>[Seat]>['dice'];
@@ -60,8 +60,29 @@ function DiceBuckets({ dice, face, onSelect }: { dice: Dice; face?: number; onSe
   </div>;
 }
 
-export function SharedDice({ snapshot, player }: {
-  snapshot: Snapshot; player: Seat;
+function ExtremeDice({snapshot,owner,me,connected,act}:{snapshot:Snapshot;owner:Seat;me?:Seat;connected?:boolean;act?:(action:Command['action'])=>void}) {
+  const [mode,setMode]=useState<ExtremeDiceMode>('highest');
+  const pool=snapshot.dicePools?.[owner];
+  const option=me!==undefined ? manualExtremeDiceOption(snapshot,me,owner) : undefined;
+  if(!pool||(!pool.extremeChoice&&!option))return null;
+  return <div className="actions" role="group" aria-label="Выбор крайнего кубика">
+    {pool.extremeChoice && <output aria-live="polite" aria-label="Выбранный крайний кубик">
+      {pool.extremeChoice.mode==='highest'?'Наибольший':'Наименьший'} · №{pool.extremeChoice.index+1} = {pool.extremeChoice.value}
+    </output>}
+    {option&&act&&<>
+      <button type="button" disabled={!connected} aria-pressed={mode==='highest'} onClick={()=>setMode('highest')}>Наибольший</button>
+      <button type="button" disabled={!connected} aria-pressed={mode==='lowest'} onClick={()=>setMode('lowest')}>Наименьший</button>
+      {option[mode].map(index=><button key={index} type="button" disabled={!connected}
+        aria-label={'Выбрать кубик №'+(index+1)+' · '+pool.dice[index].value}
+        aria-pressed={pool.extremeChoice?.mode===mode&&pool.extremeChoice.index===index}
+        onClick={()=>act({type:'selectExtremeDie',owner,model:pool.model,mode,index})}>
+        №{index+1} · {pool.dice[index].value}
+      </button>)}
+    </>}
+  </div>;
+}
+export function SharedDice({ snapshot, player, me, connected, act }: {
+  snapshot: Snapshot; player: Seat; me?:Seat;connected?:boolean;act?:(action:Command['action'])=>void;
 }) {
   const pool = snapshot.dicePools?.[player];
   if (!pool && !snapshot.diceStats?.[player]) return null;
@@ -70,6 +91,7 @@ export function SharedDice({ snapshot, player }: {
     <h3>Бросок соперника{name && ' · ' + name}</h3>
     <DiceStatistics snapshot={snapshot} player={player} />
     {pool && <DiceBuckets dice={pool.dice} />}
+    {pool && <ExtremeDice snapshot={snapshot} owner={player} me={me} connected={connected} act={act} />}
   </section>;
 }
 
@@ -125,6 +147,7 @@ export function ModelDice({ snapshot, model, me, connected, act }: {
       {previousModel && <small>Текущий бросок · {previousModel}</small>}
       <div className="dice-results-layout">
         <DiceBuckets dice={dice} face={face} onSelect={setFace} />
+        <ExtremeDice snapshot={snapshot} owner={me} me={me} connected={allowed} act={act} />
         <div className="dice-hit-effects" role="group" aria-label="Эффекты критических попаданий">
           {hitEffects.map(option => <button type="button" key={option.name + option.threshold}
             aria-pressed={effect === option}

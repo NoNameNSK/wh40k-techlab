@@ -1,0 +1,32 @@
+import assert from 'node:assert/strict';
+import {test} from 'node:test';
+import {initial,loneOperativeDistance,baseDistance,boardModelProfile,type Snapshot} from '@techlab/protocol';
+import {applyAction} from '../apps/server/match.ts';
+import {prepareRoster} from '../apps/server/roster.ts';
+const votann='Leagues of Votann';
+const row=(name:string,number:number,...weapons:string[])=>({name,number,weapons:weapons.map(name=>({name,number:1}))});
+const card=async(name:string,...ms:ReturnType<typeof row>[])=>(await prepareRoster({armyData:{card:{name,factionKeywords:[votann],models:{models:Object.fromEntries(ms.map((m,i)=>[i,m]))}}}}))[0];
+const ark=()=>card('Arkanyst Evaluator',row('Arkanyst Evaluator',1,'Transmatter inverter','Close combat weapon'));
+const mem=()=>card('Memnyr Strategist',row('Memnyr Strategist',1,'Autoch-pattern bolt pistol','Close combat weapon'));
+const buri=()=>card('Buri Aegnirssen',row('Buri Aegnirssen',1,'Autoch-pattern bolt pistol','Bane'));
+test('Science Guild Support follows living deployed Infantry and exact base distances',async()=>{
+ const state=applyAction(initial,[],1,{type:'setRoster',roster:[await ark(),await mem(),await buri(),await ark()],armyFaction:votann}).state;
+ const [a,b,c,d]=state.models!;
+ a.position={x:20,y:20}; const gap=(model:typeof a,distance:number)=>{model.angle=0;model.position={x:20+(a.width+model.width)/50.8+distance,y:20};assert.ok(Math.abs(baseDistance(a,model)-distance)<1e-5)};
+ gap(b,3);gap(c,8);gap(d,8);
+ assert.equal(loneOperativeDistance(state,[a]),12);
+ gap(b,3.05);assert.equal(loneOperativeDistance(state,[a]),undefined);
+ gap(b,3);b.wounds=0;assert.equal(loneOperativeDistance(state,[a]),undefined);
+ b.wounds=4;b.position=null;assert.equal(loneOperativeDistance(state,[a]),undefined);
+ gap(c,2);assert.equal(loneOperativeDistance(state,[c]),12);assert.equal(loneOperativeDistance(state,[a]),undefined);
+ gap(c,8);gap(d,2);assert.equal(loneOperativeDistance(state,[a]),undefined);assert.equal(loneOperativeDistance(state,[d]),undefined);
+ gap(b,3);assert.equal(loneOperativeDistance(state,[a]),12);
+});
+test('Science Guild Support does not use another Evaluator or an opposing friendly-faction infantry as an escort',async()=>{
+ let state=applyAction(initial,[],1,{type:'setRoster',roster:[await ark(),await ark()],armyFaction:votann}).state;
+ state=applyAction(state,[],2,{type:'setRoster',roster:[await mem()],armyFaction:votann}).state;
+ const [a,b,c]=state.models!;
+ a.position={x:20,y:20};b.position={x:20+(a.width+b.width)/50.8+2,y:20};c.position={x:20,y:20+(a.width+c.width)/50.8+2};
+ assert.equal(loneOperativeDistance(state,[a]),undefined);
+ assert.equal(loneOperativeDistance(state,[b]),undefined);
+});

@@ -134,7 +134,7 @@ export function resolveOrderedAttackPool(
   abilities: AttackAbilities = {},
   { attackBonus = 0, damageBonus = 0, hitBonus = 0, woundBonus = 0, criticalHit = 6, criticalWound = 6, minimumHit = 2, indirectShooting = false, cover = false, stealthHitPenalty = false, honorPsychicCover = false,
     successfulCriticalHit = undefined as number | undefined,
-    snapHit = 0, precision = false, rerollHits = false, rerollWounds = false, rerollHitOnes = false, rerollWoundOnes = false,
+    snapHit = 0, precision = false, rerollHits = false, rerollWounds = false, rerollHitOnes = false, rerollWoundOnes = false, mandatoryWoundOnes = false,
     rerollSources = {} as Partial<Record<'hit' | 'wound' | 'hitOnes' | 'woundOnes' | 'woundTwos' | 'single', string>>,
     singleHitReroll = false, singleWoundReroll = false, manualTwinLinked = false, mortalPerWound = 0, criticalWoundAp = 0, successfulWoundsCritical = false,
     criticalPrecisionModel = undefined as number | undefined } = {},
@@ -142,15 +142,15 @@ export function resolveOrderedAttackPool(
   rollSave = () => rollD6(),
   miracle?: (kind: 'hit' | 'wound' | 'save' | 'damage') => number | undefined,
   changeRoll?: (kind: 'hit' | 'wound' | 'save' | 'damage', value: number, defender?: number) => number,
-  preventDamage?: (defender: number, remainingWounds: readonly number[]) => boolean,
+  preventDamage?: (defender: number, remainingWounds: readonly number[], failedSave?: AttackDiceStage) => boolean,
   mortalProtection?: (defender: number, remainingWounds: readonly number[]) => number | undefined,
   choosePrecision?: (wounds: number) => number | undefined,
   chooseReroll?: (kind: 'hit' | 'wound', dice: { index: number; value: number; failed: boolean }[], stage: AttackDiceStage) =>
-    ({ index: number } | { indices: number[] }) & { source: string } | undefined,
+    ({ index: number } | { indices: number[] }) & { source: string; miracle?: { index: number; value: number } } | undefined,
   allocationProtection?: (defender: number, mortal: boolean) => number | undefined,
   commandReroll?: (kind: 'attacks' | 'hit' | 'wound' | 'save' | 'damage',
     dice: { index: number; value: number; failed: boolean }[], defender: number | undefined,
-    stage: AttackDiceStage) => { index: number; report: (value: number) => void; source?: string } | undefined,
+    stage: AttackDiceStage) => { index: number; report: (value: number) => void; source?: string; miracleValue?: number } | undefined,
   chooseCriticalFirst?: (ordinary: number, critical: number) => boolean,
   chooseDefender?: (remaining: readonly number[], candidates: number[], provisionalLosses?: number) => number,
   preventFailedSaveDamage?: (defender: number, stage: AttackDiceStage) => boolean,
@@ -165,6 +165,9 @@ export function resolveOrderedAttackPool(
   replaceAllocatedAttack?: (damage: () => number) => boolean,
   selectLethalWounds?: (criticalHits: number) => number,
   onDamageLoss?: (defender: number, lost: number, remainingWounds: readonly number[]) => void,
+  chooseAutomaticOnes?: (kind: 'hit' | 'wound', source: string,
+    dice: { index: number; value: number; failed: boolean }[], stage: AttackDiceStage) =>
+    { indices: number[]; miracle?: { index: number; value: number } } | undefined,
 ) {
   const weapon = attackPool.parse(attack);
   const roll = (generate: () => number = () => rollD6()) => {
@@ -192,23 +195,28 @@ export function resolveOrderedAttackPool(
       const replacement = damage ? miracle?.('damage') : undefined;
       return { value: roll(replacement === undefined ? generator : () => replacement), substituted: replacement !== undefined };
     });
-    const eligible = commandReroll ? dice.flatMap(({ value, substituted }, index) =>
-      substituted ? [] : [{ index, value: face(value), failed: false }]) : [];
+    // Adepta Sororitas FAQ: a previously substituted die is lost on a
+    // re-roll, not protected from it; the Act of Faith remains spent.
+    const eligible = commandReroll ? dice.map(({ value }, index) => ({ index, value: face(value), failed: false })) : [];
     const rolls = dice.map(die => face(die.value));
     const rerolls: z.infer<typeof indexedReroll>[] = [];
-    const source = !dice.some(die => die.substituted) ? damage
-      ? rerollDamage?.({ rolls, sides: Number(sides) }, defender) : rerollAttacks?.({ rolls, sides: Number(sides) }) : undefined;
+    const source = damage
+      ? rerollDamage?.({ rolls, sides: Number(sides) }, defender) : rerollAttacks?.({ rolls, sides: Number(sides) });
     const selected = !source && eligible.length ? commandReroll?.(damage ? 'damage' : 'attacks', eligible, undefined, { rolls }) : undefined;
-    const rerollDamageTotal = damage && selected?.source === 'Fates in Flux' && !dice.some(die => die.substituted);
-    const result = dice.reduce((sum, { value, substituted }, index) => {
+    const rerollDamageTotal = damage && selected?.source === 'Fates in Flux';
+    const finalSubstituted = dice.map(die => die.substituted);
+    const result = dice.reduce((sum, { value }, index) => {
       if (source) {
+        finalSubstituted[index] = false;
         const die = face(roll(generator));
         rerolls.push({ index, value: die, source });
         return sum + die;
       }
-      const rerolled = rerollDamageTotal || selected?.index === index && !substituted;
-      const die = rerolled ? roll(generator) : value;
+      const rerolled = rerollDamageTotal || selected?.index === index;
+      const replacement = rerolled && !rerollDamageTotal ? selected?.miracleValue : undefined;
+      const die = rerolled ? roll(replacement === undefined ? generator : () => replacement) : value;
       if (rerolled && selected) {
+        finalSubstituted[index] = replacement !== undefined;
         rerolls.push({ index, value: face(die), source: selected.source ?? 'Command Re-roll' });
         if (!rerollDamageTotal) selected.report(face(die));
       }
@@ -216,7 +224,7 @@ export function resolveOrderedAttackPool(
     }, fixedPart);
     if (rerollDamageTotal) selected?.report(result - fixedPart);
     (damage ? damageDice : attackDice).push({ sides: Number(sides), rolls, rerolls });
-    return damage && !dice.some(die => die.substituted) ? changeRoll?.('damage', result) ?? result : result;
+    return damage && !finalSubstituted.some(Boolean) ? changeRoll?.('damage', result) ?? result : result;
   };
   const attackDamage = (defender: number, afterAllocation: boolean) => {
     const target = targets[defender];
@@ -249,11 +257,13 @@ export function resolveOrderedAttackPool(
     threshold: number, critical?: number) => {
     if (kind === 'hit' && (snapHit || indirectShooting) || (!chooseReroll && !commandReroll)) return dice;
     const used = new Set(rerolls.map(entry => entry.index));
-    const options = dice.flatMap((value, index) => substituted.has(index) || used.has(index) ? [] : [{ index, value, failed: !succeeds(value) }]);
+    const options = dice.flatMap((value, index) => used.has(index) ? [] : [{ index, value, failed: !succeeds(value) }]);
     if (!options.length) return dice;
-    const reroll = (index: number | undefined, available: typeof options, source?: string) => {
+    const reroll = (index: number | undefined, available: typeof options, source?: string, miracleValue?: number) => {
       if (index === undefined || !available.some(option => option.index === index)) return;
-      const value = roll();
+      const value = roll(miracleValue === undefined ? undefined : () => miracleValue);
+      substituted.delete(index);
+      if (miracleValue !== undefined) substituted.add(index);
       rerolls.push(source ? { index, value, source } : { index, value });
       dice = dice.map((die, candidate) => candidate === index ? value : die);
       return value;
@@ -261,12 +271,12 @@ export function resolveOrderedAttackPool(
     const stage = () => ({ rolls: dice, threshold, critical, successes: dice.map(succeeds) });
     const chosen = chooseReroll?.(kind, options, stage());
     const selected = new Set(chosen ? 'indices' in chosen ? chosen.indices : [chosen.index] : []);
-    for (const index of selected) reroll(index, options, chosen?.source);
+    for (const index of selected) reroll(index, options, chosen?.source, chosen?.miracle?.index === index ? chosen.miracle.value : undefined);
     let remaining = options.filter(option => !selected.has(option.index));
     while (remaining.length && commandReroll) {
       const selection = commandReroll(kind, remaining, undefined, stage());
       if (!selection) break;
-      const value = reroll(selection.index, remaining, selection.source ?? 'Command Re-roll');
+      const value = reroll(selection.index, remaining, selection.source ?? 'Command Re-roll', selection.miracleValue);
       if (value !== undefined) selection.report(value);
       if (value === undefined || selection.source !== 'Fates in Flux') break;
       remaining = remaining.filter(option => option.index !== selection.index);
@@ -277,20 +287,32 @@ export function resolveOrderedAttackPool(
   const succeedsOnHit = (die: number) => die !== abilities.blockedHitRoll &&
     (!indirectShooting || die >= minimumHit) && (snapHit ? die >= snapHit : die >= criticalHit || die >= minimumHit && die + hitBonus >= hitThreshold!);
   const hitRerolls: IndexedReroll[] = [];
+  const effectiveHit = hitThreshold === null ? undefined : snapHit ||
+    Math.min(7, Math.max(minimumHit, hitThreshold - hitBonus));
+  const displayedHitCritical = snapHit ? undefined : Math.max(indirectShooting ? minimumHit : 2, successfulCriticalHit ?? criticalHit);
+  const automaticOnesChoice = (kind: 'hit' | 'wound', source: string | undefined, dice: number[],
+    threshold: number, critical: number | undefined, succeeds: (die: number) => boolean) => {
+    if (!source || !chooseAutomaticOnes) return;
+    const eligible = dice.flatMap((value, index) => value === 1 && !succeeds(value) ? [{ index, value, failed: true }] : []);
+    if (eligible.length) return chooseAutomaticOnes(kind, source, eligible, { rolls: dice, threshold, critical, successes: dice.map(succeeds) });
+  };
+  const mandatoryHitOnes = rerollSources.hitOnes === 'Rod of Office' || rerollSources.hitOnes === 'Impetuous Fervour';
+  const nativeHit = !snapHit && !indirectShooting && rerollHitOnes && (!rerollHits || mandatoryHitOnes)
+    ? automaticOnesChoice('hit', rerollSources.hitOnes, hitRolls, effectiveHit ?? 7, displayedHitCritical, succeedsOnHit) : undefined;
   const automaticHits = hitRolls.map((die, index) => {
-    if (substitutedHits.has(index)) return die;
     // Snap Shooting (15.09) and Indirect Shooting (10.07) forbid hit rerolls.
     if (snapHit || indirectShooting || succeedsOnHit(die) ||
         !(rerollHits || rerollHitOnes && die === 1) && (!singleHitReroll || hitRerolls.length > 0)) return die;
-    const value = roll();
-    const source = rerollSources.hit ??
+    if (die === 1 && nativeHit && !nativeHit.indices.includes(index) && !mandatoryHitOnes) return die;
+    substitutedHits.delete(index);
+    const miracleValue = die === 1 && nativeHit?.miracle?.index === index ? nativeHit.miracle.value : undefined;
+    const value = roll(miracleValue === undefined ? undefined : () => miracleValue);
+    if (miracleValue !== undefined) substitutedHits.add(index);
+    const source = die === 1 && (nativeHit || mandatoryHitOnes) ? rerollSources.hitOnes : rerollSources.hit ??
       (die === 1 ? rerollSources.hitOnes : undefined) ?? rerollSources.single;
     hitRerolls.push(source ? { index, value, source } : { index, value });
     return value;
   });
-  const effectiveHit = hitThreshold === null ? undefined : snapHit ||
-    Math.min(7, Math.max(minimumHit, hitThreshold - hitBonus));
-  const displayedHitCritical = snapHit ? undefined : Math.max(indirectShooting ? minimumHit : 2, successfulCriticalHit ?? criticalHit);
   const resolvedHits = optionalReroll('hit', automaticHits, substitutedHits, hitRerolls, succeedsOnHit,
     effectiveHit ?? 7, displayedHitCritical)
     .map((die, index) => substitutedHits.has(index) ? die : changeRoll?.('hit', die) ?? die);
@@ -322,20 +344,27 @@ export function resolveOrderedAttackPool(
   }
   const succeeds = (die: number) => die > 1 && (die >= criticalWound || die + woundBonus >= requiredWound);
   const woundRerolls: IndexedReroll[] = [];
+  const effectiveWound = Math.min(7, Math.max(2, requiredWound - woundBonus));
+  const nativeWound = rerollWoundOnes && (mandatoryWoundOnes || !abilities.twinLinked && !rerollWounds)
+    ? automaticOnesChoice('wound', rerollSources.woundOnes, woundRolls, effectiveWound,
+      successfulWoundsCritical ? effectiveWound : criticalWound, succeeds) : undefined;
   const automaticWoundRolls = woundRolls.map((die, index) => {
     // In a human Twin-linked pool the full choice precedes any automatic wound rerolls.
     // A second rule cannot reroll dice selected in that window.
-    if (substitutedWounds.has(index) || abilities.twinLinked && manualTwinLinked) return die;
+    if (abilities.twinLinked && manualTwinLinked && !(mandatoryWoundOnes && die === 1)) return die;
     const lowRoll = die === 1 && rerollWoundOnes ? rerollSources.woundOnes : die === 2 ? rerollSources.woundTwos : undefined;
     if (succeeds(die) || !(abilities.twinLinked || rerollWounds || rerollWoundOnes && die === 1 || lowRoll) &&
         (!singleWoundReroll || woundRerolls.length > 0)) return die;
-    const value = roll();
-    const source = abilities.twinLinked ? 'Twin-linked' : rerollSources.wound ??
+    if (die === 1 && nativeWound && !nativeWound.indices.includes(index) && !mandatoryWoundOnes) return die;
+    substitutedWounds.delete(index);
+    const miracleValue = die === 1 && nativeWound?.miracle?.index === index ? nativeWound.miracle.value : undefined;
+    const value = roll(miracleValue === undefined ? undefined : () => miracleValue);
+    if (miracleValue !== undefined) substitutedWounds.add(index);
+    const source = (mandatoryWoundOnes || nativeWound) && die === 1 ? rerollSources.woundOnes : abilities.twinLinked ? 'Twin-linked' : rerollSources.wound ??
       lowRoll ?? rerollSources.single;
     woundRerolls.push(source ? { index, value, source } : { index, value });
     return value;
   });
-  const effectiveWound = Math.min(7, Math.max(2, requiredWound - woundBonus));
   const resolvedWounds = optionalReroll('wound', automaticWoundRolls, substitutedWounds, woundRerolls, succeeds, effectiveWound,
     successfulWoundsCritical ? effectiveWound : criticalWound)
     .map((die, index) => substitutedWounds.has(index) ? die : changeRoll?.('wound', die) ?? die);
@@ -451,23 +480,24 @@ export function resolveOrderedAttackPool(
         pick(allocation[current], precisionModel === undefined ? { entries, start: index, ap } : undefined);
       const target = targets[model];
       if (!target) break;
-      const prevented = preventDamage?.(model, remainingWounds) ?? false;
       const protection = allocationProtection?.(model, false);
       const armourSave = target.save - (target.armourSaveBonus ?? 0) -
         Number(!!target.benefitOfCover && !abilities.ignoresCover && (ap < 0 || target.save > 3));
-      const situationalSave = !prevented && !brokenFields.has(model) ? invulnerableOnAllocation?.(model, Math.min(armourSave - ap, target.invulnerable ?? 7)) : undefined;
+      const situationalSave = !brokenFields.has(model) ? invulnerableOnAllocation?.(model, Math.min(armourSave - ap, target.invulnerable ?? 7)) : undefined;
       const invulnerable = brokenFields.has(model) ? 7 : Math.min(target.invulnerable ?? 7, situationalSave ?? 7);
       const saveRerollsForbidden = targets.some((member, index) =>
         member.shadowfield && !brokenFields.has(index) && remainingWounds[index] > 0 && (member.invulnerable ?? 7) < 7);
       const saves = (die: number) => (entry.substituted && target.miracleSaveSucceeds === true) ||
         die !== 1 && (die + ap >= armourSave || die >= invulnerable);
       const requiredSave = Math.min(7, Math.max(2, Math.min(armourSave - ap, invulnerable)));
-      const freeReroll = !saveRerollsForbidden && !brokenFields.has(model) && !entry.substituted && entry.die === 1 && (target.invulnerable !== undefined || situationalSave !== undefined) &&
+      const freeReroll = !saveRerollsForbidden && !brokenFields.has(model) && entry.die === 1 && (target.invulnerable !== undefined || situationalSave !== undefined) &&
         invulnerable <= Math.max(2, armourSave - ap) ? target.invulnerableRerollOnes : undefined;
-      const reroll = entry.substituted || freeReroll || saveRerollsForbidden ? undefined : commandReroll?.('save',
+      const reroll = freeReroll || saveRerollsForbidden ? undefined : commandReroll?.('save',
         [{ index: 0, value: entry.die, failed: !saves(entry.die) }], model,
         { rolls: saveRolls.slice(start), threshold: requiredSave, ap, index });
-      const savedDie = freeReroll || reroll?.index === 0 ? roll(rollSave) : entry.die;
+      const replacement = reroll?.index === 0 ? reroll.miracleValue : undefined;
+      const savedDie = freeReroll || reroll?.index === 0 ? roll(replacement === undefined ? rollSave : () => replacement) : entry.die;
+      if (freeReroll || reroll?.index === 0) entry.substituted = replacement !== undefined;
       if (reroll && reroll.index === 0) reroll.report(savedDie);
       const die = entry.substituted ? savedDie : changeRoll?.('save', savedDie, model) ?? savedDie;
       saveRolls[start + index] = die;
@@ -477,7 +507,11 @@ export function resolveOrderedAttackPool(
       allocatedSaves++;
       attackAllocations[model]++;
       if (saves(die)) continue;
-      const rolled = prevented || preventFailedSaveDamage?.(model, { rolls: [die], threshold: requiredSave, ap, index }) ?
+      // Core FAQ 02.02.06: allocated-attack Damage 0 is decided after the
+      // final failed save, including any re-roll/replacement. A successful
+      // save neither offers nor spends this protection.
+      const failedSave = { rolls: [die], threshold: requiredSave, ap, index };
+      const rolled = preventDamage?.(model, remainingWounds, failedSave) || preventFailedSaveDamage?.(model, failedSave) ?
         0 : attackDamage(model, true);
       const lost = woundLoss(model, rolled, Math.min(protection ?? 7, target.feelNoPain ?? 7) === 7 ?
         undefined : Math.min(protection ?? 7, target.feelNoPain ?? 7));

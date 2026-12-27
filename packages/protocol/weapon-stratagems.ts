@@ -434,7 +434,7 @@ export const attackDefenceStratagems: Record<AttackDefenceStratagem, AttackDefen
   })) as Record<keyof typeof mortalDefenceCards, AttackDefenceConfig>,
   'Spiralling Evasion': {
     id: '7d5ab8ab-5c1d-5ea4-a39b-9b3a418b1543', detachment: 'Windrider Host', cost: 1, phases: [2],
-    keywords: [], keywordGroups: [['ASURYANI', 'MOUNTED'], ['VYPER']], invulnerable: 4,
+    keywords: [], keywordGroups: [['ASURYANI', 'MOUNTED'], ['VYPER'], ['VYPERS']], invulnerable: 4,
   },
   'Inviolate Jurisdiction': {
     id: 'ced186bf-aff1-5233-b80f-58b919918ed2', detachment: 'Ordo Hereticus, Purgation Force', cost: 1, phases: [2, 4],
@@ -978,7 +978,7 @@ const mobilityStratagems = {
   'Expedited Purge Protocol': { id: '59a68e42-4c84-547c-a069-4805408643df', detachment: 'Skitarii Hunter Cohort',
     phases: [3], keywords: ['SKITARII'], advance: 'charge', ends: 'phase' },
   'Wind of Blades': { id: '4e1d108d-5e12-56b0-b06b-30e4560324be', detachment: 'Windrider Host', phases: [1], keywords: [],
-    keywordGroups: [['ASURYANI', 'MOUNTED'], ['VYPER']], advance: 'both', retreat: 'both', ends: 'turn', beforeMoving: true },
+    keywordGroups: [['ASURYANI', 'MOUNTED'], ['VYPER'], ['VYPERS']], advance: 'both', retreat: 'both', ends: 'turn', beforeMoving: true },
   'Striking Stride': { id: '7769c584-f37a-552d-933a-757cbb5e5e37', detachment: 'Serpent’s Brood', phases: [3], keywords: ['HARLEQUINS'], advance: 'charge', ends: 'phase' },
   'At the Tyrant’s Command': { id: '414d8580-c55e-580e-a6c2-8418c2dedf01', detachment: 'Huron’s Marauders', phases: [1],
     keywords: ['HERETIC ASTARTES'], excludedKeywords: ['MONSTER', 'VEHICLE'], advance: 'both', ends: 'turn' },
@@ -1358,6 +1358,7 @@ export type BoostSupportCondition = {
   modelKeywords?: readonly string[];
   anyKeyword?: readonly string[];
   visible?: true;
+  unitVisibility?: true;
 };
 type StratagemPartner = { sourceKeyword?: string; sourceRighteous?: true; keywords: readonly string[]; excludedKeyword?: string;
   distance: number; required?: true; visible?: true };
@@ -1595,7 +1596,7 @@ export const attackBoostStratagems: Record<AttackBoostStratagem, AttackBoostConf
   'Mortis Protocols': { id: '56e5e43e-c54a-558c-89b8-8bc45cf1a517', detachment: 'Cursed Legion', cost: 1,
     phases: [2, 4], keywords: ['NECRONS'], excludedKeywords: ['MONSTER', 'VEHICLE'], canHaveAttacked: true },
   'Protocol of the Undying Legions': { id: 'f36a9052-ac71-5b35-97c5-9cea1e3cb857', detachment: 'Awakened Dynasty', cost: 1,
-    phases: [2, 4], keywords: ['NECRONS'], canHaveAttacked: true },
+    phases: [2, 4], anyTurn: true, keywords: ['NECRONS'], canHaveAttacked: true },
   'Suboptimal Facade': { id: '93813cd1-c590-51e7-9d02-c0387ac61678', detachment: 'Canoptek Court', cost: 1,
     phases: [3], keywords: ['CANOPTEK'], opponentTurn: true, onChargeDeclaration: true, whollyInPowerMatrix: true },
   'Molecular Erosion': { id: 'b9838b15-4d00-5807-90d7-f4d35517e8f9', detachment: 'Pantheon of Woe', cost: 1,
@@ -2184,8 +2185,8 @@ export const attackBoostStratagems: Record<AttackBoostStratagem, AttackBoostConf
     keywords: ['GREY KNIGHTS', 'PSYKER'], criticalHit: 5,
   },
   'Primed and Readied': {
-    id: '7a10c273-ecb8-5ab5-9a64-4402b97853f9', detachment: 'Host of Ascension', cost: 2, phases: [2, 4],
-    keywords: ['GENESTEALER CULTS'], criticalHit: 5,
+    id: '7a10c273-ecb8-5ab5-9a64-4402b97853f9', detachment: 'Host of Ascension', cost: 1, phases: [2, 4],
+    keywords: ['GENESTEALER CULTS'], onShootingSelection: true, onFightSelection: true, strengthBonus: 1,
   },
   'Enslaved Artifice': {
     id: '080ee195-d375-548f-b1c3-817d0f38e8de', detachment: 'Obeisance Phalanx', cost: 1, phases: [2, 4],
@@ -2249,7 +2250,7 @@ export const attackBoostStratagems: Record<AttackBoostStratagem, AttackBoostConf
   },
   'Death From On High': {
     id: 'cc8de67b-c13e-5ece-9890-a062793551c5', detachment: 'Windrider Host', cost: 1, phases: [2, 4],
-    keywords: [], keywordGroups: [['ASURYANI', 'MOUNTED'], ['VYPER']], reserveArrival: true, reroll: 'wound',
+    keywords: [], keywordGroups: [['ASURYANI', 'MOUNTED'], ['VYPER'], ['VYPERS']], reserveArrival: true, reroll: 'wound',
   },
   'Fate Inescapable': {
     id: '4ff63eac-a160-58ce-a2e8-34159479aca6', detachment: 'Seer Council', cost: 1, phases: [2],
@@ -2293,7 +2294,7 @@ export const attackBoostStratagems: Record<AttackBoostStratagem, AttackBoostConf
   },
   'Focused Firepower': {
     id: 'ff6cb219-3c68-5a51-b2b1-86303fcd69e1', detachment: 'Windrider Host', cost: 1,
-    phases: [2], keywords: [], keywordGroups: [['ASURYANI', 'MOUNTED'], ['VYPER']], apBonus: true,
+    phases: [2], keywords: [], keywordGroups: [['ASURYANI', 'MOUNTED'], ['VYPER'], ['VYPERS']], apBonus: true,
   },
   'Droning Horror': {
     id: '38f3804d-1994-53a3-ba27-c179b5ee92a5', detachment: 'Flyblown Host', cost: 1,
@@ -2862,7 +2863,7 @@ export const attackBoostStratagems: Record<AttackBoostStratagem, AttackBoostConf
   'Harmonised Exorcism': {
     id: '5f0bfc6c-1541-55c8-a2b4-d3810cfabe9f', detachment: 'Chorus of Condemnation', cost: 1, phases: [2],
     keywords: ['EXORCIST'], onShootingSelection: true, hitBonus: true,
-    chooseEnemy: { distance: 9, keywords: ['ADEPTA SORORITAS', 'INFANTRY', 'FLY'], visible: true },
+    chooseEnemy: { distance: 9, keywords: ['ADEPTA SORORITAS', 'INFANTRY', 'FLY'], visible: true, unitVisibility: true },
   },
   'Devastating Reprise': {
     id: '0c3cfd32-14e7-5c57-8ccf-ad610ba3f288', detachment: 'Chorus of Condemnation', cost: 1, phases: [2],
@@ -3493,7 +3494,7 @@ export const rangedLethalStratagems: Record<RangedLethalStratagem, {
   },
   'Close-range Shoot-out': {
     id: '95911dda-615c-50b3-9c9e-d9d87dba72ab',
-    detachment: 'Outlander Claw', cost: 1, timing: 'before-selection', keywords: ['GENESTEALER CULTS'],
+    detachment: 'Outlander Claw', cost: 1, timing: 'on-selection', keywords: ['GENESTEALER CULTS'],
     anyKeyword: ['MOUNTED', 'VEHICLE'], targetWithin: 18,
   },
   'Skirling Magicks': {

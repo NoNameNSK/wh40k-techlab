@@ -62,24 +62,31 @@ test('Tellyporta Boss allows an attached Mega Armour infantry unit to enter via 
   assert.deepEqual(revealed.setup?.formations?.[1]?.deepStrike, [0]);
 });
 
-test('Impulsive Recon and Flyboss apply on first-round Aircraft Ingress and expire at the next own turn', () => {
-  const state = fixture('Flyboyz', [
-    { name: 'Dakkajet', models: [aircraft], enhancements: ['Impulsive Recon (Upgrade)', 'Flyboss (Upgrade)'] },
-    { name: 'Deffkoptas', models: [{ ...ork, keywords: ['ORKS', 'MOUNTED', 'DEFFKOPTAS', 'FLY'] }] },
-    { name: 'Boyz', models: [ork] },
-    { name: 'Other jet', models: [aircraft] },
-  ]);
-  const [jet, kopta, boy, other, enemy] = state.models!;
-  jet.position = null;
-  kopta.position = { x: 5, y: 10 };
-  boy.position = { x: 6, y: 10 };
-  other.position = { x: 16, y: 10 };
-  enemy.position = { x: 30, y: 30 };
-  state.setup = { sideWinner: 1, defender: 1, ready: [1, 2], formations: {
-    1: { reserves: [0], passengers: [] }, 2: { reserves: [], passengers: [] },
-  } };
-  assert.equal(mayEnterReserveInFirstRound(state, jet.id), true);
-  assert.equal(mayEnterReserveInFirstRound(state, other.id), false);
+test('Impulsive Recon allows first-round Aircraft Ingress; Flyboss applies on a legal later Ingress and expires next own turn', () => {
+  const make = (enhancement: string, round: number) => {
+    const state = fixture('Flyboyz', [
+      { name: 'Dakkajet', models: [aircraft], enhancements: [enhancement] },
+      { name: 'Deffkoptas', models: [{ ...ork, keywords: ['ORKS', 'MOUNTED', 'DEFFKOPTAS', 'FLY'] }] },
+      { name: 'Boyz', models: [ork] },
+      { name: 'Other jet', models: [aircraft] },
+    ]);
+    const [jet, kopta, boy, other, enemy] = state.models!;
+    jet.position = null;
+    kopta.position = { x: 5, y: 10 }; boy.position = { x: 6, y: 10 }; other.position = { x: 16, y: 10 };
+    enemy.position = { x: 30, y: 30 };
+    state.round = round;
+    state.setup = { sideWinner: 1, defender: 1, ready: [1, 2], formations: {
+      1: { reserves: [0], passengers: [] }, 2: { reserves: [], passengers: [] },
+    } };
+    return { state, jet, other };
+  };
+  const recon = make('Impulsive Recon (Upgrade)', 1);
+  assert.equal(mayEnterReserveInFirstRound(recon.state, recon.jet.id), true);
+  assert.equal(mayEnterReserveInFirstRound(recon.state, recon.other.id), false);
+  const early = applyAction(recon.state, [], 1, { type: 'arriveUnit', id: recon.jet.id,
+    placements: [{ id: recon.jet.id, position: { x: 4, y: 8 } }] }).state;
+  assert.equal(early.arrivals?.['1-0']?.round, 1);
+  const { state, jet, other } = make('Flyboss (Upgrade)', 2);
   assert.ok(boardModelProfile(state, jet)?.keywords.includes('CHARACTER'));
   assert.ok(!boardModelProfile(state, other)?.keywords.includes('CHARACTER'));
   const arrived = applyAction(state, [], 1, { type: 'arriveUnit', id: jet.id,
@@ -89,7 +96,7 @@ test('Impulsive Recon and Flyboss apply on first-round Aircraft Ingress and expi
   assert.equal(isRiledUp(arrived, '1-2'), false);
   assert.equal(isRiledUp(arrived, '1-3'), false);
   assert.equal(isRiledUp({ ...arrived, active: 2 }, '1-1'), true);
-  assert.equal(isRiledUp({ ...arrived, phase: 0, round: 2 }, '1-1'), false);
+  assert.equal(isRiledUp({ ...arrived, phase: 0, round: 3 }, '1-1'), false);
 });
 
 test("Kaptin's Hat selects up to three infantry and sends them to Strategic Reserves", () => {

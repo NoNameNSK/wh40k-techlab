@@ -45,3 +45,27 @@ test('Additional Armour protects the selected unit against a second shooter in t
   assert.equal(second.scores?.[2]?.cp,2);
   assert.equal(activeAttackDefenceStratagem({...second,phase:3},enemy),undefined);
 });
+
+test('Deft Manoeuvring is available after an opposing external shooting declaration and lasts the phase',async()=>{
+  const w=(...names:string[])=>names.map(name=>({name,number:1}));
+  const card=async(name:string,models:Record<string,{name:string;number:number;weapons:ReturnType<typeof w>}>)=>(await prepareRoster({
+    armyData:{card:{name,models:{models}}},
+  }))[0];
+  const [sentinel,ridge]=await Promise.all([
+    card('Armoured Sentinels',{x:{name:'Armoured Sentinel',number:1,weapons:w('Lascannon','Close combat weapon')}}),
+    card('Achilles Ridgerunners',{x:{name:'Achilles Ridgerunner',number:1,weapons:w('Achilles missile launcher','Twin heavy stubber','Armoured hull')}}),
+  ]);
+  const ready=use(use(initial,1,{type:'setRoster',roster:[sentinel]}),2,{type:'setRoster',roster:[ridge,ridge]});
+  const s:Snapshot={...ready,round:2,phase:2,firstPlayer:1,active:1,phaseOpening:'2:1:2',rosterDetachments:{2:['Outlander Claw']},
+    scores:{2:{cp:2,primary:0,secondary:0}},models:ready.models!.map((m,i)=>({...m,position:{x:i===0?10:25,y:12+i*7}}))};
+  const pay={type:'useRosterStratagem' as const,rule:'Deft Manoeuvring' as const,units:['2-0']};
+  assert.throws(()=>use(s,2,pay),/Deft Manoeuvring/);
+  const declared=use(s,1,{type:'declareManualAttack',id:'1-0-0-0',targets:['2-0']});
+  assert.throws(()=>use(declared,2,{...pay,units:['2-1']}),/Deft Manoeuvring/);
+  const paid=use(declared,2,pay);
+  assert.equal(paid.scores?.[2]?.cp,1);
+  assert.equal(activeAttackDefenceStratagem(paid,'2-0-0-0')?.invulnerable,4);
+  assert.equal(activeAttackDefenceStratagem(paid,'2-1-0-0'),undefined);
+  assert.throws(()=>use(paid,2,pay),/Deft Manoeuvring/);
+  assert.equal(activeAttackDefenceStratagem({...paid,phase:3},'2-0-0-0'),undefined);
+});

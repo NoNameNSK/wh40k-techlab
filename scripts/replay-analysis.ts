@@ -1,4 +1,4 @@
-import { deploymentZoneIssue, phases, type MatchEvent, type Seat, type Snapshot } from '@techlab/protocol';
+import { deploymentZoneIssue, effectiveReplaySteps, isRollbackEvent, isRedoEvent, phases, type MatchEvent, type Seat, type Snapshot } from '@techlab/protocol';
 import { deploymentExposure, deploymentOptions } from '../apps/server/ai-deployment.ts';
 import { candidates, decisionHistory, effectiveControl, homeDefenseValue, homeObjective } from '../apps/server/ai-policy.ts';
 import { applyAction, MatchError } from '../apps/server/match.ts';
@@ -28,7 +28,8 @@ export function analyzeReplay(initial: Snapshot, events: MatchEvent[], log: stri
     if (number) decisions.set(Number(number[1]), line);
   }
   const findings: Finding[] = [];
-  const roles = [...rosterRoles(events.at(-1)?.after ?? initial)].map(([unit, role]) => ({
+  const finalState = events.reduce((state, event) => event.voided ? state : event.after, initial);
+  const roles = [...rosterRoles(finalState)].map(([unit, role]) => ({
     unit, name: role.name, role: roleLabel(role), points: role.points, specialist: role.specialist,
     instructions: instructionsForRole(role), movement: [] as number[], actions: [] as number[],
     attacks: [] as { event: number; target: string; matches: boolean }[], objectiveWindows: [] as number[],
@@ -36,13 +37,11 @@ export function analyzeReplay(initial: Snapshot, events: MatchEvent[], log: stri
   const roleByUnit = new Map(roles.map(entry => [entry.unit, entry]));
   const repeated = new Map<string, Finding>();
   const turnStarts = new Map<string, Snapshot>();
-  for (const [index, event] of events.entries()) {
-    const before = events[index - 1]?.after ?? initial;
+  for (const { index, event, before } of effectiveReplaySteps(initial, events)) {
     const after = event.after;
     const { actor, version } = event;
     const turn = before.round + ':' + before.active;
     if (before.firstPlayer && before.phase === 0 && !before.preBattle && !turnStarts.has(turn)) turnStarts.set(turn, before);
-    if (event.voided) continue;
     if (before.firstPlayer && after.firstPlayer && !after.preBattle) {
       const old = new Map((before.models ?? []).map(model => [model.id, model]));
       const moved = new Set((after.models ?? []).flatMap(model => {
@@ -135,7 +134,7 @@ export function analyzeReplay(initial: Snapshot, events: MatchEvent[], log: stri
 
     if (!before.firstPlayer || before.pending || !before.layout || !before.missions || (before.phase !== 0 && before.phase !== 4) ||
         !/\brequest\b/.test(actionLog)) continue;
-    const boundary = events.slice(index + 1).find(next => !next.voided && (next.after.phase !== before.phase ||
+    const boundary = events.slice(index + 1).find(next => !next.voided && !isRollbackEvent(next.label) && !isRedoEvent(next.label) && (next.after.phase !== before.phase ||
       next.after.active !== before.active || next.after.round !== before.round || next.after.finished));
     if (!boundary) continue;
     for (const seat of [1, 2] as const) {

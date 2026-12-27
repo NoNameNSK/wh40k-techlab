@@ -5,7 +5,7 @@ import { ChivalricOath } from './chivalric-oath';
 import { agentsFormationOptions, deathGuardPlagueChoice, deceptorFormationOptions, etherealPathwayOptions, extremisSurcharge, flyblownFormationOptions, informantNetworkOptions, possessedBladeOptions,
   risenRubricaeOptions,
   tauPrototypeOptions, tauStudentOptions } from '@techlab/protocol';
-import { alliedChaosCult, alliedRosterRule, assaultIngressTransports, backroomDealsOptions, canChooseNurglePlague, canSelectChivalricOath, cerebrexScoutsOptions, datasheetRedeployOptions, formationSplitOptions, hasDeepStrike, hasKeyword, invalidTransportFormationSplits, normalizeKeyword, nurglePlagues, reservePointsStatus, shadowAssassinNames, standardBattleSizes, subterraneanTrygonOptions, thunderhawkInsertionOptions, type Command, type Room, type Seat } from '@techlab/protocol';
+import { assaultIngressTransports, backroomDealsOptions, canChooseNurglePlague, canSelectChivalricOath, cerebrexScoutsOptions, datasheetRedeployOptions, formationSplitOptions, hasDeepStrike, hasKeyword, invalidTransportFormationSplits, normalizeKeyword, nurglePlagues, reservePointsStatus, rosterEnhancementBudget, rosterUnitLimitViolations, shadowAssassinNames, standardBattleSizes, subterraneanTrygonOptions, thunderhawkInsertionOptions, type Command, type Room, type Seat } from '@techlab/protocol';
 
 export function DeploymentSummary({ room, me }: { room: Room; me: Seat }) {
   const { models, setup } = room.snapshot;
@@ -77,18 +77,6 @@ export function Deployment({ room, me, connected, act }: {
       onClick={() => act({ type: 'chooseDeathGuardPlague', id: cornucophagus.id, rule: 'Cornucophagus', plague })}>{plague}</button>)}
   </DecisionPrompt>;
   const own = room.snapshot.armies?.[me] ?? [];
-  const needsBattleSize = ([1, 2] as const).some(seat => {
-    if (hasKeyword(room.snapshot.rosterDetachments?.[seat], 'Hypercrypt Legion', 'Warpstrike Champions', 'Flyboyz', 'Veiled Blade Elimination Force')) return true;
-    const faction = room.snapshot.armyFactions?.[seat];
-    if (!faction) return false;
-    if (hasKeyword([faction], 'ASURYANI', 'GENESTEALER CULTS', 'GREY KNIGHTS')) return true;
-    return room.snapshot.armies?.[seat]?.some(unit => unit.models.some(model => {
-      const rule = alliedRosterRule(faction, model.keywords);
-      return rule === 'Daemonic Pact' || rule === 'Corsairs and Travelling Players' ||
-        alliedChaosCult(faction, model.sourceUnit ?? unit.name, model.keywords) ||
-        !hasKeyword([faction], 'AGENTS OF THE IMPERIUM') && hasKeyword(model.keywords, 'AGENTS OF THE IMPERIUM');
-    }));
-  });
   const units = room.snapshot.models ?? [];
   const redeployPlan = setup.redeployment?.plan;
   const redeployOptions = datasheetRedeployOptions(room.snapshot, me);
@@ -187,7 +175,7 @@ export function Deployment({ room, me, connected, act }: {
   const trygons = subterraneanTrygonOptions(room.snapshot, me);
   const characterTrygons = trygons.filter(option => option.required || trygonCharacters.includes(option.model.id));
   const formation = {
-    pointLimit: needsBattleSize ? pointLimit : undefined,
+    pointLimit,
     reserves: [...new Set([...reserve, ...requiredReserve])],
     deepStrike: selectedDeepStrike,
     passengers: Object.entries(embarked).flatMap(([unit, transport]) => transport ? [{ unit: Number(unit), transport }] : []),
@@ -214,8 +202,13 @@ export function Deployment({ room, me, connected, act }: {
   const plagueRequired = canChooseNurglePlague(room.snapshot, me);
   const canConfirm = connected && !room.snapshot.pending && !setup.declared?.includes(me);
   const missingSplitPassengers = invalidTransportFormationSplits(room.snapshot, me, formation.passengers);
+  const enhancementCount = rosterEnhancementBudget(room.snapshot.rosterSources?.[me] ?? own);
+  const enhancementLimit = standardBattleSizes.find(size => size.points === pointLimit)?.enhancementLimit;
+  const enhancementBlocked = enhancementLimit !== undefined && enhancementCount > enhancementLimit && !override.trim();
+  const unitLimitViolations = rosterUnitLimitViolations(room.snapshot, me, pointLimit, assignments);
+  const unitLimitBlocked = unitLimitViolations.length > 0 && !override.trim();
   function submitFormation(acceptUnknownReservePoints?: boolean) {
-    if (missingSplitPassengers.length) return;
+    if (missingSplitPassengers.length || enhancementBlocked || unitLimitBlocked) return;
     setConfirmUnchecked(false);
     act({ type: 'declareFormation', formation: { ...formation, acceptUnknownReservePoints } });
   }
@@ -228,7 +221,7 @@ export function Deployment({ room, me, connected, act }: {
         onClick={() => submitFormation(true)}>Да, продолжить</button>
     </div> : <form className="roster-form" onSubmit={event => {
       event.preventDefault();
-      if (missingSplitPassengers.length || plagueRequired && !plague) return;
+      if (missingSplitPassengers.length || enhancementBlocked || unitLimitBlocked || plagueRequired && !plague) return;
       if (reservePointsStatus(formation, own, room.snapshot.rosterDetachments?.[me]) === 'unknown') setConfirmUnchecked(true);
       else submitFormation();
     }}>
@@ -237,12 +230,14 @@ export function Deployment({ room, me, connected, act }: {
       const extra = extremisSurcharge(unit, room.snapshot.rosterDetachments?.[me]);
       return extra > 0 && <p key={index}>Extremis Sanction · {unit.name} +{extra} очков</p>;
     })}
-    {needsBattleSize && <label>Формат партии
+    <label>Формат партии
       <select value={pointLimit ?? ''} onChange={event => setPointLimit(Number(event.target.value) || undefined)}>
         <option value="">Формат не указан</option>
         {standardBattleSizes.map(size => <option key={size.points} value={size.points}>{size.name} · {size.points} очков</option>)}
       </select>
-    </label>}
+    </label>
+    {enhancementLimit !== undefined && <p role="status">Лимит улучшений · {enhancementCount} из {enhancementLimit}{enhancementBlocked ? ' · превышен' : ''}</p>}
+    {unitLimitViolations.map(excess => <p role="status" key={excess.name}>Лимит отрядов · {excess.name} · {excess.count} из {excess.limit}{unitLimitBlocked ? ' · превышен' : ' · исключение'}</p>)}
     {trygons.length > 0 && <fieldset>
       <legend>Subterranean Assault · Trygon Character</legend>
       {trygons.map(({ model, required }) => {
@@ -445,7 +440,7 @@ export function Deployment({ room, me, connected, act }: {
     </p>)}
     <div className="prep-footer">
       <span>Подтвердили {setup.declared?.length ?? 0}/2</span>
-      <button disabled={!canConfirm || missingSplitPassengers.length > 0}>Подтвердить формирования</button>
+      <button disabled={!canConfirm || missingSplitPassengers.length > 0 || enhancementBlocked || unitLimitBlocked}>Подтвердить формирования</button>
     </div>
   </form>}</DecisionPrompt>;
 }

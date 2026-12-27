@@ -1,3 +1,4 @@
+import {randomMovementForUnit, randomMovementRecord} from '@techlab/protocol';
 import { useEffect, useState } from 'react';
 import { activeHagiomnifex, activeRighteousUnits, boardModelProfile, crusherStampedeBearer, dreadAbilities, dreadAbilityApplies, hymnsOfBattleApplies, sacredChampionsBonus, unendingSwarmUnitEnhancement } from '@techlab/protocol';
 import type { ArmyReference, Seat, Snapshot } from '@techlab/protocol';
@@ -53,8 +54,10 @@ export function ModelDatasheet({ code, snapshot, id, me, onClose, armyReference 
   const effectiveLeadership = leadership === undefined || !hymns && !dirgeheart ? leadership :
     Math.min(9, Math.max(2, leadership - Number(hymns)) + Number(dirgeheart));
   const baseMovement = hasKeyword(keywords, 'ORKS') ? profile?.movement ?? model.movement : model.movement;
+  const randomExpression = randomMovementForUnit(snapshot,model.id);
+  const randomRecord = randomMovementRecord(snapshot,model.id);
   const stats = [
-    ['M', (baseMovement + empoweredEnginesBonus(snapshot, model) + cursedLegionMovementBonus(snapshot, model) +
+    ['M', randomExpression ? randomExpression+'″'+(randomRecord?' → '+randomRecord.distance+'″':'') : (baseMovement + empoweredEnginesBonus(snapshot, model) + cursedLegionMovementBonus(snapshot, model) +
       stormlanceMovementBonus(snapshot, model) + 2 * Number(wolfTouchedUnit(snapshot, model)) +
       Number(sacredChampionsBonus(snapshot, model, 'movement')) + Number(righteous) +
       Number(rite === 'Catechism of Raging Fervour') + 2 * Number(unendingSwarmUnitEnhancement(snapshot, model, 'Relentless Hunger'))) + '″'],
@@ -102,8 +105,10 @@ export function ModelDatasheet({ code, snapshot, id, me, onClose, armyReference 
             <strong>{weapon.name}{weapon.count > 1 && ' ×' + weapon.count}</strong>
             <dl>{(melee ? [] : [['R', weapon.range]]).concat([
               ['A', String(weapon.attacks ?? '—')], [melee ? 'WS' : 'BS', weapon.skill],
-              ['S', String(rite === 'Psalm of Righteous Smiting' && typeof weapon.strength === 'number'
-                ? weapon.strength + 1 : weapon.strength ?? '—')],
+              ['S', 'noStrength' in weapon && weapon.noStrength ? '— (S' +
+                (Number(weapon.strength) + Number(rite === 'Psalm of Righteous Smiting')) + ')' :
+                String(rite === 'Psalm of Righteous Smiting' && typeof weapon.strength === 'number'
+                  ? weapon.strength + 1 : weapon.strength ?? '—')],
               ['AP', String(weapon.ap ?? '—')], ['D', String(weapon.damage ?? '—')],
             ]).map(([label, value]) => <div key={label}><dt>{label}</dt><dd>{value || '—'}</dd></div>)}</dl>
             {!!weapon.keywords?.length && <small>{weapon.keywords.join(' · ')}</small>}

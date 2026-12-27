@@ -1,7 +1,7 @@
 import { randomInt } from 'node:crypto';
 import { z } from 'zod';
 import { command, initial, normalizeKeyword, officialDisposition, rosterFactionOptions, weaponProfileGroup } from '@techlab/protocol';
-import { detachmentSelection } from './army-reference.ts';
+import { detachmentSelection, gscDetachmentIssue } from './army-reference.ts';
 import { gdcFaction, gdcManifest } from './gdc-files.ts';
 import { applyAction, MatchError } from './match.ts';
 import { compositionModelKey, declaredCompositionModels, prepareRoster, weaponFromStats } from './roster.ts';
@@ -554,6 +554,8 @@ export async function importListhammerList(entry: List, minimumPoints = strikeFo
   const detachments = entry.detachment.split(/\s*\|\s*/);
   const roster = await prepareRoster(parseExport(entry.listText, normalizeKeyword(catalogFaction), minimumPoints, detachments));
   const armyFaction = rosterFactionOptions(roster).find(name => normalizeKeyword(name) === normalizeKeyword(catalogFaction));
+  const issue = await gscDetachmentIssue(roster, detachments, armyFaction, 2000, [disposition]);
+  if (issue) throw Error(issue);
   const selection = await detachmentSelection(roster, detachments, armyFaction);
   if (!selection.ready) throw Error(faction + ' detachments: ' + selection.invalid.join(', '));
   const problems = roster.flatMap(unit => unit.models.flatMap(model => {

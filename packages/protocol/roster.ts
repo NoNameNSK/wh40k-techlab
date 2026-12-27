@@ -49,9 +49,23 @@ export const equippedWeapon = attackPool.omit({ weapons: true }).extend({
   name: z.string().trim().min(1).max(160),
   count: z.number().int().min(1).max(100),
   range: rangedWeaponRange.nullable(),
+  // Core 02.04.01: an explicitly absent Strength is S1 when a rule
+  // interacts with it. Keep an explicit marker for the source profile.
+  // An incomplete numeric weapon export is still invalid unless it
+  // explicitly declares that characteristic absent.
+  strength: z.union([attackPool.shape.strength, z.null(), z.string().trim().regex(/^[-–—−]$/)]).optional(),
+  noStrength: z.literal(true).optional(),
   keywords: transportKeywords.default([]),
   rulesText: z.string().trim().min(1).max(4000).optional(),
   modeGroup: z.string().trim().min(1).max(900).optional(),
+}).superRefine((weapon, ctx) => {
+  if (weapon.strength === undefined && !weapon.noStrength ||
+      weapon.noStrength && typeof weapon.strength === 'number' && weapon.strength !== 1) {
+    ctx.addIssue({code: 'custom', path: ['strength'], message: 'Укажите S либо явно отметьте отсутствие характеристики'});
+  }
+}).transform(({strength, noStrength: declared, ...weapon}) => {
+  const noStrength = declared || typeof strength !== 'number';
+  return {...weapon, strength: noStrength ? 1 : strength as number, ...(noStrength ? {noStrength: true as const} : {})};
 });
 
 export function weaponProfileGroup(weapon: Pick<z.infer<typeof equippedWeapon>, 'name' | 'modeGroup'>) {
@@ -200,7 +214,8 @@ export function supportsAutomaticMelee(weapon: z.infer<typeof equippedWeapon>) {
   const abilities = automaticWeaponAbilities(weapon);
   return weapon.range === null && weapon.hit !== null && !!abilities &&
     !abilities.torrent && !abilities.blast && !abilities.melta && !abilities.rapidFire && !abilities.heavy && !abilities.assault &&
-    !abilities.indirectFire && !abilities.ignoresCover && !abilities.closeQuarters;
+    // Ignores Cover can be granted to all weapons; it has no melee effect.
+    !abilities.indirectFire && !abilities.closeQuarters;
 }
 export const rangedWeaponDistance = z.object({ name: z.string().trim().min(1).max(160), range: rangedWeaponRange,
   melta: z.literal(true).optional() });
@@ -211,6 +226,22 @@ export const guardOrder = z.enum([...guardOrders, 'Target Weak Spot', 'Move to t
 export type GuardOrder = z.infer<typeof guardOrder>;
 export const officerOrders = z.object({ limit: z.number().int().min(1).max(5), targets: z.array(z.string()).min(1).max(6),
   range: z.number().int().min(6).max(24), allowed: z.array(guardOrder).min(1).optional() });
+export const randomMovementPattern = /^(?:[1-9]|1[0-2])?D[36](?:\+(?:[1-9]|1\d|20))?$/;
+export function randomMovementExpression(value: unknown) {
+  if (typeof value !== 'string') return undefined;
+  const expression = value.trim().toUpperCase().replace(/[\s"″]/g, '');
+  return randomMovementPattern.test(expression) ? expression : undefined;
+}
+export function randomMovementParts(expression: string) {
+  const match = /^(\d+)?D([36])(?:\+(\d+))?$/.exec(expression);
+  if (!match || !randomMovementPattern.test(expression)) return undefined;
+  return { dice: Number(match[1] ?? 1), sides: Number(match[2]) as 3 | 6, bonus: Number(match[3] ?? 0) };
+}
+export function randomMovementMinimum(expression: string) {
+  const parts = randomMovementParts(expression);
+  return parts ? parts.dice + parts.bonus : 0;
+}
+
 export const modelProfile = z.object({
   name: z.string().trim().min(1).max(160),
   sourceUnit: z.string().trim().min(1).max(160).optional(),
@@ -236,6 +267,7 @@ export const modelProfile = z.object({
   wargear: z.array(z.string().trim().min(1).max(160)).max(100).optional(),
   count: z.number().int().min(1).max(100),
   movement: z.number().min(0).max(100).nullable(),
+  randomMovement: z.string().regex(randomMovementPattern).optional(),
   wounds: z.number().int().min(1).max(500).nullable(),
   oc: z.number().int().min(0).max(100).nullable(),
   footprint: footprint.nullable(),
@@ -253,7 +285,7 @@ export const modelProfile = z.object({
 });
 export const chaosMarks = ['CHAOS UNDIVIDED', 'KHORNE', 'TZEENTCH', 'NURGLE', 'SLAANESH'] as const;
 
-export const roster = z.array(z.object({
+const rosterShape = z.array(z.object({
   name: z.string().trim().min(1).max(160),
   attachedTo: z.number().int().min(0).max(149).optional(),
   // Derived from the matching catalogue datasheet; never trusted as raw roster input.
@@ -274,7 +306,31 @@ export const roster = z.array(z.object({
 })).min(1).max(150).refine(units =>
   units.reduce((total, unit) => total + unit.models.reduce((count, model) => count + model.count, 0), 0) <= 600,
   'Ростер содержит более 600 моделей',
-);
+).superRefine((units, ctx) => {
+  if (!units.some(unit=>unit.models.some(model=>model.randomMovement))) return;
+  for (const [index, unit] of units.entries()) {
+    const expressions = new Set(unit.models.flatMap(m => m.randomMovement ? [m.randomMovement] : []));
+    for (const attached of units.filter(entry => entry.attachedTo === index)) {
+      for (const model of attached.models) if (model.randomMovement) expressions.add(model.randomMovement);
+    }
+    if (expressions.size > 1) ctx.addIssue({code:'custom',path:[index,'models'],message:'Разные формулы случайного M одного отряда не поддерживаются'});
+  }
+});
+// Normalize a declared random Move to a safe minimum for previews, while
+// retaining its printed expression. Actual Movement is rolled once when selected.
+export const roster = z.preprocess(raw => Array.isArray(raw) && raw.some(unit=>unit && Array.isArray(unit.models) &&
+  unit.models.some((model: any)=>model && (typeof model.movement === 'string' || model.randomMovement !== undefined))) ? raw.map(unit => {
+  if (!unit || typeof unit !== 'object' || Array.isArray(unit) || !Array.isArray(unit.models)) return unit;
+  return {...unit, models: unit.models.map((model: unknown) => {
+    if (!model || typeof model !== 'object' || Array.isArray(model)) return model;
+    const fields = model as Record<string, unknown>;
+    const printed = randomMovementExpression(fields.movement), marked = randomMovementExpression(fields.randomMovement);
+    if (printed && fields.randomMovement !== undefined && printed !== marked) return model;
+    const expression = printed ?? marked;
+    if (!expression) return model;
+    return {...fields, movement: randomMovementMinimum(expression), randomMovement: expression};
+  })};
+}) : raw, rosterShape);
 export type Roster = z.infer<typeof roster>;
 export type ModelProfile = z.infer<typeof modelProfile>;
 export type Footprint = z.infer<typeof footprint>;

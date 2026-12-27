@@ -1,4 +1,4 @@
-import { automaticWeaponAbilities, boardModelProfile, declareChargeIssue, eligibleChargeTargets, feelNoPainThreshold, resolveOrderedAttackPool, totalPoints, type MatchEvent, type Seat, type Snapshot } from '@techlab/protocol';
+import { effectiveReplaySteps, automaticWeaponAbilities, boardModelProfile, declareChargeIssue, eligibleChargeTargets, feelNoPainThreshold, resolveOrderedAttackPool, totalPoints, type MatchEvent, type Seat, type Snapshot } from '@techlab/protocol';
 
 export const hudPresets = {
   field: { label: 'Поле', compact: true, fullAuras: false, fullRanges: false },
@@ -80,12 +80,9 @@ export function unspentChargeUnits(state: Snapshot, actor: Seat) {
 }
 
 export function replayPointSwings(initial: Snapshot, events: readonly (Omit<MatchEvent,'after'> & {after:Pick<Snapshot,'round'|'scores'>})[]) {
-  let scores = [totalPoints(initial.scores?.[1]), totalPoints(initial.scores?.[2])];
-  return events.flatMap((event, index) => {
-    if (event.voided) return [];
+  return Array.from(effectiveReplaySteps(initial, events)).flatMap(({ event, index, before }) => {
     const next = [totalPoints(event.after.scores?.[1]), totalPoints(event.after.scores?.[2])];
-    const left = next[0] - scores[0], right = next[1] - scores[1];
-    scores = next;
+    const left = next[0] - totalPoints(before.scores?.[1]), right = next[1] - totalPoints(before.scores?.[2]);
     return left !== right && left >= 0 && right >= 0 ? [{
       frame: index + 1, version: event.version, round: event.after.round, change: left - right,
       deltas: [left, right], label: event.label.split(' · ИИ: ')[0],

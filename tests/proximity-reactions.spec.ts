@@ -9457,7 +9457,7 @@ for (const card of [
   { name: 'Monofilament Web', mark: 'Night Spinner', effect: 'pinned', weapon: 'Doomweaver', manual: true, automatic: true },
   { name: 'Withering Hail', mark: 'Leman Russ Exterminator', effect: 'AP улучшен', weapon: 'Exterminator autocannon', manual: true,
     followUp: true, followUpKeywords: ['ASTRA MILITARUM'] },
-  { name: 'Crossfire', mark: 'Achilles Ridgerunners', effect: 'AP улучшен', manual: true,
+  { name: 'Crossfire', mark: 'Achilles Ridgerunners', effect: 'AP улучшен', manual: true, weapon: 'Test rifle',
     followUp: true, followUpKeywords: ['GENESTEALER CULTS'] },
   { name: 'On My Signal, Fire!', mark: 'Inquisitor Kroyle', effect: 'переброс Hit', manual: true,
     followUp: true, followUpKeywords: ['IMPERIUM', 'INFANTRY', 'BATTLELINE'] },
@@ -9552,7 +9552,19 @@ for (const card of [
     const active = await connect(enemy.request, baseURL!, code);
     const defending = await connect(defender.request, baseURL!, code);
     try {
+      const openActions = async (page: typeof a) => {
+        const workspace = page.locator('.strategy-options');
+        if (await workspace.count() && !(await workspace.evaluate(element => element.hasAttribute('open')))) await workspace.locator('summary').first().click();
+        const panel = page.locator('.map-action-panel');
+        if (await panel.count() && !(await panel.evaluate(element => element.hasAttribute('open')))) await panel.locator('summary').first().click();
+      };
+      const closeResult = async (page: typeof a, waitForNative = false) => {
+        const dialog = page.getByRole('dialog', { name: 'Результат атаки', exact: true });
+        if (waitForNative) await dialog.waitFor({ state: 'visible', timeout: 1500 }).catch(() => {});
+        if (await dialog.isVisible()) await dialog.getByRole('button', { name: 'Закрыть', exact: true }).click();
+      };
       if (card.manual && card.weapon) {
+        await openActions(a);
         await a.getByText('Записать стрельбу по внешним кубам', { exact: true }).click();
         await a.getByRole('combobox', { name: 'Necron Warriors · 2-0', exact: true }).selectOption('hit');
         await a.getByLabel(attacker.name + ' · ' + attacker.id + ' · ' + card.weapon, { exact: true }).check();
@@ -9564,6 +9576,10 @@ for (const card of [
         active.current().version);
       await expect.poll(() => defending.current().snapshot.pending?.type).toBe(card.manual ? 'manualShooting' : 'shot');
       await defending.send({ type: 'approve' }, defending.current().version);
+      if (card.mark && !card.automatic && !card.block) {
+        await expect.poll(() => defending.current().snapshot.postShotChoice?.[0]?.rule).toBe(card.name);
+        await Promise.all([closeResult(a, !card.manual), closeResult(b, !card.manual)]);
+      }
       if (card.automatic) {
         const marker = b.getByLabel(card.name, { exact: true });
         await expect(marker).toBeVisible();
@@ -9589,6 +9605,7 @@ for (const card of [
         expect(recording.events.find(event => event.version === version)?.label).toContain(card.effect);
         await active.send({ type: 'rollback', target: version }, version);
         await expect(marker).toHaveCount(0);
+        await closeResult(a, !card.manual);
         await pick.click();
         await expect(marker).toBeVisible();
         return;
@@ -9635,16 +9652,19 @@ for (const card of [
         expect(recording.events.find(event => event.version === version)?.label).toContain(card.logEffect ?? card.effect);
         await active.send({ type: 'rollback', target: version }, version);
         await expect(marker).toHaveCount(0);
+        await closeResult(a);
         await pick.click();
         await expect(marker).toBeVisible();
         if (card.passenger) {
           await active.send({ type: 'declareManualAttack', id: passenger.id, targets: ['2-0'] }, active.current().version);
+          await Promise.all([openActions(a), openActions(b)]);
           const effect = card.effect === 'AP улучшен' ? 'AP улучшен на 1' : card.effect;
           for (const page of [a, b]) await expect(page.getByText(`${card.name} · Necron Warriors · ${effect}${card.psychic ? ' для Psychic' : ''}`,
             { exact: true })).toBeVisible();
         }
         if (card.followUp) {
           await active.send({ type: 'declareManualAttack', id: passenger.id, targets: ['2-0'] }, active.current().version);
+          await Promise.all([openActions(a), openActions(b)]);
           const description = card.effect === 'AP улучшен' ? 'AP улучшен на 1' : card.effect;
           for (const page of [a, b]) await expect(page.getByText(`${card.name} · Necron Warriors · ${description}`, { exact: true })).toBeVisible();
           if (card.name === 'Titanic Fire Support') {
@@ -11699,6 +11719,10 @@ test('Murderous Crossfire marks an external hit and shows the AP bonus to the ne
       await choose();
       await acting.send({ type: 'declareManualAttack', id: ally.id, targets: ['2-0'] }, acting.current().version);
       await expect.poll(() => observing.current().snapshot.manualAttack?.unit).toBe('1-1');
+      const workspace = page.locator('.strategy-options');
+      if (await workspace.count() && !(await workspace.evaluate(element => element.hasAttribute('open')))) await workspace.locator('summary').first().click();
+      const panel = page.locator('.map-action-panel');
+      if (await panel.count() && !(await panel.evaluate(element => element.hasAttribute('open')))) await panel.locator('summary').first().click();
       await expect(page.getByText('Foes · Murderous Crossfire · AP улучшен на 1', { exact: true })).toBeVisible();
     } finally {
       acting.close();
@@ -14238,8 +14262,13 @@ for (const rule of ['Strategium Command', 'Kroot Ambush'] as const) test(rule +
       const field = a.getByLabel('Игровое поле');
       await field.getByRole('button', { name: 'First 1-1-0-0', exact: true }).click();
       const box = (await field.boundingBox())!;
-      await field.click({ position: { x: 17 / 60 * box.width, y: 25 / 44 * box.height } });
+      // Use a map coordinate outside the contextual reserve button shown
+      // near the selected model. The previous x17/y25 hit that button on
+      // the default viewport, so it transferred the first unit instead.
+      await field.click({ position: { x: 17 / 60 * box.width, y: 15 / 44 * box.height } });
       await expect.poll(() => remote.current().snapshot.setup?.redeployment?.plan?.selected).toEqual(['1-1']);
+      await expect.poll(() => remote.current().snapshot.models?.find(model => model.id === first.id)?.position?.y).toBeCloseTo(15, 0);
+      expect(remote.current().snapshot.setup?.formations?.[1].reserves).toEqual([]);
       const finish = a.getByRole('button', { name: 'Завершить передислокацию', exact: true });
       if (kroot) await expect(finish).toBeDisabled();
       const transfer = kroot ? command : second;

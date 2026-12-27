@@ -133,8 +133,7 @@ test('Morgog’s Finkin’ Cap opens once at opposing Movement close and may rer
 test('Madcap Meks resolves Temperamental Shokka and marks a unit hit by Enhanced Runt-maw', () => {
   const mek = { ...boy, name: 'Big Mek with Shokk Attack Gun', keywords: ['ORKS', 'INFANTRY', 'CHARACTER', 'BIG MEK'],
     weapons: [{ ...gun, name: 'Shokk Attack Gun', attacks: 1 }] };
-  const state = battlefield('Madcap Meks', [{ name: mek.name, models: [mek],
-    enhancements: ['Temperamental Shokka (Upgrade)', 'Enhanced Runt-maw (Upgrade)'] }]);
+  const state = battlefield('Madcap Meks', [{ name: mek.name, models: [mek], enhancements: ['Temperamental Shokka (Upgrade)'] }]);
   const [source, target] = state.models!;
   const shooting = { ...state, phase: 2 };
   const activated = withRecordedMatchRandom([1], () => applyAction(shooting, [], 1, { type: 'useOrkDetachmentEnhancement', id: source.id })).state;
@@ -143,8 +142,12 @@ test('Madcap Meks resolves Temperamental Shokka and marks a unit hit by Enhanced
     { type: 'proposeShot', attacker: source.id, target: target.id, weapon: 0 })).state;
   const resolved = withRecordedMatchRandom([1], () => applyAction(shot, [], 2, { type: 'approve' })).state;
   assert.equal(resolved.models?.find(model => model.id === source.id)?.wounds, 0);
-  assert.equal(resolved.postShotChoice?.[0]?.rule, 'Enhanced Runt-maw');
-  const marked = applyAction(resolved, [], 1, { type: 'resolvePostShotImpact', id: source.id, target: '2-0' }).state;
+  const runtmaw = battlefield('Madcap Meks', [{ name: mek.name, models: [mek], enhancements: ['Enhanced Runt-maw (Upgrade)'] }]);
+  const [runtSource, runtTarget] = runtmaw.models!;
+  const hit = withRecordedMatchRandom([4], () => applyAction({ ...runtmaw, phase: 2 }, [], 1, { type: 'proposeShot', attacker: runtSource.id, target: runtTarget.id, weapon: 0 })).state;
+  const markedHit = withRecordedMatchRandom([6, 1], () => applyAction(hit, [], 2, { type: 'approve' })).state;
+  assert.equal(markedHit.postShotChoice?.[0]?.rule, 'Enhanced Runt-maw');
+  const marked = applyAction(markedHit, [], 1, { type: 'resolvePostShotImpact', id: runtSource.id, target: '2-0' }).state;
   assert.equal(marked.postShotEffects?.['2-0']?.[0]?.rule, 'Enhanced Runt-maw');
 });
 

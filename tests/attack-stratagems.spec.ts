@@ -3923,7 +3923,7 @@ for (const boost of [
   { rule: 'Divine Guidance', phase: 2, cost: 1, detachment: 'Army of Faith', keywords: ['ADEPTA SORORITAS'] },
   { rule: 'Targeting Override', phase: 2, cost: 1, detachment: 'Haloscreed Battle Clade', keywords: ['ADEPTUS MECHANICUS'] },
   { rule: 'Eradication Protocols', phase: 2, cost: 1, detachment: 'Haloscreed Battle Clade', keywords: ['ADEPTUS MECHANICUS'] },
-  { rule: 'Primed and Readied', phase: 2, cost: 2, detachment: 'Host of Ascension', keywords: ['GENESTEALER CULTS'] },
+  { rule: 'Primed and Readied', phase: 2, cost: 1, detachment: 'Host of Ascension', keywords: ['GENESTEALER CULTS'], shootingSelection: true, opponent: true },
   { rule: 'Honoured Interred', phase: 2, cost: 1, detachment: 'Might of the Moritoi', keywords: ['ADEPTUS CUSTODES', 'DREADNOUGHT'] },
   { rule: 'Never Outgunned', phase: 2, cost: 1, detachment: 'Renegade Warband', keywords: ['HERETIC ASTARTES'],
     opponent: true, shootingSelection: true, mode: 'Sustained Hits 1' },

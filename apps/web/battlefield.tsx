@@ -1,3 +1,4 @@
+import {randomMovementRollOption, randomMovementForUnit, randomMovementRecord, pendingRandomMovementUnit} from '@techlab/protocol';
 import { activeProximityShot } from '@techlab/protocol';
 import { StrategyRoster, useStrategyLayout } from './strategy-workspace';
 import { phases } from '@techlab/protocol';
@@ -45,7 +46,7 @@ import { drakolitheRemaining, hasUnspentReductusMine, isRiledUp, makariBannerTar
   fallBackInterruptionStratagemPayments, hiddenAmongstTheDeadOptions, isFallBackInterruptionStratagem, reactiveMovementReserveAllowed, reactiveMovementStratagemPayments,
   reactiveMovementStratagems, rileMovementOptions, scoutDraftIssues, scoutRange, transportDisembarkBlocksCharge } from '@techlab/protocol';
 import { canUnleashShadowInTheWarp, canUseInsaneBravery, commandBattleShockTest, cystTargets, eligibleCystModels, floatingDeathTargets, harbingerOfDespairTargets, mortalWoundTargets, neuralDisruptionTargets, neuroloidActive, neuroloidTargets, parasiticInfectionOption, parasiticInfectionPlacementIssue, ripperSwarmTokens, seedSporeMinesIssue, seedSporeMinesModels, sporeMinePlacementIssue, sporeMineTokens, trappedPassengerUnits, emergencyCircularLanding, emergencyDisembarkPlacementIssue } from '@techlab/protocol';
-import { canRerollAdvance, selectedShootingUnit, shootingSelectionOption, unitHasNoAttackWeapons } from '@techlab/protocol';
+import { canRerollAdvance, sacredBannerReroll, selectedShootingUnit, shootingSelectionOption, unitHasNoAttackWeapons } from '@techlab/protocol';
 import { choiceSamplesOptions, destructionRevivalWounds, nartheciumOptions, nartheciumVariant, neocapacitorTargets, reanimationTargets, repairOptions, resurrectionOrbLoadout, resurrectionOrbTargets, revivalPlacementIssue, tearsOfIshaOptions, willOfIronPlacementIssue } from '@techlab/protocol';
 import { airRaidOptions, beastscentOption, canSelectArchonsWill, canSelectFulgrimMode, canSelectRaiderMode, closeDeepStrikeRegionIssue, closeDeepStrikeStopsCharge, crushingImpactOptions, datasheetRedeployTarget, embarkOptions, explosivesOptions, fallBackDraftIssues, fallBackFor, fallBackOptions, firingDeckSelections, fixedAdvance, fulgrimModeNames, goldenLightPayments, groundMineOptions, guardOrderOptions, paidCloseDeepStrikeStratagem, veilOfTimeOption,
   activePostShotChoice, advancedTransportDisembarkIssue, canEmpowerLitheCharge, canEmpowerPain, canEmpowerTalos, fleshcraftOptions, miracleOptions, movementCharacteristic, objectiveControlForState, overwatchBlocked, overwatchBlockOptions, painAdvanceRule, painChargeReroll, postShotImpactRules, raiderDisembarkDistance, raiderModes, raiderPassengerCount,
@@ -63,9 +64,9 @@ import { createPortal } from 'react-dom';
 import { Fragment, useContext, useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode, type Dispatch, type SetStateAction } from 'react';
 import { secondaryAreas, SecondaryAreaOverlay, TemptingTargetOverlay, TerritoryControls, TerritoryOverlay,
   type SecondaryAreaSelection, type TerritorySelection } from './secondary-areas';
-import { deathTrapOptions, objectiveMissionActions, vanguardOperationOptions } from '@techlab/protocol';
+import { deathTrapOptions, objectiveMissionActions, surveilActions, vanguardOperationOptions } from '@techlab/protocol';
 import { MissionObjectiveTokenOverlay, MissionObjectiveTokenToolbar } from './mission-objective-tokens';
-import { beaconDesignationOptions, cleanseOptions, plunderOptions, temptingTargetChoices } from '@techlab/protocol';
+import { punishmentTargetOptions, beaconDesignationOptions, cleanseOptions, plunderOptions, temptingTargetChoices, unitHasCurrentPositiveOC } from '@techlab/protocol';
 import { ammoRuntsRule, attackAbilityKey, boardModelProfile, incoherentUnits, invalidMovementPositions, deploymentZoneIssue, disembarkDistance, disembarkIssues, fitsBattlefield, gridPositions,
   hasDeepStrike, hasInfiltrators, hasKeyword, infiltratorClearance, maximumCharge, nearestFootprintPoint, nearestFootprintSegment, overlapsAt, solidTerrainAt, transportArrival,
   touchesZone, withinChargeDistance, strategicReserveEdgePlacement, inheritedIngressPlacement } from '@techlab/protocol';
@@ -1167,6 +1168,13 @@ export function Board({ models = [], templates = noTemplates, onPasteTemplates, 
           tokens.push({ unit, token: 'Ammo Runts', owner: model.owner });
         }
       }
+      for (const owner of [1, 2] as const) {
+        const mark = snapshot.punishmentMarks?.[owner], turn = battleTurnIndex(snapshot);
+        if (!mark || turn < mark.turn || turn > mark.turn + 1) continue;
+        for (const unit of mark.units) if (representatives.has(unit)) {
+          tokens.push({ unit, token: 'Punishment · condemned · ' + unit, owner });
+        }
+      }
       for (const mark of Object.values(snapshot.timedEnemyMarks ?? {})) {
         if (mark.target && mark.rule === 'Found ’Em!' && mark.turn === battleTurnIndex(snapshot) && representatives.has(mark.target)) {
           tokens.push({ unit: mark.target, token: 'Kommando Grot', owner: mark.owner });
@@ -1307,8 +1315,7 @@ export function Board({ models = [], templates = noTemplates, onPasteTemplates, 
       <span>{aim.distance.toFixed(1)}″ · {aim.visible ? 'Цель видна' : 'Цель не видна'}</span>
       <AimRange snapshot={snapshot} source={aim.source} distance={aim.distance} roomCode={weaponRanges?.roomCode} />
     </AimLabel>}
-    {shownModels.map(model => model.position && (model.wounds > 0 || snapshot && canActAsFighter(snapshot, model) ||
-      snapshot?.fightOnDeath?.includes(model.id) ||
+    {shownModels.map(model => model.position && (model.wounds > 0 || snapshot && retainedOnBattlefield(snapshot, model) ||
       snapshot?.officersAwaitingDemise?.includes(model.id)) &&
       (level === undefined || (model.position.z ?? 0) === level) && <button key={model.id} type="button"
       data-board-model={model.id}
@@ -1561,6 +1568,23 @@ function ThreeUnitSelectionPrompt({ title, confirm, options, select, allowSkip }
     </label>)}
     <button type="button" disabled={!units.length} onClick={() => select(units)}>{confirm}</button>
     {allowSkip && <button type="button" onClick={() => select([])}>Skip</button>}
+  </DecisionPrompt>;
+}
+
+function PunishmentChoice({ options, connected, submit }: {
+  options: NonNullable<ReturnType<typeof punishmentTargetOptions>>;
+  connected: boolean; submit: (units: string[]) => void;
+}) {
+  const [selected, setSelected] = useState<string[]>([]);
+  const valid = selected.filter(unit => options.targets.some(option => option.unit === unit));
+  return <DecisionPrompt title="Punishment · выберите condemned отряды"
+    detail={'Выберите от 1 до ' + options.max + ' допустимых вражеских отрядов.'} active={connected} priority={30}>
+    {options.targets.map(option => <label key={option.unit} className="strategy-option">
+      <input type="checkbox" checked={valid.includes(option.unit)} disabled={!connected || !valid.includes(option.unit) && valid.length >= options.max}
+        onChange={event => setSelected(event.target.checked ? [...valid, option.unit] : valid.filter(unit => unit !== option.unit))}/>
+      {option.name} ({option.unit}){option.objective ? ' · цель' : ''}{option.killer ? ' · уничтожил отряд' : ''}
+    </label>)}
+    <button type="button" disabled={!connected || valid.length === 0} onClick={() => submit(valid)}>Подтвердить Punishment</button>
   </DecisionPrompt>;
 }
 
@@ -1887,6 +1911,7 @@ export function Battlefield({ room, me, strategy, packDispositions, templates = 
     unit?: string; objective?: number; guards?: Record<number, string> }>();
   const missionTurn = cpTurn(room.snapshot);
   const mission = room.snapshot.missions?.players?.[me];
+  const punishmentChoices = punishmentTargetOptions(room.snapshot, me);
   const beaconChoices = beaconDesignationOptions(room.snapshot, me);
   const temptingObjectives = temptingTargetChoices(room.snapshot, me);
   const burdenOpen = connected && !!room.snapshot.firstPlayer && !room.snapshot.preBattle && !room.snapshot.finished &&
@@ -1950,7 +1975,7 @@ export function Battlefield({ room, me, strategy, packDispositions, templates = 
     .map(option => [option.key, option] as const))).values()];
   const machineLordChoices = timedMarkNotices.filter(option => option.rule.rule === 'Lord of Machines' && option.source.owner === me);
   const guardEnhancementChoices = timedMarkNotices.filter(option => option.source.owner === me &&
-    (option.rule.rule === 'Sacred Unguents' || option.rule.rule === 'Scare Gas Grenades' || option.rule.rule === 'Guerrilla Adepts' ||
+    (option.rule.rule === 'Integrated Tactics' || option.rule.rule === 'Sacred Unguents' || option.rule.rule === 'Scare Gas Grenades' || option.rule.rule === 'Guerrilla Adepts' || option.rule.rule === 'Spotter' ||
       'friendKnight' in option.rule || 'friendChaosKnight' in option.rule));
   const artillery = artillerySupportOptions(room.snapshot, me);
   const miasmic = miasmicBombardmentOptions(room.snapshot, me);
@@ -2015,9 +2040,10 @@ export function Battlefield({ room, me, strategy, packDispositions, templates = 
   const archonChoices = room.snapshot.phase === 0 && room.snapshot.round === 1
     ? [...new Map(own.filter(model => canSelectArchonsWill(room.snapshot, me, model.id))
       .map(model => [model.id.split('-').slice(0, 2).join('-'), model])).values()] : [];
-  const destroyed = [...models, ...(room.snapshot.splitCasualties ?? [])].filter(model => model.wounds === 0 && !canActAsFighter(room.snapshot, model) &&
-    !room.snapshot.fightOnDeath?.includes(model.id) &&
-    !room.snapshot.officersAwaitingDemise?.includes(model.id));
+  // A retained casualty is still present (including outside Fight), but
+  // canActAsFighter is deliberately narrower than battlefield presence.
+  const destroyed = [...models, ...(room.snapshot.splitCasualties ?? [])].filter(model => model.wounds === 0 &&
+    !retainedOnBattlefield(room.snapshot, model) && !room.snapshot.officersAwaitingDemise?.includes(model.id));
   const ownLosses = new Map<string, number>();
   for (const model of destroyed) {
     if (model.owner === me) ownLosses.set(model.name, (ownLosses.get(model.name) ?? 0) + 1);
@@ -2368,12 +2394,12 @@ export function Battlefield({ room, me, strategy, packDispositions, templates = 
   const revenantKey = movementPhaseKey(room.snapshot) + ':' + revenants.map(option => option.model.id).join(',');
   const hyperphasic = hyperphasicRecallOptions(room.snapshot, me);
   const hyperphasicKey = movementPhaseKey(room.snapshot) + ':' + hyperphasic.map(option => option.unit).join(',');
-  const detonators = demise ? detonatorOptions(room.snapshot, demise) : [];
+  const detonators = demise && !room.snapshot.deadlyDemiseDamage?.length ? detonatorOptions(room.snapshot, demise) : [];
   const demiseStratagem = demise && activeDeadlyDemiseStratagem(room.snapshot, demise);
   const demolition = models.find(model => model.id === room.snapshot.demolitionCharges?.[0]);
   const demiseDamage = room.snapshot.deadlyDemiseDamage?.[0];
   const demiseRecipients = demiseDamage ? mortalWoundTargets(room.snapshot, demiseDamage.target) : [];
-  const trapped = demise ? trappedPassengerUnits(room.snapshot, demise) : [];
+  const trapped = demise && !demiseDamage ? trappedPassengerUnits(room.snapshot, demise) : [];
   const emergencyDamage = room.snapshot.emergencyDisembarkDamage;
   const canArrive = movementOpen && !!room.snapshot.firstPlayer && !room.snapshot.preBattle && (nativeIngressReady || movementMode === 'normal' && room.snapshot.phase === 1 ||
     room.snapshot.pending?.type === 'transition' && room.snapshot.pending.reaction === me);
@@ -4389,7 +4415,7 @@ export function Battlefield({ room, me, strategy, packDispositions, templates = 
       if (regeneration?.owner === me && regeneration.options.includes(radialTarget.id)) {
         radialActions.push({ label: 'Regenerating Monstrosities', run: () => act({ type: 'chooseRegeneration', id: radialTarget.id }) });
       }
-      if (reanimation && !reanimation.projectors?.length && reanimationOwner === me && radialTarget.id.startsWith(reanimation.unit + '-')) {
+      if (reanimation && !reanimation.reroll && !reanimation.projectors?.length && reanimationOwner === me && radialTarget.id.startsWith(reanimation.unit + '-')) {
         const name = reanimation.rule ?? 'Reanimation Protocols';
         radialActions.push({ label: name, run: () => setRevivalDraft({
           source: reanimation.unit, ability: 'resolveReanimation', name,
@@ -4398,7 +4424,7 @@ export function Battlefield({ room, me, strategy, packDispositions, templates = 
       if (fleshcraftOptions(room.snapshot, me, radialTarget.id)) radialActions.push({
         label: 'Fleshcraft · 1 Pain token', run: () => act({ type: 'fleshcraft', id: radialTarget.id }),
       });
-      if (reanimationOwner === me && reanimation?.projectors?.includes(radialTarget.id)) {
+      if (reanimationOwner === me && !reanimation?.reroll && reanimation?.projectors?.includes(radialTarget.id)) {
         radialActions.push({ label: 'Nanoscarab Projector', run: () => act({
           type: 'useNanoscarabProjector', unit: reanimation.unit, id: radialTarget.id,
         }) });
@@ -4542,9 +4568,14 @@ export function Battlefield({ room, me, strategy, packDispositions, templates = 
       if (room.snapshot.active === me && room.snapshot.forwardsAdvanceWindow === statusUnit) radialActions.push({
         label: 'Forwards, for Blood! · перебросить Advance', run: () => act({ type: 'rerollForwardsAdvance', id: radialTarget.id }),
       });
+      const bannerAdvance = sacredBannerReroll(room.snapshot, me, radialTarget.id);
       if (canRerollAdvance(room.snapshot, me, radialTarget.id)) radialActions.push({
-        label: 'Command Re-roll · Advance · 1 CP', disabled: !connected,
+        label: bannerAdvance ? 'Sacred Banner · Advance · 0 CP' : 'Command Re-roll · Advance · 1 CP', disabled: !connected,
         run: () => act({ type: 'rerollAdvance', id: radialTarget.id }),
+      });
+      if (canRerollAdvance(room.snapshot, me, radialTarget.id)) for (const die of miracles) radialActions.push({
+        label: (bannerAdvance ? 'Sacred Banner' : 'Command Re-roll') + ' · Advance · Miracle Die ' + die.value + (bannerAdvance ? ' · 0 CP' : ' · 1 CP'), disabled: !connected,
+        run: () => act({ type: 'rerollAdvance', id: radialTarget.id, miracle: die.id }),
       });
       if (canRerollAdvance(room.snapshot, me, radialTarget.id, undefined, true)) radialActions.push({
         label: 'Perfectly Adapted · Advance', disabled: !connected,
@@ -4558,6 +4589,10 @@ export function Battlefield({ room, me, strategy, packDispositions, templates = 
         if (canRerollAdvance(room.snapshot, me, radialTarget.id, discount)) radialActions.push({
           label: name + ' · Advance · 0 CP', disabled: !connected,
           run: () => act({ type: 'rerollAdvance', id: radialTarget.id, discount }),
+        });
+        if (canRerollAdvance(room.snapshot, me, radialTarget.id, discount)) for (const die of miracles) radialActions.push({
+          label: name + ' · Advance · Miracle Die ' + die.value + ' · 0 CP', disabled: !connected,
+          run: () => act({ type: 'rerollAdvance', id: radialTarget.id, discount, miracle: die.id }),
         });
       }
       const leaderReroll = room.snapshot.active === me && room.snapshot.leaderAdvanceWindow === statusUnit && leaderAdvanceReroll(room.snapshot, statusUnit);
@@ -4623,6 +4658,10 @@ export function Battlefield({ room, me, strategy, packDispositions, templates = 
         label: option.name + ' · ' + room.snapshot.layout?.objectives[option.objective]?.name, disabled: !connected,
         run: () => act({ type: 'beginObjectiveMissionAction', unit: option.unit, objective: option.objective }),
       });
+      for (const option of surveilActions(room.snapshot, me, radialTarget.id)) radialActions.push({
+        label: 'Surveil the Foe · ' + option.targetName + ' (' + option.target + ')', disabled: !connected,
+        run: () => act({ type: 'beginSurveil', unit: option.unit, target: option.target }),
+      });
       for (const area of deathTrapOptions(room.snapshot, me, radialTarget.id)) radialActions.push({
         label: 'Booby Trap · Область ' + (area + 1), disabled: !connected,
         run: () => act({ type: 'beginDeathTrap', unit: statusUnit, area }),
@@ -4632,7 +4671,7 @@ export function Battlefield({ room, me, strategy, packDispositions, templates = 
         run: () => act({ type: 'beginVanguardOperation', unit: statusUnit, area }),
       });
       if (!preBattle && phase === 2 && active === me && !alreadyShot) radialActions.push({
-        label: 'Экшен', pressed: performing,
+        label: 'Экшен', pressed: performing, disabled: !connected || !performing && !unitHasCurrentPositiveOC(room.snapshot, me, statusUnit),
         run: () => act({ type: 'setUnitAction', id: radialTarget.id, performing: !performing }),
       });
       if (!preBattle && phase === 0 && active === me) radialActions.push({
@@ -4788,12 +4827,25 @@ export function Battlefield({ room, me, strategy, packDispositions, templates = 
       }
     }
     if (canEdit && current && (!proximityReady || freeEdit)) {
+      const random = randomMovementRollOption(room.snapshot,me,current.id);
+      const rolledRandom = randomMovementRecord(room.snapshot,current.id);
+      const randomExpression = randomMovementForUnit(room.snapshot,current.id);
+      const validAdvance = !randomExpression || rolledRandom?.mode === 'advance';
+      for(const mode of random?.modes ?? []) radialActions.push({
+        label: 'Случайное M · '+random!.expression+' · '+({normal:'Normal Move',advance:'Advance',fallBack:'Fall Back'}[mode]),
+        disabled: !connected, run: () => act({type:'rollRandomMovement',id:current.id,mode}),
+      });
+      if (rolledRandom && pendingRandomMovementUnit(room.snapshot,me) === current.id.split('-').slice(0,2).join('-') &&
+          !fallBackFor(room.snapshot,current.id)) radialActions.push({
+        label: 'Случайное M '+rolledRandom.distance+'″ · отказаться от движения',
+        run: () => act({type:'abandonRandomMovement',id:current.id}),
+      });
       const walker = superHeavyMobileOption(room.snapshot, me, current.id);
       if (walker) radialActions.push({
         label: walker.selected ? 'Super-heavy Walker · отменить MOBILE' : 'Super-heavy Walker · двигаться как MOBILE',
         run: () => act({ type: 'setSuperHeavyMobile', id: current.id, mobile: !walker.selected }),
       });
-      const retreat = fallBackOptions(room.snapshot, me, current.id);
+      const retreat = !randomExpression || rolledRandom?.mode==='fallBack' ? fallBackOptions(room.snapshot, me, current.id) : undefined;
       if (retreat || fallBack && !fallBack.moved) {
         if (fallBack) radialActions.push({ label: 'Продолжить Fall Back', run: () => {
           setMoveTogether(false); setFormationHistory([]); setReforming(true);
@@ -4845,12 +4897,12 @@ export function Battlefield({ room, me, strategy, packDispositions, templates = 
       const ramJets = ramJetsSource(room.snapshot, me, current.id);
       if (ramJets) radialActions.push({ label: 'Ram Jets · Normal move · D3', disabled: !connected,
         run: () => act({ type: 'rollRamJets', id: current.id }) });
-      if (advancePhase && !advanceUnavailable) radialActions.push({
+      if (validAdvance && advancePhase && !advanceUnavailable) radialActions.push({
         label: fixedAdvanceOption ? 'Advance · +' + fixedAdvanceOption.distance + '″ · ' + fixedAdvanceOption.name : 'Advance · D6',
         run: () => act({ type: 'rollAdvance', id: current.id }),
       });
       const painAdvance = painAdvanceRule(room.snapshot, me, current.id);
-      if (painAdvance) radialActions.push({
+      if (validAdvance && painAdvance) radialActions.push({
         label: painAdvance + (painAdvance === 'Matchless Swiftness' ? ' · Advance 8″' : ' · Advance') + ' · 1 Pain token', disabled: !connected,
         run: () => act({ type: 'rollAdvance', id: current.id, empower: true }),
       });
@@ -4862,15 +4914,15 @@ export function Battlefield({ room, me, strategy, packDispositions, templates = 
         label: 'Lithe Agility · Charge · 1 Pain token', disabled: !connected,
         run: () => act({ type: 'empowerLitheCharge', id: current.id }),
       });
-      if (advancePhase && !advanceUnavailable && !fixedAdvanceOption) for (const die of miracles) radialActions.push({
+      if (validAdvance && advancePhase && !advanceUnavailable && !fixedAdvanceOption) for (const die of miracles) radialActions.push({
         label: 'Advance · Miracle ' + die.value, disabled: !connected,
         run: () => act({ type: 'rollAdvance', id: current.id, miracle: die.id }),
       });
-      if (advancePhase && !advanceUnavailable && veilOfTimeOption(room.snapshot, me, current.id)) radialActions.push({
+      if (validAdvance && advancePhase && !advanceUnavailable && veilOfTimeOption(room.snapshot, me, current.id)) radialActions.push({
         label: 'Advance · Veil of Time', disabled: !connected,
         run: () => act({ type: 'rollAdvance', id: current.id, veilOfTime: true }),
       });
-      if (advancePhase && !advanceUnavailable) for (const special of specialAdvanceOptions(room.snapshot, me, current.id)) radialActions.push({
+      if (validAdvance && advancePhase && !advanceUnavailable) for (const special of specialAdvanceOptions(room.snapshot, me, current.id)) radialActions.push({
         label: 'Advance · ' + special, disabled: !connected,
         run: () => act({ type: 'rollAdvance', id: current.id, special }),
       });
@@ -4962,6 +5014,8 @@ export function Battlefield({ room, me, strategy, packDispositions, templates = 
   };
 
   return <>
+    {punishmentChoices && <PunishmentChoice key={room.snapshot.round + ':' + me} options={punishmentChoices} connected={connected}
+      submit={units => act({ type: 'choosePunishmentTargets', units })}/>}
     {(burdenOpen || beaconChoices.size > 0) && !pickingMission && <DecisionPrompt
       title={beaconChoices.size ? 'Beacon · выберите отряд' : 'Burden of Trust · назначьте охрану'}
       active={connected}>
@@ -5083,14 +5137,15 @@ export function Battlefield({ room, me, strategy, packDispositions, templates = 
     </DecisionPrompt>}
     {room.snapshot.pendingChargeDeclaration && (hostileChargeDeclaration.length ? room.snapshot.active !== me : room.snapshot.active === me) &&
       <DecisionPrompt title={chargeDeclarationStratagems[0]?.rule ?? 'Чардж'}
-        detail={[chargeDeclarationStratagems[0]?.target.name, 'перед броском чарджа'].filter(Boolean).join(' · ')}
+        detail={[chargeDeclarationStratagems[0]?.target.name,
+          chargeFor(room.snapshot, room.snapshot.pendingChargeDeclaration.id) ? 'после выбора целей, перед перемещением' : 'перед броском чарджа'].filter(Boolean).join(' · ')}
         active={connected && !room.snapshot.stratagemTaxWindow}>
       {chargeDeclarationStratagems.flatMap(({ rule, target, payment }) =>
         (rule === 'Reactive Safeguard' ? target.supportPartners ?? [] : [undefined]).map(partner =>
           <button type="button" key={[rule, target.unit, partner?.unit, payment.discount].join(':')}
             onClick={() => act({ type: 'useRosterStratagem', rule, units: partner ? [target.unit, partner.unit] : [target.unit],
               discount: payment.discount })}>
-            {rule}{partner && ' · ' + target.name + ' → ' + partner.name} · {payment.label}
+            {rule}{partner ? ' · ' + target.name + ' → ' + partner.name : rule === 'A Deadly Snare' && chargeDeclarationStratagems.length > 1 ? ' · ' + target.name + ' · ' + target.unit : ''} · {payment.label}
           </button>))}
       {chargeDeclarationStratagems.filter(({ rule, target }) => {
         if (rule !== 'Divine Imperative') return false;
@@ -5235,7 +5290,7 @@ export function Battlefield({ room, me, strategy, packDispositions, templates = 
           if (activeStratagemPicker === 'Adrenal Surge') setAdrenalSurgeUnit(target.unit);
           else if (activeStratagemPicker) setRosterStratagem({ rule: activeStratagemPicker, unit: target.unit });
           setActiveStratagemPicker(undefined);
-        }}>{activeStratagemPicker === 'Psi Surge' ? battlefieldUnitLabel(target.unit, target.name) : target.name}</button>)}
+        }}>{['Psi Surge', 'Coordinated Trap'].includes(activeStratagemPicker ?? '') ? battlefieldUnitLabel(target.unit, target.name) : target.name}</button>)}
       <button type="button" onClick={() => setActiveStratagemPicker(undefined)}>Отмена</button>
     </DecisionPrompt>}
     <DecisionPrompt key={rosterStratagem?.enemyTarget} title={rosterStratagem?.rule ?? ''} active={connected && !!firstStratagemTarget}>
@@ -5369,7 +5424,8 @@ export function Battlefield({ room, me, strategy, packDispositions, templates = 
                   act({ type: 'useRosterStratagem', rule, units, enemyTarget: enemy.unit, sourceModel: model?.id,
                     discount: payment.discount, spendYield: yieldCost || undefined });
                   setRosterStratagem(undefined);
-                }}>{model?.name ?? firstStratagemTarget.name}{partner ? ' + ' + partner.name : ''} → {enemy.name} · {payment.label}
+                }}>{model?.name ?? (rule === 'Coordinated Trap' ? battlefieldUnitLabel(unit, firstStratagemTarget.name) : firstStratagemTarget.name)}
+                  {partner ? ' + ' + (rule === 'Coordinated Trap' ? battlefieldUnitLabel(partner.unit, partner.name) : partner.name) : ''} → {rule === 'Coordinated Trap' ? battlefieldUnitLabel(enemy.unit, enemy.name) : enemy.name} · {payment.label}
                   {yieldCost > 0 && ' + ' + yieldCost + ' YP'}</button>)));
             }))}
           <button onClick={() => setRosterStratagem(undefined)}>Отмена</button>
@@ -5654,10 +5710,11 @@ export function Battlefield({ room, me, strategy, packDispositions, templates = 
               </>}
               {(['movement', 'wounds', 'oc'] as const).map((field, index) => <label key={field}>
                 {['Движение, ″', 'Раны', 'OC'][index]}
+                {field === 'movement' && model.randomMovement ? <input readOnly value={model.randomMovement} title="Случайное M: бросается при выборе движения" /> :
                 <input type="number" required min={field === 'wounds' ? 1 : 0} max={field === 'wounds' ? 500 : 100}
                   step={field === 'movement' ? 'any' : 1}
                   value={model[field] ?? ''} onChange={event =>
-                    update(unitIndex, profileIndex, { [field]: event.target.value === '' ? null : Number(event.target.value) })} />
+                    update(unitIndex, profileIndex, { [field]: event.target.value === '' ? null : Number(event.target.value) })} />}
               </label>)}
               <details className="combat-profile">
                 <summary>Боевой профиль</summary>
@@ -5670,7 +5727,7 @@ export function Battlefield({ room, me, strategy, packDispositions, templates = 
                     update(unitIndex, profileIndex, { [field]: event.target.value === '' ? undefined : Number(event.target.value) })} />
                 </label>)}
                 {!!model.weapons?.length && <ul>{model.weapons.map((weapon, index) => <li key={index}>
-                  {weapon.count} × {weapon.name} · A {weapon.attacks} · S {weapon.strength} · AP {weapon.ap} · D {weapon.damage}
+                  {weapon.count} × {weapon.name} · A {weapon.attacks} · S {weapon.noStrength ? "— (S1)" : weapon.strength} · AP {weapon.ap} · D {weapon.damage}
                 </li>)}</ul>}
                 {!!model.unresolvedWeapons?.length && <p>Нужны профили оружия: {model.unresolvedWeapons.join(', ')}.</p>}
               </details>
@@ -5792,7 +5849,7 @@ export function Battlefield({ room, me, strategy, packDispositions, templates = 
       {!damagePending && rangedGrants.map(({ rule }) => <button type="button" key={rule} disabled={!connected}
         onClick={() => setRangedGrantDraft({ window: retreatWindow, rule })}>{rule}</button>)}
       {!damagePending && rangedGrant && <DecisionPrompt title={rangedGrant.rule}
-        detail="Выберите отряд. Его дальние атаки получат Lethal Hits до конца фазы при выполнении условий стратегемы.">
+        detail={rangedGrant.rule === 'Close-range Shoot-out' ? 'Дальние атаки выбранного отряда по целям в 18″ получают Lethal Hits и Sustained Hits 1 до конца фазы.' : 'Выберите отряд. Его дальние атаки получат Lethal Hits до конца фазы при выполнении условий стратегемы.'}>
         {rangedGrant.targets.filter(target => !rangedGrantDraft?.unit || rangedGrantDraft.unit === target.unit).map(target => {
           const cost = rangedLethalStratagems[rangedGrant.rule].cost;
           const pay = (discount?: string) => {
@@ -6387,13 +6444,34 @@ export function Battlefield({ room, me, strategy, packDispositions, templates = 
         {mortarionNotice.rule} · {mortarionNotice.source.owner === me ? 'выберите отряд в меню Mortarion' : 'решение соперника'}
       </div>}
       {room.snapshot.manualAttack && !room.snapshot.pending &&
-        (['Additional Armour', 'Thick-skulled Obdurance'] as const).flatMap(rule =>
+        (['Additional Armour', 'Thick-skulled Obdurance', 'Deft Manoeuvring', 'Devoted Crew', 'Loyal to the End', 'Slunk from the Underbelly', 'Purity of Suffering'] as const).flatMap(rule =>
           rosterStratagemTargets(room.snapshot, me, rule, true).flatMap(target =>
             rosterStratagemPayments(room.snapshot, me, [target.unit], rule).map(payment =>
               <button key={rule + ':' + target.unit + ':' + (payment.discount ?? '')} type="button" disabled={!connected}
                 onClick={() => act({ type: 'useRosterStratagem', rule, units: [target.unit], discount: payment.discount })}>
                 {rule} · {target.name} · {payment.label}
               </button>)))}
+      {room.snapshot.manualAttack?.targets.filter(unit => rosterStratagemActive(room.snapshot, 'Deft Manoeuvring', unit))
+        .map(unit => <div key={'deft:' + unit} role="status">
+          Deft Manoeuvring · {models.find(model => model.id.startsWith(unit + '-'))?.unit ?? unit}: Invulnerable Save 4+ до конца фазы.
+        </div>)}
+      {room.snapshot.manualAttack?.targets.filter(unit => rosterStratagemActive(room.snapshot, 'Loyal to the End', unit))
+        .map(unit => <div key={'loyal:' + unit} role="status">
+          Loyal to the End · {models.find(model => model.id.startsWith(unit + '-'))?.unit ?? unit}: эффект для уничтоженных KILLER моделей до их боя или конца фазы.
+        </div>)}
+      {room.snapshot.manualAttack && !room.snapshot.manualAttack.melee &&
+        room.snapshot.manualAttack.targets.filter(unit => rosterStratagemActive(room.snapshot, 'Slunk from the Underbelly', unit))
+          .map(unit => <div key={'slunk:' + unit} role="status">
+            Slunk from the Underbelly · {models.find(model => model.id.startsWith(unit + '-'))?.unit ?? unit}: AP дальних атак ухудшается на 1 до атаки этого отряда.
+          </div>)}
+      {room.snapshot.manualAttack?.targets.filter(unit => rosterStratagemActive(room.snapshot, 'Purity of Suffering', unit))
+        .map(unit => <div key={'purity:' + unit} role="status">
+          Purity of Suffering · {models.find(model => model.id.startsWith(unit + '-'))?.unit ?? unit}: PENITENT модели получают Feel No Pain 4+ до конца фазы.
+        </div>)}
+      {room.snapshot.manualAttack?.targets.filter(unit => rosterStratagemActive(room.snapshot, 'Devoted Crew', unit))
+        .map(unit => <div key={'devoted:' + unit} role="status">
+          Devoted Crew · {models.find(model => model.id.startsWith(unit + '-'))?.unit ?? unit}: Damage −1 (минимум 1) до конца фазы.
+        </div>)}
       {room.snapshot.manualAttack?.targets.filter(unit => rosterStratagemActive(room.snapshot, 'Thick-skulled Obdurance', unit) &&
         room.snapshot.rosterStratagemEffects?.['Current armour attacker:' + unit] === room.snapshot.manualAttack!.unit)
         .map(unit => <div key={unit} role="status">
@@ -7169,7 +7247,7 @@ export function Battlefield({ room, me, strategy, packDispositions, templates = 
       {guardEnhancementChoices.slice(0, 1).map(option => <DecisionPrompt key={option.key} title={option.rule.rule} detail={option.source.unit}>
         {[...option.targets].map(([target, name]) => <button type="button" key={target} disabled={!connected}
           onClick={() => act({ type: 'markForTimedEffect', id: option.source.id, rule: option.rule.rule, target,
-            visible: 'visible' in option.rule ? true : undefined })}>{name}</button>)}
+            visible: 'visible' in option.rule ? true : undefined })}>{name}{['Integrated Tactics', 'Spotter'].includes(option.rule.rule) && ' · ' + target}</button>)}
         <button type="button" disabled={!connected}
           onClick={() => act({ type: 'markForTimedEffect', id: option.source.id, rule: option.rule.rule })}>Пропустить</button>
       </DecisionPrompt>)}
@@ -7437,7 +7515,16 @@ export function Battlefield({ room, me, strategy, packDispositions, templates = 
             onClick={() => act({ type: 'chooseRegeneration', id })}>{model.name} · {id} · {model.wounds}/{model.maxWounds}</button>;
         })}
       </div></DecisionPrompt>}
-      {reanimation && !!reanimation.projectors?.length && <DecisionPrompt title="Nanoscarab Projector" active={connected && reanimationOwner === me}><div className="actions deployment-toolbar" role="status">
+      {reanimation?.reroll && <DecisionPrompt title="Their Number is Legion" active={connected && reanimationOwner === me}><div className="actions deployment-toolbar" role="status">
+        {reanimationOwner === me ? 'Their Number is Legion · D' + reanimation.reroll.sides + ': ' + reanimation.reroll.base +
+          (reanimation.reroll.bonus ? ' + D3 ауры: ' + reanimation.reroll.bonus : '') + ' · ран: ' + reanimation.remaining
+          : 'Соперник выбирает переброс Their Number is Legion'}
+        {reanimationOwner === me && <>
+          <button type="button" disabled={!connected} onClick={() => act({ type: 'resolveReanimation', unit: reanimation.unit, reroll: false })}>Оставить бросок реанимации</button>
+          <button type="button" disabled={!connected} onClick={() => act({ type: 'resolveReanimation', unit: reanimation.unit, reroll: true })}>Перебросить реанимацию</button>
+        </>}
+      </div></DecisionPrompt>}
+      {reanimation && !reanimation.reroll && !!reanimation.projectors?.length && <DecisionPrompt title="Nanoscarab Projector" active={connected && reanimationOwner === me}><div className="actions deployment-toolbar" role="status">
         {reanimationOwner === me ? 'Nanoscarab Projector · разыграть дополнительное восстановление' : 'Соперник выбирает Nanoscarab Projector'}
         {reanimationOwner === me && <>
           {reanimation.projectors.map(id => <button type="button" key={id} disabled={!connected}
@@ -7490,9 +7577,9 @@ export function Battlefield({ room, me, strategy, packDispositions, templates = 
           </button>);
         }))}
       </div>}
-      {reanimation && !reanimation.projectors?.length && revivalDraft?.ability !== 'resolveReanimation' && <DecisionPrompt title="Reanimation Protocols" active={connected && reanimationOwner === me}><div className="actions deployment-toolbar" role="status">
+      {reanimation && !reanimation.reroll && !reanimation.projectors?.length && revivalDraft?.ability !== 'resolveReanimation' && <DecisionPrompt title="Reanimation Protocols" active={connected && reanimationOwner === me}><div className="actions deployment-toolbar" role="status">
         {reanimationOwner === me ? (reanimation.rule ?? 'Reanimation Protocols') +
-          (reanimation.rule && !['Potentiality Syphon', 'Reanimation Crypts', 'Endless Servitude'].includes(reanimation.rule)
+          (reanimation.rule && !['Hordes of the Faithful', 'Potentiality Syphon', 'Reanimation Crypts', 'Endless Servitude'].includes(reanimation.rule)
             ? ' · моделей: ' : ' · ран к восстановлению: ') + reanimation.remaining
           : 'Соперник разыгрывает ' + (reanimation.rule ?? 'Reanimation Protocols')}
         {reanimationOwner === me && <button type="button" disabled={!connected}
@@ -8089,7 +8176,7 @@ export function Battlefield({ room, me, strategy, packDispositions, templates = 
             </option>)}
           </select></label>}
           {closestEmergencyLanding && !override.trim() && <button type="button"
-            onClick={() => stageArrival(unitModels[0], closestEmergencyLanding.position, 0)}>
+            onClick={() => stageArrival(unitModels[0], closestEmergencyLanding.position, closestEmergencyLanding.angle)}>
             Ближайшая позиция{closestEmergencyLanding.engaged && ' · в Engagement Range'}
           </button>}
           {beastscentAvailable && <label><input type="checkbox" checked={beastscentUnit === currentUnit}
@@ -8136,6 +8223,15 @@ export function Battlefield({ room, me, strategy, packDispositions, templates = 
                 {carrierName && <small>На борту · {carrierName}</small>}
               </button>;
             })}</div>
+            {/* Crystal can be used from Strategic Reserves in Command;
+                unlike board-only reserve returns there is no radial token. */}
+            {[...new Map(entries.map(model => [hudUnit(model.id), model])).values()].filter(model =>
+              reserveReturnOptions(room.snapshot, me, model.id).some(option => option.rule === 'Umbralefic Crystal')).map(model =>
+                <button type="button" key={'crystal:' + hudUnit(model.id)} disabled={!connected}
+                  onClick={() => act({ type: 'returnToReserves', id: model.id, mode: 'deepStrike',
+                    source: { kind: 'datasheet', rule: 'Umbralefic Crystal' } })}>
+                  Umbralefic Crystal · {model.unit} · в резерв с Deep Strike
+                </button>)}
           </fieldset>;
         })}
         {!!destroyed.length && <fieldset className="token-zone"><legend>Уничтоженные модели</legend>
@@ -8776,7 +8872,7 @@ export function Battlefield({ room, me, strategy, packDispositions, templates = 
       </aside>}
       <FloatingDice dock={strategy || showDeploymentCards ? { visible: dock === 'dice', set: setDock } : undefined} key={room.code} openFor={overwatchActive ? cpTurn(room.snapshot) : undefined}>
         <ModelDice model={diceModel} snapshot={room.snapshot} me={me} connected={online} act={act} />
-        <SharedDice snapshot={room.snapshot} player={me === 1 ? 2 : 1} />
+        <SharedDice snapshot={room.snapshot} player={me === 1 ? 2 : 1} me={me} connected={online} act={act} />
       </FloatingDice>
       </div>
       {strategy && <div data-compact={!workspace.notes || undefined} className="strategy-notes" role="group" aria-label="Подсказки поля">

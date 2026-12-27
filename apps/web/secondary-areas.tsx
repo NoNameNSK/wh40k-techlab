@@ -1,6 +1,6 @@
 import { BoardNote } from './board-note';
 import { useId } from 'react';
-import { missionTerritory, neutralMissionObjectives, objectiveAreas, plunderTerrainAreas, tableQuarterBounds, type Layout, type Seat, type Snapshot } from '@techlab/protocol';
+import { burdenGuardAssignments, missionTerritory, neutralMissionObjectives, objectiveAreas, plunderTerrainAreas, tableQuarterBounds, type Layout, type Seat, type Snapshot } from '@techlab/protocol';
 
 type Point = { x: number; y: number };
 type Area = readonly Point[] | { center: Point; radius: number };
@@ -113,7 +113,7 @@ export function secondaryAreas(snapshot: Snapshot, player: Seat, card: string): 
         { primary: objectives((_, index) => index === target), legend: layout.objectives[target]?.name };
     }
     case 'burden-of-trust': {
-      const guards = snapshot.missions?.players?.[player]?.burdenGuards?.guards;
+      const guards = burdenGuardAssignments(snapshot, player);
       return { primary: objectives((_, index) => !guards || guards.some(guard => guard.objective === index)) };
     }
     case 'overwhelming-force':

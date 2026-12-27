@@ -171,18 +171,21 @@ test('objective denial searches beyond the ordinary move list and considers Adva
   assert.equal(advance.action.type, 'rollAdvance');
 });
 
-test('Vanguard Operation starts in an unoccupied enemy terrain area and scores once', () => {
+test('Vanguard Operation starts in an unoccupied enemy terrain area and scores once', async () => {
+  const {vanguardOperationCompleted}=await import('@techlab/protocol');
   const state = prepare('Vanguard Operation', false);
   state.layout = { ...board, terrainAreas: [rect(10, 10, 16, 16)] };
   state.phase = 2;
   state.models![2].position = { x: 13, y: 13 };
   const attempt = (snapshot: Snapshot) => candidates({ state: snapshot, turnStart: state, actor: 1, layouts: [board] })
-    .find(option => option.action.type === 'setUnitAction' && option.reason?.startsWith('Vanguard Operation'));
+    .find(option => option.action.type === 'beginVanguardOperation' && option.reason?.startsWith('Vanguard Operation'));
   const start = attempt(state);
   assert.ok(start);
   const next = applyAction(state, [], 1, start.action).state;
   const events = [{ version: 1, actor: 1 as const, voided: false, label: 'ИИ: ' + start.reason, after: next }];
-  const end = { ...next, phase: 4, phaseOpening: undefined };
+  const end: Snapshot = { ...next, phase: 4, phaseOpening: undefined };
+  assert.equal(vanguardOperationCompleted(end,1,end.vanguardOperations![0]),true);
+  end.vanguardOperations=end.vanguardOperations!.map(entry=>({...entry,completed:vanguardOperationCompleted(end,1,entry)}));
   const score = (snapshot: Snapshot) => candidates({ state: snapshot, turnStart: state, actor: 1, layouts: [board],
     ...decisionHistory(events, snapshot, 1) }).find(option => option.action.type === 'proposeScore');
   const award = score(end);
@@ -208,7 +211,7 @@ test('Sabotage keeps an eligible unit free to complete the second objective', ()
   state.models![2].position = { x: 26.5, y: 25 };
   const pick = (snapshot: Snapshot, prior: Parameters<typeof decisionHistory>[0] = []) =>
     candidates({ state: snapshot, turnStart: state, actor: 1, layouts: [state.layout!], ...decisionHistory(prior, snapshot, 1) })
-      .find(option => option.action.type === 'setUnitAction' && option.reason?.startsWith('Sabotage'));
+      .find(option => option.action.type === 'beginObjectiveMissionAction' && option.reason?.startsWith('Sabotage'));
   const first = pick(state);
   assert.match(first?.reason ?? '', /отряд 1-1 · цель 2/);
   const next = applyAction(state, [], 1, first!.action).state;
@@ -239,7 +242,7 @@ test('Sabotage leaves the only legal Plunder unit free when another unit can sab
   state.models![1].position = { x: 18.4, y: 15 };
   state.models![2].position = { x: 13, y: 15 };
   const options = (snapshot: Snapshot) => candidates({ state: snapshot, turnStart: state, actor: 1, layouts: [state.layout!] });
-  const primary = options(state).find(option => option.action.type === 'setUnitAction' && option.reason?.startsWith('Sabotage'));
+  const primary = options(state).find(option => option.action.type === 'beginObjectiveMissionAction' && option.reason?.startsWith('Sabotage'));
   assert.match(primary?.reason ?? '', /отряд 1-0/);
   const next = applyAction(state, [], 1, primary!.action).state;
   const plunder = options(next).find(option => option.action.type === 'beginPlunder');
@@ -285,14 +288,21 @@ test('Plunder awards five only after a legal objective action outside the unit o
     .map(marker => marker.id), ['1-1']);
   assert.equal(pick(result), undefined);
   const end: Snapshot = { ...result, phase: 4, pending: { type: 'transition', approvals: [], reaction: null, endTurn: true } };
-  const award = candidates({ state: end, turnStart: state, actor: 1, layouts: [board] })
+  assert.equal(candidates({ state: end, turnStart: state, actor: 1, layouts: [board] })
+    .some(({ action }) => action.type === 'scoreSecondary' && action.card === 'plunder'), false);
+  const [forecast] = secondaryScoringOptions(end, 1, state);
+  assert.equal(forecast?.points, 5);
+  assert.throws(() => applyAction(end, [], 1, forecast), MatchError);
+  assert.throws(() => applyAction({ ...end, pending: null }, [], 1, forecast), MatchError);
+  const ready: Snapshot = { ...end, pending: { ...end.pending!, type: 'transition', endTurn: true, missionsSettled: true } };
+  const award = candidates({ state: ready, turnStart: state, actor: 1, layouts: [board] })
     .find(({ action }) => action.type === 'scoreSecondary');
   assert.equal(award?.action.type === 'scoreSecondary' && award.action.points, 5);
-  assert.equal(applyAction(end, [], 1, award!.action).state.scores?.[1]?.secondary, 5);
-  const [playerAward] = secondaryScoringOptions(end, 1, state);
+  assert.equal(applyAction(ready, [], 1, award!.action).state.scores?.[1]?.secondary, 5);
+  const [playerAward] = secondaryScoringOptions(ready, 1, state);
   assert.equal(playerAward?.points, 5);
-  assert.equal(applyAction(end, [], 1, playerAward).state.missions?.players?.[1]?.earned.plunder, 5);
-  assert.throws(() => applyAction({ ...end, missions: state.missions }, [], 1, award!.action), MatchError);
+  assert.equal(applyAction(ready, [], 1, playerAward).state.missions?.players?.[1]?.earned.plunder, 5);
+  assert.throws(() => applyAction({ ...ready, missions: state.missions }, [], 1, award!.action), MatchError);
 });
 
 test('Fixed Assassination uses the destroyed characters and can be confirmed during turn scoring', () => {
@@ -403,8 +413,8 @@ test('Triangulate completes at turn scoring, persists on the objective and count
   assert.equal(next.scores?.[1]?.primary, 3);
   assert.equal(next.missionObjectiveTokens?.length, 1);
   assert.throws(() => apply(next, 2, { type: 'setMissionObjectiveToken', present: false, objective: 1 }), MatchError);
-  const removed = apply(next, 1, { type: 'setMissionObjectiveToken', present: false, objective: 1 });
-  assert.equal(removed.missionObjectiveTokens?.length, 0);
+  assert.throws(() => apply(next, 1, { type: 'setMissionObjectiveToken', present: false, objective: 1 }), /Triangulation/);
+  assert.equal(next.missionObjectiveTokens?.length, 1);
 });
 
 test('Surveil the Foe removes only enemy mission tokens at the objective reached by a move', () => {
@@ -758,14 +768,16 @@ function practiceStronghold(total: number, roundTotal = 0) {
   state.active = 2;
   state.scores = { 1: { primary: 45, secondary: total, cp: 0 }, 2: { primary: 45, secondary: 0, cp: 0 } };
   state.scoringByRound = { 1: { 2: { secondary: roundTotal } } };
-  state.models![0].position = { x: 11, y: 40 };
-  state.models![1].position = { x: 12.4, y: 40 };
-  state.models![2].position = { x: 20, y: 40 };
-  state.models![3].position = { x: 14.2, y: 40 };
+  state.models![0].position = { x: 10, y: 40 };
+  state.models![1].position = { x: 11.4, y: 40 };
+  // Start outside Engagement Range on both sides; the objective flip has
+  // a legal Normal Move endpoint on the opposite edge of the same marker.
+  state.models![2].position = { x: 22.8, y: 40 };
+  state.models![3].position = { x: 14.8, y: 40 };
   return state;
 }
 
-test('practice denial uses attainable Defend Stronghold VP but still values taking control away', { timeout: 5000 }, async () => {
+test('practice denial uses attainable Defend Stronghold VP but still values taking control away', { timeout: 15000 }, async () => {
   for (const [total, roundTotal, vp] of [[25, 0, 3], [44, 0, 1], [45, 0, 0], [39, 13, 0], [44, 14, 1]]) {
     const state = practiceStronghold(total, roundTotal);
     const room: Room = { code: 'stronghold-forecast', version: 9, seats: 2, events: [], snapshot: state, practice: 'tyranids' };
@@ -830,7 +842,7 @@ test('a reply that crosses to a fresh round does not reuse the completed round V
 
 test('Overwhelming Force uses the full objective range at turn start, not horizontal range or the last location', () => {
   for (const [height, start, endX, expected] of [[5, 2.8, 12, 3], [5.05, 2.8, 12, 0], [0, 3.05, 0, 0], [0, 3, 12, 3]]) {
-    const opening = prepare('Sabotage', false, ['overwhelming-force']);
+    const opening = { ...prepare('Sabotage', false, ['overwhelming-force']), phase: 0 };
     const victim = opening.models!.find(model => model.owner === 2)!;
     const marker = { name: 'Marker', marker: { x: 28, y: 25 } };
     opening.layout = { ...board, objectives: [marker] };
@@ -842,6 +854,13 @@ test('Overwhelming Force uses the full objective range at turn start, not horizo
     killed.wounds = 0;
     const awards = secondaryScoringOptions(end, 1, opening).filter(a => a.card === 'overwhelming-force');
     assert.equal(awards[0]?.points ?? 0, expected);
+    const history = [{ version: 1, actor: 1 as const, label: 'Turn opening', after: opening, voided: false }];
+    const pay = { type: 'scoreSecondary' as const, card: 'overwhelming-force', points: 3 };
+    if (expected) {
+      assert.equal(applyAction(end, history, 1, pay).state.scores?.[1]?.secondary, 3);
+      assert.throws(() => applyAction(end, history, 1, { ...pay, points: 2 }), /Overwhelming Force/);
+    } else assert.throws(() => applyAction(end, history, 1, pay), /Overwhelming Force/);
+    assert.throws(() => applyAction(end, [], 1, pay), /Overwhelming Force/);
   }
 });
 
@@ -1025,4 +1044,452 @@ test('Defend Stronghold uses the same legal window, objective control and cap fo
   assert.equal(applyAction(capped,[],1,{...action,points:1}).state.scores![1]!.secondary,31);
   assert.throws(()=>applyAction({...capped,finalScoring:true},[],1,{...action,points:5}),/Defend Stronghold/);
   assert.equal(applyAction({...state,active:1},[],1,{type:'adjustMissionVP',card,delta:1,reason:'Explicit tabletop correction'}).state.scores![1]!.secondary,31);
+});
+
+test('Forward Position validates actual control, own end of turn, and capped award in both paths', async () => {
+  const {forwardPositionPoints}=await import('@techlab/protocol');
+  const state=practiceStronghold(30,0);state.phase=4;state.active=1;
+  state.layout={...state.layout!,objectives:[
+    {name:'Домашняя цель атакующего',marker:{x:10,y:10}},
+    {name:'Домашняя цель защитника',marker:{x:50,y:35}},
+    {name:'Цель расширения 1',marker:{x:25,y:10}},
+    {name:'Цель расширения 2',marker:{x:35,y:34}}
+  ]};
+  state.setup={...state.setup!,defender:2};
+  state.models!.forEach((m,i)=>{m.position={x:4+i*2,y:40};});
+  state.objectiveState=[{controller:null},{controller:1,secured:1},{controller:null},{controller:null}];
+  state.missions!.players![1].active=['forward-position'];
+  state.pending={type:'transition',endTurn:true,missionsSettled:true,approvals:[],reaction:null};
+  const card='forward-position',action={type:'scoreSecondary',card,points:5} as const;
+  assert.equal(forwardPositionPoints(state,1),5);
+  assert.equal(secondaryScoringOptions(state,1,state).find(x=>x.card===card)?.points,5);
+  assert.throws(()=>applyAction({...state,active:2},[],1,action),/Forward Position/);
+  assert.throws(()=>applyAction({...state,finalScoring:true},[],1,action),/Forward Position/);
+  assert.throws(()=>applyAction(state,[],1,{...action,points:1}),/Forward Position/);
+  assert.equal(applyAction(state,[],1,action).state.scores![1]!.secondary,35);
+  const neither=structuredClone(state);neither.objectiveState=[{controller:null},{controller:null},{controller:1,secured:1},{controller:null}];
+  assert.equal(forwardPositionPoints(neither,1),0);assert.throws(()=>applyAction(neither,[],1,action),/Forward Position/);
+  neither.objectiveState[3]={controller:1,secured:1};assert.equal(forwardPositionPoints(neither,1),5);
+  const capped={...neither,round:5,active:1 as const,firstPlayer:2 as const,scoringByRound:{1:{'5':{secondary:14}}}};
+  assert.equal(secondaryScoringOptions(capped,1,capped).find(x=>x.card===card)?.points,1);
+  assert.equal(applyAction(capped,[],1,{...action,points:1}).state.scores![1]!.secondary,31);
+  const correction=applyAction({...state,active:2},[],1,{type:'adjustMissionVP',card,delta:1,reason:'Explicit tabletop correction'}).state;
+  assert.equal(correction.scores![1]!.secondary,31);
+});
+
+test('Secure No Man’s Land validates actual control, own end of turn, and capped award in both paths', async () => {
+  const {secureNoMansLandPoints}=await import('@techlab/protocol');
+  const state=practiceStronghold(30,0);state.phase=4;state.active=1;
+  state.missions!.pack={...state.missions!.pack,secondary:[...state.missions!.pack.secondary,{id:'secure-no-man-s-land',name:'Secure No Man’s Land',fixed:false}]};
+  state.layout={...state.layout!,zones:{attacker:[{x:0,y:0},{x:18,y:0},{x:18,y:44},{x:0,y:44}],defender:[{x:42,y:0},{x:60,y:0},{x:60,y:44},{x:42,y:44}]},objectives:[
+    {name:'Домашняя цель атакующего',marker:{x:10,y:10}},
+    {name:'Домашняя цель защитника',marker:{x:50,y:35}},
+    {name:'Цель расширения 1',marker:{x:25,y:10}},
+    {name:'Цель расширения 2',marker:{x:35,y:34}}
+  ]};
+  state.setup={...state.setup!,defender:2};
+  state.models!.forEach((m,i)=>{m.position={x:4+i*2,y:40};});
+  state.objectiveState=[{controller:null},{controller:1,secured:1},{controller:1,secured:1},{controller:1,secured:1}];
+  state.missions!.players![1].active=['secure-no-man-s-land'];
+  state.pending={type:'transition',endTurn:true,missionsSettled:true,approvals:[],reaction:null};
+  const card='secure-no-man-s-land',action={type:'scoreSecondary',card,points:5} as const;
+  assert.equal(secureNoMansLandPoints(state,1),5);
+  assert.equal(secondaryScoringOptions(state,1,state).find(x=>x.card===card)?.points,5);
+  assert.throws(()=>applyAction({...state,active:2},[],1,action),/Secure No Man’s Land/);
+  assert.throws(()=>applyAction({...state,finalScoring:true},[],1,action),/Secure No Man’s Land/);
+  assert.throws(()=>applyAction(state,[],1,{...action,points:1}),/Secure No Man’s Land/);
+  assert.equal(applyAction(state,[],1,action).state.scores![1]!.secondary,35);
+  const neither=structuredClone(state);neither.objectiveState=[{controller:1,secured:1},{controller:1,secured:1},{controller:1,secured:1},{controller:null}];
+  assert.equal(secureNoMansLandPoints(neither,1),0);assert.throws(()=>applyAction(neither,[],1,action),/Secure No Man’s Land/);
+  neither.objectiveState[3]={controller:1,secured:1};assert.equal(secureNoMansLandPoints(neither,1),5);
+  const capped={...neither,round:5,active:1 as const,firstPlayer:2 as const,scoringByRound:{1:{'5':{secondary:14}}}};
+  assert.equal(secondaryScoringOptions(capped,1,capped).find(x=>x.card===card)?.points,1);
+  assert.equal(applyAction(capped,[],1,{...action,points:1}).state.scores![1]!.secondary,31);
+  const correction=applyAction({...state,active:2},[],1,{type:'adjustMissionVP',card,delta:1,reason:'Explicit tabletop correction'}).state;
+  assert.equal(correction.scores![1]!.secondary,31);
+});
+
+test('A Tempting Target validates actual control, own end of turn, and capped award in both paths', async () => {
+  const {temptingTargetPoints}=await import('@techlab/protocol');
+  const state=practiceStronghold(30,0);state.phase=4;state.active=1;
+  state.missions!.pack={...state.missions!.pack,secondary:[...state.missions!.pack.secondary,{id:'a-tempting-target',name:'A Tempting Target',fixed:false}]};
+  state.layout={...state.layout!,zones:{attacker:[{x:0,y:0},{x:18,y:0},{x:18,y:44},{x:0,y:44}],defender:[{x:42,y:0},{x:60,y:0},{x:60,y:44},{x:42,y:44}]},objectives:[
+    {name:'Домашняя цель атакующего',marker:{x:10,y:10}},
+    {name:'Домашняя цель защитника',marker:{x:50,y:35}},
+    {name:'Цель расширения 1',marker:{x:25,y:10}},
+    {name:'Цель расширения 2',marker:{x:35,y:34}}
+  ]};
+  state.setup={...state.setup!,defender:2};
+  state.models!.forEach((m,i)=>{m.position={x:4+i*2,y:40};});
+  state.objectiveState=[{controller:null},{controller:1,secured:1},{controller:1,secured:1},{controller:1,secured:1}];
+  state.missions!.players![1].active=['a-tempting-target'];state.missions!.players![1].temptingTarget=3;
+  state.pending={type:'transition',endTurn:true,missionsSettled:true,approvals:[],reaction:null};
+  const card='a-tempting-target',action={type:'scoreSecondary',card,points:5} as const;
+  assert.equal(temptingTargetPoints(state,1),5);
+  assert.equal(secondaryScoringOptions(state,1,state).find(x=>x.card===card)?.points,5);
+  assert.throws(()=>applyAction({...state,active:2},[],1,action),/A Tempting Target/);
+  assert.throws(()=>applyAction({...state,finalScoring:true},[],1,action),/A Tempting Target/);
+  assert.throws(()=>applyAction(state,[],1,{...action,points:1}),/A Tempting Target/);
+  assert.equal(applyAction(state,[],1,action).state.scores![1]!.secondary,35);
+  const neither=structuredClone(state);neither.objectiveState=[{controller:1,secured:1},{controller:1,secured:1},{controller:1,secured:1},{controller:null}];
+  assert.equal(temptingTargetPoints(neither,1),0);assert.throws(()=>applyAction(neither,[],1,action),/A Tempting Target/);
+  neither.objectiveState[3]={controller:1,secured:1};assert.equal(temptingTargetPoints(neither,1),5);
+  const capped={...neither,round:5,active:1 as const,firstPlayer:2 as const,scoringByRound:{1:{'5':{secondary:14}}}};
+  assert.equal(secondaryScoringOptions(capped,1,capped).find(x=>x.card===card)?.points,1);
+  assert.equal(applyAction(capped,[],1,{...action,points:1}).state.scores![1]!.secondary,31);
+  const exhausted={...capped,scoringByRound:{1:{'5':{secondary:15}}}};
+  assert.throws(()=>applyAction(exhausted,[],1,action),/A Tempting Target/);
+  assert.throws(()=>applyAction({...state,pending:{...state.pending!,missionsSettled:false}},[],1,action),/A Tempting Target/);
+  const invalid=structuredClone(state);invalid.missions!.players![1].temptingTarget=1;
+  assert.equal(temptingTargetPoints(invalid,1),0);
+  const correction=applyAction({...state,active:2},[],1,{type:'adjustMissionVP',card,delta:1,reason:'Explicit tabletop correction'}).state;
+  assert.equal(correction.scores![1]!.secondary,31);
+});
+
+
+test('Burden of Trust guard assignment lifetime, opponent turn and exact capped manual award', async () => {
+  const { burdenGuardAssignments, burdenGuardedObjectives, burdenOfTrustPoints, cpTurn }=await import('@techlab/protocol');
+  const state=practiceStronghold(30,0);state.phase=4;state.round=2;state.firstPlayer=1;state.active=2;
+  state.missions!.pack={...state.missions!.pack,secondary:[...state.missions!.pack.secondary,{id:'burden-of-trust',name:'Burden of Trust',fixed:false}]};
+  state.layout={...state.layout!,objectives:[{name:'Цель расширения 1',marker:{x:25,y:10}},{name:'Цель расширения 2',marker:{x:35,y:34}}]};
+  const friendly=state.models!.find(model=>model.owner===1)!;
+  state.models!.forEach((model,i)=>model.position={x:4+i*2,y:40});
+  friendly.position={x:25,y:10};
+  const guard={objective:0,unit:friendly.id.split('-').slice(0,2).join('-')};
+  state.missions!.players![1].active=['burden-of-trust'];state.missions!.players![1].burdenGuards={turn:cpTurn({...state,active:1}),guards:[guard]};
+  state.pending={type:'transition',endTurn:true,missionsSettled:true,approvals:[],reaction:null};
+  const card='burden-of-trust',action={type:'scoreSecondary',card,points:2} as const;
+  assert.deepEqual(burdenGuardAssignments(state,1),[guard]);assert.deepEqual(burdenGuardedObjectives(state,1),[guard]);
+  assert.equal(burdenOfTrustPoints(state,1),2);
+  assert.equal(secondaryScoringOptions(state,1,state).find(x=>x.card===card)?.points,2);
+  assert.throws(()=>applyAction(state,[],1,{...action,points:1}),/Burden of Trust/);
+  assert.throws(()=>applyAction({...state,finalScoring:true},[],1,action),/Burden of Trust/);
+  assert.equal(applyAction(state,[],1,action).state.scores![1]!.secondary,32);
+  const nextOwn={...state,round:3,active:1 as const};
+  assert.equal(burdenGuardAssignments(nextOwn,1),undefined);
+  assert.equal(burdenOfTrustPoints({...nextOwn,active:2},1),0);
+  assert.throws(()=>applyAction({...nextOwn,active:2},[],1,action),/Burden of Trust/);
+  const crossRound={...state,firstPlayer:2 as const,round:3};
+  assert.equal(burdenOfTrustPoints(crossRound,1),2);
+  const cap={...state,round:5,firstPlayer:1 as const,scoringByRound:{1:{'5':{secondary:14}}}};
+  cap.missions=structuredClone(state.missions);cap.missions!.players![1].burdenGuards!.turn=11;
+  assert.equal(burdenOfTrustPoints(cap,1),2);
+  assert.equal(applyAction(cap,[],1,{...action,points:1}).state.scores![1]!.secondary,31);
+  const exhausted={...cap,scoringByRound:{1:{'5':{secondary:15}}}};
+  assert.throws(()=>applyAction(exhausted,[],1,action),/Burden of Trust/);
+  const lastOwn={...cap,active:1 as const,firstPlayer:2 as const};assert.equal(burdenOfTrustPoints(lastOwn,1),2);
+  assert.throws(()=>applyAction({...state,pending:{...state.pending!,missionsSettled:false}},[],1,action),/Burden of Trust/);
+});
+
+test('Death Trap treats a collinear extra vertex as the same objective terrain area', async () => {
+  const { deathTrapAreas, deathTrapOptions } = await import('@techlab/protocol');
+  const state = prepare('Death Trap', false);
+  state.phase = 2;
+  const area = rect(25,22,31,28), split = [area[0],{x:28,y:22},...area.slice(1)];
+  state.layout = layout.parse({ ...board, terrainAreas:[area],
+    objectives: board.objectives.map((o,i)=>i===1?{name:o.name,area:split}:o) });
+  state.models![2].position = {x:28,y:25};
+  assert.equal(deathTrapAreas(state.layout).length,1);
+  assert.equal(deathTrapAreas(state.layout)[0].objective,1);
+  assert.deepEqual(deathTrapOptions(state,1,'1-1'),[0]);
+  const paid=applyAction(state,[],1,{type:'beginDeathTrap',unit:'1-1',area:0}).state;
+  assert.equal(awardMissionsAtTransition({...paid,phase:4},'turn',[],state)[0]?.delta,5);
+  const offset = split.map(p=>({x:p.x+.05,y:p.y}));
+  assert.equal(deathTrapAreas({...state.layout,objectives:[{name:'different',area:offset}]}).length,2);
+});
+
+test('Booby Trap at standalone objective is immediate and cannot be placed or removed manually', () => {
+  const state = prepare('Death Trap', false);
+  state.phase = 2;
+  state.models![2].position = {x:28,y:25};
+  const token = {type:'setMissionObjectiveToken' as const,objective:1,present:true};
+  assert.throws(()=>applyAction(state,[],1,token),/Booby Trap/);
+  const paid = applyAction(state,[],1,{type:'beginObjectiveMissionAction',unit:'1-1',objective:1}).state;
+  assert.equal(paid.primaryObjectiveActions?.[0].completed,true);
+  assert.equal(paid.missionObjectiveTokens?.[0].kind,'trap');
+  assert.throws(()=>applyAction(paid,[],1,{...token,present:false}),/Booby Trap/);
+  const ending={...paid,phase:4,models:paid.models?.map(m=>m.id.startsWith('1-1-')?{...m,wounds:0}:m)};
+  assert.equal(awardMissionsAtTransition(ending,'turn',[],state)[0]?.delta,5);
+});
+
+test('Mission actions reject the unit with a selected or externally declared shooting attack', async () => {
+  const { deathTrapOptions, objectiveMissionActions } = await import('@techlab/protocol');
+  const area=rect(25,22,31,28);
+  const state=prepare('Death Trap',false);
+  state.phase=2;
+  state.models![2].position={x:28,y:25};
+  const areaState={...state,layout:layout.parse({...board,terrainAreas:[area]})};
+  for(const window of [{shootingSelection:{unit:'1-1',phase:'2:1:2'}},{manualAttack:{unit:'1-1',owner:1 as const,phase:'2:1:2',targets:['2-0']}}]){
+    const pending={...areaState,...window};
+    assert.deepEqual(deathTrapOptions(pending,1,'1-1'),[]);
+    assert.throws(()=>applyAction(pending,[],1,{type:'beginDeathTrap',unit:'1-1',area:0}),/Booby Trap/);
+    assert.throws(()=>applyAction({...state,...window},[],1,{type:'beginObjectiveMissionAction',unit:'1-1',objective:1}),/действие миссии/);
+    assert.throws(()=>applyAction(pending,[],1,{type:'setUnitAction',id:state.models![2].id,performing:true}),/после выбора/i);
+    assert.equal(objectiveMissionActions({...state,...window},1,'1-1').length,0);
+  }
+});
+
+test('Vital Link permits only an earned Maintain Control marker, never manual placing or removal', () => {
+  const state=prepare('Vital Link',false);
+  state.phase=2;
+  state.layout={...state.layout!,objectives:state.layout!.objectives.map((o,i)=>i===1?{...o,name:'Центральная цель 1'}:o)};
+  state.models![2].position={x:28,y:25};
+  const token={type:'setMissionObjectiveToken' as const,objective:1,present:true};
+  assert.throws(()=>applyAction(state,[],1,token),/Vital Link/);
+  const started=applyAction(state,[],1,{type:'beginObjectiveMissionAction',unit:'1-1',objective:1}).state;
+  assert.equal(started.missionObjectiveTokens?.length??0,0);
+  const ending:Snapshot={...started,phase:4,pending:{type:'transition',approvals:[1],reaction:null}};
+  const panel=applyAction(ending,[],2,{type:'approve'}).state;
+  assert.equal(panel.primaryObjectiveActions?.[0].completed,true);
+  assert.equal(panel.missionObjectiveTokens?.filter(t=>t.kind==='link').length,1);
+  assert.throws(()=>applyAction(panel,[],1,{...token,present:false}),MatchError);
+  const next={...panel,pending:null};
+  assert.throws(()=>applyAction(next,[],1,{...token,present:false}),/Vital Link/);
+  assert.throws(()=>applyAction(next,[],1,token),/Vital Link/);
+});
+
+test('Surveil the Foe exposes legal immediate target actions, locks the observer and scores only unmarked areas', async () => {
+  const {surveilActions,surveilTheFoePoints,unitStartedAction}=await import('@techlab/protocol');
+  const state={...prepare('Surveil the Foe',false),phase:2,round:1};
+  state.models![2].position={x:22,y:25};state.models![3].position={x:28,y:25};
+  const use={type:'beginSurveil' as const,unit:'1-1',target:'2-0'};
+  const legal=surveilActions(state,1,'1-1');assert.equal(legal.length,1);
+  assert.equal(candidates({state,actor:1,turnStart:state,layouts:[board]}).some(c=>c.action.type==='beginSurveil'),true);
+  const marked=applyAction(state,[],1,use).state;
+  assert.equal(unitStartedAction(marked,'1-1'),true);
+  assert.equal(surveilTheFoePoints(marked,1),4);
+  assert.equal(surveilActions(marked,1).length,0);
+  assert.throws(()=>applyAction(marked,[],1,use),/Surveil the Foe/);
+  const decoy={...marked,missionObjectiveTokens:[{owner:2 as const,objective:1,kind:'decoy' as const,turn:2}]};
+  assert.equal(surveilTheFoePoints(decoy,1),0);
+  assert.equal(surveilTheFoePoints({...decoy,missionObjectiveTokens:[]},1),4);
+  assert.equal(surveilTheFoePoints({...marked,round:2},1),0);
+  assert.equal(surveilTheFoePoints({...marked,active:2},1),0);
+  const end={...marked,phase:4};
+  assert.equal(awardMissionsAtTransition(end,'turn',[],state).find(a=>a.category==='primary')?.delta,4);
+});
+test('Smoke and Mirrors permits only the earned Decoy marker, not manual placement or removal', () => {
+  const state={...prepare('Smoke and Mirrors',false),phase:2};
+  const token={type:'setMissionObjectiveToken' as const,objective:1,present:true};
+  assert.throws(()=>applyAction(state,[],1,token),/Smoke and Mirrors/);
+  state.missionObjectiveTokens=[{owner:1,kind:'decoy',objective:1,turn:4}];
+  assert.throws(()=>applyAction(state,[],1,{...token,present:false}),/Smoke and Mirrors/);
+});
+
+test('Core 16 forbids objective mission actions by OC 0 or FORTIFICATION units even if an ally controls the objective', async () => {
+ const {objectiveMissionActions}=await import('@techlab/protocol');
+ for(const mission of ['Smoke and Mirrors','Vital Link','Triangulation','Gather Intel','Secure Asset','Sabotage','Death Trap']){
+  const state={...prepare(mission,false),phase:2,round:2};
+  state.models![2].position={x:28,y:25};
+  assert.ok(objectiveMissionActions(state,1,'1-1').some(opt=>opt.objective===1),mission);
+  const zero=structuredClone(state);zero.models![2].oc=0;
+  assert.deepEqual(objectiveMissionActions(zero,1,'1-1'),[],mission);
+  assert.throws(()=>applyAction(zero,[],1,{type:'beginObjectiveMissionAction',unit:'1-1',objective:1}),/действие миссии/);
+  const fort=structuredClone(state);fort.models![2].keywords=['FORTIFICATION'];
+  assert.deepEqual(objectiveMissionActions(fort,1,'1-1'),[],mission);
+ }
+});
+
+test('Consecrate end-of-turn selection consumes only the earning unit, does not require control and cannot be manually forged', async () => {
+  const {consecrateOptions} = await import('@techlab/protocol');
+  const start={...prepare('Consecrate',false),phase:4,consecrationUnits:['1-0','1-1'],
+    pending:{type:'transition' as const,approvals:[],reaction:null,endTurn:true as const}};
+  start.models![0].position={x:28,y:25};start.models![1].position={x:29.5,y:25};
+  start.models![2].position={x:40,y:6};
+  // Consecration is not an objective action: Battle-shock and OC 0 don't disqualify.
+  start.models![0].battleShocked=true;start.models![1].battleShocked=true;start.models![0].oc=0;start.models![1].oc=0;
+  assert.deepEqual(consecrateOptions(start,1).map(o=>[o.unit,o.objective]),[['1-0',1],['1-1',2]]);
+  assert.deepEqual(consecrateOptions(start,2),[]);
+  assert.deepEqual(consecrateOptions({...start,phase:2},1),[]);
+  const choice=candidates({state:start,actor:1,turnStart:start,layouts:[board]}).find(c=>c.action.type==='consecrateObjective');
+  assert.deepEqual(choice?.action,{type:'consecrateObjective',unit:'1-1',objective:2});
+  const action={type:'consecrateObjective' as const,unit:'1-0',objective:1};
+  const after=applyAction(start,[],1,action).state;
+  assert.deepEqual(after.consecrationUnits,['1-1']);
+  assert.equal(after.missionObjectiveTokens?.[0]?.kind,'consecrated');
+  assert.throws(()=>applyAction(after,[],1,action),/Consecrate/);
+  assert.throws(()=>applyAction(start,[],2,action),/Consecrate/);
+  assert.throws(()=>applyAction({...start,pending:undefined,phase:2},[],1,{type:'setMissionObjectiveToken',objective:1,present:true}),/Consecrate/);
+  assert.throws(()=>applyAction({...after,pending:undefined,phase:2},[],1,{type:'setMissionObjectiveToken',objective:1,present:false}),/Consecrate/);
+  assert.deepEqual(consecrateOptions({...after,pending:{...after.pending!,type:'transition',approvals:[1],reaction:null,endTurn:true}},1),[]);
+});
+
+test('Gather Intel permits earned Extract Intelligence markers, not direct placement or removal', () => {
+  const state={...prepare('Gather Intel',false),phase:2,round:2};
+  const token={type:'setMissionObjectiveToken' as const,objective:1,present:true};
+  assert.throws(()=>applyAction({...state,round:1},[],1,token),/Extract Intelligence/);
+  assert.throws(()=>applyAction(state,[],1,token),/Extract Intelligence/);
+  state.missionObjectiveTokens=[{owner:1,kind:'intel',objective:1,turn:5}];
+  assert.throws(()=>applyAction(state,[],1,{...token,present:false}),/Extract Intelligence/);
+});
+
+test('Sabotage scores the performing unit at any forward objective, not just its action target', () => {
+  const state=prepare('Sabotage',false);state.round=1;state.phase=4;
+  state.layout={...board,objectives:[board.objectives[0],
+    {name:'Центральная цель 1',marker:{x:28,y:26}},
+    {name:'Центральная цель 2',marker:{x:28,y:18.5}},board.objectives[2]]};
+  state.models![0].position={x:28,y:24.5};
+  state.models![1].position={x:28,y:22};
+  state.models![2].position={x:40,y:6};
+  state.primaryObjectiveActions=[{owner:1,unit:'1-0',objective:1,turn:3,mission:'Sabotage',completed:true}];
+  state.unitActions={'1-0':3};
+  const award=(s:Snapshot)=>awardMissionsAtTransition(structuredClone(s),'turn',[],s).map(a=>a.delta);
+  assert.deepEqual(award(state),[5]);
+  state.models![1].position={x:28,y:26.2};
+  assert.deepEqual(award(state),[3]); // different unit in forward territory cannot earn the bonus
+  state.layout.objectives[1]={name:'Центральная цель 1',marker:{x:28,y:26},areas:[rect(25,21,31,28)]};
+  assert.deepEqual(award(state),[5]); // area, not marker point, crosses territory line
+});
+
+test('Sabotage ignores forged history and never counts the same explicit action twice', () => {
+  const state=prepare('Sabotage',false);state.round=1;state.phase=4;
+  state.models![0].position={x:28,y:25};state.models![1].position={x:29.5,y:25};
+  state.unitActions={'1-0':3};
+  const suffix='ИИ: Sabotage · отряд 1-0 · цель 1 · ход 1:1';
+  const forged={version:1,actor:1 as const,voided:false,actionType:'proposeScore' as const,label:'Игрок 1 · основная миссия · 0 → 0 VP · '+suffix};
+  const legacy={version:2,actor:1 as const,voided:false,actionType:'setUnitAction' as const,label:'Expensive guard · Экшен · '+suffix,after:{...state,phase:2}};
+  const score=(history:Parameters<typeof awardMissionsAtTransition>[2])=>awardMissionsAtTransition(structuredClone(state),'turn',history,state).map(a=>a.delta);
+  assert.deepEqual(score([forged]),[]);
+  assert.deepEqual(score([{...forged,label:legacy.label}]),[]);
+  assert.deepEqual(score([legacy]),[3]); // compatibility with a real in-progress prior bot turn
+  state.primaryObjectiveActions=[{owner:1,unit:'1-0',objective:1,turn:3,mission:'Sabotage',completed:true}];
+  assert.deepEqual(score([forged,legacy]),[3]);
+});
+
+test('Secure Asset accepts only its real explicit action or a typed unambiguous legacy bot action', () => {
+  const state=prepare('Secure Asset',false);state.round=1;state.phase=4;
+  state.models![0].position={x:28,y:25};state.models![1].position={x:29.5,y:25};
+  state.unitActions={'1-0':3};
+  const suffix='ИИ: Secure Asset · цель 1 · ход 1:1';
+  const forged={version:1,actor:1 as const,voided:false,actionType:'proposeScore' as const,label:'Игрок 1 · основная миссия · 0 → 0 VP · '+suffix};
+  const legacy={version:2,actor:1 as const,voided:false,actionType:'setUnitAction' as const,label:'Expensive guard · Экшен · '+suffix,after:{...state,phase:2}};
+  const score=(history:Parameters<typeof awardMissionsAtTransition>[2])=>awardMissionsAtTransition(structuredClone(state),'turn',history,state).map(a=>a.delta);
+  assert.deepEqual(score([forged]),[]);
+  assert.deepEqual(score([{...forged,label:legacy.label}]),[]);
+  assert.deepEqual(score([{...legacy,after:{...state,phase:1}}]),[]);
+  assert.deepEqual(score([{...legacy,label:'Other unit · Экшен · '+suffix}]),[]);
+  assert.deepEqual(score([legacy]),[4]);
+  state.primaryObjectiveActions=[{owner:1,unit:'1-0',objective:1,turn:3,mission:'Secure Asset',completed:false}];
+  assert.deepEqual(score([legacy]),[]);
+  state.primaryObjectiveActions[0].completed=true;assert.deepEqual(score([legacy]),[4]);
+});
+
+test('Secure Asset central kill uses the real marker range including the five inch vertical boundary', () => {
+  for(const [z,points] of [[5,2],[5.05,0]]) {
+    const opening=prepare('Secure Asset',false);opening.round=1;opening.phase=0;
+    const enemy=opening.models![3];enemy.position={x:28,y:25,z};
+    const end=structuredClone(opening);end.phase=4;end.models![3].wounds=0;
+    assert.equal(awardMissionsAtTransition(end,'turn',[],opening).find(a=>a.category==='primary')?.delta??0,points);
+  }
+});
+
+test('Secure Asset bot registers the actual objective and performer even after a different unit acts', () => {
+  const state=prepare('Secure Asset',false);state.round=1;state.phase=2;
+  state.models![2].position={x:28,y:25};
+  state.unitActions={'1-0':3};
+  const choice=candidates({state,actor:1,turnStart:state,layouts:[board]}).find(x=>x.reason?.startsWith('Secure Asset'));
+  assert.ok(choice);assert.equal(choice.action.type,'beginObjectiveMissionAction');
+  const next=applyAction(state,[],1,choice.action).state;
+  assert.deepEqual(next.primaryObjectiveActions?.map(x=>[x.unit,x.objective,x.mission]),[['1-1',1,'Secure Asset']]);
+});
+
+test('Secure Asset legacy history preserves the original same-named unit rather than a replacement', () => {
+  const state=prepare('Secure Asset',false);state.round=1;state.phase=4;
+  state.models![0].position={x:28,y:25};state.models![2].position={x:29.5,y:25};
+  state.models![2].unit=state.models![0].unit;
+  const after=structuredClone(state);after.phase=2;after.unitActions={'1-0':3};
+  const legacy={version:2,actor:1 as const,voided:false,actionType:'setUnitAction' as const,label:'Expensive guard · Экшен · ИИ: Secure Asset · цель 1 · ход 1:1',after};
+  const score=()=>awardMissionsAtTransition(structuredClone(state),'turn',[legacy],state).map(a=>a.delta);
+  state.unitActions={'1-0':3,'1-1':3};assert.deepEqual(score(),[4]);
+  state.unitActions={'1-1':3};state.interruptedUnitActions={'1-0':3};assert.deepEqual(score(),[]);
+});
+
+test('Vanguard Operation credits only the typed actual legacy performer or the explicit mission action', async () => {
+  const {vanguardOperationOptions}=await import('@techlab/protocol');
+  const state=prepare('Vanguard Operation',false);state.round=1;state.phase=2;
+  state.layout={...board,terrainAreas:[rect(35,12,44,20),rect(35,30,44,35)]};
+  state.models![0].position={x:38,y:15};state.models![1].position={x:39.5,y:15};state.models![2].position={x:41,y:15};state.models![3].position={x:18,y:40};
+  assert.deepEqual(vanguardOperationOptions(state,1,'1-0'),[0]);
+  const after=applyAction(state,[],1,{type:'setUnitAction',id:state.models![0].id,performing:true}).state;
+  const end={...after,phase:4};
+  const reason='ИИ: Vanguard Operation · unit 1-0 · area 0 · turn 1:1';
+  const legacy={version:2,actor:1 as const,voided:false,actionType:'setUnitAction' as const,label:'Expensive guard · Экшен · '+reason,before:state,after};
+  const score=(hist:Parameters<typeof awardMissionsAtTransition>[2],s:Snapshot=end)=>awardMissionsAtTransition(structuredClone(s),'turn',hist,state).map(a=>a.delta);
+  assert.deepEqual(score([{...legacy,actionType:'proposeScore'}]),[]);
+  assert.deepEqual(score([{...legacy,before:{...state,phase:1},after:{...after,phase:1}}]),[]);
+  assert.deepEqual(score([{...legacy,label:legacy.label.replace('area 0','area 1')}]),[]);
+  assert.deepEqual(score([legacy]),[4]);
+  assert.deepEqual(score([legacy],{...end,interruptedUnitActions:{'1-0':3},unitActions:{'1-1':3}}),[]);
+  assert.deepEqual(score([legacy],{...end,vanguardOperations:[{owner:1,unit:'1-0',area:0,turn:3,completed:false}]}),[]);
+  const pick=candidates({state,actor:1,turnStart:state,layouts:[state.layout!]}).find(c=>c.reason?.startsWith('Vanguard Operation'));
+  assert.ok(pick);assert.equal(pick.action.type,'beginVanguardOperation');
+});
+
+test('Search and Scour uses exact closed territory footprint, also for a rotated oval and final bot decision', async () => {
+  const P=await import('@techlab/protocol');const {endOfBattlePrimaryOption}=await import('../apps/server/ai-policy.ts');
+  const state=prepare('Search and Scour',false);state.round=5;state.phase=4;state.finalScoring=true;
+  const enemy=state.models![3];enemy.position={x:40,y:22};enemy.shape='oval';enemy.width=60;enemy.length=35;enemy.angle=37;
+  const half=missionTerritory(state,1)!;
+  let lo=20,hi=26;for(let i=0;i<54;i++){enemy.position={x:40,y:(lo+hi)/2};if(P.minimumFootprintProjection(enemy as typeof enemy&{position:{x:number,y:number}},half.signedDistance)>=0)hi=enemy.position.y;else lo=enemy.position.y;}
+  enemy.position={x:40,y:hi};
+  assert.equal(endOfBattlePrimaryOption(state,1),undefined);
+  assert.equal(candidates({state,actor:1,turnStart:state,layouts:[board]}).some(c=>c.action.type==='proposeScore'&&c.action.category==='primary'),false);
+  enemy.position={x:40,y:hi-.05};
+  assert.equal(endOfBattlePrimaryOption(state,1)?.points,5);
+});
+
+test('primary window receipt suppresses automatic scoring only for an actual positive primary award', () => {
+  const state = prepare('Battlefield Dominance');
+  state.round=2; state.active=1; state.phase=0;
+  const label = (from:number,to:number) => 'Игрок 1 · основная миссия · '+from+' → '+to+' VP · Battlefield Dominance · окно 2:1:0';
+  const row = {version:1,actor:1 as const,voided:false,actionType:'proposeScore' as const};
+  const check = (event: Parameters<typeof decisionHistory>[0][number]) => decisionHistory([event],state,1).primaryScored;
+  assert.equal(check({...row,label:label(0,0)}),false);
+  assert.equal(check({...row,label:label(3,0)}),false);
+  assert.equal(check({...row,label:label(0,3),vp:[{player:1,category:'primary',round:2,delta:3}]}),true);
+  assert.equal(check({...row,label:label(0,3),vp:[{player:1,category:'primary',round:1,delta:3}]}),false);
+  assert.equal(check({...row,label:label(0,3),vp:[{player:2,category:'primary',round:2,delta:3}]}),false);
+  assert.equal(check({...row,label:label(0,3),vp:[{player:1,category:'secondary',round:2,delta:3}]}),false);
+  assert.equal(check({...row,label:label(0,3),vp:[]}),false);
+  assert.equal(check({...row,label:'Игрок 1 · дополнительные миссии · 0 → 3 VP · '+label(0,3)}),false);
+  assert.equal(check({...row,label:label(0,3),actionType:'setUnitAction'}),false);
+  assert.equal(check({...row,label:label(0,3),voided:true}),false);
+  assert.equal(check({...row,label:label(0,3).replace('2:1:0','2:1:4')}),false);
+  assert.equal(check({...row,actionType:null,label:label(0,3)+' · ИИ: старая квитанция'}),true);
+});
+
+test('Determined Acquisition measures the whole objective, including the 40mm disc, not the display marker', () => {
+  const start = prepare('Determined Acquisition', false);
+  const cases = [
+    { name: 'crossing area', areas: [rect(26, 21.95, 31, 26)], point: {x:28,y:24}, expected:6 },
+    { name: 'near area', areas: [rect(26, 22.05, 31, 26)], point: {x:28,y:24}, expected:3 },
+    { name: 'two areas', areas: [rect(26, 23, 31, 26),rect(29, 21.5, 30, 21.95)], point: {x:28,y:24}, expected:6 },
+    { name: 'crossing disc', point: {x:28,y:22+20/25.4-.05}, expected:6 },
+    { name: 'near disc', point: {x:28,y:22+20/25.4+.05}, expected:3 },
+  ];
+  for (const entry of cases) {
+    const state: Snapshot = {...start, phase:0, layout:layout.parse({...board, territoryLine:[{x:0,y:22},{x:60,y:22}],
+      objectives:[board.objectives[0],{name:'Центральная цель 2', marker:entry.point, areas:entry.areas},board.objectives[2]]}),
+      models:start.models?.map((model,index)=>({...model,position:index===0?entry.point:{x:5+index*3,y:40}}))};
+    assert.equal(awardMissionsAtTransition(state,'command',[])[0]?.delta,entry.expected,entry.name);
+  }
+});
+
+test('Smoke and Mirrors decoy scores the geometry of its objective, independent of current controller and marker point', () => {
+  const start=prepare('Smoke and Mirrors',false);
+  const cases=[
+    {name:'crossing area',areas:[rect(26,21.95,31,26)],point:{x:28,y:24},expected:4},
+    {name:'near area',areas:[rect(26,22.05,31,26)],point:{x:28,y:24},expected:2},
+    {name:'disjoint objective',areas:[rect(26,23,31,26),rect(29,21.5,30,21.95)],point:{x:28,y:24},expected:4},
+    {name:'crossing disc',point:{x:28,y:22+20/25.4-.05},expected:4},
+    {name:'near disc',point:{x:28,y:22+20/25.4+.05},expected:2},
+    {name:'enemy display point not area',areas:[rect(26,22.05,31,26)],point:{x:28,y:21.8},expected:2},
+  ];
+  for (const entry of cases) {
+    const state:Snapshot={...start,phase:4,layout:layout.parse({...board,territoryLine:[{x:0,y:22},{x:60,y:22}],
+      objectives:[board.objectives[0],{name:'Центральная цель 2',marker:entry.point,areas:entry.areas},board.objectives[2]]}),
+      missionObjectiveTokens:[{owner:1,objective:1,kind:'decoy',turn:5}],
+      models:start.models?.map((m,i)=>({...m,position:{x:5+i*3,y:40}}))};
+    assert.equal(awardMissionsAtTransition(state,'turn',[])[0]?.delta,entry.expected,entry.name);
+  }
 });

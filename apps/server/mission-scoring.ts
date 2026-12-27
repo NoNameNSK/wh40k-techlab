@@ -1,9 +1,9 @@
-import { secondaryCardMaximum, type RoomEvent, type Seat, type Snapshot } from '@techlab/protocol';
+import { punishmentDeparturePoints, secondaryCardMaximum, type RoomEvent, type Seat, type Snapshot } from '@techlab/protocol';
 import { decisionHistory, endOfBattlePrimaryOption, primaryScoringOption, secondaryScoringOptions } from './ai-policy.ts';
 import { recordMissionVP } from './match.ts';
 import type { MissionScoringTiming } from './mission-scoring-hook.ts';
 
-type HistoryEvent = RoomEvent & { after?: Snapshot };
+type HistoryEvent = RoomEvent & { after?: Snapshot; before?: Snapshot };
 export type MissionAward = { player: Seat; category: 'primary' | 'secondary'; round: number; delta: number; source: string; reason?: string };
 
 export function awardMissionsAtTransition(state: Snapshot, timing: MissionScoringTiming, events: HistoryEvent[],
@@ -36,9 +36,20 @@ export function awardMissionsAtTransition(state: Snapshot, timing: MissionScorin
       primaryMission, prior.reason?.replace(/ · окно [^·]+$/, ''));
   }
   if (timing === 'command') return result;
+  if (timing === 'turn') {
+    const opponent: Seat = player === 1 ? 2 : 1;
+    const limits = state.missions.pack.scoring;
+    const points = Math.min(punishmentDeparturePoints(state, opponent),
+      (limits?.primaryMax ?? 45) - (state.scores?.[opponent]?.primary ?? 0),
+      (limits?.primaryPerRound ?? 15) - (state.scoringByRound?.[opponent]?.[String(state.round)]?.primary ?? 0));
+    grant(opponent, 'primary', points, 'Punishment', 'Condemned отряд покинул поле');
+  }
 
-  for (const seat of [1, 2] as const) {
-    if (timing === 'opponent-secondary' ? seat === player : deferOpponentSecondaries && seat !== player) continue;
+  const opponentSeat: Seat = player === 1 ? 2 : 1;
+  const waitingForActive = deferOpponentSecondaries ||
+    (timing === 'turn' && state.pending?.type === 'transition' && state.pending.opponentSecondariesPending);
+  for (const seat of [player, opponentSeat]) {
+    if (timing === 'opponent-secondary' ? seat === player : waitingForActive && seat !== player) continue;
     const mission = state.missions.players[seat];
     if (!mission) continue;
     for (const option of secondaryScoringOptions(state, seat, opening)) {

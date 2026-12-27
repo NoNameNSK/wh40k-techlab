@@ -319,7 +319,9 @@ test('проверка пересечения стены учитывает ти
     expect(validateTerrain(board, { ...vehicle, keywords: [keyword] }, { x: 10.5, y: 12 }, 0, [])).not.toEqual([]);
   }
   expect(validateTerrain(board, vehicle, { x: 15, y: 12 }, 0, [{ x: 8, y: 6 }, { x: 13, y: 6 }])).toEqual([]);
-  const low = { ...board, terrain: board.terrain.map(feature => ({ ...feature, height: 2.99 })) };
+  const high = { ...board, terrain: board.terrain.map(feature => ({ ...feature, height: 2.99 })) };
+  expect(validateTerrain(high, vehicle, { x: 15, y: 12 }, 0, []).join()).toContain('Стена');
+  const low = { ...board, terrain: board.terrain.map(feature => ({ ...feature, height: 2 })) };
   expect(validateTerrain(low, vehicle, { x: 15, y: 12 }, 0, [])).toEqual([]);
   const light = { ...low, terrain: low.terrain.map(feature => ({ ...feature, category: 'light' as const })) };
   expect(validateTerrain(light, vehicle, { x: 15, y: 12 }, 0, [])).toEqual([]);
@@ -342,11 +344,15 @@ test('промежуточная позиция в стене не разреш�
 });
 
 test('A long hull can turn in small steps around the end of a wall', () => {
-  let state = action(initial, 1, { type: 'setRoster', roster: profiles('MONSTER') });
+  // A multi-model unit stays in movement draft until the player confirms the route.
+  const [monster] = profiles('MONSTER');
+  monster.models[0].count = 2;
+  let state = action(initial, 1, { type: 'setRoster', roster: [monster] });
   state = { ...state, firstPlayer: 1, phase: 1, layout: board };
   const [piece] = state.models!;
   Object.assign(piece, { name: 'Tyrannofex', position: { x: 8.4, y: 9 }, angle: 0,
     width: 50.8, length: 101.6, shape: 'hull', movement: 10 });
+  state.models![1].position = { x: 13, y: 3 };
   const steps = [
     { position: { x: 9.3, y: 8 }, angle: 315 },
     { position: { x: 9.4, y: 7 }, angle: 295 },
@@ -444,7 +450,7 @@ test('Skulking Horrors queues for the opponent and preserves the accepted move a
   expect(applyAction(event.state, [recorded],
     1, { type: 'rollback', target: 3 }).voidFrom).toBe(3);
   expect(action(accepted, 1, finish)).toEqual(event.state);
-  expect(action(event.state, 2, { ...approach, position: { x: 34, y: 22 } }).proximityMove).toBeUndefined();
+  expect(() => action(event.state, 2, { ...approach, position: { x: 34, y: 22 } })).toThrow(/Normal Move/);
 });
 
 test('Tactica Obliqua validates the six-inch Battleline mode and Creeping Shadow requires the equipped rifle', () => {
@@ -876,7 +882,7 @@ test('Backroom Deals grants Infiltrators only to the selected Rogue Trader bodyg
   const { deploymentZoneIssue, hasInfiltrators } = await import('@techlab/protocol');
   const [base] = profiles('AGENTS OF THE IMPERIUM');
   const [rogue] = await enrichGdcRoster([{ ...base, name: 'Rogue Trader Entourage' }]);
-  const ready = action(action(initial, 1, { type: 'setRoster', roster: [base, base, { ...rogue, attachedTo: 0 }, { ...rogue, attachedTo: 1 }] }),
+  const ready = action(action(initial, 1, { type: 'setRoster', roster: [{ ...base, name: 'Imperial Navy Breachers' }, { ...base, name: 'Imperial Navy Breachers' }, { ...rogue, attachedTo: 0 }, { ...rogue, attachedTo: 1 }] }),
     2, { type: 'setRoster', roster: [base] });
   const state: Snapshot = { ...ready, layout: board, setup: { sideWinner: 1, defender: 1, ready: [] } };
   const formation = { reserves: [], passengers: [] };
@@ -1048,7 +1054,7 @@ test('Recount the Deeds adds dice for the led unit’s kill and for the destruct
     models: [{ ...base.models[0], name: 'Aestred Thurga' }, { ...base.models[0], name: 'Agathae Dolan' }] }]);
   const [enemy] = profiles('INFANTRY');
   const defender = { ...enemy, models: [{ ...enemy.models[0], wounds: 1, toughness: 4, save: 5 }] };
-  const ready = action(action(initial, 1, { type: 'setRoster', roster: [group, leaders] }), 2, { type: 'setRoster', roster: [defender] });
+  const ready = action(action(initial, 1, { type: 'setRoster', roster: [{ ...group, name: 'Battle Sisters Squad' }, leaders] }), 2, { type: 'setRoster', roster: [defender] });
   const [source, aestred, dolan, target] = ready.models!;
   source.position = { x: 20, y: 25 };
   aestred.position = { x: 20, y: 26 };
@@ -1070,6 +1076,8 @@ test('Recount the Deeds adds dice for the led unit’s kill and for the destruct
 test('Fiery Conviction exchanges one Miracle Die or a successful Leadership test for the available bonus CP', async () => {
   const [base] = profiles('ADEPTA SORORITAS');
   const [junith] = await enrichGdcRoster([{ ...base, name: 'Junith Eruita', models: [{ ...base.models[0], leadership: 7 }] }]);
+  // Legacy rosters can still carry Fiery Conviction instead of Strategic Commander.
+  junith.models[0].rules = ['Fiery Conviction'];
   const ready = action(initial, 1, { type: 'setRoster', roster: [junith] });
   const [source] = ready.models!;
   source.position = { x: 20, y: 25 };
@@ -1442,7 +1450,7 @@ test('Biophagus chooses each boost once and scopes Biological Warfare to its own
     weapons: [goad], unresolvedWeapons: ['Alchemicus Familiar'] }] }]);
   const guard = { ...base, models: [{ ...base.models[0], weapons: [{ ...goad, name: 'Bodyguard blade' }] }] };
   const foe = { ...base, models: [{ ...base.models[0], keywords: ['INFANTRY'], toughness: 4, wounds: 40, save: 6 }] };
-  const ready = action(action(initial, 1, { type: 'setRoster', roster: [guard, biophagus] }), 2, { type: 'setRoster', roster: [foe] });
+  const ready = action(action(initial, 1, { type: 'setRoster', roster: [{ ...guard, name: 'Aberrants' }, biophagus] }), 2, { type: 'setRoster', roster: [foe] });
   const [bodyguard, source, target] = ready.models!;
   bodyguard.position = { x: 18, y: 25 };
   source.position = { x: 19, y: 26 };
@@ -1860,7 +1868,7 @@ for (const [name, faction, rule, weapon, closeX] of [
   const [subject] = await enrichGdcRoster([{ ...base, name, models: [{ ...base.models[0], weapons: [gun] }] }]);
   const bodyguard = { ...base, name: 'Bodyguard', models: [{ ...base.models[0], weapons: [gun] }] };
   const farFriendly = { ...base, name: 'Near ally', models: [{ ...base.models[0], wounds: 20 }] };
-  const sources = name === 'Maugan Ra' ? [bodyguard, { ...subject, attachedTo: 0 }, farFriendly] : [subject, farFriendly];
+  const sources = name === 'Maugan Ra' ? [{ ...bodyguard, name: 'Dark Reapers' }, { ...subject, attachedTo: 0 }, farFriendly] : [subject, farFriendly];
   const target = { ...base, name: 'Target', models: [{ ...base.models[0], toughness: 9, save: 4, wounds: 20 }] };
   const ready = action(action(initial, 1, { type: 'setRoster', roster: sources }), 2, { type: 'setRoster', roster: [
     target, { ...target, name: 'Near enemy' }, { ...target, name: 'Far enemy' },
@@ -1878,6 +1886,17 @@ for (const [name, faction, rule, weapon, closeX] of [
   const proposed = action(state, 1, { type: 'proposeShot', attacker: shooter.id, target: main.id, weapon: 0 });
   const outcomes = Array.from({ length: 12 }, (_, index) => (index + 1) * 7919).map(seed => withEvaluationSeed(seed,
     () => applyAction(proposed, [], 2, { type: 'approve' }, [board], pack)));
+  if (rule === 'Malevolent Arcing') {
+    const eligible = outcomes.filter(({ state }) => state.postShotChoice?.some(choice => choice.rule === rule));
+    expect(eligible.length).toBeGreaterThan(0);
+    expect(eligible.every(({ state }) => state.models!.find(model => model.id === near.id)!.wounds === 20)).toBe(true);
+    const choices = eligible.map(({ state }, index) => withEvaluationSeed((index + 3) * 7919, () =>
+      applyAction(state, [], 1, { type: 'resolvePostShotImpact', id: shooter.id, target: '2-0' }, [board], pack)));
+    expect(choices.every(({ label }) => label.includes(rule) && label.includes('Near enemy:') && !label.includes('Far enemy:'))).toBe(true);
+    expect(choices.some(({ state }) => state.models!.find(model => model.id === near.id)!.wounds < 20)).toBe(true);
+    expect(choices.every(({ label }) => !label.includes('Near ally:'))).toBe(true);
+    return;
+  }
   expect(outcomes.every(({ label }) => label.includes(rule) && label.includes('Near enemy:') && !label.includes('Far enemy:'))).toBe(true);
   expect(outcomes.some(({ state }) => state.models!.find(model => model.id === near.id)!.wounds < 20)).toBe(true);
   expect(outcomes.some(({ label }) => label.includes('Near ally:'))).toBe(rule === 'Concussive Wave');
@@ -1908,8 +1927,10 @@ for (const [rule, card, faction, range, leadership, penalty] of [
   expect(commandBattleShockTest(state, 1, target.id)).toBeUndefined();
   target.wounds = 8;
   expect(commandBattleShockTest(state, 1, target.id)).toMatchObject({ leadership, auras: [{ name: rule, penalty }] });
-  expect(() => action(state, 1, { type: 'request' })).toThrow(rule);
-  const rolled = withEvaluationSeed(63, () => applyAction(state, [], 1, { type: 'rollBattleShock', id: target.id }, [board], pack));
+  const step = action(state, 1, { type: 'request' });
+  expect(step.commandBattleShockStep).toBe(movementPhaseKey(state));
+  expect(() => action(step, 1, { type: 'request' })).toThrow(/Battle-shock/);
+  const rolled = withEvaluationSeed(63, () => applyAction(step, [], 1, { type: 'rollBattleShock', id: target.id }, [board], pack));
   expect(rolled.label).toContain(rule);
   if (penalty) expect(rolled.label).toContain('− 1');
   expect(commandBattleShockTest(rolled.state, 1, target.id)).toBeUndefined();
@@ -1965,7 +1986,7 @@ test('Martial Honour rewards the Ancient permanently when the unit’s bodyguard
   const [ancient] = await enrichGdcRoster([{ ...base, name: 'Crusade Ancient' }]);
   expect(ancient.models[0].rules).toContain('Martial Honour (Once per battle, per unit)');
   const foe = { ...base, models: [{ ...base.models[0], toughness: 4, save: 6, wounds: 2 }] };
-  const ready = action(action(initial, 1, { type: 'setRoster', roster: [bodyguard, { ...ancient, attachedTo: 0 }] }),
+  const ready = action(action(initial, 1, { type: 'setRoster', roster: [{ ...bodyguard, name: 'Crusader Squad' }, { ...ancient, attachedTo: 0 }] }),
     2, { type: 'setRoster', roster: [foe] });
   const [ally, source, target] = ready.models!;
   const objective = board.objectives[1].marker!;
@@ -2019,7 +2040,7 @@ test('Psychic Veil blocks distant shots for the whole Inquisitor unit until its 
     toughness: 4, save: 3, wounds: 10 }] }]);
   const gun = { name: 'Rifle', count: 1, range: 36, attacks: 1, hit: 3, strength: 6, ap: 0, damage: 1, keywords: [] };
   const bodyguard = { ...base, name: 'Bodyguard', models: [{ ...base.models[0], toughness: 4, save: 3, wounds: 10 }] };
-  const ready = action(action(initial, 1, { type: 'setRoster', roster: [bodyguard, { ...draxus, attachedTo: 0 }] }), 2,
+  const ready = action(action(initial, 1, { type: 'setRoster', roster: [{ ...bodyguard, name: 'Exaction Squad' }, { ...draxus, attachedTo: 0 }] }), 2,
     { type: 'setRoster', roster: [{ ...base, models: [{ ...base.models[0], weapons: [gun] }] }] });
   const [guard, source, foe] = ready.models!;
   guard.position = { x: 20, y: 25 };
@@ -2070,7 +2091,7 @@ test('The Emperor’s Grace gives the Canoness alone an invulnerable save for on
   const { phaseDefenceSave } = await import('@techlab/protocol');
   const [base] = profiles('ADEPTA SORORITAS');
   const [canoness] = await enrichGdcRoster([{ ...base, name: 'Canoness' }]);
-  const ready = action(initial, 1, { type: 'setRoster', roster: [base, { ...canoness, attachedTo: 0 }] });
+  const ready = action(initial, 1, { type: 'setRoster', roster: [{ ...base, name: 'Battle Sisters Squad' }, { ...canoness, attachedTo: 0 }] });
   const [bodyguard, source] = ready.models!;
   source.position = { x: 20, y: 25 };
   bodyguard.position = { x: 20, y: 26 };
@@ -2248,7 +2269,7 @@ for (const [rule, name, faction] of [
   const ally = { ...base, name: 'Bodyguard', models: [{ ...base.models[0], weapons: [blade] }] };
   const [lord] = await enrichGdcRoster([{ ...ally, name }]);
   const foe = { ...base, models: [{ ...base.models[0], toughness: 4, save: 3, wounds: 80 }] };
-  const ready = action(action(initial, 1, { type: 'setRoster', roster: [ally, { ...lord, attachedTo: 0 }] }),
+  const ready = action(action(initial, 1, { type: 'setRoster', roster: [{ ...ally, name: lord.attachmentTargets!.datasheets[0] }, { ...lord, attachedTo: 0 }] }),
     2, { type: 'setRoster', roster: [foe] });
   const [bodyguard, source, target] = ready.models!;
   source.position = { x: 20, y: 26 };
@@ -2419,7 +2440,7 @@ test('Thrilling Spectacle sets Lelith’s melee attacks to 12 and grants her a 3
   const bodyguard = { ...base, name: 'Bodyguard', models: [{ ...base.models[0], weapons: [blade] }] };
   const [lelith] = await enrichGdcRoster([{ ...bodyguard, name: 'Lelith Hesperax' }]);
   const foe = { ...base, models: [{ ...base.models[0], toughness: 4, save: 3, wounds: 30 }] };
-  const ready = action(action(initial, 1, { type: 'setRoster', roster: [bodyguard, { ...lelith, attachedTo: 0 }] }),
+  const ready = action(action(initial, 1, { type: 'setRoster', roster: [{ ...bodyguard, name: 'Wyches' }, { ...lelith, attachedTo: 0 }] }),
     2, { type: 'setRoster', roster: [foe] });
   const [ally, source, target] = ready.models!;
   ally.position = { x: 20, y: 25 };
@@ -2821,7 +2842,7 @@ for (const [name, faction, rule, target] of [
   const [card] = await enrichGdcRoster([{ ...base, name, models: [{ ...base.models[0], weapons: [melee] }] }]);
   expect(card.models[0].rules).toContain(rule);
   const bodyguard = { ...base, models: [{ ...base.models[0], weapons: [melee], toughness: 4, keywords: [target === 'wulfen' ? 'WULFEN' : 'INFANTRY'] }] };
-  const subjects = target === 'unit' ? [bodyguard, { ...card, attachedTo: 0 }] : [card, bodyguard];
+  const subjects = target === 'unit' ? [{ ...bodyguard, name: card.attachmentTargets!.datasheets[0] }, { ...card, attachedTo: 0 }] : [card, bodyguard];
   const enemy = { ...base, models: [{ ...base.models[0], toughness: 4, save: 6, wounds: 25 }] };
   const ready = action(action(initial, 1, { type: 'setRoster', roster: subjects }), 2, { type: 'setRoster', roster: [enemy] });
   const [first, second, foe] = ready.models!;
@@ -2876,13 +2897,13 @@ for (const [name, rule, phase] of [
   const gun = { name: 'Test gun', count: 1, range: 30, attacks: 45, hit: 3, strength: 4, ap: 0, damage: 1, keywords: [] };
   const [card] = await enrichGdcRoster([{ ...base, name, models: [{ ...base.models[0], weapons: [gun], wounds: 45, toughness: 4, save: 6 }] }]);
   expect(card.models[0].rules?.some(name => name.startsWith(rule))).toBe(true);
-  const foe = { ...base, models: [{ ...base.models[0], wounds: 60, toughness: 4, save: 4, weapons: [gun], keywords: ['Stealth'] }] };
+  const foe = { ...base, models: [{ ...base.models[0], wounds: 60, toughness: 4, save: 4, weapons: [gun], keywords: ['INFANTRY'] }] };
   const ready = action(action(initial, 1, { type: 'setRoster', roster: [card] }), 2, { type: 'setRoster', roster: [foe, foe] });
   const [caster, enemy, far] = ready.models!;
   caster.position = { x: 12, y: 22 };
   enemy.position = { x: 20, y: 22 };
   far.position = { x: 39, y: 22 };
-  const state: Snapshot = { ...ready, firstPlayer: 1, active: 1, phase, scores: { 1: { primary: 0, secondary: 0, cp: 0 }, 2: { primary: 0, secondary: 0, cp: 1 } } };
+  const state: Snapshot = { ...ready, layout: { ...board, terrain: [], terrainAreas: [rectangle(18, 20, 22, 24)] }, firstPlayer: 1, active: 1, phase, scores: { 1: { primary: 0, secondary: 0, cp: 0 }, 2: { primary: 0, secondary: 0, cp: 1 } } };
   const cast = { type: 'resolveUnitPsychic' as const, id: caster.id, target: '2-0', rule, visible: true as const };
   expect(() => action(state, 1, { ...cast, visible: undefined })).toThrow();
   if (rule !== 'Soul Sight') expect(() => action(state, 1, { ...cast, target: '2-1' })).toThrow();
@@ -2923,7 +2944,7 @@ for (const [name, rule] of [
   attacker.position = { x: 11, y: 22 };
   caster.position = { x: 25, y: 22 };
   const spec = layout.parse({ ...board, terrainAreas: [rectangle(23, 20, 28, 25)],
-    terrain: [{ name: 'Cover', category: 'light', polygon: rectangle(23, 20, 28, 25), height: 2 }] });
+    terrain: [{ name: 'Cover', category: 'light', polygon: rectangle(26, 20, 28, 25), height: 2 }] });
   const initialAttack: Snapshot = { ...ready, firstPlayer: 1, active: 1, phase: 2, layout: spec };
   const cast = { type: 'resolveUnitPsychic' as const, id: caster.id, rule };
   expect(() => action(initialAttack, 2, cast)).toThrow();
@@ -2970,7 +2991,7 @@ for (const [name, rule, phase, level] of [
   expect(card.models[0].rules).toContain(`${rule} (psychic level ${level})`);
   const ally = { ...base, models: [{ ...base.models[0], toughness: 4, save: 5, wounds: 50, weapons: [ranged, blade] }] };
   const enemy = { ...base, models: [{ ...base.models[0], toughness: 5, save: 6, wounds: 45, leadership: 10, weapons: [ranged] }] };
-  const ready = action(action(initial, 1, { type: 'setRoster', roster: [ally, { ...card, attachedTo: 0 }] }), 2, { type: 'setRoster', roster: [enemy] });
+  const ready = action(action(initial, 1, { type: 'setRoster', roster: [{ ...ally, name: card.attachmentTargets!.datasheets[0] }, { ...card, attachedTo: 0 }] }), 2, { type: 'setRoster', roster: [enemy] });
   const [bodyguard, caster, foe] = ready.models!;
   bodyguard.position = { x: 12, y: 12 };
   caster.position = { x: 12, y: 13 };
@@ -3009,7 +3030,7 @@ for (const [name, rule, phase, level] of [
 test('Veil of Time changes the Advance die to six despite psychic Battle-shock', async () => {
   const [base] = profiles('ADEPTUS ASTARTES');
   const [librarian] = await enrichGdcRoster([{ ...base, name: 'Librarian' }]);
-  const ready = action(action(initial, 1, { type: 'setRoster', roster: [base, { ...librarian, attachedTo: 0 }] }), 2, { type: 'setRoster', roster: [base] });
+  const ready = action(action(initial, 1, { type: 'setRoster', roster: [{ ...base, name: 'Assault Intercessor Squad' }, { ...librarian, attachedTo: 0 }] }), 2, { type: 'setRoster', roster: [base] });
   ready.models![0].position = { x: 12, y: 12 };
   ready.models![1].position = { x: 12, y: 13 };
   const state = { ...ready, firstPlayer: 1 as const, active: 1 as const, phase: 1 };
@@ -3158,7 +3179,7 @@ test('Righteous Fury grants the whole unit Strength and heals twice only for Tit
   expect(card.models[0].rules?.some(name => name.startsWith('Righteous Fury'))).toBe(true);
   const guard = { ...base, models: [{ ...base.models[0], weapons: [blade] }] };
   const enemy = { ...base, models: [{ ...base.models[0], wounds: 1, toughness: 4, save: 6 }] };
-  const ready = action(action(initial, 1, { type: 'setRoster', roster: [guard, { ...card, attachedTo: 0 }] }), 2, { type: 'setRoster', roster: [enemy] });
+  const ready = action(action(initial, 1, { type: 'setRoster', roster: [{ ...guard, name: 'Assault Intercessor Squad' }, { ...card, attachedTo: 0 }] }), 2, { type: 'setRoster', roster: [enemy] });
   const [ally, titus, foe] = ready.models!;
   ally.position = { x: 12, y: 12 };
   titus.position = { x: 12, y: 13 };
@@ -3263,7 +3284,7 @@ for (const [name, rule, wounds] of [
   const [base] = profiles('INFANTRY');
   const [card] = await enrichGdcRoster([{ ...base, name }]);
   expect(card.models[0].rules).toContain(rule);
-  const host = name === 'Nork Deddog' ? { ...base, name: 'Platoon Command Squad' } : base;
+  const host = name === 'Nork Deddog' ? { ...base, name: 'Platoon Command Squad' } : { ...base, name: 'Brotherhood Terminator Squad' };
   const ready = action(action(initial, 1, { type: 'setRoster', roster: [host, base, { ...card, attachedTo: 0 }] }),
     2, { type: 'setRoster', roster: [base, base] });
   const [bodyguard, source, other, foe, distant] = ready.models!;
@@ -3330,7 +3351,7 @@ test('Rapturous Blows costs one Miracle Die and adds mortal wounds only to the P
   expect(palatine.models[0].rules).toContain('Rapturous Blows');
   const bodyguard = { ...base, models: [{ ...base.models[0], weapons: [weapon] }] };
   const enemy = { ...base, models: [{ ...base.models[0], wounds: 80, toughness: 4, save: 2 }] };
-  const ready = action(action(initial, 1, { type: 'setRoster', roster: [bodyguard, { ...palatine, attachedTo: 0 }] }),
+  const ready = action(action(initial, 1, { type: 'setRoster', roster: [{ ...bodyguard, name: 'Battle Sisters Squad' }, { ...palatine, attachedTo: 0 }] }),
     2, { type: 'setRoster', roster: [enemy] });
   const [ally, leader, foe] = ready.models!;
   ally.position = { x: 12, y: 12 };
@@ -3366,7 +3387,7 @@ test('Dark Ritual persists after the Demagogue falls and permits charging after 
   const weapon = { name: 'Test gun', count: 1, range: 30, attacks: 45, hit: 3, strength: 4, ap: -6, damage: 1, keywords: [] };
   const bodyguard = { ...base, models: [{ ...base.models[0], weapons: [weapon] }] };
   const enemy = { ...base, models: [{ ...base.models[0], toughness: 4, save: 6, wounds: 50 }] };
-  const ready = action(action(initial, 1, { type: 'setRoster', roster: [bodyguard, { ...commune, attachedTo: 0 }] }), 2, { type: 'setRoster', roster: [enemy] });
+  const ready = action(action(initial, 1, { type: 'setRoster', roster: [{ ...bodyguard, name: 'Cultist Mob' }, { ...commune, attachedTo: 0 }] }), 2, { type: 'setRoster', roster: [enemy] });
   const [guard, demagogue, foe] = ready.models!;
   guard.position = { x: 12, y: 12 };
   demagogue.position = { x: 12, y: 13 };
@@ -3462,7 +3483,7 @@ for (const card of [
     strength: 4, ap: -6, damage: 1, keywords: card.rule === 'Mandiblasters' ? ['Sustained Hits 1'] : [] };
   const [charging] = await enrichGdcRoster([{ ...base, name: card.name, models: [{ ...base.models[0], weapons: [weapon] }] }]);
   expect(charging.models[0].rules).toContain(card.rule);
-  const army = 'leading' in card ? [{ ...base, models: [{ ...base.models[0], weapons: [weapon] }] }, { ...charging, attachedTo: 0 }] : [charging];
+  const army = 'leading' in card ? [{ ...base, name: 'Death Riders', models: [{ ...base.models[0], weapons: [weapon] }] }, { ...charging, attachedTo: 0 }] : [charging];
   const enemy = { ...base, models: [{ ...base.models[0], toughness: 5, save: 6, wounds: 40 }] };
   const ready = action(action(initial, 1, { type: 'setRoster', roster: army }), 2, { type: 'setRoster', roster: [enemy] });
   const [source] = ready.models!;
@@ -5956,10 +5977,11 @@ test('Cato Sicarius changes from Leader to Support when Marneus Calgar is in the
   const alone = action(initial, 1, { ...formation, roster: [host, cato] }).armies![1]![0].models[1];
   expect(alone.rules).toContain('Leader');
   expect(alone.rules).not.toContain('Support');
-  expect(() => action(initial, 1, { ...formation, roster: [base, calgar, cato] })).toThrow(/Victrix Honour Guard/);
+  const aggressors = { ...base, name: 'Aggressor Squad' };
+  expect(() => action(initial, 1, { ...formation, roster: [aggressors, calgar, cato] })).toThrow(/Victrix Honour Guard/);
   expect(() => action(initial, 1, { ...formation, roster: [base, cato] })).toThrow(/Victrix Honour Guard/);
   expect(() => action(initial, 1, { ...formation, roster: [...formation.roster, { ...base, name: 'Other Support', attachedTo: 0,
-    models: [{ ...base.models[0], rules: ['Support'] }] }] })).toThrow(/Captain of the Honour Guard/);
+    models: [{ ...base.models[0], rules: ['Support'] }] }] })).toThrow(/Victrix Honour Guard может иметь не больше одного Support/);
 });
 
 for (const { faction, capacities, groups, exclusions = [], weights = {} } of [
@@ -6622,7 +6644,7 @@ test('Mind Control adds Psychic Familiar range, debuffs its target, and wounds o
   const [base] = profiles('GENESTEALER CULTS');
   const [magus] = await enrichGdcRoster([{ ...base, name: 'Magus', models: [{ ...base.models[0], name: 'Magus',
     keywords: ['GENESTEALER CULTS', 'PSYKER'], wounds: 1 }] }]);
-  const ready = action(action(initial, 1, { type: 'setRoster', roster: [base, { ...magus, attachedTo: 0 }, magus] }),
+  const ready = action(action(initial, 1, { type: 'setRoster', roster: [{ ...base, name: 'Acolyte Hybrids with Autopistols' }, { ...magus, attachedTo: 0 }, magus] }),
     2, { type: 'setRoster', roster: [base] });
   const state: Snapshot = { ...ready, firstPlayer: 1, active: 2, phase: 2, phaseOpening: '1:2:2' };
   const [bodyguard, psychic, second, enemy] = state.models!;
@@ -7206,7 +7228,7 @@ test('Blinding Spray changes fight priority for the chosen unit and uses each so
   const { fightOrder, fightSupportOptions } = await import('@techlab/protocol');
   const [base] = profiles('DEATH GUARD');
   const [spawn] = await enrichGdcRoster([{ ...base, name: 'Foul Blightspawn' }]);
-  const ready = action(action(initial, 1, { type: 'setRoster', roster: [base, base, { ...spawn, attachedTo: 0 }, { ...spawn, attachedTo: 1 }] }),
+  const ready = action(action(initial, 1, { type: 'setRoster', roster: [{ ...base, name: 'Plague Marines' }, { ...base, name: 'Plague Marines' }, { ...spawn, attachedTo: 0 }, { ...spawn, attachedTo: 1 }] }),
     2, { type: 'setRoster', roster: [base, base] });
   const [guard, source, otherGuard, otherSource, firstEnemy, secondEnemy] = ready.models!;
   guard.position = { x: 24, y: 24 };
@@ -8412,7 +8434,7 @@ test('Aggressive Advance sets Move to 10 and allows the attached unit to go thro
   const { chargeDraftIssues, movementCharacteristic, proximityMoveIssues } = await import('@techlab/protocol');
   const [base] = profiles('WORLD EATERS');
   const [lord] = await enrichGdcRoster([{ ...base, name: 'Lord on Juggernaut', attachedTo: 0 }]);
-  const ready = action(initial, 1, { type: 'setRoster', roster: [base, lord] });
+  const ready = action(initial, 1, { type: 'setRoster', roster: [{ ...base, name: 'Eightbound' }, lord] });
   const [follower, leader] = ready.models!;
   follower.position = { x: 16, y: 25 };
   leader.position = { x: 16, y: 26 };
@@ -8498,6 +8520,9 @@ test('Flickerjump commits a 24-inch Normal move, checks end-of-phase hazards and
   const group = action({ ...attached, firstPlayer: 1, active: 1, phase: 1 }, 1, jump);
   expect(declareChargeIssue({ ...group, phase: 3 }, 1, group.models!)).toBeUndefined();
   expect(declareChargeIssue({ ...group, phase: 3 }, 1, group.models!.slice(0, 1))).toContain('Flickerjump');
+  const surviving = structuredClone(group);
+  surviving.models![0].wounds = 0;
+  expect(declareChargeIssue({ ...surviving, phase: 3 }, 1, surviving.models!.slice(1))).toBeUndefined();
 });
 
 test('Full Throttle grants only the selected Wazdakka engine and Pulse Jet protects its completed move', async () => {
@@ -8658,7 +8683,8 @@ test('Onslaught and Choreographer extend originally attached leaders and check t
   const [master, drazhar] = await enrichGdcRoster([{ ...base, name: 'Troupe Master' }, { ...base, name: 'Drazhar' }]);
   const opponent = { ...base, models: [{ ...base.models[0], count: 2 }] };
   for (const leader of [master, drazhar]) {
-    const ready = action(action(initial, 1, { type: 'setRoster', roster: [base, { ...leader, attachedTo: 0 }] }),
+    const host = { ...base, name: leader === master ? 'Troupe' : 'Incubi' };
+    const ready = action(action(initial, 1, { type: 'setRoster', roster: [host, { ...leader, attachedTo: 0 }] }),
       2, { type: 'setRoster', roster: [opponent] });
     const [bodyguard, source, nearest, another] = ready.models!;
     bodyguard.position = { x: 20, y: 20 };
@@ -8684,7 +8710,7 @@ test('Choreographer detects an engagement route around a blocking model', async 
   const { crossesModels, inMeleeRange, pileInAssessment, routeLength } = await import('@techlab/protocol');
   const [troop] = profiles('AELDARI');
   const [master] = await enrichGdcRoster([{ ...troop, name: 'Troupe Master' }]);
-  const ready = action(action(initial, 1, { type: 'setRoster', roster: [troop, { ...master, attachedTo: 0 }, troop] }),
+  const ready = action(action(initial, 1, { type: 'setRoster', roster: [{ ...troop, name: 'Troupe' }, { ...master, attachedTo: 0 }, troop] }),
     2, { type: 'setRoster', roster: [troop] });
   const [model, leader, blocker, enemy] = ready.models!;
   for (const piece of [model, leader, blocker, enemy]) Object.assign(piece, { shape: 'round', diameter: 25, width: 25, length: 25 });
@@ -9022,7 +9048,7 @@ test('Sadistic Raiders secures a controlled marker through transport embarkation
 test('Ancient Collector applies to Trazyn while leading or after losing his original bodyguard', async () => {
   const [base] = profiles('NECRONS');
   const [trazyn] = await enrichGdcRoster([{ ...base, name: 'Trazyn the Infinite', models: [{ ...base.models[0], keywords: ['CHARACTER'] }] }]);
-  const ready = action(initial, 1, { type: 'setRoster', roster: [base, { ...trazyn, attachedTo: 0 }] });
+  const ready = action(initial, 1, { type: 'setRoster', roster: [{ ...base, name: 'Immortals' }, { ...trazyn, attachedTo: 0 }] });
   const state: Snapshot = { ...ready, firstPlayer: 1, layout: board, active: 1, phase: 0 };
   const [bodyguard, leader] = state.models!;
   bodyguard.position = { x: 31, y: 30 };
@@ -9104,7 +9130,7 @@ for (const variant of [
   const [base] = profiles('INFANTRY');
   const [profile] = await enrichGdcRoster([{ ...base, name: variant.card }]);
   const ready = action(initial, 1, { type: 'setRoster',
-    roster: variant.leader ? [base, { ...profile, attachedTo: 0 }] : [profile] });
+    roster: variant.leader ? [{ ...base, name: 'Howling Banshees' }, { ...profile, attachedTo: 0 }] : [profile] });
   const state: Snapshot = { ...ready, firstPlayer: 1, active: 1, phase: 1 };
   for (const [index, model] of state.models!.entries()) model.position = { x: 18, y: 20 + index * 2 };
   const [subject] = state.models!;
@@ -9134,7 +9160,7 @@ test('Translocation Shroud permits a horizontal route across terrain and still v
 test('Whirling Death ignores only the vertical distance of an Advance led by Jain Zar', async () => {
   const [base] = profiles('INFANTRY');
   const [jain] = await enrichGdcRoster([{ ...base, name: 'Jain Zar' }]);
-  const ready = action(initial, 1, { type: 'setRoster', roster: [base, { ...jain, attachedTo: 0 }] });
+  const ready = action(initial, 1, { type: 'setRoster', roster: [{ ...base, name: 'Howling Banshees' }, { ...jain, attachedTo: 0 }] });
   const table = layout.parse({ ...board, terrain: [{ name: 'Platform', category: 'dense',
     polygon: rectangle(20, 10, 34, 25), height: 5, platforms: [{ polygon: rectangle(20, 10, 34, 25), height: 5 }] }] });
   const state: Snapshot = { ...ready, firstPlayer: 1, layout: table, active: 1, phase: 1 };
@@ -9151,7 +9177,12 @@ test('Whirling Death ignores only the vertical distance of an Advance led by Jai
   expect(() => action(unsupported, 1, move)).toThrow(/превышает|лимит/);
   const loneLeader = structuredClone(state);
   loneLeader.models![0].wounds = 0;
-  const ordinaryAdvance = action(loneLeader, 1, { type: 'rollAdvance', id: leader.id });
+  const persistentAdvance = action(loneLeader, 1, { type: 'rollAdvance', id: leader.id });
+  expect(advanceFor(persistentAdvance, leader.id)).toBe(6);
+  expect(persistentAdvance.diceStats?.[1]?.d6).toBeUndefined();
+  const solo = action(initial, 1, { type: 'setRoster', roster: [jain] });
+  solo.models![0].position = { x: 19, y: 22 };
+  const ordinaryAdvance = action({ ...solo, firstPlayer: 1, active: 1, phase: 1 }, 1, { type: 'rollAdvance', id: solo.models![0].id });
   expect(ordinaryAdvance.diceStats?.[1]?.d6?.count).toBe(1);
 });
 
@@ -9159,7 +9190,7 @@ for (const shape of ['round', 'hull', 'wide hull', 'wide hull on terrain', 'cohe
   const [base] = profiles('INFANTRY');
   const [yarrick] = await enrichGdcRoster([{ ...base, name: 'Commissar Yarrick',
     models: [{ ...base.models[0], wounds: 6 }] }]);
-  const roster = shape === 'coherency' ? [base, { ...yarrick, attachedTo: 0 }] : [yarrick];
+  const roster = shape === 'coherency' ? [{ ...base, name: 'Cadian Shock Troops' }, { ...yarrick, attachedTo: 0 }] : [yarrick];
   const ready = action(action(initial, 1, { type: 'setRoster', roster }), 2, { type: 'setRoster', roster: [base] });
   const state: Snapshot = { ...ready, firstPlayer: 1, active: 2, phase: 2, layout: shape === 'wide hull on terrain' ? board : undefined };
   const [source, enemy] = state.models!.slice(-2);
@@ -9994,7 +10025,8 @@ test('Attachment abilities grant Deep Strike to attached Inquisitors and only gr
   expect(hasDeepStrike(standalone.armies![1]![0])).toBe(false);
   const [we] = profiles('WORLD EATERS');
   const [slaughterbound] = await enrichGdcRoster([{ ...we, name: 'Slaughterbound' }]);
-  const mixed = action(initial, 1, { type: 'setRoster', roster: [{ ...we, name: 'Possessed' }, { ...slaughterbound, attachedTo: 0 }] });
+  const [eightbound] = profiles('WORLD EATERS', 'POSSESSED');
+  const mixed = action(initial, 1, { type: 'setRoster', roster: [{ ...eightbound, name: 'Eightbound' }, { ...slaughterbound, attachedTo: 0 }] });
   const [bodyguard, leader] = mixed.armies![1]![0].models;
   expect(leader.rules).toEqual(expect.arrayContaining(['Deep Strike', 'Scouts 6']));
   expect(bodyguard.rules ?? []).not.toContain('Scouts 6');
@@ -10872,7 +10904,9 @@ test('Survey Augur choices belong to the models equipped with it and their own h
   expect(() => action(afterCrossfire, 1, { ...mark, target: '2-0' })).toThrow();
   const applied = action(afterCrossfire, 1, mark);
   expect(applied.postShotEffects?.['2-1']).toMatchObject([{ rule: 'Survey Augur' }]);
-  expect(applied.postShotChoice?.[0].source).toBe(second.id);
+  expect(applied.postShotChoice?.[0]).toMatchObject({ rule: 'Crossfire', source: first.id, targets: ['2-1'] });
+  const next = action(applied, 1, mark);
+  expect(next.postShotChoice?.[0].source).toBe(second.id);
   const external = action(action(state, 1, { type: 'proposeManualShooting', attacker: plain.id, remaining: [],
     targets: [plain, first, second].map((model, index) => ({ unit: `2-${index}`, hit: true, weapons: [{ model: model.id, index: 0 }] })) }),
   2, { type: 'approve' });
@@ -11437,11 +11471,12 @@ test('Holy Mission preserves Dominion Scouts and Novitiate Infiltrators after at
   expect(hasInfiltrators(state, models.filter(model => model.id.startsWith('1-1-')))).toBe(true);
 });
 
-test('Sanctifiers accept only the supported Priests and Inquisitors and grant them Scouts 6', async () => {
+test('Agents Sanctifiers accept only the supported Priests and Inquisitors and grant them Scouts 6', async () => {
   const { sanctifiersAttachmentAllowed, scoutRange } = await import('@techlab/protocol');
   const [base] = profiles('AGENTS OF THE IMPERIUM');
   const names = ['Sanctifiers', 'Ministorum Priest', 'Inquisitor', 'Inquisitor Greyfax', 'Inquisitor Kroyle', 'Inquisitor Coteaz', 'Inquisitor Draxus'];
-  const [sanctifiers, ...leaders] = await enrichGdcRoster(names.map(name => ({ ...base, name })));
+  const [sanctifiers, ...leaders] = await enrichGdcRoster(names.map(name => ({ ...base, name, models: [{ ...base.models[0], keywords: [...base.models[0].keywords,
+    ...(name === 'Ministorum Priest' ? ['MINISTORUM PRIEST'] : name.startsWith('Inquisitor') ? ['INQUISITOR'] : ['SANCTIFIERS'])] }] })));
   for (const [index, leader] of leaders.entries()) {
     const selection = [{ ...sanctifiers }, { ...leader, attachedTo: 0 }];
     expect(sanctifiersAttachmentAllowed(leader, sanctifiers)).toBe(index < 3);
@@ -11467,7 +11502,7 @@ test('Defend the Divine Work grants the squad a save and Warp Rift Firepower ena
   ]);
   const bodyguard = { ...base, models: [{ ...base.models[0], toughness: 5, save: 4, wounds: 20 }] };
   const ready = action(action(initial, 1, { type: 'setRoster', roster: [oblit] }),
-    2, { type: 'setRoster', roster: [bodyguard, bodyguard, { ...manipulus, attachedTo: 0 }] });
+    2, { type: 'setRoster', roster: [{ ...bodyguard, name: 'Corpuscarii Electro-Priests' }, bodyguard, { ...manipulus, attachedTo: 0 }] });
   const [source, squad, priest, other] = ready.models!;
   source.position = { x: 20, y: 25 };
   squad.position = { x: 30, y: 25 };
@@ -11523,7 +11558,7 @@ test('Crush All Who Stand Before Us allows a rear fighter within 3 inches only a
   const [lord] = await enrichGdcRoster([{ ...base, name: 'Lord on Juggernaut' }]);
   const bodyguard = { ...base, models: [{ ...base.models[0], weapons: [blade] }] };
   const foe = { ...base, models: [{ ...base.models[0], toughness: 4, save: 4, wounds: 20 }] };
-  const ready = action(action(initial, 1, { type: 'setRoster', roster: [bodyguard, { ...lord, attachedTo: 0 }] }),
+  const ready = action(action(initial, 1, { type: 'setRoster', roster: [{ ...bodyguard, name: 'Eightbound' }, { ...lord, attachedTo: 0 }] }),
     2, { type: 'setRoster', roster: [foe, foe] });
   const [rear, front, engaged, other] = ready.models!;
   rear.position = { x: 21.6, y: 25 };
@@ -11914,7 +11949,16 @@ test('Acts of Faith spends one visible Miracle Die on Advance, Charge or Battle-
   const reaction: Snapshot = { ...availableCharge, active: 2,
     models: [source, { ...enemy, position: { x: 25, y: 25 } }], pending: { type: 'transition', approvals: [], reaction: 1 },
     charges: { '2-0': { phase: '1:2:3', targets: ['1-0'], dice: [3, 3], moved: true, successful: true } } };
-  const counter = action(reaction, 1, { type: 'rollCountercharge', id: source.id, mode: 'defend', targets: [enemy.id], miracle: 2 });
+  const counterCommand = { type: 'rollCountercharge' as const, id: source.id, mode: 'defend' as const, targets: [enemy.id], miracle: 2 };
+  // A Castigator is a VEHICLE, and the current core reaction excludes it.
+  expect(() => action(reaction, 1, counterCommand)).toThrow(/CHARACTER или WALKER/);
+  const palatineRoster = await prepareRoster({ armyData: { palatine: { name: 'Palatine', factionKeywords: ['Adepta Sororitas'],
+    models: { models: { 0: { name: 'Palatine', number: 1, weapons: [{ name: 'Bolt Pistol', number: 1 }, { name: 'Palatine blade', number: 1 }] } } } } } });
+  const eligible = action(action(initial, 1, { type: 'setRoster', roster: palatineRoster }), 2, { type: 'setRoster', roster: [base] });
+  const [palatine, enemyTarget] = eligible.models!;
+  const eligibleReaction: Snapshot = { ...reaction, armies: eligible.armies,
+    models: [{ ...palatine, position: source.position }, { ...enemyTarget, position: { x: 25, y: 25 } }] };
+  const counter = action(eligibleReaction, 1, { ...counterCommand, id: palatine.id, targets: [enemyTarget.id] });
   expect(counter.charges?.['1-0']?.dice[0]).toBe(6);
   expect(counter.miracleDice?.[1]).toEqual([{ id: 1, value: 5 }]);
   const shock = withEvaluationSeed(1972, () => action({ ...state, phase: 0 }, 1,
@@ -12444,7 +12488,7 @@ test('Brides of Death empowers melee Strength and AP for the bodyguard as well a
   const [lelith] = await enrichGdcRoster([{ ...bodyguard, name: 'Lelith Hesperax' }]);
   expect(lelith.models[0].rules).toContain('Brides of Death');
   const enemy = { ...base, models: [{ ...base.models[0], toughness: 4, wounds: 80, save: 4 }] };
-  const ready = action(action(initial, 1, { type: 'setRoster', roster: [bodyguard, { ...lelith, attachedTo: 0 }] }),
+  const ready = action(action(initial, 1, { type: 'setRoster', roster: [{ ...bodyguard, name: 'Wyches' }, { ...lelith, attachedTo: 0 }] }),
     2, { type: 'setRoster', roster: [enemy] });
   const [ally, leader, target] = ready.models!;
   ally.position = { x: 20, y: 25 };
@@ -12802,14 +12846,14 @@ for (const [name, rule] of [
     expect(changed).toBe(true);
   }
   const defeated = [686, 1200, 1700, 2100, 2950].map(seed => withEvaluationSeed(seed, () => action(attack, 2, { type: 'approve' })))
-    .find(result => ranged ? result.fightOnDeath?.includes(defender.id) : result.retainedFighters?.[defender.id]);
-  expect(ranged ? defeated?.fightOnDeathRules?.[defender.id] : defeated?.retainedFighters?.[defender.id]).toBe(rule);
+    .find(result => result.retainedFighters?.[defender.id]);
+  expect(defeated?.retainedFighters?.[defender.id]).toBe(rule);
   expect(defeated!.models?.[1]).toMatchObject({ wounds: 0, position: defender.position });
   const manual = action(state, 1, { type: ranged ? 'proposeManualShooting' : 'proposeManualFight', attacker: source.id,
     targets: [{ unit: '2-0', hit: true }], remaining: [{ id: defender.id, wounds: 0 }] });
   const externallyDefeated = [686, 1200, 1700, 2100, 2950].map(seed => withEvaluationSeed(seed, () => action(manual, 2, { type: 'approve' })))
-    .find(result => ranged ? result.fightOnDeath?.includes(defender.id) : result.retainedFighters?.[defender.id]);
-  expect(ranged ? externallyDefeated?.fightOnDeathRules?.[defender.id] : externallyDefeated?.retainedFighters?.[defender.id]).toBe(rule);
+    .find(result => result.retainedFighters?.[defender.id]);
+  expect(externallyDefeated?.retainedFighters?.[defender.id]).toBe(rule);
   expect(externallyDefeated!.models?.[1]).toMatchObject({ wounds: 0, position: defender.position });
   if (rule === 'Death Blow') {
     const used: Snapshot = { ...state, fighting: { phase: '1:1:4', used: ['2-0'] } };
@@ -12819,6 +12863,21 @@ for (const [name, rule] of [
     expect(removed.retainedFighters).toBeUndefined();
     expect(removed.models?.[1].wounds).toBe(0);
     expect(fightOrder(removed).selectable.some(option => option.id === '2-0')).toBe(false);
+  }
+  if (ranged) {
+    // 05.04.05 FAQ: the Shooting phase is not a Fight selection window,
+    // even if an engaged Pistol user destroyed the model.
+    for (const casualty of [defeated!, externallyDefeated!]) {
+      expect(casualty.fightOnDeath).toBeUndefined();
+      expect(() => action(casualty, 2, { ...shot, mode: 'melee', attacker: defender.id, target: source.id })).toThrow();
+      const ending = action(action(casualty, 1, { type: 'request' }), 1, { type: 'approve' });
+      const next = action(ending, 2, { type: 'approve' });
+      expect(next.phase).toBe(3);
+      expect(next.retainedFighters).toBeUndefined();
+      expect(next.models?.[1].position).toBeNull();
+      expect(next.models?.[0].wounds).toBe(source.wounds);
+    }
+    return;
   }
   const strike = action(defeated!, 2, { ...shot, mode: 'melee', attacker: defender.id, target: source.id });
   const completed = withEvaluationSeed(686, () => action(strike, 1, { type: 'approve' }));
@@ -14689,7 +14748,7 @@ for (const name of ['Marneus Calgar', 'Roboute Guilliman']) test(`${name} grants
   const [base] = profiles('ADEPTUS ASTARTES');
   const [leader] = await enrichGdcRoster([{ ...base, name }]);
   expect(leader.models[0].rules).toContain('Codex Adept');
-  const ready = action(initial, 1, { type: 'setRoster', roster: [base, { ...leader, attachedTo: 0 }, base] });
+  const ready = action(initial, 1, { type: 'setRoster', roster: [{ ...base, name: 'Aggressor Squad' }, { ...leader, attachedTo: 0 }, base] });
   const [member, source, other] = ready.models!;
   const state: Snapshot = { ...ready, firstPlayer: 1, active: 1 };
   for (const doctrine of ['assault', 'devastator', 'tactical'] as const) {
@@ -14750,7 +14809,7 @@ test('Sammael replaces his unit Doctrine and grants Mobile while the Lion adds h
   const [base] = profiles('ADEPTUS ASTARTES');
   const [sammael, lion] = await enrichGdcRoster([{ ...base, name: 'Sammael' }, { ...base, name: "Lion El'Jonson" }]);
   const bikers = { ...base, models: [{ ...base.models[0], keywords: [...base.models[0].keywords, 'MOUNTED'] }] };
-  const ready = action(action(initial, 1, { type: 'setRoster', roster: [bikers, { ...sammael, attachedTo: 0 }, lion] }), 2, { type: 'setRoster', roster: [base] });
+  const ready = action(action(initial, 1, { type: 'setRoster', roster: [{ ...bikers, name: 'Outrider Squad' }, { ...sammael, attachedTo: 0 }, lion] }), 2, { type: 'setRoster', roster: [base] });
   const [bike, master, primarch] = ready.models!;
   bike.position = { x: 8, y: 12 };
   master.position = { x: 8, y: 13 };
@@ -16275,10 +16334,10 @@ for (const [points, maximum] of [[1000, 2], [2000, 3], [3000, 4]] as const)
 test('Tome of Forbidden Ways increases the limit only while its precise bearer is alive on the board or in reserves', async () => {
   const { gateOfInfinityRemaining } = await import('@techlab/protocol');
   const [base] = profiles('GREY KNIGHTS');
-  const [strike, captain] = await enrichGdcRoster([{ ...base, name: 'Strike Squad' }, { ...base, name: 'Brother-Captain',
+  const [terminators, captain] = await enrichGdcRoster([{ ...base, name: 'Brotherhood Terminator Squad' }, { ...base, name: 'Brother-Captain',
     enhancements: ['Tome of Forbidden Ways'], attachedTo: 0,
     models: [{ ...base.models[0], keywords: ['GREY KNIGHTS', 'CHARACTER'] }] }]);
-  const ready = action(initial, 2, { type: 'setRoster', roster: [strike, captain] });
+  const ready = action(initial, 2, { type: 'setRoster', roster: [terminators, captain], detachments: ['Brotherhood Strike'] });
   const [bodyguard, bearer] = ready.models!;
   const state: Snapshot = { ...ready, firstPlayer: 1, active: 1, phase: 4,
     setup: { sideWinner: 1, defender: 1, ready: [1, 2], formations: {
@@ -19586,7 +19645,7 @@ for (const [name, damage] of [['Farseer', 'D3'], ['Farseer Skyrunner', '2D6+2']]
   const [leader] = await enrichGdcRoster([{ ...base, name }]);
   const squad = { ...base, models: [{ ...base.models[0], weapons: [gun] }] };
   const opponent = { ...base, models: [{ ...base.models[0], wounds: 20, toughness: 2, save: 6 }] };
-  const ready = action(action(initial, 1, { type: 'setRoster', roster: [squad, { ...leader, attachedTo: 0 }] }),
+  const ready = action(action(initial, 1, { type: 'setRoster', roster: [{ ...squad, name: leader.attachmentTargets!.datasheets[0] }, { ...leader, attachedTo: 0 }] }),
     2, { type: 'setRoster', roster: [opponent] });
   const [attacker, farseer, victim] = ready.models!;
   attacker.position = { x: 20, y: 25 };
@@ -19667,7 +19726,7 @@ test('Shrine tokens are limited by bodyguards, survive deferring a roll, and spe
   expect(spent.attackRollWindow).toBeUndefined();
 });
 
-test('Resilient Organism can set an allocated attack to Damage 0 before its Save without rerolling the attack', async () => {
+test('Resilient Organism can set an allocated attack to Damage 0 after its failed Save without rerolling the attack', async () => {
   const [base] = profiles('TYRANIDS');
   const gun = { name: 'Heavy test gun', count: 1, range: 22, attacks: 1, hit: null, strength: 14, ap: -4, damage: 5, keywords: ['Torrent'] };
   const attacker = { ...base, models: [{ ...base.models[0], weapons: [gun] }] };
@@ -19682,6 +19741,7 @@ test('Resilient Organism can set an allocated attack to Damage 0 before its Save
   const paused = withEvaluationSeed(seed, () => action(proposed, 2, { type: 'approve' }));
   expect(paused.attackRollWindow).toMatchObject({ owner: 2, source: target.id, target: target.id, rule: 'Resilient Organism', stage: 'allocation' });
   expect(paused.attackRollWindow?.value).toBeUndefined();
+  expect(paused.attackRollWindow?.diceStage?.rolls).toHaveLength(1);
   const resolved = withEvaluationSeed(seed, () => applyAction(paused, [], 2, { type: 'resolveAttackRoll', choice: 'change' }, [board], pack));
   const passed = withEvaluationSeed(seed, () => action(paused, 2, { type: 'resolveAttackRoll', choice: 'pass' }));
   expect(resolved.state.lastShot?.saveRolls).toEqual(passed.lastShot?.saveRolls);
@@ -19790,7 +19850,7 @@ test('Faithful Cenobytes occupy no transport seats and die with Grimaldus while 
   expect(transportSeats(undefined, grimaldus.name, chief.name, [])).toBe(1);
   const rifle = { name: 'Test rifle', count: 1, range: 36, attacks: 1, hit: 2, strength: 10, ap: -6, damage: 12, keywords: ['Precision'] };
   const attacker = { ...base, models: [{ ...base.models[0], weapons: [rifle] }] };
-  const ready = action(action(initial, 1, { type: 'setRoster', roster: [bodyguard, grimaldus] }), 2, { type: 'setRoster', roster: [attacker] });
+  const ready = action(action(initial, 1, { type: 'setRoster', roster: [{ ...bodyguard, name: 'Crusader Squad' }, grimaldus] }), 2, { type: 'setRoster', roster: [attacker] });
   const [guard, leader, ...rest] = ready.models!;
   const shooter = rest.at(-1)!;
   for (const [index, model] of ready.models!.entries()) model.position = { x: model.owner === 1 ? 20 : 30, y: 25 + index * 0.4 };

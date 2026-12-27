@@ -644,25 +644,27 @@ test('Crown of Worms extends the Warpsmith’s vehicle protection from 3 to 6 in
 });
 
 test('Renegade Raiders grants Assault, Scouts and the bearer’s Advance reroll', () => {
-  const state = rosters('Renegade Raiders', [{ name: 'Chaos Lord', models: [legionary], enhancements: ['Tyrant’s Lash', 'Mark of the Hound'] }]);
+  const state = rosters('Renegade Raiders', [{ name: 'Chaos Lord', models: [legionary], enhancements: ['Tyrant’s Lash'] }]);
+  const scout = rosters('Renegade Raiders', [{ name: 'Chaos Lord', models: [legionary], enhancements: ['Mark of the Hound'] }]);
   const model = state.models![0];
   const profile = boardModelProfile(state, model)!;
   assert.equal(automaticWeaponAbilities(profile.weapons![0])?.assault, true);
-  assert.ok(hasModelRule(profile, 'Scouts 6'));
+  assert.ok(hasModelRule(boardModelProfile(scout, scout.models![0])!, 'Scouts 6'));
   assert.equal(leaderAdvanceReroll(state, model.id), 'Tyrant’s Lash');
 });
 
 test('Deceptors weapon and protection enhancements affect only the bearer', () => {
-  const state = rosters('Deceptors', [{ name: 'Legionaries', models: [legionary,
-    { ...legionary, keywords: ['HERETIC ASTARTES', 'INFANTRY'] }], enhancements: ['Cursed Fang', 'Shroud of Obfuscation'] }]);
+  const make = (enhancement: string) => rosters('Deceptors', [{ name: 'Legionaries', models: [legionary,
+    { ...legionary, keywords: ['HERETIC ASTARTES', 'INFANTRY'] }], enhancements: [enhancement] }]);
+  const state = make('Cursed Fang'), shroud = make('Shroud of Obfuscation');
   const [bearer, bodyguard] = state.models!;
   const profile = boardModelProfile(state, bearer)!;
   assert.equal(profile.weapons![1].ap, -1);
   assert.equal(automaticWeaponAbilities(profile.weapons![1])?.precision, true);
   assert.equal(profile.weapons![0].ap, 0);
-  assert.ok(hasModelRule(profile, 'Stealth'));
-  assert.equal(loneOperativeDistance(state, [bearer]), 12);
-  assert.equal(loneOperativeDistance(state, [bearer, bodyguard]), undefined);
+  assert.ok(hasModelRule(boardModelProfile(shroud, shroud.models![0])!, 'Stealth'));
+  assert.equal(loneOperativeDistance(shroud, [shroud.models![0]]), 12);
+  assert.equal(loneOperativeDistance(shroud, shroud.models!.slice(0, 2)), undefined);
   assert.equal(boardModelProfile(state, bodyguard)?.weapons?.[1].ap, 0);
 });
 
@@ -678,28 +680,30 @@ test('Iron Artifice applies both Anti abilities to every weapon carried by the b
 test('Murdertalon enhancements apply the invulnerable save to the unit and Pinions to the Jump Pack Lord', () => {
   const lord = { ...legionary, keywords: [...legionary.keywords, 'CHAOS LORD WITH JUMP PACK'] };
   const raptor = { ...legionary, keywords: ['HERETIC ASTARTES', 'INFANTRY', 'JUMP PACK'], invulnerable: 4 };
-  const state = rosters('Murdertalon Raiders', [{ name: 'Raptors', models: [lord, raptor],
-    enhancements: ['Shadowcowl Talisman', 'Pact of Cursed Pinions'] }]);
+  const make = (enhancement: string) => rosters('Murdertalon Raiders', [{ name: 'Raptors', models: [lord, raptor], enhancements: [enhancement] }]);
+  const state = make('Shadowcowl Talisman'), pinions = make('Pact of Cursed Pinions');
   const [bearer, bodyguard] = state.models!;
   const profile = boardModelProfile(state, bearer)!;
   assert.equal(profile.invulnerable, 5);
   assert.equal(boardModelProfile(state, bodyguard)?.invulnerable, 4);
-  assert.ok(profile.keywords.includes('DAEMON'));
-  assert.equal(profile.weapons![1].attacks, 3);
-  assert.equal(profile.weapons![0].attacks, 2);
-  assert.equal(boardModelProfile(state, bodyguard)?.weapons?.[1].attacks, 2);
+  const pact = boardModelProfile(pinions, pinions.models![0])!;
+  assert.ok(pact.keywords.includes('DAEMON'));
+  assert.equal(pact.weapons![1].attacks, 3);
+  assert.equal(pact.weapons![0].attacks, 2);
+  assert.equal(boardModelProfile(pinions, pinions.models![1])?.weapons?.[1].attacks, 2);
 });
 
 test('Cabal enhancements grant Psychic and Lance to eligible bearers and reject Khorne models', () => {
   const ci = ['HERETIC ASTARTES', 'DAEMON', 'CHARACTER'];
   for (const allegiance of [[], ['KHORNE']]) {
-    const state = rosters('Cabal of Chaos', [{ name: 'Daemon Prince', models: [{ ...legionary, keywords: [...ci, ...allegiance] }],
-      enhancements: ['Touched by the Warp', 'Conduit of Chaos'] }]);
-    const profile = boardModelProfile(state, state.models![0])!;
+    const make = (enhancement: string) => rosters('Cabal of Chaos', [{ name: 'Daemon Prince', models: [{ ...legionary, keywords: [...ci, ...allegiance] }], enhancements: [enhancement] }]);
+    const touched = make('Touched by the Warp'), conduit = make('Conduit of Chaos');
+    const profile = boardModelProfile(touched, touched.models![0])!;
+    const lance = boardModelProfile(conduit, conduit.models![0])!;
     assert.equal(profile.keywords.includes('PSYKER'), !allegiance.length);
     assert.equal(profile.weapons![0].keywords.includes('Psychic'), !allegiance.length);
-    assert.equal(profile.weapons![1].keywords.includes('Lance'), !allegiance.length);
-    assert.equal(profile.weapons![0].keywords.includes('Lance'), false);
+    assert.equal(lance.weapons![1].keywords.includes('Lance'), !allegiance.length);
+    assert.equal(lance.weapons![0].keywords.includes('Lance'), false);
   }
 });
 

@@ -1,0 +1,30 @@
+import assert from 'node:assert/strict';
+import {test} from 'node:test';
+import {initial,missionPack,objectiveControlForState,cleanseOptions,objectiveMissionActions,blackRageStatus,type Snapshot} from '@techlab/protocol';
+import {readFileSync} from 'node:fs';
+import {applyAction} from '../apps/server/match.ts';
+import {prepareRoster} from '../apps/server/roster.ts';
+const row=(name:string,number:number,...weapons:string[])=>({name,number,weapons:weapons.map(name=>({name,number:1}))});
+const card=async(name:string,faction:string,...models:ReturnType<typeof row>[]) => (await prepareRoster({armyData:{unit:{name,factionKeywords:[faction],models:{models:Object.fromEntries(models.map((m,i)=>[i,m]))}}}}))[0];
+const ba='Blood Angels',sm='Adeptus Astartes';
+test('Core16 objective actions use actual effective OC of real Death Company, positive ordinary allies do not make zero eligible',async()=>{
+ const own=[await card('Death Company Dreadnought',ba,row('Death Company Dreadnought',1,'Blood Fist Bolt Rifles','Blood Fists')),await card('Intercessor Squad',sm,row('Intercessor Sergeant',1,'Bolt Pistol','Bolt Rifle – Focused Fire','Knives and Fists'),row('Intercessor',4,'Bolt Pistol','Bolt Rifle – Focused Fire','Knives and Fists'))];
+ const state=applyAction(initial,[],1,{type:'setRoster',roster:own}).state;
+ const s={...state,phase:2,round:2,firstPlayer:1,active:1,setup:{defender:1,sideWinner:1,ready:[1,2]},layout:{id:'actual oc',name:'Actual OC',terrain:[],objectives:[{name:'Forward',marker:{x:20,y:20}}]},missions:{pack:missionPack.parse(JSON.parse(readFileSync('data/armageddon-mission-pack-2026-27.json','utf8'))),queued:[],dispositions:{1:'Priority Assets'},players:{1:{primary:'Sabotage',mode:'tactical',active:['cleanse'],spent:[],earned:{},replaced:false}}}} as Snapshot;
+ const [src,...others]=s.models!;src.position={x:20,y:20};others.forEach((m,i)=>m.position={x:16.5-1.6*Math.floor(i/3),y:18.4+1.6*(i%3)});
+ assert.equal(src.oc,4);assert.equal(blackRageStatus(s,src.id)?.restricted,true);
+ assert.equal(objectiveControlForState(s)[0].controller,1);
+ assert.deepEqual(cleanseOptions(s,1,src.id),[]);assert.deepEqual(objectiveMissionActions(s,1,src.id),[]);
+ assert.ok(cleanseOptions(s,1,others[0].id).includes(0));
+ assert.throws(()=>applyAction(s,[],1,{type:'beginCleanse',unit:'1-0',objective:0}),/Cleanse/);
+ assert.throws(()=>applyAction(s,[],1,{type:'setUnitAction',id:src.id,performing:true}),/OC 0/);
+ assert.equal(applyAction(s,[],1,{type:'setUnitAction',id:others[0].id,performing:true}).state.unitActions?.['1-1'],5);
+});
+test('Furious Barrage minimum 1 applies to positive OC, never raises printed 0, composes with other floor-1 penalties',async()=>{
+ let s=applyAction(initial,[],1,{type:'setRoster',roster:[await card('Techmarine',sm,row('Techmarine',1,'Forge Bolter','Omnissian Power Axe and Servo-arm')),await card('Intercessor Squad',sm,row('Intercessor Sergeant',1,'Bolt Pistol','Bolt Rifle – Focused Fire','Knives and Fists'),row('Intercessor',4,'Bolt Pistol','Bolt Rifle – Focused Fire','Knives and Fists'))]}).state;
+ s=applyAction(s,[],2,{type:'setRoster',roster:[await card('Canoptek Scarab Swarms','Necrons',row('Canoptek Scarab Swarm',3,'Feeder mandibles'))]}).state;
+ const src=s.models!.find(x=>x.id==='1-0-0-0')!,group=s.models!.filter(x=>x.id.startsWith('1-1-')),scarabs=s.models!.filter(x=>x.owner===2);
+ src.position={x:12,y:20};group.forEach((m,i)=>m.position={x:25+1.6*Math.floor(i/3),y:18.4+1.6*(i%3)});scarabs.forEach((m,i)=>m.position={x:22,y:18.4+1.6*i});
+ s={...s,round:2,phase:2,active:1,firstPlayer:1,layout:{id:'barrage',name:'barrage',terrain:[],objectives:[{name:'A',marker:{x:12,y:20}},{name:'B',marker:{x:25.8,y:20}}]},postShotEffects:{'1-0':[{rule:'Furious Barrage',owner:2}],'1-1':[{rule:'Furious Barrage',owner:2}],'2-0':[{rule:'Furious Barrage',owner:1}]}} as Snapshot;
+ const oc=objectiveControlForState(s,false);assert.equal(oc[0].oc[1],1);assert.equal(oc[1].oc[1],5);assert.equal(oc[1].oc[2],0);
+});

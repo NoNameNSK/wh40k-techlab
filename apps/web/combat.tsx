@@ -1,7 +1,8 @@
+import { harassmentSwarmApplies } from '@techlab/protocol';
 import { useEffect, useId, useRef, useState, type ReactNode } from 'react';
 import { useGameError } from './game-errors';
 import { createPortal } from 'react-dom';
-import { loneOperativeDistance, loneOperativeTargetIssue } from '@techlab/protocol';
+import { gscCultDemagogueApplies, gscIndustrialisedDestruction, integratedTacticsTargetIssue, integratedTacticsExternalTargetIssue, loneOperativeDistance, loneOperativeTargetIssue } from '@techlab/protocol';
 import { duplicateWeaponAbilityOptions, type DuplicateWeaponChoice, activePostShotEffects, closestAttackRuleOption, commanderModeApplies, dreadAbilityApplies, fightEmpowermentActive, fightEmpowermentAttackBonus, hasModelRule, hyperAdaptationEffects, infernalAegisApplies, khorneMeleeBlessings, manualPainAttackOptions, manualPainEffects, meleeChargeEffects, postShotImpactRules, postShotSupportApplies, raiderBladeAttackBonus, raiderPassengerCount, righteousFuryActive, spiritMarkApplies, treasonOfTzeentchApplies, tremorCannon, warDogAuraApplies, wreathedInShadowsIssue } from '@techlab/protocol';
 import { BoardDecision, DecisionPrompt } from './decision-prompt';
 import { righteousRageOption, triptychModifierNames, triptychOfJudgementApplies } from '@techlab/protocol';
@@ -458,6 +459,8 @@ export function Shooting({ snapshot, me, connected, act, mapAttackRequest, overw
         distanceToUnit(member, targetUnits.get(unitOf(targetId)) ?? []) <= 24)) return 'Fire Overwatch · цель вне 24″';
     const profileIssue = weaponTargetIssue(entry.weapon, targetUnits.get(unitOf(targetId)) ?? []);
     if (profileIssue) return profileIssue;
+    const integrated = !melee && integratedTacticsTargetIssue(snapshot, entry.model.id, targetId);
+    if (integrated) return integrated;
     const thrillIssue = !melee && !reaction && thrillSeekersTargetIssue(snapshot, entry.model, targetId);
     if (thrillIssue) return thrillIssue;
     const members = targetUnits.get(unitOf(targetId)) ?? [];
@@ -1425,7 +1428,7 @@ function ManualAttack({ snapshot, me, connected, act, fighters, overwatchSources
   const evidenceOptions = needsWeapons ? participants.flatMap(({ model, profile }) => profile?.weapons?.flatMap((weapon, index) =>
     (weapon.range === null) === melee && (reaction?.rule !== 'Servo-sentry' || servoSentryWeapon(weapon.name)) &&
       (!overwatchMembers || manualOverwatchWeaponCanTarget(snapshot, model, weapon, overwatchMembers)) ? [{ key: model.id + ':' + index, model: model.id, index,
-      label: model.name + ' · ' + model.id + ' · ' + weapon.name, tremor: !!cannon && normalizeKeyword(weapon.name) === 'tremor cannon',
+      label: model.name + ' · ' + model.id + ' · ' + weapon.name, targeted: !melee && !overwatch && !reaction && snapshot.active === me && snapshot.phase === 2 && !!profile.rules?.some(rule => postShotImpactRules.get(rule)?.onTarget), tremor: !!cannon && normalizeKeyword(weapon.name) === 'tremor cannon',
       mortar: !!mortar && model.id === selectedShooter.id && normalizeKeyword(weapon.name) === 'plagueburst mortar' }] : []) ?? []) : [];
   const targets = new Map<string, NonNullable<Snapshot['models']>>();
   for (const model of snapshot.models ?? []) {
@@ -1441,6 +1444,7 @@ function ManualAttack({ snapshot, me, connected, act, fighters, overwatchSources
     targets.set(unit, members);
   }
   if (!melee) for (const [unit, members] of targets) {
+    if (integratedTacticsExternalTargetIssue(snapshot, selectedShooter.id, members)) { targets.delete(unit); continue; }
     const limit = loneOperativeDistance(snapshot, members);
     if (attackModels.every(model => loneOperativeTargetIssue(distanceToUnit(model, members), limit) ||
         wreathedInShadowsIssue(snapshot, model, members) ||
@@ -1521,12 +1525,12 @@ function ManualAttack({ snapshot, me, connected, act, fighters, overwatchSources
         const result = targetResults[unit];
         if (!result || result === 'target') return [];
         const hit = result === 'hit';
-        const chosen = new Set(hit ? data.getAll('weapon:' + unit) : []);
+        const chosen = new Set(data.getAll('weapon:' + unit));
         if (hit) for (const model of members) {
           const weapon = killingWeapon(model.id);
           if (weapon) chosen.add(weapon.key);
         }
-        const weapons = evidenceOptions.filter(entry => chosen.has(entry.key)).map(({ model, index }) => ({ model, index }));
+        const weapons = evidenceOptions.filter(entry => chosen.has(entry.key) && (hit || entry.targeted)).map(({ model, index }) => ({ model, index }));
         const repulsorSaveSixes = data.get('repulsorSaveSixes:' + unit);
         const rapturousWounds = data.get('rapturousWounds:' + unit);
         const brutalAllocations = data.get('brutalAllocations:' + unit);
@@ -1585,9 +1589,10 @@ function ManualAttack({ snapshot, me, connected, act, fighters, overwatchSources
           <option value="miss">Без попаданий</option>
           <option value="hit">Есть попадания</option>
         </select></label>
-        {targetResults[unit] === 'hit' && evidenceOptions.length > 0 && <fieldset>
-          <legend>Оружие, попавшее в {members[0].unit}</legend>
-          {evidenceOptions.filter(option => (!option.tremor || plan?.tremorTarget === unit) &&
+        {(targetResults[unit] === 'hit' || targetResults[unit] === 'miss' && evidenceOptions.some(option => option.targeted)) && evidenceOptions.length > 0 && <fieldset>
+          <legend>{evidenceOptions.some(option => option.targeted) ? 'Оружие, выбравшее целью ' : 'Оружие, попавшее в '}{members[0].unit}</legend>
+          {evidenceOptions.some(option => option.targeted) && <small>Для Crossfire и Survey Augur укажите все объявленные орудия, включая промахнувшиеся.</small>}
+          {evidenceOptions.filter(option => (targetResults[unit] === 'hit' || option.targeted) && (!option.tremor || plan?.tremorTarget === unit) &&
             (!option.mortar || plan?.sporeWaveTarget === unit)).map(option => <label key={option.key}>
             <input type="checkbox" name={'weapon:' + unit} value={option.key} />{option.label}
           </label>)}
@@ -1828,6 +1833,13 @@ function ManualAttackDecisions({ snapshot, me, connected, act }: {
     {dreadTargets.filter(([target]) => attacker.some(model => model.position && model.wounds > 0 &&
       huntedUnitEffects(snapshot, model, target.id, !!plan.melee).has('ignoreHitModifiers'))).map(([target]) =>
       <span key={target.id + ':slayers-oath'} role="status">Slayer's Oath · {target.unit} · можно игнорировать модификаторы {plan.melee ? 'WS' : 'BS'} и Hit</span>)}
+    {snapshot.manualOverwatch?.owner !== plan.owner && attacker.some(model => model.position && model.wounds > 0 && gscCultDemagogueApplies(snapshot, model)) &&
+      <span role="status">Cult Demagogue · переброс Hit (любой куб, единожды; кроме Snap и Indirect Shooting)</span>}
+    {dreadTargets.flatMap(([target]) => {
+      const benefit = attacker.map(model => gscIndustrialisedDestruction(snapshot, model, target)).find(Boolean);
+      return benefit ? [<span key={target.id + ':industrialised'} role="status">Industrialised Destruction · {target.unit} · {benefit === 'all'
+        ? 'переброс Wound 1; можно перебросить любой другой куб (каждый только один раз)' : 'переброс Wound 1'}</span>] : [];
+    })}
     {plan.attackAbilities?.some(({ rule }) => rule === 'Banner of Macragge') &&
       <span role="status">Banner of Macragge · +1 Attacks и Strength для атак ближнего боя</span>}
     {plan.melee && attacker.filter(model => piousFervourDecision(snapshot, model.id)?.use ||
@@ -1979,6 +1991,7 @@ function ManualAttackDecisions({ snapshot, me, connected, act }: {
       <span key={group[0].id + ':darkness'} role="status">{group[0].unit} · Darkness · Benefit of Cover</span>)}
     {!plan.melee && dreadTargets.filter(([target]) => snapshot.hallucinogenGrenades?.[target.id.split('-').slice(0, 2).join('-')] === plan.phase)
       .map(([target]) => <span key={target.id + ':hallucinogen'} role="status">{target.unit} · Hallucinogen Grenades · Benefit of Cover</span>)}
+    {harassmentSwarmApplies(snapshot, plan.unit) && <span role="status">Harassment Swarm · −1 к Hit</span>}
     {plan.melee && snapshot.mischiefMakers?.[plan.unit] === plan.phase && <span role="status">Mischief Makers · −1 к Hit</span>}
     {!plan.melee && plan.targets.filter(unit => infernalAegisApplies(snapshot, unit)).map(unit => <span key={unit} role="status">
       {snapshot.models?.find(model => model.id.startsWith(unit + '-'))?.unit} · Infernal Aegis · Benefit of Cover
@@ -2019,8 +2032,8 @@ function ManualAttackDecisions({ snapshot, me, connected, act }: {
     {plan.miracles?.map(({ unit, roll, value, automaticSave }, index) => <span key={index} role="status">
       {unit} · {manualMiracleRolls[roll]} · Miracle Die {value}{automaticSave && ' · Triptych of the Macharian Crusade · successful save'}
     </span>)}
-    {plan.rerolls?.map(({ unit, stage, original, value, sides }, index) => <span key={'reroll:' + index} role="status">
-      {unit} · Command Re-roll · {manualCommandRerollLabels[stage]} · D{sides ?? 6} {original} → {value}
+    {plan.rerolls?.map(({ unit, stage, original, value, sides, miracle }, index) => <span key={'reroll:' + index} role="status">
+      {unit} · Command Re-roll · {manualCommandRerollLabels[stage]} · D{sides ?? 6} {original} → {value}{miracle !== undefined && ' · Miracle Die ' + miracle}
     </span>)}
     {plan.branchingFates && <span role="status">Branching Fates · {attacker.find(model => model.id === plan.branchingFates?.id)?.name} ·
       {' '}{manualMiracleRolls[plan.branchingFates.stage]} · {plan.branchingFates.original} → 6</span>}
@@ -2053,8 +2066,10 @@ function ManualAttackDecisions({ snapshot, me, connected, act }: {
           const stage = stages.find(candidate => candidate === kind);
           const offer = offers[Number(data.get('offer'))];
           if (!stage || !offer) return;
+          const miracle = data.get('miracle');
           act({ type: 'useManualAttackReroll', id: unit, stage, sides: sides === '3' ? 3 : undefined,
-            original: Number(data.get('original')), discount: offer.source || undefined });
+            original: Number(data.get('original')), discount: offer.source || undefined,
+            ...(typeof miracle === 'string' && miracle ? { miracle: Number(miracle) } : {}) });
         }}>
           <label>Бросок <select name="stage">{stages.flatMap(stage => [
             <option key={stage + ':6'} value={stage + ':6'}>{manualCommandRerollLabels[stage]} · D6</option>,
@@ -2063,6 +2078,10 @@ function ManualAttackDecisions({ snapshot, me, connected, act }: {
           <label>Исходный куб <input name="original" type="number" min={1} max={6} required /></label>
           <label>Стоимость <select name="offer">{offers.map((offer, index) =>
             <option key={offer.source} value={index}>{offer.name} · {offer.cost} CP</option>)}</select></label>
+          {!!miracleOptions(snapshot, me, unit).length && <label>Miracle Die (Hit/Wound/Save/Damage)
+            <select name="miracle" defaultValue=""><option value="">Обычный переброс</option>
+              {miracleOptions(snapshot, me, unit).map(die => <option key={die.id} value={die.id}>{die.value}</option>)}
+            </select></label>}
           <button disabled={!connected}>Перебросить куб</button>
         </form>
       </details>;

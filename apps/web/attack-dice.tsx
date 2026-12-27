@@ -188,6 +188,8 @@ export function AttackReport({ shot, models, popup }: { popup?: boolean; shot: S
       <AttackDice rolls={shot.hazardRolls.map(die => die.original)} />
       <Rerolls initial={shot.hazardRolls.map(die => die.original)} rerolls={shot.hazardRolls.flatMap((die, index) =>
         die.rerolled || die.original !== die.roll ? [{ index, value: die.roll, source: die.source }] : [])} />
+      {shot.hazardRolls.some(die => die.penalty) && <small>Модификаторы: {shot.hazardRolls.map(die =>
+        die.penalty > 0 ? die.roll + ' − ' + die.penalty : die.penalty < 0 ? die.roll + ' + ' + (-die.penalty) : String(die.roll)).join(', ')}</small>}
       <small>Провалов {shot.hazardRolls.filter(die => die.roll - die.penalty <= 2).length}</small>
     </div>}
     {!!shot.miracles?.length && <p>Miracle Dice · {shot.miracles.map(({ kind, value }) => stageNames[kind] + ' ' + value).join(', ')}</p>}

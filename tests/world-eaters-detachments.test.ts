@@ -98,10 +98,11 @@ test('Killing Clarity adds a Command point on a successful kill roll and respect
 
 test('Butchers of Khorne requires the Fight-opening roll and grants its additional Blessing only to Terminators', () => {
   const terminator = { ...warrior, name: 'Chaos Terminator', keywords: ['WORLD EATERS', 'INFANTRY', 'TERMINATOR SQUAD'] };
-  const state = battlefield('Butchers of Khorne', [
-    { name: 'Chaos Terminators', models: [terminator], enhancements: ['Sanctified in Slaughter (Upgrade)', 'Gore-stained Veterans (Upgrade)'] },
+  const create = (enhancement: string) => battlefield('Butchers of Khorne', [
+    { name: 'Chaos Terminators', models: [terminator], enhancements: [enhancement] },
     { name: 'Berzerker', models: [warrior] },
   ]);
+  const state = create('Sanctified in Slaughter (Upgrade)'), gore = create('Gore-stained Veterans (Upgrade)');
   const [unit, other, enemy] = state.models!;
   enemy.position = { x: 12, y: 10 };
   other.position = { x: 24, y: 16 };
@@ -109,7 +110,8 @@ test('Butchers of Khorne requires the Fight-opening roll and grants its addition
     layout: layout.parse({ id: 'objective', name: 'Objective', terrain: [], objectives: [{ name: 'Centre', marker: { x: 9, y: 10 } }] }) };
   assert.ok(adamantineAvalancheWindow(opening, 1));
   assert.throws(() => applyAction(opening, [], 1, { type: 'request' }), /Adamantine Avalanche/);
-  assert.equal(boardModelProfile(opening, unit)?.weapons?.[1].hit, 2);
+  const goreOpening = { ...opening, armies: gore.armies };
+  assert.equal(boardModelProfile(goreOpening, unit)?.weapons?.[1].hit, 2);
   assert.equal(objectiveControlForState(opening)[0].oc[1], 2);
   const roll = withRecordedMatchRandom(Array(8).fill(6), () => applyAction(opening, [], 1, { type: 'resolveAdamantineAvalanche' })).state;
   const chosen = applyAction(roll, [], 1, { type: 'resolveAdamantineAvalanche', choice: { name: 'Warp Blades', value: 6, count: 2 } }).state;

@@ -7,7 +7,7 @@ type ReserveExitCard = {
   excluded?: readonly string[];
   enemyDistance?: 'engagement' | 'horizontal-3';
   engagementExemption?: string;
-  edge?: { limit: number; wholly: boolean };
+  edge?: { limit: number; wholly: boolean; combinedEdges?: true };
   pair?: { keyword: string; otherKeyword?: string; exclude?: true };
   restore?: 'guardians' | 'non-character';
   deepStrikeRequired?: true;
@@ -83,7 +83,7 @@ export const registeredReserveExitStratagems = {
   'Expeditious Exit': { id: '24b1a428-e7ea-5db4-970f-27956f4ee64c', detachment: 'Brotherhood Strike', cost: 2,
     keywords: [['GREY KNIGHTS', 'PSYKER', 'INFANTRY']], deepStrikeRequired: true },
   'Encircling the Prey': { id: '787145ea-89f0-56ad-bedd-7ab1bd2d9d7a', detachment: 'Outlander Claw', cost: 1,
-    keywords: [['GENESTEALER CULTS', 'MOUNTED'], ['GENESTEALER CULTS', 'VEHICLE']], enemyDistance: 'engagement', edge: { limit: 9, wholly: true } },
+    keywords: [['GENESTEALER CULTS', 'MOUNTED'], ['GENESTEALER CULTS', 'VEHICLE']], enemyDistance: 'engagement', edge: { limit: 9, wholly: true, combinedEdges: true } },
   'Resistance Tunnels': { id: '0df137a4-470d-5339-b4ea-fd1316b13ae5', detachment: 'Final Day', cost: 1,
     keywords: [['GENESTEALER CULTS'], ['TYRANIDS']], enemyDistance: 'engagement' },
   'Return to the Shadows': { id: 'e1f95c74-5feb-5963-b101-77a06e70e245', detachment: 'Host of Ascension', cost: 1,

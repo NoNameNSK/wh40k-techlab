@@ -1,3 +1,5 @@
+import { SensorMarkerSetup } from "./mission-objective-tokens";
+import { sensorMarkerSetupOptions } from "@techlab/protocol";
 import { Brand } from './brand';
 import { GameGuide } from './game-guide';
 import { CyberFly } from './cyber-fly';
@@ -777,6 +779,7 @@ function App() {
         {room.snapshot.preBattle && <div>
           <p>Предбоевые действия · очередь — {playerLabel(room.snapshot.preBattle.next, me)}</p>
           {room.snapshot.preBattle.next === me && <DecisionPrompt title="Предбоевые действия" active={connected && !pending}>{viewMap => <div className="prebattle-options">
+            <SensorMarkerSetup snapshot={room.snapshot} seat={me} connected={connected} act={act} />
             {[...scouts].flatMap(([unit, members]) => {
               const model = members[0];
               const range = scoutRange(room.snapshot, me, members);
@@ -787,7 +790,7 @@ function App() {
                 viewMap();
               }}><span>Scouts · {model.unit}</span> <strong>· {range ? range + '″' : 'из резерва'}</strong></button>];
             })}
-            <button type="button" disabled={!connected || !!pending} onClick={() => act({ type: 'passPreBattle' })}>
+            <button type="button" disabled={!connected || !!pending || !!sensorMarkerSetupOptions(room.snapshot,me)} onClick={() => act({ type: 'passPreBattle' })}>
               Пропустить предбоевое действие
             </button>
             <details><summary>Записать другое предбоевое действие</summary><form onSubmit={event => {
@@ -874,7 +877,7 @@ function App() {
         </div>}
         {detachmentSetup.ready && room.seats === 2 && factionWarlords.length > 0 && <DecisionPrompt title="Выберите Warlord"
           detail={factionWarlords.some(model => roundCpWarlordRule(room.snapshot, model)) ?
-            'Warlord с Da Boss или Transhuman Strategist приносит 1 дополнительный CP в начале боевого раунда.' : undefined}>
+            'Warlord с Strategic Commander, Da Boss или Transhuman Strategist приносит 1 дополнительный CP в начале боевого раунда.' : undefined}>
           <div className="actions">
             {factionWarlords.map(model => {
               const rule = roundCpWarlordRule(room.snapshot, model);

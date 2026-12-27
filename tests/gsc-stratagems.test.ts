@@ -148,7 +148,8 @@ test('The Path of Anguish reacts to a lost model and ignores the nearest aircraf
   assert.equal(paid.scores?.[1]?.cp, 1);
 });
 
-test('Gene-twisted Muscle refuses an already selected external-dice fight, but is available again on cancellation', async () => {
+for (const rule of ['Gene-twisted Muscle', 'Hyper-metabolic Vigour'] as const)
+test(rule + ' refuses an already selected external-dice fight, but is available again on cancellation', async () => {
   const { prepareRoster } = await import('../apps/server/roster.ts');
   const { rosterStratagemTargets } = await import('@techlab/protocol');
   const roster=async(name:string, faction:string, model:string, count:number, ...weapons:string[])=>
@@ -164,11 +165,11 @@ test('Gene-twisted Muscle refuses an already selected external-dice fight, but i
   const state:Snapshot={...ready,firstPlayer:1,active:1,round:2,phase:4,phaseOpening:'2:1:4',
     fightMovement:{phase:'2:1:4',pileIn:{passes:[1,2],moved:[]},consolidate:{passes:[],moved:[]}},
     scores:{1:{primary:0,secondary:0,cp:2},2:{primary:0,secondary:0,cp:0}}};
-  const rule='Gene-twisted Muscle' as const, pay={type:'useRosterStratagem' as const,rule,units:['1-0']};
+  const pay={type:'useRosterStratagem' as const,rule,units:['1-0']};
   assert.ok(rosterStratagemTargets(state,1,rule).some(o=>o.unit==='1-0'));
   const selected=applyAction(state,[],1,{type:'declareManualAttack',id:group[0].id,melee:true,targets:['2-0']}).state;
   assert.equal(selected.manualAttack?.unit,'1-0');
-  assert.throws(()=>applyAction(selected,[],1,pay),/Gene-twisted Muscle/);
+  assert.throws(()=>applyAction(selected,[],1,pay),new RegExp(rule));
   assert.equal(selected.scores![1]!.cp,2);
   assert.ok(rosterStratagemTargets(selected,1,rule).some(o=>o.unit==='1-1'));
   const cancelled=applyAction(selected,[],1,{type:'cancelManualAttack'}).state;

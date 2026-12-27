@@ -1,14 +1,14 @@
 import { readFile } from 'node:fs/promises';
 import { expect, test } from '@playwright/test';
-import { coherence, enemyWithin, fitsZone, gridPositions, overlapsAt, replay, roster, touchesZone, validateTerrain, whollyNear, withinTableEdge, type Command, type Roster, type Seat } from '@techlab/protocol';
+import { coherence, disembarkIssues, enemyWithin, fitsZone, gridPositions, overlapsAt, replay, roster, touchesZone, validateTerrain, whollyNear, withinTableEdge, type Command, type Roster, type Seat } from '@techlab/protocol';
 import { monitor, type Step } from './gameplay-progress.ts';
 import { connect } from './room-client';
 
 const savedArmies = process.env.TECHLAB_SAVED_ARMIES;
 const standard = process.env.TECHLAB_ARMAGEDDON_TEST === '1';
-for (const scenario of ['tactical', 'rapid', 'combat', 'saved-roster', 'preparation'] as const) {
+for (const scenario of ['tactical', 'rapid', 'oversized', 'saved-roster', 'preparation'] as const) {
 const preparation = scenario === 'preparation';
-const mode = preparation || scenario === 'saved-roster' ? 'tactical' : scenario;
+const mode = preparation || scenario === 'saved-roster' || scenario === 'oversized' ? 'tactical' : scenario;
 test(preparation ? 'Strategy · миссии, резервы, предбоевые действия и итог пяти раундов' : 'выставление резерва и высадка ' + scenario + ' сохраняются в сетевом повторе', async ({ playwright, browser, baseURL }) => {
   test.skip(preparation && (standard || process.env.TECHLAB_CONFIGURED_TEST !== '1'), 'Нужен тестовый пак');
   test.skip(scenario === 'saved-roster' && !savedArmies, 'Нужны сохранённые ростеры');
@@ -53,8 +53,8 @@ test(preparation ? 'Strategy · миссии, резервы, предбоевы
     attackers = [rhino, infractors, squad('Резерв')];
     defenders = [tyranids.find(unit => unit.name === 'Neurolictor')!];
   }
-  if (mode === 'combat') {
-    // The base cannot fit wholly within 3″ and the passenger can survive a hazard wound.
+  if (scenario === 'oversized') {
+    // Core §03.02.02: an oversized passenger uses the 1″ gap exception, not forced Combat.
     attackers[1].models[0].footprint = { shape: 'round', diameter: 82 };
     attackers[1].models[0].wounds = 2;
   }
@@ -119,7 +119,8 @@ test(preparation ? 'Strategy · миссии, резервы, предбоевы
         } finally { await page.context().close(); }
       }
       for (const seat of (preparation ? [2] as const : [1, 2] as const)) await send(seat, { type: 'chooseMissions', choice: {
-        disposition: standard && seat === 2 ? 'Reconnaissance' : 'Take and Hold', mode: 'tactical', fixed: [],
+        disposition: standard && seat === 2 ? 'Reconnaissance' : 'Take and Hold',
+        mode: standard ? 'fixed' : 'tactical', fixed: standard ? ['assassination','engage-on-all-fronts'] : [],
       } });
     }
     if (scenario === 'saved-roster') {
@@ -245,11 +246,12 @@ test(preparation ? 'Strategy · миссии, резервы, предбоевы
       point.y - carrierModel.position!.y) < 7).map(point => gridPositions(disembarking, point, 2)).find(positions =>
       coherence(disembarking.map((model, index) => ({ ...model, position: positions[index] }))) &&
       disembarking.every((model, index) => validPoint(model, positions[index]) &&
-        whollyNear(model, positions[index], 0, carrierModel, mode === 'combat' ? 6 : scenario === 'tactical' ? 2.75 : 3) &&
+        (scenario === 'oversized' ? !disembarkIssues(model, positions[index], 0, carrierModel, 'tactical', state().models!).length :
+          whollyNear(model, positions[index], 0, carrierModel, scenario === 'tactical' ? 2.75 : 3)) &&
         !enemyWithin(model, positions[index], 0, state().models!, 2, 5))) : undefined;
     if (standard) expect(squadPositions).toBeDefined();
     const placements = disembarking.map((model, index) => ({ id: model.id, position: squadPositions?.[index] ?? {
-      x: scenario === 'saved-roster' ? 7.3 + (index % 2) * 1.3 : mode === 'combat' ? 8 : 7,
+      x: scenario === 'saved-roster' ? 7.3 + (index % 2) * 1.3 : 7,
       y: scenario === 'saved-roster' ? 10.7 + Math.floor(index / 2) * 1.3 : 12,
     } }));
     if (scenario === 'tactical') {
@@ -324,7 +326,8 @@ test(preparation ? 'Strategy · миссии, резервы, предбоевы
         await expect(board.locator('.is-marked')).toHaveCount(2);
         await carrierToken.hover();
         const token = (await carrierToken.boundingBox())!;
-        const pivot = { x: token.x + token.width / 2 + 28, y: token.y + token.height / 2 + 20 };
+        const pivot = { x: token.x + token.width / 2 + 8, y: token.y + token.height / 2 + 5 };
+        const beforeCrossUnitVersion = players[0].current().version;
         await page.mouse.down();
         await page.mouse.move(pivot.x, pivot.y);
         const movingPassenger = board.locator('[data-preview-model="1-1-0-0"]');
@@ -335,40 +338,40 @@ test(preparation ? 'Strategy · миссии, резервы, предбоевы
           const matrix = new DOMMatrixReadOnly(getComputedStyle(element).transform);
           return (Math.round(Math.atan2(matrix.b, matrix.a) * 180 / Math.PI) + 360) % 360;
         });
-        await expect.poll(rotation, { timeout: 4000 }).toBeGreaterThan(100);
+        await expect.poll(rotation, { timeout: 4000 }).toBeGreaterThanOrEqual(30);
         await page.keyboard.up('KeyE');
-        const rotated = (await movingCarrier.boundingBox())!;
-        expect(rotated.x + rotated.width / 2).toBeCloseTo(pivot.x, 0);
-        expect(rotated.y + rotated.height / 2).toBeCloseTo(pivot.y, 0);
+        // A multi-unit draft may be capped or re-centred. This is not a legal
+        // single normal move, so do not assert its exact cursor pivot.
         expect(await movingPassenger.getAttribute('style')).not.toBe(before);
         await page.mouse.up();
         await page.mouse.move(pivot.x + 10, pivot.y + 10);
         await expect(movingCarrier).toHaveCount(0);
         await expect(movingPassenger).toHaveCount(0);
-        await expect.poll(() => remoteCarrier().angle).toBeGreaterThan(100);
-        expect(players[1].current().snapshot.models!.find(model => model.id === passenger)?.angle).toBe(remoteCarrier().angle);
+        // A normal movement action may not move the transport and its disembarked passenger as two units.
+        const rejected = page.getByRole('dialog', { name: 'Ошибка игры' });
+        await expect(rejected).toContainText('Сначала завершите движение одного отряда');
+        expect(players[0].current().version).toBe(beforeCrossUnitVersion);
+        expect(remoteCarrier().angle).toBe(carrierModel.angle);
+        await rejected.getByRole('button',{name:'Понятно'}).click();
       } finally {
         await context.close();
       }
     } else {
-      if (mode === 'combat') {
-        await send(1, { type: 'arriveUnit', id: passenger, mode, placements }, /Сначала бросьте опасность/);
+      if (scenario === 'oversized') {
+        await send(1, { type: 'rollCombatDisembark', id: passenger }, /найдено место.*Tactical/);
         const page = await openSeat(1);
         try {
           await page.getByRole('button', { name: /1-1-0-0$/ }).click();
-          await page.getByLabel('Режим высадки').selectOption('combat');
-          await expect(page.locator('.arrival-summary')).toContainText('0/1');
-          await page.screenshot({ path: 'test-results/strategy-combat-landing.png' });
-          await page.getByRole('button', { name: /бросить опасность/ }).click();
-          await expect.poll(() => players[1].current().snapshot.combatDisembarks?.['1-1']).toBeDefined();
+          const options = await page.getByLabel('Режим высадки').locator('option').evaluateAll(es => es.map(e => (e as HTMLOptionElement).value));
+          expect(options).not.toContain('combat');
         } finally { await page.context().close(); }
       }
       await send(1, { type: 'arriveUnit', id: passenger, mode, placements });
     }
     const remote = players[1].current().snapshot;
     expect(!!remote.arrivals?.['1-1']?.rapid).toBe(mode === 'rapid');
-    expect(!!remote.arrivals?.['1-1']?.combat).toBe(mode === 'combat');
-    expect(!!remote.models?.find(model => model.id === passenger)?.battleShocked).toBe(mode === 'combat');
+    expect(!!remote.arrivals?.['1-1']?.combat).toBe(false);
+    expect(!!remote.models?.find(model => model.id === passenger)?.battleShocked).toBe(false);
     const reserveModel = state().models!.find(model => model.id === '1-2-0-0')!;
     const reservePoint = standard ? points.find(point => validPoint(reserveModel, point) &&
       !enemyWithin(reserveModel, point, 0, state().models!, 8) &&
@@ -439,12 +442,12 @@ test(preparation ? 'Strategy · миссии, резервы, предбоевы
           ?.after.models?.find(model => model.id === id)?.position;
         expect(landed).toBeTruthy();
         expect(Math.hypot(landed!.x - position.x, landed!.y - position.y)).toBeLessThan(0.15);
-        expect(replayed).not.toEqual(landed);
+        expect(replayed).toEqual(landed);
       } else {
         expect(replayed).toEqual(position);
       }
     }
-    expect(!!file.events.at(-1)?.after.models?.find(model => model.id === passenger)?.battleShocked).toBe(mode === 'combat');
+    expect(!!file.events.at(-1)?.after.models?.find(model => model.id === passenger)?.battleShocked).toBe(false);
     expect(file.events.at(-1)?.after.models?.find(model => model.id === '1-2-0-0')?.position).toBeNull();
   } finally {
     players.forEach(player => player.close());

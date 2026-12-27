@@ -114,8 +114,11 @@ export function fitsBattlefield(model: Shape, destination: Point, angle: number)
   if (model.parts?.length) return footprintPieces({ ...model, angle, position: destination }).every(piece =>
     fitsBattlefield(piece, piece.position!, piece.angle ?? 0));
   const half = footprintHalfExtents(model, angle);
-  return destination.x >= half.x && destination.x <= 60 - half.x &&
-    destination.y >= half.y && destination.y <= 44 - half.y;
+  // Closed tabletop boundary. Rotation (e.g. cos(90°)) can introduce a
+  // sub-nanometre residual when the model exactly touches an edge.
+  const tolerance = 1e-7;
+  return destination.x >= half.x - tolerance && destination.x <= 60 - half.x + tolerance &&
+    destination.y >= half.y - tolerance && destination.y <= 44 - half.y + tolerance;
 }
 
 // Core rules 01.04.05: the 1 mm centre lines do not belong to a quarter.
@@ -321,6 +324,8 @@ export function nearestFootprintSegment(a: Shape, start: Point, b: Shape, end: P
   }
   return closest;
 }
+
+export function polygonsTouch(a: Point[], b: Point[]) { return gap(a,b,epsilon) <= epsilon; }
 
 function gap(a: Point[], b: Point[], within?: number) {
   if (inside(a[0], b) || inside(b[0], a)) return 0;
@@ -883,10 +888,27 @@ export function withinTableEdge(model: Piece, position: Position, angle: number,
   ].some(edge => points.every(point => edge(point) <= limit + epsilon));
 }
 
+// Rules expressly permitting "one or more" edges refer to the union of
+// their strips. A base can satisfy that distance at a corner without fitting
+// inside any one strip. Test the entire physical footprint against the open
+// interior rectangle, with the same numerical tolerance as other distances.
+export function withinTableEdgeUnion(model: Piece, position: Position, angle: number, limit: number) {
+  if (limit >= 22) return true;
+  const inner = limit + 4 * epsilon;
+  if (inner >= 22) return true;
+  const interior = [
+    { x: inner, y: inner }, { x: 60 - inner, y: inner },
+    { x: 60 - inner, y: 44 - inner }, { x: inner, y: 44 - inner },
+  ];
+  return !touchesZone(model, position, angle, interior);
+}
+
 // For an unsegmented hull or base, its shorter axis is the smallest possible
 // span across any straight edge strip, regardless of its facing.
 export function strategicReserveEdgePlacement(model: Piece, position: Position, angle: number, limit = 6) {
-  if (withinTableEdge(model, position, angle, limit)) return 'normal' as const;
+  // Core 20.04 permits one or more edges. The separate Imposing Arrival
+  // 8-inch rule still requires one edge (and is checked by its own card).
+  if ((limit === 6 ? withinTableEdgeUnion : withinTableEdge)(model, position, angle, limit)) return 'normal' as const;
   if (model.parts?.length || Math.min(model.width, model.length) * inchesPerMillimeter <= limit + epsilon ||
       !fitsBattlefield(model, position, angle)) return;
   const half = footprintHalfExtents(model, angle);

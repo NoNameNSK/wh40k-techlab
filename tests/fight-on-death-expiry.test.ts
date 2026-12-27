@@ -1,0 +1,26 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { initial, type Snapshot, type Seat, boardModelProfile, hasModelRule } from '@techlab/protocol';
+import { applyAction } from '../apps/server/match.ts';
+import { withRecordedMatchRandom } from '../apps/server/match-random.ts';
+import { prepareRoster,enrichRegisteredRoster } from '../apps/server/roster.ts';
+const f='Legiones Daemonica',sm='Adeptus Astartes';
+const roster=async(name:string,faction:string,gear:string[])=>enrichRegisteredRoster(await prepareRoster({armyData:{u:{name,factionKeywords:[faction],models:{models:{m:{name,number:1,weapons:gear.map(name=>({name,number:1}))}}}}}}));
+const apply=(s:Snapshot,seat:Seat,a:Parameters<typeof applyAction>[3])=>applyAction(s,[],seat,a).state;
+for(const owner of [1,2] as const)test('Hysterical Frenzy ranged expiry seat '+owner,async()=>{
+ const rival=owner===1?2:1;
+ const own=await roster('Tormentbringer',f,['Lashes of torment – Ranged','Lashes of torment – Melee','Slashing claws','Seeker tongues']);
+ const enemy=await roster('Techmarine',sm,['Forge bolter','Grav-pistol','Omnissian Power Axe and Servo-arm']);
+ const state=apply(apply(initial,owner,{type:'setRoster',roster:own,armyFaction:f}),rival,{type:'setRoster',roster:enemy,armyFaction:sm});
+ const t=state.models!.find(m=>m.owner===owner)!,src=state.models!.find(m=>m.owner===rival)!;
+ t.wounds=3;t.position={x:20,y:20};src.position={x:28,y:20};state.firstPlayer=rival;state.active=rival;state.phase=2;
+ assert.ok(hasModelRule(boardModelProfile(state,t)!,'Hysterical Frenzy'));
+ const weapon=boardModelProfile(state,src)!.weapons!.findIndex(w=>w.name==='Grav-pistol');
+ const pending=apply(state,rival,{type:'proposeShot',attacker:src.id,target:t.id,weapon});
+ const after=withRecordedMatchRandom([3,1,6,1],()=>apply(pending,owner,{type:'approve'}));
+ assert.equal(after.models!.find(m=>m.id===t.id)!.wounds,0);
+ assert.deepEqual(after.models!.find(m=>m.id===t.id)!.position,t.position);
+ assert.equal(after.retainedFighters?.[t.id],'Hysterical Frenzy');assert.equal(after.fightOnDeath,undefined);
+ const next=apply(apply(apply(after,rival,{type:'request'}),rival,{type:'approve'}),owner,{type:'approve'});
+ assert.equal(next.phase,3);assert.equal(next.retainedFighters,undefined);assert.equal(next.models!.find(m=>m.id===t.id)!.position,null);
+});

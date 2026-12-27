@@ -21,15 +21,14 @@ const settle = (s: Snapshot) => {
 
 test('bot does not reserve Gather Intel with an OC-zero spore mine', () => {
   const choices = objectiveMissionActions(state, actor).filter(a => a.objective === 1);
-  assert.deepEqual(choices.map(a => a.unit).sort(), ['2-151', '2-3', '2-4']);
+  assert.deepEqual(choices.map(a => a.unit).sort(), ['2-3', '2-4']);
   const offered = candidates({ ...frame, state: playerView(state, actor) });
   assert.equal(offered.some(({ action }) => action.type === 'beginObjectiveMissionAction' && action.unit === '2-151'), false);
 });
 
-test('same marker is blocked by the failed mine but is completable by its contributing occupant', () => {
-  const mine = start('2-151');
-  assert.equal(objectiveMissionActions(mine, actor).some(a => a.objective === 1), false);
-  assert.equal(settle(mine).primaryObjectiveActions!.at(-1)!.completed, false);
+test('Core 16 rejects the OC-zero mine before it reserves the marker, which is completable by its contributing occupant', () => {
+  assert.throws(() => start('2-151'), /действие миссии/);
+  assert.equal(objectiveMissionActions(state, actor).some(a => a.objective === 1 && a.unit === '2-3'), true);
   const mawloc = settle(start('2-3'));
   assert.equal(mawloc.primaryObjectiveActions!.at(-1)!.completed, true);
   assert(mawloc.missionObjectiveTokens!.some(x => x.kind === 'intel' && x.owner === actor && x.objective === 1));

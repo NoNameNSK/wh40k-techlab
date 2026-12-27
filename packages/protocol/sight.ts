@@ -1,7 +1,7 @@
 import { baseDistance, distanceToUnit, footprintPieces, outline, solidOpeningSections, touchesZone, type Layout } from './geometry.ts';
 import { hasKeyword, normalizeKeyword } from './keywords.ts';
-import { activeAttackDefenceStratagem, activeHagiomnifex, activePostShotEffects, ambushPredatorsUpgrade, fightGeometryModels,
-  daemonDetachmentBearer, guardSharpEyes, loneOperativeDistance, orkUnitIs, orkUpgrade, outcastRangedUnit, postShotImpactRules, retainedOnBattlefield, rosterStratagemActive, selectedShootingUnit,
+import { activeAttackDefenceStratagem, activeHagiomnifex, boardModelProfile, hasModelRule, activePostShotEffects, ambushPredatorsUpgrade, fightGeometryModels,
+  daemonDetachmentBearer, gscBodyguardUpgradeActive, guardSharpEyes, loneOperativeDistance, orkUnitIs, orkUpgrade, outcastRangedUnit, postShotImpactRules, retainedOnBattlefield, rosterStratagemActive, selectedShootingUnit,
   shadowmarkDetectionReduced, unitShotThisPhase, type Snapshot } from './index.ts';
 
 type Model = NonNullable<Snapshot['models']>[number];
@@ -228,8 +228,22 @@ export function smokyGubbinzCover(state: Snapshot, attacker: Model, target: Mode
     [...screens].some(screen => geometry?.partlyBlockedByUnit(member, screen)));
 }
 
+// A Starstele can screen either player's models. Check each visible part of
+// the allocated model against all living models of the attacking unit.
+export function ancientCoverModelCover(state: Snapshot, attacker: Model, target: Model) {
+  if (attacker.owner === target.owner || !attacker.position || !target.position) return false;
+  const living = (state.models ?? []).filter(model => model.position && model.wounds > 0);
+  const screens = living.filter(model => unitOf(model.id) !== unitOf(target.id) &&
+    hasKeyword(model.keywords, 'FORTIFICATION') &&
+    hasModelRule(boardModelProfile(state, model) ?? { keywords: [] }, 'Ancient Cover'));
+  if (!screens.length) return false;
+  const models = fightGeometryModels(state);
+  return living.some(observer => unitOf(observer.id) === unitOf(attacker.id) && screens.some(screen =>
+    sightGeometry(state.layout, models, observer, observer.id)?.partlyBlockedByUnit(target, unitOf(screen.id)) === true));
+}
+
 export function modelScreenCover(state: Snapshot, attacker: Model, target: Model, includeStalwart = true) {
-  return sumpSmogUnitCover(state, attacker, target) || smokyGubbinzCover(state, attacker, target) ||
+  return sumpSmogUnitCover(state, attacker, target) || smokyGubbinzCover(state, attacker, target) || ancientCoverModelCover(state, attacker, target) ||
     includeStalwart && stalwartProtectorModelCover(state, attacker, target);
 }
 
@@ -276,7 +290,7 @@ export function hiddenBeyondDetection(state: Snapshot, observer: Model, target: 
   const source = shooter ?? selectedShootingUnit(state);
   const farReaching = state.phase === 2 && state.active === observer.owner && !!source?.startsWith(observer.owner + '-') &&
     !!outcastRangedUnit(state, source);
-  const increase = increasedDetectionRange(state, observer.owner, target, source) +
+  const increase = increasedDetectionRange(state, observer.owner, target, source, observer.id) +
     (shooter && activeHagiomnifex(state, shooter) === 'Rite of Revelation' ? 6 : 0) + 6 * Number(farReaching);
   if (distance > 15 + increase + 1e-7) return true;
   if (distance <= 12 + increase + 1e-7) return false;
@@ -284,9 +298,13 @@ export function hiddenBeyondDetection(state: Snapshot, observer: Model, target: 
   return sight?.obscuredByDense(target) ?? false;
 }
 
-export function increasedDetectionRange(state: Snapshot, observer: Model['owner'], target: Model, shooting = selectedShootingUnit(state)) {
+export function increasedDetectionRange(state: Snapshot, observer: Model['owner'], target: Model, shooting = selectedShootingUnit(state), observerModel?: string) {
   const turn = state.round * 2 + Number(state.active !== state.firstPlayer);
   const unit = unitOf(target.id);
+  const spotter = state.phase === 2 && state.active === observer && shooting && (!observerModel || unitOf(shooting) === unitOf(observerModel)) &&
+    !unitShotThisPhase(state, unitOf(shooting)) &&
+    state.timedEnemyMarks?.[unitOf(shooting) + ':Spotter']?.target === unit &&
+    state.timedEnemyMarks?.[unitOf(shooting) + ':Spotter']?.phase === [state.round, state.active, state.phase].join(':');
   const members = (state.models ?? []).filter(model => unitOf(model.id) === unit && model.wounds > 0);
   const oblivion = shooting && state.phase === 2 && state.active === observer && !unitShotThisPhase(state, shooting) &&
     state.rosterStratagemEffects?.['Eye of Oblivion:' + unitOf(shooting)] === `${[state.round, state.active, state.phase].join(':')}/${unit}`;
@@ -359,9 +377,7 @@ export function increasedDetectionRange(state: Snapshot, observer: Model['owner'
   const negation = hasKeyword(state.rosterDetachments?.[target.owner], 'Advanced Acquisition Cadre') &&
     normalizeKeyword(target.unit) === 'stealth battlesuits' &&
     hasKeyword(state.armies?.[target.owner]?.[Number(unit.split('-')[1])]?.enhancements, 'Negation Emitters (Upgrade)');
-  const disguise = hasKeyword(state.rosterDetachments?.[target.owner], 'Xenocult Masses') &&
-    normalizeKeyword(target.unit) === 'neophyte hybrids' &&
-    hasKeyword(state.armies?.[target.owner]?.[Number(unit.split('-')[1])]?.enhancements, 'Devious Disguises (Upgrade)');
+  const disguise = gscBodyguardUpgradeActive(state, target, 'Devious Disguises (Upgrade)');
   const plagueveil = hasKeyword(state.rosterDetachments?.[target.owner], 'Flyblown Host') && hasKeyword([target.unit], 'Plague Marines') &&
     hasKeyword(state.armies?.[target.owner]?.[Number(unit.split('-')[1])]?.enhancements, 'Plagueveil (Upgrade)');
   const sneaky = orkUnitIs(state, target, 'Gretchin') && orkUpgrade(state, target, 'Runt Swarm', 'Extra Sneaky (Upgrade)');
@@ -369,7 +385,7 @@ export function increasedDetectionRange(state: Snapshot, observer: Model['owner'
       Number(sneaky) +
       Number(prey) + Number(closeRange) + Number(designated) + Number(panSpectral) -
       Number(shroudwërke) - Number(storm) - Number(camouflage) - Number(negation) - Number(disguise) - Number(plagueveil)) * 3 +
-    6 * (Number(optics) + Number(adaptations) + Number(marked) + Number(vigilance) + Number(!!sharpEyes) + Number(scenting) + Number(!!mutantHordes) + Number(!!oblivion)) +
+    6 * (Number(!!spotter) + Number(optics) + Number(adaptations) + Number(marked) + Number(vigilance) + Number(!!sharpEyes) + Number(scenting) + Number(!!mutantHordes) + Number(!!oblivion)) +
     3 * Number(particlePulse) +
     9 * (Number(unmasked) + Number(!!puppeteer)) - defence - 3 * Number(shadowmarkDetectionReduced(state, target)) -
     6 * Number(rosterStratagemActive(state, 'Crawling Horror', target.id, true)) -

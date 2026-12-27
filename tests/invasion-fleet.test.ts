@@ -7,6 +7,7 @@ import { candidates } from '../apps/server/ai-policy.ts';
 import { casualtyOrder } from '../apps/server/ai-casualties.ts';
 import { evaluateMovementWeights, fitMovementWeights, scoreMovement, tacticalPolicySchema } from '../apps/server/ai-tactical-policy.ts';
 import { applyAction } from '../apps/server/match.ts';
+import { setRosterForSyntheticEnhancementFixture } from './synthetic-enhancement-fixture.ts';
 import { withEvaluationSeed, withRecordedMatchRandom } from '../apps/server/match-random.ts';
 import { boardModelProfile, destructionRevivalWounds, detachmentChargeRollBonus, hasDeepStrike, hasModelRule, objectiveControlForState,
   layout, movementCharacteristic, overwatchTargetProtection, datasheetRedeployOptions, fallBackOptions, freeChargeRerollRule,
@@ -381,7 +382,7 @@ test('Coterie Pledges apply living leadership, Mortal Pain’s Battle-shock pena
   const bodyguard = { ...fighter, keywords: ["Emperor's Children", 'Infantry'] };
   const leader = { ...bodyguard, name: 'Lord Exultant', sourceUnit: 'Lord Exultant', wounds: 5,
     keywords: [...bodyguard.keywords, 'Character', 'Warlord'] };
-  const own = applyAction(initial, [], 1, { type: 'setRoster', detachments: ['Coterie of the Conceited'], roster: [
+  const own = setRosterForSyntheticEnhancementFixture(initial, [], 1, { type: 'setRoster', detachments: ['Coterie of the Conceited'], roster: [
     { name: 'Infractors', models: [bodyguard, leader], enhancements: [
       'Pledge of Dark Glory', 'Pledge of Mortal Pain', 'Pledge of Eternal Servitude',
     ] },
@@ -410,7 +411,7 @@ test('Coterie Pledges apply living leadership, Mortal Pain’s Battle-shock pena
 });
 
 test('Spectacle of Slaughter equips Blades with Fights First and applies both upgrades through the normal board checks', () => {
-  const roster = applyAction(initial, [], 1, { type: 'setRoster', detachments: ['Spectacle of Slaughter'], roster: [
+  const roster = setRosterForSyntheticEnhancementFixture(initial, [], 1, { type: 'setRoster', detachments: ['Spectacle of Slaughter'], roster: [
     { name: 'Flawless Blades', models: [{ ...fighter, keywords: ["Emperor's Children", 'Flawless Blades', 'Infantry'] }],
       enhancements: ['Eager Patrons (Upgrade)', 'Beguiling Grotesquerie (Upgrade)'] },
   ] }).state;
@@ -426,7 +427,7 @@ test('Frenzied Host and Elegant Brutes distinguish weapon bearers, unit buffs an
   const battleline: ModelProfile = { ...fighter, keywords: ["Emperor's Children", 'Infantry', 'Battleline'], weapons: [fighter.weapons![0], gun] };
   const leader: ModelProfile = { ...battleline, name: 'Lord Exultant', sourceUnit: 'Lord Exultant',
     keywords: ["Emperor's Children", 'Infantry', 'Character', 'Lord Exultant'] };
-  const own = applyAction(initial, [], 1, { type: 'setRoster', detachments: ['Frenzied Host'], roster: [
+  const own = setRosterForSyntheticEnhancementFixture(initial, [], 1, { type: 'setRoster', detachments: ['Frenzied Host'], roster: [
     { name: 'Infractors', models: [battleline, leader], enhancements: ['Euphoric Crown', 'Howling Plate'] },
   ] }).state;
   const [source, exultant] = own.models!;
@@ -455,7 +456,7 @@ test('Frenzied Host and Elegant Brutes distinguish weapon bearers, unit buffs an
 test('Mercurial Host can cross and escape through enemies, reroll Advance and redeploy, and uses the correct combat thresholds', () => {
   const gun = { ...fighter.weapons![0], name: 'Boltgun', range: 18, strength: 6 };
   const chaos: ModelProfile = { ...fighter, name: 'Exultant', keywords: ["Emperor's Children", 'Character', 'Infantry'], weapons: [gun] };
-  const own = applyAction(initial, [], 1, { type: 'setRoster', detachments: ['Mercurial Host'], roster: [
+  const own = setRosterForSyntheticEnhancementFixture(initial, [], 1, { type: 'setRoster', detachments: ['Mercurial Host'], roster: [
     { name: 'Exultant', models: [chaos], enhancements: ['Tactical Perfection', 'Loathsome Dexterity', 'Steeped in Suffering', 'Intoxicating Musk'] },
   ] }).state;
   const both = applyAction(own, [], 2, { type: 'setRoster', roster: [{ name: 'Enemy', models: [
@@ -508,7 +509,7 @@ test('Rapid Evisceration provides earlier transport arrival, a save reaction and
   const chaos: ModelProfile = { ...fighter, name: 'Exultant', wounds: 5, keywords: ["Emperor's Children", 'Character', 'Infantry'] };
   const carrier: ModelProfile = { ...vehicle, name: 'Rhino', keywords: ["Emperor's Children", 'Transport', 'Vehicle'],
     transport: { capacity: 6, accepts: ['INFANTRY'] } };
-  const own = applyAction(initial, [], 1, { type: 'setRoster', detachments: ['Rapid Evisceration'], roster: [
+  const own = setRosterForSyntheticEnhancementFixture(initial, [], 1, { type: 'setRoster', detachments: ['Rapid Evisceration'], roster: [
     { name: 'Exultant', models: [chaos], enhancements: ['Sublime Prescience', 'Heretek Adept', 'Accomplished Tactician'] },
     { name: 'Rhino', models: [carrier] },
   ] }).state;
@@ -540,7 +541,7 @@ test('Rapid Evisceration provides earlier transport arrival, a save reaction and
 
 test('Peerless Bladesmen choose the charge weapon effect and apply distinct enhancements', () => {
   const chaos: ModelProfile = { ...fighter, name: 'Exultant', keywords: ["Emperor's Children", 'Character', 'Infantry'] };
-  const own = applyAction(initial, [], 1, { type: 'setRoster', detachments: ['Peerless Bladesmen'], roster: [
+  const own = setRosterForSyntheticEnhancementFixture(initial, [], 1, { type: 'setRoster', detachments: ['Peerless Bladesmen'], roster: [
     { name: 'Exultant', models: [chaos], enhancements: ['Blinding Speed', 'Distortion', 'Faultless Opportunist'] },
   ] }).state;
   const both = applyAction(own, [], 2, { type: 'setRoster', roster: [{ name: 'Enemy', models: [{ ...fighter, wounds: 8 }] }] }).state;
@@ -598,7 +599,7 @@ test('Carnival of Excess empowers nearby allies and applies Dark Blessings, Warp
   const gun = { ...fighter.weapons![0], name: 'Boltgun', range: 18, keywords: ['Sustained Hits 1'] };
   const chaos: ModelProfile = { ...fighter, name: 'Exultant', keywords: ["Emperor's Children", 'Character', 'Infantry'],
     weapons: [fighter.weapons![0], gun, { ...fighter.weapons![0], name: 'Lash' }] };
-  const own = applyAction(initial, [], 1, { type: 'setRoster', detachments: ['Carnival of Excess'], roster: [
+  const own = setRosterForSyntheticEnhancementFixture(initial, [], 1, { type: 'setRoster', detachments: ['Carnival of Excess'], roster: [
     { name: 'Exultant', models: [chaos], enhancements: ['Possessed Blade', 'Warp Walker', 'Dark Blessings', 'Empyric Suffusion'] },
     { name: 'Daemons', models: [{ ...fighter, keywords: ['Legions of Excess', 'Daemon', 'Infantry'] }] },
   ] }).state;
@@ -635,7 +636,7 @@ test('Carnival of Excess empowers nearby allies and applies Dark Blessings, Warp
 test('Court of the Phoenician restricts enhanced melee targets and applies its bearer upgrades and Fulgrim discount', () => {
   const exultant: ModelProfile = { ...fighter, name: 'Lord Exultant', keywords: ["Emperor's Children", 'Lord Exultant', 'Character', 'Infantry'] };
   const prince: ModelProfile = { ...exultant, name: 'Daemon Prince', keywords: ["Emperor's Children", 'Daemon Prince', 'Character'] };
-  const own = applyAction(initial, [], 1, { type: 'setRoster', detachments: ['Court of the Phoenician'], roster: [
+  const own = setRosterForSyntheticEnhancementFixture(initial, [], 1, { type: 'setRoster', detachments: ['Court of the Phoenician'], roster: [
     { name: exultant.name, models: [exultant], enhancements: ['Exalted Patron', 'Soulstain Made Manifest', 'Tears of the Phoenix'] },
     { name: prince.name, models: [prince], enhancements: ['Spiritsliver'] },
     { name: 'Fulgrim', models: [{ ...prince, name: 'Fulgrim', keywords: ["Emperor's Children", 'Fulgrim', 'Daemon', 'Character'] }] },
@@ -666,7 +667,7 @@ test('Court of the Phoenician restricts enhanced melee targets and applies its b
 
 test('Internal Rivalries starts with the Warlord, transfers after a Character kill and applies Favoured Champion benefits', () => {
   const exultant: ModelProfile = { ...fighter, name: 'Lord Exultant', keywords: ["Emperor's Children", 'Lord Exultant', 'Character', 'Infantry'] };
-  const own = applyAction(initial, [], 1, { type: 'setRoster', detachments: ['Slaanesh’s Chosen'], roster: [
+  const own = setRosterForSyntheticEnhancementFixture(initial, [], 1, { type: 'setRoster', detachments: ['Slaanesh’s Chosen'], roster: [
     { name: 'Warlord', models: [{ ...exultant, keywords: [...exultant.keywords, 'Warlord'] }], enhancements: ['Repulsed by Weakness', 'Eager to Prove'] },
     { name: 'Challenger', models: [exultant], enhancements: ['Slayer of Champions', 'Proud and Vainglorious'] },
   ] }).state;

@@ -27,9 +27,9 @@ test('Tactical manual award and later correction obey the official card cap for 
     state=applyAction(state,[],1,{type:'adjustMissionVP',card:'bring-it-down',delta:-1}).state;
     state=applyAction(state,[],1,{type:'adjustMissionVP',card:'bring-it-down',delta:1}).state;
     assert.equal(state.missions!.players![1].earned['bring-it-down'],5);
-    state=applyAction(state,[],1,{type:'scoreSecondary',card:'no-prisoners',points:9}).state;
-    assert.equal(state.missions!.players![1].earned['no-prisoners'],5);
-    assert.equal(state.scores![1]!.secondary,10);
+    assert.throws(()=>applyAction(state,[],1,{type:'scoreSecondary',card:'no-prisoners',points:9}),/No Prisoners/);
+    assert.equal(state.missions!.players![1].earned['no-prisoners']??0,0);
+    assert.equal(state.scores![1]!.secondary,5);
   }
 });
 test('custom mission packs retain their own configurable limits',()=>{

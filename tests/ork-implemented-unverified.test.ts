@@ -43,14 +43,12 @@ test('Brute Bosses melee damage enhancement applies to the bearer and not an une
 
 test('Green Tide Ferocious Show-off uses the unit model count threshold', () => {
   const leader = { ...ork, name: 'Warboss', keywords: [...ork.keywords, 'CHARACTER', 'WARBOSS'] };
-  const snapshot = state('Green Tide', [
-    { name: 'Boyz', models: [leader, { ...ork, count: 10 }], enhancements: ['Ferocious Show-off'] },
-    { name: 'Boyz', models: [leader, { ...ork, count: 9 }], enhancements: ['Ferocious Show-off'] },
-  ]);
+  const make = (count: number) => state('Green Tide', [{ name: 'Boyz', models: [leader, { ...ork, count }], enhancements: ['Ferocious Show-off'] }]);
+  const snapshot = make(10), smallSnapshot = make(9);
   const large = snapshot.models!.find(model => model.id === '1-0-0-0')!;
-  const small = snapshot.models!.find(model => model.id === '1-1-0-0')!;
+  const small = smallSnapshot.models!.find(model => model.id === '1-0-0-0')!;
   assert.equal(boardModelProfile(snapshot, large)!.weapons!.find(entry => entry.name === 'Choppa')?.attacks, 4);
-  assert.equal(boardModelProfile(snapshot, small)!.weapons!.find(entry => entry.name === 'Choppa')?.attacks, 3);
+  assert.equal(boardModelProfile(smallSnapshot, small)!.weapons!.find(entry => entry.name === 'Choppa')?.attacks, 3);
   snapshot.models!.find(model => model.id === '1-0-1-0')!.wounds = 0;
   assert.equal(boardModelProfile(snapshot, large)!.weapons!.find(entry => entry.name === 'Choppa')?.attacks, 3);
 });

@@ -1,0 +1,20 @@
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { initial, type Roster, type Snapshot } from '@techlab/protocol';
+import { prepareRoster } from '../apps/server/roster.ts';
+import { applyAction } from '../apps/server/match.ts';
+const card=async(name:string,faction:string,...weapons:string[])=>(await prepareRoster({armyData:{card:{name,factionKeywords:[faction],models:{models:{a:{name,number:1,weapons:weapons.map(name=>({name,number:1}))}}}}}}))[0];
+for(const free of [false,true])test('Fire Overwatch journal reports only actual payment: '+(free?'free Hive Defences':'paid'),async()=>{
+ const own=free?await card('Sporocyst','Tyranids','Sporocyst bio-weapons'):await card('Goliath Truck','Genestealer Cults','Heavy stubber');
+ const foe=await card('Armiger Warglaive','Imperial Knights','Thermal spear');
+ let state=applyAction(initial,[],1,{type:'setRoster',roster:[own]}).state;
+ state=applyAction(state,[],2,{type:'setRoster',roster:[foe]}).state;
+ state={...state,firstPlayer:2,active:2,phase:1,round:2,layout:{id:'audit',name:'Audit',terrain:[],objectives:[]},scores:{1:{cp:free?0:1,primary:0,secondary:0},2:{cp:0,primary:0,secondary:0}},pending:{type:'transition',reaction:1,approvals:[]}} as Snapshot;
+ const [s,t]=state.models!;s.position={x:22,y:22};t.position={x:37,y:22};
+ const pending=applyAction(state,[],1,{type:'proposeShot',attacker:s.id,target:t.id,weapon:0,weaponCount:1,overwatch:true,...(free?{overwatchAbility:'hiveDefences' as const}:{})});
+ const result=applyAction(pending.state,[],2,{type:'approve'});
+ assert.equal(result.state.scores?.[1]?.cp,0);
+ assert.equal((result.label.match(/−1 CP/g)??[]).length,free?0:1,result.label);
+ assert.equal((result.label.match(/0 CP/g)??[]).length,free?1:0,result.label);
+ assert.match(result.label,/^Fire Overwatch/);
+});

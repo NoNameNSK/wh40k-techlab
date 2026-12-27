@@ -17,6 +17,8 @@ const aliases: Record<string, string> = {
 const localized = z.object({ en: z.string().min(1) });
 const title = z.object({ name: localized });
 const detachmentTitle = title.extend({
+  detachmentPoints: z.number().int().nonnegative().optional().catch(undefined),
+  forceDispositions: z.array(title).optional().catch(undefined),
   uniqueTags: z.array(z.object({ id: z.string(), name: localized })).optional().catch(undefined),
 });
 const catalogue = z.object({
@@ -95,13 +97,14 @@ export async function detachmentSelection(roster: Roster | undefined, selected: 
     const names = new Set<string>(), invalid: string[] = [];
     for (const name of selected) {
       const match = canonical.get(normalizeDetachmentName(name));
-      if (match) names.add(match);
+      if (match && id === 'gsc' && names.has(match)) invalid.push(name);
+      else if (match) names.add(match);
       else invalid.push(name);
     }
     const tags = new Map<string, { name: string; detachments: Set<string> }>();
     for (const detachment of detachments) {
       if (!names.has(detachment.name.en)) continue;
-      for (const tag of detachment.uniqueTags ?? []) {
+      for (const tag of [...detachment.uniqueTags ?? [], ...(id === 'gsc' && detachment.name.en === 'Purestrain Broodswarm' ? [{ id: 'official-purestrain', name: { en: 'Purestrain' } }] : [])]) {
         // Astra Militarum Faction Pack v1.4 (9 December 2026), p. 1, explicitly removes
         // Unique: Recon from Designation Force. MFM v1.7 and this pinned catalogue still show it.
         if (id === 'astramilitarum' && detachment.name.en === 'Designation Force' && tag.name.en === 'Recon') continue;
@@ -117,6 +120,29 @@ export async function detachmentSelection(roster: Roster | undefined, selected: 
   } catch {
     return { options: [], selected: [], invalid: selected, ready: false, unavailable: true };
   }
+}
+
+// Validate the normal GSC catalogue at every roster/formation entry point.
+// Do not infer battle size from a partly built roster; the explicit format
+// is authoritative, and Incursion permits a lone 3-DP detachment.
+export async function gscDetachmentIssue(roster: Roster | undefined, names: string[] = [], faction?: string,
+  pointLimit?: number, dispositions: readonly string[] = []) {
+  if (!names.length || await mainFactionFor(roster, undefined, faction) !== 'gsc') return;
+  const selection = await detachmentSelection(roster, names, faction);
+  if (selection.unavailable) return 'Каталог детачментов GSC временно недоступен';
+  if (selection.conflicts?.length) return 'Повторяются уникальные теги детачментов: ' + selection.conflicts.join('; ');
+  if (selection.invalid.length) return 'Недопустимый или повторный детачмент GSC: ' + selection.invalid.join(', ');
+  const cards = (await load('gsc')).detachments.filter(card => selection.selected.includes(card.name.en));
+  if (cards.length !== selection.selected.length) return 'Не удалось проверить детачменты GSC';
+  const limit = pointLimit === 1000 ? 2 : pointLimit === 2000 ? 3 : undefined;
+  if (limit !== undefined && cards.every(card => card.detachmentPoints !== undefined)) {
+    const dp = cards.reduce((sum, card) => sum + card.detachmentPoints!, 0);
+    if (dp > limit && !(pointLimit === 1000 && cards.length === 1 && dp === 3))
+      return 'Лимит Detachment Points: ' + dp + ' из ' + limit;
+  }
+  const available = new Set(cards.flatMap(card => card.forceDispositions?.map(choice => choice.name.en) ?? []));
+  if (available.size && dispositions.some(choice => !available.has(choice)))
+    return 'Force Disposition недоступна для выбранных детачментов GSC';
 }
 
 export async function armyReference(roster: Roster | undefined, selected: string[] = [], preferredFaction?: string): Promise<ArmyReference> {
