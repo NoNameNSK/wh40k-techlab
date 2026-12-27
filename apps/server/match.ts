@@ -98,7 +98,7 @@ import { bondsmanStratagemPartners, chaosPackPartners, commandSupportTargets, fl
 import { activeTauGuidance, pinpointCounteroffensiveApplies, tauAttackGuidance, tauObserverSelection, tauObserverTargets } from '@techlab/protocol';
 import { battleTurnIndex, canWarCry, unitHasWaaagh, waaaghRiledUp } from '@techlab/protocol';
 import { bloodTitheActive, bloodTitheBlessings, bloodTitheOptions, bloodTitheStratagemOptions, bloodyVengeanceApplies, bloodyVengeanceOptions, brazenIdolOptions, daemonicFuryMelee, daemontideOptions, drawnToTheSlaughterOptions, fightMoveDistance, fightOnDeathName, khorneBlessingApplies, khorneBlessingOptions, khorneBlessingWindow, khorneIdolAura, khorneIdolOptions, khorneMeleeBlessings, rebornInBloodOptions } from '@techlab/protocol';
-import { activeDarkPact, alliedChaosCult, alliedKnightRule, alliedRosterRule, armyFactionMatches, commandCpEnhancementOptions, darkPactOptions, darkPactParticipants, desperatePactOption, factionBattleSize, factionWarlordOptions, invalidTransportFormationSplits, knightAllyRules, rosterFactionOptions, roundCpWarlord, standardBattleSizes } from '@techlab/protocol';
+import { activeDarkPact, alliedChaosCult, alliedKnightRule, alliedRosterRule, armyFactionMatches, commandCpEnhancementOptions, darkPactOptions, darkPactParticipants, desperatePactOption, factionBattleSize, factionWarlordIssue, factionWarlordOptions, invalidTransportFormationSplits, knightAllyRules, rosterFactionOptions, roundCpWarlord, standardBattleSizes } from '@techlab/protocol';
 import { activeLocalDoctrine, combatDoctrineActive, combatDoctrineOptions, doctrineBattlelineSupport, elementalEnsnarementActive, hiveTyrantOnslaught, imperativeActive, imperativeWindow, unitDoctrineOptions, unitRangedAssault } from '@techlab/protocol';
 import { autarchLeadsUnit, battleFocusMembers, battleFocusMovementOptions, battleFocusReactionOption, battleFocusReactions, canRerollBattleFocusReaction, hasBattleFocusArmy } from '@techlab/protocol';
 import { cabalRituals, cabalRitualOptions, cabalRitualTargets } from '@techlab/protocol';
@@ -256,7 +256,10 @@ function buildRosterUnitTokens(unit: NonNullable<NonNullable<Snapshot['armies']>
     return Array.from({ length: profile.count }, (_, index) => ({
       id: [actor, unitIndex, profileIndex, index].join('-'), unit: unit.name, name: profile.name,
       owner: actor, position: null, movement, wounds: absent ? 0 : wounds, maxWounds: wounds, oc,
-      diameter: width, shape: footprint.shape, width, length, keywords: profile.keywords.map(keyword => keyword.trim()).filter(Boolean),
+      diameter: width, shape: footprint.shape, width, length,
+      keywords: [...profile.keywords.map(keyword => keyword.trim()).filter(keyword => Boolean(keyword) &&
+        (profile.warlordModel === undefined || !hasKeyword([keyword], 'WARLORD'))),
+        ...(profile.warlordModel === index ? ['WARLORD'] : [])],
     }));
   });
 }
@@ -425,7 +428,11 @@ function queueAttackKillReward(state: Snapshot, owner: Seat, rule: NonNullable<S
 
 function queueRighteousJudgement(before: Snapshot, state: Snapshot, owner: Seat, source: string, targets: ReadonlySet<string>) {
   if (!targets.size || !hasRighteousJudgementBearer(before, owner)) return;
-  if ((before.models ?? []).some(model => model.position && model.wounds > 0 && unitKey(model.id) === source &&
+  // A model making its permitted attack on death still belongs to the
+  // attacking unit until that attack resolves. Do not lose its Penitent
+  // destruction credit merely because its wounds have already reached zero.
+  if ((before.models ?? []).some(model => model.position && model.owner === owner &&
+      presentForDestructionTriggers(before, model) && unitKey(model.id) === source &&
       hasKeyword(boardModelProfile(before, model)?.keywords ?? model.keywords, 'PENITENT'))) {
     queueAttackKillReward(state, owner, 'Psalm of Righteous Judgement', targets);
   }
@@ -3323,6 +3330,23 @@ function validateRosterFaction(roster: NonNullable<Snapshot['armies']>[Seat], de
         !hasKeyword(model.keywords, 'EPIC HERO', 'EPIC HEROES')))
         throw new MatchError(name + ' · улучшение доступно только ' +
           (name === 'Writ of Compunction' ? 'Celestian Sacresants' : 'ADEPTA SORORITAS CHARACTER'));
+    }
+  }
+  // Penitent Host ordinary enhancements are purchased for the individual
+  // eligible source Character, never for the attached body's inherited keywords.
+  for (const unit of roster ?? []) {
+    for (const name of ['Catechism of Divine Penitence', 'Refrain of Enduring Faith',
+      'Psalm of Righteous Judgement', 'Verse of Holy Piety']) {
+      if (!hasKeyword(unit.enhancements, name)) continue;
+      if (!hasKeyword(detachments, 'Penitent Host'))
+        throw new MatchError(name + ' · выберите детачмент Penitent Host');
+      const eligible = unit.models.some(model => !model.sourceUnit &&
+        ['ADEPTA SORORITAS', 'CHARACTER'].every(keyword => hasKeyword(model.keywords, keyword)) &&
+        !hasKeyword(model.keywords, 'EPIC HERO', 'EPIC HEROES') &&
+        (name === 'Catechism of Divine Penitence'
+          ? hasKeyword(model.keywords, 'CANONESS', 'PALATINE', 'MINISTORUM PRIEST')
+          : name === 'Psalm of Righteous Judgement' || hasKeyword(model.keywords, 'PENITENT')));
+      if (!eligible) throw new MatchError(name + ' · улучшение доступно только подходящему персонажу Adepta Sororitas');
     }
   }
   // Core FAQ 02.05.01: the compound DAEMON PRINCE WITH WINGS
@@ -9710,7 +9734,11 @@ export function applyAction(current: Snapshot, events: (Omit<MatchEvent, 'after'
         const control = objectiveControlForState(current);
         const controlledMarkers = current.layout?.objectives.map((_, index) => {
           const status = current.objectiveState?.[index];
-          return status?.override ? status.override.controller : control[index]?.controller ?? status?.secured ?? null;
+          // Objective ownership changes at a phase boundary, not whenever
+          // a casualty changes the current Levels of Control. Retain an
+          // explicitly uncontrolled marker too; use live OC only for legacy
+          // snapshots that have no confirmed objective state.
+          return status?.override ? status.override.controller : status ? status.controller : control[index]?.controller ?? null;
         });
         after.manualStratagemCasualties = { phase: movementPhaseKey(after),
           models: [...awaitingDemise, ...casualties.map(model => ({ id: model.id, position: previous.get(model.id)!, controlledMarkers,
@@ -10195,6 +10223,14 @@ function reduceAction(current: Snapshot, events: (Omit<MatchEvent, 'after'> & { 
     const { pack, ...missionState } = missions;
     // The mission definitions are fixed. Only the players' mission state changes during the match.
     state.missions = { ...structuredClone(missionState), pack };
+  }
+  // In matched play the roster's Warlord must be resolved before an
+  // actual deployment. Unformatted or expressly overridden practice can
+  // still place models and complete setup without a generic Warlord.
+  if (!state.firstPlayer && state.setup?.formations && state.setup.deployment &&
+      ['placeModel','positionSelection','deployGrid','deployAegis','completeDeployment','moveUnit','reformUnit'].includes(action.type)) {
+    const issue = factionWarlordIssue(state, actor);
+    if (issue) throw new MatchError(issue);
   }
   if (action.type === 'choosePunishmentTargets') {
     const options = punishmentTargetOptions(state, actor);
@@ -19960,7 +19996,9 @@ function reduceAction(current: Snapshot, events: (Omit<MatchEvent, 'after'> & { 
       const carrier = transport && transportArrival(state, transport);
       const ingressCarrier = transport && carrier?.justArrived && state.arrivals?.[unitKey(transport.id)]?.method === 'reserve';
       if (transport && !waitingReserve && !transportReaction && !emergency && !action.override) {
-        const issue = advancedTransportDisembarkIssue(state, transport, unit);
+        // The ingress command clears the recent-movement marker in the reducer draft.
+        // Eligibility is evaluated at declaration, before that marker is consumed.
+        const issue = advancedTransportDisembarkIssue(current, transport, unit);
         if (issue) throw new MatchError(issue);
       }
       const moved = carrier?.moved;
@@ -19973,7 +20011,7 @@ function reduceAction(current: Snapshot, events: (Omit<MatchEvent, 'after'> & { 
         advanceFor(state, transport.id) && !vehicle && !carryFaithful &&
         hasKeyword(guardUnitEnhancement(state, unit, 'Mechanised Assault', 'Vanguard Honours')?.keywords, 'INFANTRY');
       const mode = emergency ? 'combat' : vanguard ? 'rapid' : arrivalMode ?? reactiveLanding?.mode ??
-        (rapidDeployment ? 'shock' : mantaCombat ? 'combat' : moved ? 'rapid' : 'tactical');
+        (vehicle === 'shock' ? 'shock' : mantaCombat ? 'combat' : moved ? 'rapid' : 'tactical');
       if (mantaCombat && mode !== 'combat' && !action.override) throw new MatchError('После высадки Devilfish из Manta требуется Combat Disembark');
       if (!emergency && mode === 'combat' && (waitingReserve || !combatDisembarkOption(state, actor, action.id)?.rolled)) {
         throw new MatchError('Сначала бросьте опасность для Combat Disembark');
@@ -19981,7 +20019,10 @@ function reduceAction(current: Snapshot, events: (Omit<MatchEvent, 'after'> & { 
       const ramp = transport && !waitingReserve && !transportReaction && !emergency && assaultRampMode(current, transport, unit);
       const assaultCarrier = transport && !waitingReserve && !emergency && assaultIngressCarrier(current, transport);
       if (mode === 'assault' && ramp !== 'assault') throw new MatchError('Assault Ramp доступна после завершения Normal move транспорта');
-      if (rapidDeployment && mode !== 'shock' && !action.override) throw new MatchError('Rapid Deployment требует Shock Disembark');
+      if (vehicle === 'shock' && mode !== 'shock' && !action.override)
+        throw new MatchError('После Advance требуется Shock Disembark');
+      if (vehicle === 'rapid' && mode !== 'rapid' && !action.override)
+        throw new MatchError('Assault Vehicle требует Rapid Disembark');
       if (mode === 'shock' && vehicle !== 'shock') throw new MatchError('Assault Vehicle доступна после завершения Advance транспорта');
       if (transportId && !emergency && !action.override && state.embarkedAtPhase?.[unit] === movementPhaseKey(state)) {
         throw new MatchError('Нельзя высаживаться в фазу посадки в транспорт');
@@ -20335,7 +20376,7 @@ function reduceAction(current: Snapshot, events: (Omit<MatchEvent, 'after'> & { 
         ingressRule + ' · Ingress' : rapidIngress.label.split(' · ')[0] + ' · Rapid Ingress') +
         ingressCost + (rapidIngress.enhancement ? ' · ' + rapidIngress.enhancement : '') :
         tunnel ? 'Surprise Assault · выход через Tunnel Marker' : summonedOrigin ? 'Summoned by Slaughter' + summonCost : saviour ? 'Miraculous Saviour · Ingress' : assaultCarrier ? assaultCarrier + ' · высадка' : recall ? 'Hyperphasic Recall · Monolith' : gate ? 'Eternity Gate · Ingress' : deff ? 'Deff from the Shadows · Ingress' : homer ? 'Teleport Homer · Rapid Ingress · 0 CP' : ambiguous ? 'Cult Ambush · высадка у маркера' : assault ? assaultRule + ' · высадка' :
-        shock ? shockRule + ' · Shock Disembark' : carryFaithful ? 'Carry Forth the Faithful · высадка после Advance' :
+        shock ? shockRule + (mode === 'rapid' ? ' · Rapid Disembark' : ' · Shock Disembark') : carryFaithful ? 'Carry Forth the Faithful · высадка после Advance' :
         blistering ? 'Blistering Advance · высадка после Advance' :
         emergency ? 'Аварийная высадка' : aggression ? 'Aggressive Disembarkation' + aggressionCost : mode === 'combat' ? 'Combat Disembark' :
         deepStrike || openIngress ? (action.closeDeepStrike ?? 'Deep Strike') + closeStrikeCost :
@@ -20360,20 +20401,43 @@ function reduceAction(current: Snapshot, events: (Omit<MatchEvent, 'after'> & { 
         (action.override ? ' · ' + action.override : '') };
     }
     case 'selectFactionWarlord': {
-      const warlord = factionWarlordOptions(state, actor).find(model => model.id === action.id);
-      if (!warlord) throw new MatchError('Выберите своего персонажа на роль Warlord до первого хода');
-      if (['GENESTEALER CULTS', 'PATRIARCH'].every(k => hasKeyword(warlord.keywords, k))) {
-        for (const model of state.models ?? []) if (model.owner === actor) {
-          model.keywords = (model.keywords ?? []).filter(k => !hasKeyword([k], 'WARLORD'));
-        }
-        // Keep the attached combat profile and the editable source roster
-        // consistent with the corrected selection when resuming an old setup.
-        for (const units of [state.armies?.[actor], state.rosterSources?.[actor]]) {
-          for (const unit of units ?? []) for (const model of unit.models) {
-            model.keywords = (model.keywords ?? []).filter(k => !hasKeyword([k], 'WARLORD'));
-            if (['GENESTEALER CULTS', 'PATRIARCH'].every(k => hasKeyword(model.keywords, k))) model.keywords.push('WARLORD');
+      const warlord = factionWarlordOptions(state, actor, true).find(model => model.id === action.id);
+      if (!warlord) throw new MatchError('Выберите допустимого своего персонажа на роль Warlord до первого хода');
+      const [, unitIndex, profileIndex, tokenIndex] = warlord.id.split('-').map(Number);
+      const army = state.armies?.[actor];
+      const selectedProfile = army?.[unitIndex]?.models[profileIndex];
+      const originals = state.rosterSources?.[actor];
+      let sourceProfile: typeof selectedProfile;
+      if (originals && selectedProfile) {
+        const host = originals.flatMap((entry, index) => entry.attachedTo === undefined ? [index] : [])[unitIndex];
+        if (host !== undefined) {
+          // Match the exact original group/profile in the same merge order
+          // used by setRoster, including two different attached characters.
+          let offset = profileIndex;
+          const groups = [originals[host], ...originals.filter(entry => entry.attachedTo === host)];
+          for (const group of groups) {
+            if (offset < group.models.length) { sourceProfile = group.models[offset]; break; }
+            offset -= group.models.length;
           }
+          if (sourceProfile && !hasKeyword([sourceProfile.name], selectedProfile.name)) sourceProfile = undefined;
         }
+        if (!sourceProfile) {
+          // Saved formations can have split groups. Resolve only a unique
+          // original profile; do not mark a different model with the same name.
+          const matching = originals.flatMap(entry => hasKeyword([entry.name], selectedProfile.sourceUnit ?? warlord.unit)
+            ? entry.models.filter(profile => hasKeyword([profile.name], selectedProfile.name)) : []);
+          if (matching.length === 1) sourceProfile = matching[0];
+        }
+      }
+      for (const model of state.models ?? []) if (model.owner === actor)
+        model.keywords = (model.keywords ?? []).filter(k => !hasKeyword([k], 'WARLORD'));
+      for (const units of [army, originals]) for (const unit of units ?? []) for (const profile of unit.models) {
+        profile.keywords = profile.keywords.filter(k => !hasKeyword([k], 'WARLORD'));
+        delete profile.warlordModel;
+      }
+      for (const profile of new Set([selectedProfile, sourceProfile])) if (profile) {
+        if (profile.count === 1) profile.keywords = [...profile.keywords, 'WARLORD'];
+        else profile.warlordModel = tokenIndex;
       }
       warlord.keywords = [...warlord.keywords ?? [], 'WARLORD'];
       return { state, label: 'Warlord · игрок ' + actor + ' · ' + warlord.name };
@@ -20384,6 +20448,8 @@ function reduceAction(current: Snapshot, events: (Omit<MatchEvent, 'after'> & { 
       }
       if (factionWarlordOptions(state, actor).length) throw new MatchError('Сначала выберите Warlord');
       for (const owner of [actor, ...state.setup.ready]) {
+        const issue = factionWarlordIssue(state, owner);
+        if (issue) throw new MatchError(issue);
         const models = (state.models ?? []).filter(model => model.owner === owner);
         const patriarchs = models.filter(model => ['GENESTEALER CULTS', 'PATRIARCH'].every(k => hasKeyword(model.keywords, k)));
         if (patriarchs.length > 1) throw new MatchError('Supreme Commander · в армии может быть только один Patriarch');
@@ -22698,9 +22764,9 @@ function reduceAction(current: Snapshot, events: (Omit<MatchEvent, 'after'> & { 
           return profile && hasModelRule(profile, 'Burning Spray');
         });
         if (melee && (!deathFight || state.phase === 4)) {
-          // A destroyed bearer’s immediate Enraged Reserves attack does not
-          // consume the surviving unit’s normal selection to fight.
-          if (deathFightRule !== 'Enraged Reserves') completeFight(state, unitKey(attacker.id));
+          // A model-only immediate fight on death does not consume the
+          // surviving unit's normal selection to fight.
+          if (deathFightRule !== 'Enraged Reserves' && deathFightRule !== 'Death Before Disgrace') completeFight(state, unitKey(attacker.id));
         } else if (pending.overwatch) {
           refund = spendOverwatch(state, attacker.owner, attacker.id, pending.discount, pending.overwatchAbility, pending.overwatchCasualty);
           state.pending = { type: 'transition', reaction: attacker.owner, approvals: [] };
@@ -23576,6 +23642,10 @@ function reduceAction(current: Snapshot, events: (Omit<MatchEvent, 'after'> & { 
         }
         if (deathFightRule === 'Animalistic Rage') {
           finishFightOnDeath(state, [...new Set(pools.map(pool => pool.attacker.id))], true);
+        } else if (deathFightRule === 'Death Before Disgrace') {
+          // Do not remove another destroyed Penitent model before it has
+          // resolved (or declined) its own successful fight-on-death roll.
+          finishFightOnDeath(state, [...new Set(pools.map(pool => pool.attacker.id))]);
         } else if (deathFight && state.phase === 4) {
           finishFightOnDeath(state, activeFightOnDeath(state, pending.player));
           for (const label of releaseRetainedFighters(state, attackerUnit)) painAftermath += ' · ' + label;

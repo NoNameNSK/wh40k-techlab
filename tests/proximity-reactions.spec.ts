@@ -5997,7 +5997,7 @@ test('Servo-sentry fires after Rapid Ingress during the opponent turn and restor
   }
 });
 
-test('Predatory Imperative offers a paired Synapse discount in the radial menu and restores it on rollback', async ({ browser, baseURL }) => {
+test('Predatory Imperative costs 1 CP for the paired Synapse units and restores it on rollback', async ({ browser, baseURL }) => {
   test.skip(process.env.TECHLAB_PROXIMITY_TEST !== '1', 'Requires an isolated test database and server');
   const owner = await browser.newContext({ baseURL });
   const enemy = await browser.newContext({ baseURL });
@@ -6011,7 +6011,8 @@ test('Predatory Imperative offers a paired Synapse discount in the radial menu a
       .map((token, index) => ({ ...token, id: '1-' + index + '-0-0', name: names[index], unit: names[index],
         keywords: ['TYRANIDS', 'SYNAPSE'] }));
     const seeded: Snapshot = { ...initial, firstPlayer: 1, active: 1, phase: 0, phaseOpening: '1:1:0', models,
-      spawnedProfiles: { '1-2': { ...sporeMineProfile, rules: ['Will of the Hive Mind'] } },
+      spawnedProfiles: { '1-2': { ...sporeMineProfile, rules: ['Tactical Leader (Once per battle round, per army)', 'Will of the Hive Mind'] } },
+      scores: { 1: { cp: 1, primary: 0, secondary: 0 } },
       rosterDetachments: { 1: ['Invasion Fleet'] }, hyperAdaptations: { 1: 'Swarming Instincts' },
     };
     await pool.query('UPDATE rooms SET snapshot=$2 WHERE code=$1', [code, seeded]);
@@ -6021,23 +6022,23 @@ test('Predatory Imperative offers a paired Synapse discount in the radial menu a
     const wire = await connect(enemy.request, baseURL!, code);
     try {
       const choose = async () => {
-        const radial = page.getByRole('button', { name: 'Predatory Imperative · 0 CP', exact: true });
+        const radial = page.getByRole('button', { name: 'Predatory Imperative · 1 CP', exact: true });
         if (!await radial.isVisible()) await page.getByRole('button', { name: 'First Synapse 1-0-0-0', exact: true }).click();
         await radial.click();
         await page.getByRole('button', {
-          name: 'First Synapse + Second Synapse · Hive Predators · 0 CP · Will of the Hive Mind', exact: true,
+          name: 'First Synapse + Second Synapse · Hive Predators · 1 CP', exact: true,
         }).click();
       };
-      const consumed = () => wire.current().snapshot.stratagemDiscountUses?.['1:will of the hive mind'];
+      const remaining = () => wire.current().snapshot.scores?.[1]?.cp;
       await choose();
-      await expect.poll(consumed).toBe(1);
+      await expect.poll(remaining).toBe(0);
       const version = wire.current().version;
       const recording = replay.parse(await (await enemy.request.get('/api/rooms/' + code + '/replay')).json());
-      expect(recording.events.find(event => event.version === version)?.label).toContain('0 CP · Will of the Hive Mind');
+      expect(recording.events.find(event => event.version === version)?.label).toContain('1 CP');
       await wire.send({ type: 'rollback', target: version }, version);
-      await expect.poll(consumed).toBeUndefined();
+      await expect.poll(remaining).toBe(1);
       await choose();
-      await expect.poll(consumed).toBe(1);
+      await expect.poll(remaining).toBe(0);
     } finally {
       wire.close();
     }

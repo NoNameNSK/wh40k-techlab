@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { detachmentNames, type Command, type Room, type Seat } from '@techlab/protocol';
+import { detachmentNames, hasKeyword, type Command, type Room, type Seat } from '@techlab/protocol';
 import { DecisionPrompt } from './decision-prompt';
 import { useReportGameError } from './game-errors';
 
@@ -8,7 +8,12 @@ type Catalogues = Record<Seat, Selection>;
 
 export function useDetachmentSetup(room?: Room) {
   const code = room?.snapshot.firstPlayer ? undefined : room?.code;
-  const key = code ? JSON.stringify([code, room?.snapshot.armies, room?.snapshot.rosterDetachments]) : '';
+  // Warlord selection changes only model designation, not the available
+  // detachment catalogue. Avoid briefly unmounting the formation form and
+  // losing its selected format and reserve/passenger draft.
+  const key = code ? JSON.stringify([code, room?.snapshot.armies, room?.snapshot.rosterDetachments, room?.snapshot.armyFactions],
+    (name, value) => name === 'warlordModel' ? undefined :
+      name === 'keywords' && Array.isArray(value) ? value.filter(word => typeof word !== 'string' || !hasKeyword([word], 'WARLORD')) : value) : '';
   const [result, setResult] = useState<{ key: string; catalogues?: Catalogues }>();
   const [attempt, setAttempt] = useState(0);
   const reportError = useReportGameError();

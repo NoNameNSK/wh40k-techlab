@@ -2971,24 +2971,101 @@ export function alliedChaosCult(faction: string | undefined, unit: string, keywo
     hasKeyword(keywords, cult.faction, 'HERETIC ASTARTES'));
 }
 
-export function factionWarlordOptions(state: Snapshot, seat: Seat) {
-  if (state.firstPlayer || state.finished || state.pending) return [];
+// Current catalogue datasheets with a Supreme Commander rule. Keep the
+// identities as a fallback for saved/imported profiles that predate importing
+// that rule (e.g. Lion El'Jonson and Lord Solar Leontus).
+const supremeWarlordUnits = [
+  'Lord Solar Leontus', 'Angron', 'Abaddon the Despoiler', 'Magnus the Red',
+  'The Silent King', 'Be’lakor', 'Trajann Valoris', 'Morvenn Vahl', 'Belisarius Cawl',
+  'Thulia Ghuld', 'Commander Shadowsun', 'Patriarch', 'Roboute Guilliman',
+  'Ghazghkull Thraka', 'Fulgrim', "Lion El'Jonson", 'Mortarion',
+] as const;
+const prohibitedWarlordUnits = [
+  'Sly Marbo', 'C’tan Shard of the Deceiver', 'C’tan Shard of the Nightbringer',
+  'C’tan Shard of the Void Dragon', 'Transcendent C’tan', 'Exalted Flamer',
+  'Callidus Assassin', 'Culexus Assassin', 'Eversor Assassin', 'Vindicare Assassin',
+  'Sydonian Skatros', 'Murderfang', 'Solitaire', 'Deathleaper',
+] as const;
+const warlordChapterFactions = ['Black Templars','Blood Angels','Dark Angels','Deathwatch',
+  'Imperial Fists','Iron Hands','Raven Guard','Salamanders','Space Wolves','Ultramarines','White Scars'];
+
+function warlordModelIdentity(state: Snapshot, model: BoardModel) {
+  return unmodifiedModelProfile(state, model)?.sourceUnit ?? model.unit;
+}
+
+function warlordFactionEligible(state: Snapshot, model: BoardModel) {
+  const faction = state.armyFactions?.[model.owner];
+  const words = model.keywords ?? [];
+  if (hasKeyword(state.rosterDetachments?.[model.owner], 'Brood Brothers Auxilia', 'Brood Brother Auxilia', 'Final Day') &&
+      !hasKeyword(words, 'GENESTEALER CULTS')) return false;
+  if (hasKeyword(state.rosterDetachments?.[model.owner], 'Deathwatch Support') && hasKeyword(words, 'DEATHWATCH')) return false;
+  if (alliedRosterRule(faction, words)) return false;
+  if (!faction || hasKeyword(words, faction)) return true;
+  // Shared Codex units have ADEPTUS ASTARTES but may omit a chapter's
+  // faction keyword. An explicitly different Chapter is not a shared unit.
+  return hasKeyword(warlordChapterFactions, faction) && hasKeyword(words, 'ADEPTUS ASTARTES') &&
+    !hasKeyword(words, ...warlordChapterFactions.filter(chapter => !hasKeyword([chapter], faction)));
+}
+
+function warlordProhibited(state: Snapshot, model: BoardModel) {
+  const identity = warlordModelIdentity(state, model);
+  if (hasKeyword([identity, model.name], 'Deathleaper') && vanguardPrimeApplies(state, model)) return false;
+  return hasKeyword([identity, model.name], ...prohibitedWarlordUnits);
+}
+function warlordSupreme(state: Snapshot, model: BoardModel) {
+  const profile = unmodifiedModelProfile(state, model);
+  return hasKeyword([warlordModelIdentity(state, model)], ...supremeWarlordUnits) ||
+    !!profile && hasModelRule(profile, 'Supreme Commander');
+}
+
+export function factionWarlordCandidates(state: Snapshot, seat: Seat) {
   const own = state.models?.filter(model => model.owner === seat && model.wounds > 0) ?? [];
-  // Supreme Commander (Genestealer Cults): if a Patriarch is
-  // present it is the only legal Warlord, even for a restored pre-game
-  // roster which selected another character under an older build.
-  const patriarchs = own.filter(model => ['GENESTEALER CULTS', 'PATRIARCH'].every(k => hasKeyword(model.keywords, k)));
-  if (patriarchs.length) return patriarchs.length === 1 &&
-    (!hasKeyword(patriarchs[0].keywords, 'WARLORD') ||
-      own.some(model => model.id !== patriarchs[0].id && hasKeyword(model.keywords, 'WARLORD'))) ? patriarchs : [];
-  if (own.some(model => hasKeyword(model.keywords, 'WARLORD'))) return [];
-  const alliedCult = hasKeyword(state.rosterDetachments?.[seat], 'Brood Brothers Auxilia', 'Brood Brother Auxilia', 'Final Day');
   const choices = own.filter(model => hasKeyword(model.keywords, 'CHARACTER') &&
-    (!alliedCult || hasKeyword(model.keywords, 'GENESTEALER CULTS')) &&
-    !(hasKeyword(state.rosterDetachments?.[seat], 'Deathwatch Support') && hasKeyword(model.keywords, 'DEATHWATCH')) &&
-    !alliedRosterRule(state.armyFactions?.[seat], model.keywords));
-  return alliedCult || choices.some(model => roundCpWarlordRule(state, model) || vanguardPrimeApplies(state, model) ||
-    hasKeyword(state.rosterDetachments?.[seat], 'Null Maiden Vigil') && hasKeyword(model.keywords, 'ANATHEMA PSYKANA')) ? choices : [];
+    warlordFactionEligible(state, model) && !warlordProhibited(state, model));
+  // Core 25.04: a prohibition takes precedence, then any one valid Supreme
+  // Commander can be nominated. Multiple such Epic Heroes are not by
+  // themselves an error. Patriarch uniqueness remains separately enforced.
+  const compulsory = choices.filter(model => warlordSupreme(state, model));
+  return compulsory.length ? compulsory : choices;
+}
+
+export function matchedWarlordRequired(state: Snapshot, seat: Seat, pointLimit?: number) {
+  const own = state.setup?.formations?.[seat] ?? state.setup?.privateFormations?.[seat];
+  const rival = seat === 1 ? 2 : 1;
+  const other = state.setup?.formations?.[rival] ?? state.setup?.privateFormations?.[rival];
+  return !own?.override && standardBattleSizes.some(size => size.points === (pointLimit ?? own?.pointLimit ?? other?.pointLimit));
+}
+
+export function factionWarlordIssue(state: Snapshot, seat: Seat, matched = matchedWarlordRequired(state, seat)) {
+  const own = state.models?.filter(model => model.owner === seat && model.wounds > 0) ?? [];
+  const chosen = own.filter(model => hasKeyword(model.keywords, 'WARLORD'));
+  const candidates = factionWarlordCandidates(state, seat);
+  const compulsory = candidates.some(model => warlordSupreme(state, model));
+  if (!matched && !compulsory) return;
+  if (chosen.length !== 1) return 'Выберите ровно одного Warlord из персонажей своей армии';
+  if (!candidates.some(model => model.id === chosen[0].id))
+    return compulsory ? 'Supreme Commander · выберите допустимого обязательного Warlord' :
+      'Warlord должен быть допустимой моделью CHARACTER своей Army Faction';
+}
+
+export function factionWarlordOptions(state: Snapshot, seat: Seat, explicit = false) {
+  if (state.firstPlayer || state.finished || state.pending || state.setup?.ready.includes(seat)) return [];
+  const own = state.models?.filter(model => model.owner === seat && model.wounds > 0) ?? [];
+  const patriarchs = own.filter(model => ['GENESTEALER CULTS', 'PATRIARCH'].every(k => hasKeyword(model.keywords, k)));
+  if (patriarchs.length > 1) return [];
+  const choices = factionWarlordCandidates(state, seat);
+  const marked = own.filter(model => hasKeyword(model.keywords, 'WARLORD'));
+  if (marked.length === 1 && choices.some(model => model.id === marked[0].id)) return [];
+  const compulsory = choices.some(model => warlordSupreme(state, model));
+  const alliedCult = hasKeyword(state.rosterDetachments?.[seat], 'Brood Brothers Auxilia', 'Brood Brother Auxilia', 'Final Day');
+  const required = matchedWarlordRequired(state, seat);
+  // Keep the special faction decisions as before in free-form games.
+  // A corrupt imported selection can be corrected explicitly or in a
+  // matched format. Generic voluntary choices need not block practice.
+  if (marked.length && !compulsory && !explicit && !required) return [];
+  return explicit || required || compulsory || alliedCult || choices.some(model => roundCpWarlordRule(state, model) ||
+    vanguardPrimeApplies(state, model) || hasKeyword(state.rosterDetachments?.[seat], 'Null Maiden Vigil') &&
+    hasKeyword(model.keywords, 'ANATHEMA PSYKANA')) ? choices : [];
 }
 
 export function canChooseDaemonicAllegiance(unit: { name: string; models: { sourceUnit?: string }[] }) {
@@ -4477,6 +4554,15 @@ export function boardModelProfile(snapshot: Pick<Snapshot, 'spawnedProfiles' | '
     keywords: [...new Set([...base.keywords.filter(keyword => !hasKeyword([keyword], 'Hunter Organism')),
       ...hasKeyword(model.keywords, 'WARLORD') && !hasKeyword(base.keywords, 'WARLORD') ? ['WARLORD'] : []])] } :
     deepStrike && !hasModelRule(base, 'Deep Strike') ? { ...base, rules: [...(base.rules ?? []), 'Deep Strike'] } : base;
+  // A grouped profile may identify a single Warlord token; use its current
+  // board state, even if the caller holds a model from an earlier event.
+  const warlordToken = snapshot.models?.find(entry => entry.id === model.id) ?? model;
+  const designated = hasKeyword(warlordToken.keywords, 'WARLORD');
+  if (profile && designated !== hasKeyword(profile.keywords, 'WARLORD')) {
+    const keywords = profile.keywords.filter(keyword => !hasKeyword([keyword], 'WARLORD'));
+    if (designated) keywords.push('WARLORD');
+    profile = {...profile, keywords};
+  }
   // The Agents Sanctifiers banner improves the Leadership of every model in
   // the living bearer's unit (including attached leaders); the Sisters
   // variant instead generates Miracle dice. Read raw profiles to avoid recursion.
@@ -6985,7 +7071,7 @@ export function aggressiveDisembarkationOptions(state: Snapshot, actor: Seat, id
   if (gauntlet) {
     if (!carrier || !hasKeyword(keywords(carrier), 'TRANSPORT') || !passengers.some(model => hasKeyword(keywords(model), 'ADEPTUS ASTARTES')) ||
         passengers.some(model => model.position) || state.embarkedAtPhase?.[unit] === phase || !stratagemTargetAvailable(state, unit) ||
-        stratagemBlockedByBattleShock(state, passengers) || !reactive && advancedTransportDisembarkIssue(state, carrier)) return;
+        stratagemBlockedByBattleShock(state, passengers) || !reactive && advancedTransportDisembarkIssue(state, carrier, unit)) return;
     const payments = rosterStratagemPayments(state, actor, [unit], 1, 'offBoardStratagem');
     return payments.length ? { carrier, payments, unit, withinOnly: true as const } : undefined;
   }
@@ -17496,8 +17582,11 @@ export function activeFightOnDeath(state: Snapshot, actor: Seat) {
 export function fightOnDeathParticipants(state: Snapshot, actor: Seat) {
   const dead = activeFightOnDeath(state, actor);
   if (!dead.length || state.phase !== 4) return dead;
-  // Enraged Reserves grants the destroyed bearer, not the attached unit, the retaliation.
+  // These are immediate attacks by destroyed models, not a selection to
+  // fight with their surviving unit. Each successful Penitent model may fight.
   if (state.fightOnDeathRules?.[dead[0]] === 'Enraged Reserves') return [dead[0]];
+  if (state.fightOnDeathRules?.[dead[0]] === 'Death Before Disgrace')
+    return dead.filter(id => state.fightOnDeathRules?.[id] === 'Death Before Disgrace');
   const unit = dead[0].split('-').slice(0, 2).join('-') + '-';
   return (state.models ?? []).filter(model => model.owner === actor && model.position && model.id.startsWith(unit) &&
     (model.wounds > 0 || dead.includes(model.id) || state.retainedFighters?.[model.id])).map(model => model.id);
@@ -17600,6 +17689,15 @@ export function advancedTransportDisembarkIssue(state: Snapshot, carrier: BoardM
   if (honours && hasKeyword(honours.keywords, 'INFANTRY') || hasModelRule(profile, 'Blistering Advance') ||
       rosterStratagemActive(state, 'Carry Forth the Faithful', carrier.id)) {
     return complete ? undefined : 'Сначала завершите Advance транспорта';
+  }
+  // The same typed ability used to choose the disembark mode must also
+  // authorize its timing here; otherwise a legal Impulsor/Assault Vehicle
+  // move is rejected by this earlier general Advance guard.
+  if (hasModelRule(profile, 'Assault Vehicle') || hasModelRule(profile, 'Rapid Disembarkation')) {
+    if (!complete) return 'Сначала завершите Advance транспорта';
+    if (!assaultVehicleMode(state, carrier, passenger ?? ''))
+      return 'Shock Disembark доступна непосредственно после завершения Advance транспорта';
+    return undefined;
   }
   if (!hasModelRule(profile, 'Rapid Deployment')) return 'Высадка после Advance требует правила, разрешающего такую высадку';
   if (hasKeyword(profile.keywords, 'DRUKHARI') && !painEmpowered(state, carrier.id)) {
@@ -20355,6 +20453,34 @@ export type StratagemDiscountContext = 'fireOverwatch' | 'heroicIntervention' | 
   'counteroffensive' | 'claimedForDarkGods' |
   'rosterStratagem' | 'offBoardStratagem' | 'destroyedStratagem' | 'fleetmaster' | 'pageant';
 
+// December faction packs replace these datasheet discounts with the
+// army-wide Tactical Leader rule. Saved snapshots can retain the previous
+// label and its usage key when catalogue enrichment supplies the new rule.
+const replacedTacticalLeaderRules = [
+  { name: 'Battlefield Analysis', datasheets: ['Nexos'] },
+  { name: 'Devious Mastermind', datasheets: ['Archon'] },
+  { name: 'Direct the Slaughter', datasheets: ['Daemon Prince of Khorne'] },
+  { name: 'Fevered Strategist', datasheets: ['Daemon Prince of Nurgle'] },
+  { name: 'Grim Efficiency', datasheets: ['Ûthar the Destined'] },
+  { name: 'Lord of Chaos', datasheets: ['Chaos Lord', 'Chaos Lord in Terminator Armour', 'Chaos Lord with Jump Pack'] },
+  { name: 'My Will Be Done', datasheets: ['Overlord', 'Overlord with Translocation Shroud'] },
+  { name: 'Path of Command', datasheets: ['Autarch', 'Autarch Wayleaper'] },
+  { name: 'Puretide’s Teachings', datasheets: ['Commander Farsight'] },
+  { name: 'Reborn Mastermind', datasheets: ['Ynnari Archon'] },
+  { name: 'Sacred Command', datasheets: ['Canoness', 'Canoness with Jump Pack'] },
+  { name: 'Tactical Genius', datasheets: ['Ursula Creed'] },
+  { name: 'War Leader', datasheets: ['Kroot War Shaper'] },
+  { name: 'Warrior Strategist', datasheets: ['Grand Master', 'Grand Master in Nemesis Dreadknight'] },
+  { name: 'Will of the Hive Mind', datasheets: ['Hive Tyrant', 'Winged Hive Tyrant'] },
+] as const;
+
+const replacedTacticalLeaderByDatasheet = new Map(replacedTacticalLeaderRules.flatMap(rule =>
+  rule.datasheets.map(name => [normalizeKeyword(name), rule] as const)));
+
+function replacedTacticalLeaderRule(datasheet: string) {
+  return replacedTacticalLeaderByDatasheet.get(normalizeKeyword(datasheet));
+}
+
 export function stratagemDiscounts(state: Snapshot, actor: Seat, target: string, context?: StratagemDiscountContext) {
   const options = new Map<string, { name: string; usage: string; period?: number; independent?: true; free?: true }>();
   const unit = target.split('-').slice(0, 2).join('-');
@@ -20366,10 +20492,25 @@ export function stratagemDiscounts(state: Snapshot, actor: Seat, target: string,
   if (!members.length) return options;
   const tacticalLeader = 'Tactical Leader (Once per battle round, per army)';
   const tacticalUsage = actor + ':Tactical Leader';
-  if (context && ['fireOverwatch', 'heroicIntervention', 'commandReroll', 'rapidIngress', 'insaneBravery', 'counteroffensive'].includes(context) &&
-      state.stratagemDiscountUses?.[tacticalUsage] !== state.round && members.some(model => {
+  const tacticalContext = context && ['fireOverwatch', 'heroicIntervention', 'commandReroll', 'rapidIngress', 'insaneBravery', 'counteroffensive'].includes(context);
+  const roster = state.armies?.[actor] ?? [];
+  const spentThisRound = tacticalContext ? Object.entries(state.stratagemDiscountUses ?? {})
+    .filter(([, period]) => period === state.round).map(([key]) => key) : [];
+  const legacyTacticalUsed = spentThisRound.length > 0 && replacedTacticalLeaderRules.some(rule => {
+    const prefix = actor + ':' + normalizeKeyword(rule.name);
+    const spent = spentThisRound.some(key => key === prefix || stratagemDiscountRules.get(rule.name)?.perModel && key.startsWith(prefix + ':'));
+    if (!spent || !roster.some(unit => unit.models.some(profile =>
+      replacedTacticalLeaderRule(profile.sourceUnit ?? unit.name)?.name === rule.name))) return false;
+    // A currently valid independent rule can share an old usage name
+    // (e.g. the Heretic Astartes Daemon Prince's Lord of Chaos). Its spent
+    // key must not consume Tactical Leader for the army's regular Lords.
+    return !roster.some(unit => unit.models.some(profile => hasModelRule(profile, rule.name) &&
+      replacedTacticalLeaderRule(profile.sourceUnit ?? unit.name)?.name !== rule.name));
+  });
+  if (tacticalContext && state.stratagemDiscountUses?.[tacticalUsage] !== state.round && !legacyTacticalUsed && members.some(model => {
         const profile = boardModelProfile(state, model);
-        return profile && hasModelRule(profile, tacticalLeader);
+        const legacy = profile && replacedTacticalLeaderRule(profile.sourceUnit ?? model.unit);
+        return profile && (hasModelRule(profile, tacticalLeader) || !!legacy && hasModelRule(profile, legacy.name));
       })) {
     options.set('tacticalLeader:' + unit, { name: 'Tactical Leader', usage: tacticalUsage, period: state.round });
   }
@@ -20543,8 +20684,8 @@ export function stratagemDiscounts(state: Snapshot, actor: Seat, target: string,
       }
     }
     for (const [name, rule] of stratagemDiscountRules) {
-      if (!hasModelRule(profile, name) || name === 'Will of the Hive Mind' && hasModelRule(profile, tacticalLeader) &&
-        ['hive tyrant', 'winged hive tyrant'].includes(normalizeKeyword(profile.sourceUnit ?? model.unit))) continue;
+      if (!hasModelRule(profile, name) ||
+          replacedTacticalLeaderRule(profile.sourceUnit ?? model.unit)?.name === name) continue;
       const usage = actor + ':' + normalizeKeyword(name) + (rule.perModel ? ':' + model.id : '');
       if (state.stratagemDiscountUses?.[usage] === state.round) continue;
       if (rule.keyword ? !members.some(member => hasKeyword(member.keywords, rule.keyword!)) ||
@@ -21648,18 +21789,29 @@ export function manualOfSaintGriseldaOption(state: Snapshot, actor: Seat) {
   if (bearer) return { miracles, maximum: Math.min(miracles.length, 2) };
 }
 
+// A retained older roster must not turn a non-Character purchase into a
+// working Penitent Host Enhancement. Inspect the original bearer profile,
+// rather than the merged unit's inherited or detachment-granted keywords.
+function penitentHostCharacterBearer(state: Snapshot, model: BoardModel, rule: string, penitent = false) {
+  const raw = unmodifiedModelProfile(state, model);
+  return !!raw && ['ADEPTA SORORITAS', 'CHARACTER'].every(keyword => hasKeyword(raw.keywords, keyword)) &&
+    !hasKeyword(raw.keywords, 'EPIC HERO', 'EPIC HEROES') &&
+    (!penitent || hasKeyword(raw.keywords, 'PENITENT')) &&
+    isEnhancementBearer(state, model, rule, ['CHARACTER']);
+}
+
 export function holyPietyBearers(state: Snapshot, actor: Seat) {
   if (!state.firstPlayer || state.active !== state.firstPlayer || state.phase !== 0 ||
       state.phaseOpening !== movementPhaseKey(state) || state.pending || state.preBattle || state.finished || state.finalScoring ||
       state.holyPiety?.[actor] || !hasKeyword(state.rosterDetachments?.[actor], 'Penitent Host')) return [];
   return (state.models ?? []).filter(model => model.owner === actor && model.wounds > 0 &&
-    isEnhancementBearer(state, model, 'Verse of Holy Piety', ['PENITENT']));
+    penitentHostCharacterBearer(state, model, 'Verse of Holy Piety', true));
 }
 
 export function hasRighteousJudgementBearer(state: Snapshot, actor: Seat) {
   return hasKeyword(state.rosterDetachments?.[actor], 'Penitent Host') && (state.models ?? []).some(model =>
     model.owner === actor && model.position && model.wounds > 0 &&
-    isEnhancementBearer(state, model, 'Psalm of Righteous Judgement', ['ADEPTA SORORITAS']));
+    penitentHostCharacterBearer(state, model, 'Psalm of Righteous Judgement'));
 }
 
 export function righteousJudgementChoice(state: Snapshot, actor: Seat) {
@@ -22020,9 +22172,13 @@ export function objectiveStratagemTargets(state: Snapshot, actor: Seat, rule: Ob
     return [...byUnit].flatMap(([unit, casualty]) => {
       const members = models.filter(model => model.owner === actor && model.id.startsWith(unit + '-'));
       const last = manualStratagemCasualty(state, casualty.id);
+      // Only the models destroyed by this resolution belonged to the
+      // unit immediately before its destruction. A previously dead
+      // attached leader cannot lend its keyword to a surviving bodyguard.
+      const justDestroyed = members.filter(model => recent.models.some(entry => entry.id === model.id));
       if (!last || members.some(model => model.wounds > 0 || retainedOnBattlefield(state, model)) ||
           !stratagemTargetAvailable(state, unit) || stratagemBlockedByBattleShock(state, [last]) ||
-          !card.keywordGroups.some(group => group.every(keyword => members.some(model => matches(model, keyword))))) return [];
+          !card.keywordGroups.some(group => group.every(keyword => justDestroyed.some(model => matches(model, keyword))))) return [];
       const controllers = card.destroyed === 'prior-phase-control' ? state.previousPhaseObjectiveOwners : casualty.controlledMarkers;
       return state.layout!.objectives.flatMap((objective, index) => controllers?.[index] === actor &&
         (!card.priorUnitControl || state.previousPhaseObjectiveUnits?.[index]?.includes(unit)) &&

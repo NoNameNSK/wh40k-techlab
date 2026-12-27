@@ -246,6 +246,8 @@ export const modelProfile = z.object({
   name: z.string().trim().min(1).max(160),
   sourceUnit: z.string().trim().min(1).max(160).optional(),
   attachmentOrigin: z.object({ unit: z.number().int().min(0).max(149), profile: z.number().int().min(0).max(99) }).optional(),
+  // A grouped profile may have several identical models; only one token is the Warlord.
+  warlordModel: z.number().int().min(0).max(99).optional(),
   rules: z.array(z.string().trim().min(1).max(160)).max(50).optional(),
   narthecium: z.literal(true).optional(),
   helixGauntlet: z.literal(true).optional(),

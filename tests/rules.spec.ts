@@ -5081,7 +5081,7 @@ for (const variant of [
 for (const [name, faction, rule] of [
   ['Overlord', 'NECRONS', 'My Will Be Done'],
   ['Hive Tyrant', 'TYRANIDS', 'Will of the Hive Mind'],
-] as const) test(`${rule} reduces Rapid Ingress from reserves to zero CP for its own unit`, async () => {
+] as const) test(`Tactical Leader (formerly ${rule}) reduces Rapid Ingress from reserves to zero CP for its own unit`, async () => {
   const [base] = profiles(faction);
   const [unit] = await enrichGdcRoster([{ ...base, name }]);
   const ready = action(initial, 1, { type: 'setRoster', roster: [unit, unit] });
@@ -5093,18 +5093,19 @@ for (const [name, faction, rule] of [
       1: { reserves: [0], passengers: [] }, 2: { reserves: [], passengers: [] },
     } } };
   const command = { type: 'arriveUnit' as const, id: source.id, placements: [{ id: source.id, position: { x: 3, y: 24 } }],
-    rapidIngress: { rule: 'normal' as const, discount: source.id },
+    rapidIngress: { rule: 'normal' as const, discount: 'tacticalLeader:1-0' },
   };
   expect(() => action(state, 1, { ...command, rapidIngress: { rule: 'normal' } })).toThrow(/Rapid Ingress/);
   expect(() => action(state, 1, { ...command, rapidIngress: { ...command.rapidIngress, discount: ally.id } })).toThrow(/Rapid Ingress/);
+  expect(() => action(state, 1, { ...command, rapidIngress: { ...command.rapidIngress, discount: source.id } })).toThrow(/Rapid Ingress/);
   const applied = applyAction(state, [], 1, command);
-  expect(applied.label).toContain('0 CP · ' + rule);
+  expect(applied.label).toContain('0 CP · Tactical Leader');
   expect(applied.state.arrivals?.['1-0']?.method).toBe('reserve');
   expect(applied.state.scores?.[1]?.cp).toBe(0);
-  expect(applied.state.stratagemDiscountUses?.['1:' + rule.toLowerCase()]).toBe(2);
+  expect(applied.state.stratagemDiscountUses?.['1:Tactical Leader']).toBe(2);
 });
 
-test('Predatory Imperative accepts a CP discount applicable to just the second selected Synapse unit', async () => {
+test('Predatory Imperative cannot use Tactical Leader for a detachment stratagem', async () => {
   const { rosterStratagemPayments } = await import('@techlab/protocol');
   const [base] = profiles('TYRANIDS');
   const synapse = { ...base, models: [{ ...base.models[0], keywords: ['TYRANIDS', 'SYNAPSE'] }] };
@@ -5119,16 +5120,18 @@ test('Predatory Imperative accepts a CP discount applicable to just the second s
     scores: { 1: { cp: 0, primary: 0, secondary: 0 } },
   };
   expect(rosterStratagemPayments(state, 1, ['1-0'])).toEqual([]);
-  expect(rosterStratagemPayments(state, 1, ['1-0', '1-1'])).toEqual([
-    { label: '0 CP · Will of the Hive Mind', discount: source.id },
-  ]);
+  expect(rosterStratagemPayments(state, 1, ['1-0', '1-1'])).toEqual([]);
   const use = { type: 'useRosterStratagem' as const, rule: 'Predatory Imperative' as const,
     units: ['1-0', '1-1'], mode: 'Hive Predators' as const, discount: source.id };
   expect(() => action(state, 1, { ...use, units: ['1-0'] })).toThrow();
   expect(() => action(state, 1, { ...use, discount: undefined })).toThrow();
-  const applied = applyAction(state, [], 1, use);
-  expect(applied.label).toContain('Will of the Hive Mind');
-  expect(applied.state.stratagemDiscountUses?.['1:will of the hive mind']).toBe(1);
+  expect(() => action(state, 1, use)).toThrow();
+  expect(() => action(state, 1, { ...use, discount: 'tacticalLeader:1-1' })).toThrow();
+  const paid: Snapshot = { ...state, scores: { 1: { cp: 1, primary: 0, secondary: 0 } } };
+  const applied = applyAction(paid, [], 1, { ...use, discount: undefined });
+  expect(applied.state.predatoryImperative?.['1-0']?.mode).toBe('Hive Predators');
+  expect(applied.state.predatoryImperative?.['1-1']?.mode).toBe('Hive Predators');
+  expect(applied.state.stratagemDiscountUses?.['1:Tactical Leader']).toBeUndefined();
   expect(applied.state.scores?.[1]?.cp).toBe(0);
 });
 
@@ -5214,7 +5217,7 @@ for (const name of ['Ironstrider Ballistarii', 'Onager Dunecrawler', 'Skorpius D
 for (const example of [
   { source: 'Overlord', rule: 'My Will Be Done', aura: false, keyword: 'NECRONS' },
   { source: 'Hive Tyrant', rule: 'Will of the Hive Mind', aura: true, keyword: 'TYRANIDS' },
-]) test(example.rule + ' reduces the selected Stratagem by one CP once per battle round', async () => {
+]) test('Tactical Leader (formerly ' + example.rule + ') discounts only its own core stratagem once per battle round', async () => {
   const [base] = profiles(example.keyword);
   const [discountSource] = await enrichGdcRoster([{ ...base, name: example.source }]);
   const ready = action(initial, 1, { type: 'setRoster', roster: [discountSource, base, discountSource] });
@@ -5224,22 +5227,19 @@ for (const example of [
   source.position = { x: 20, y: 25 };
   other.position = { x: 32, y: 25 };
   twin.position = { x: 23, y: 32 };
-  const target = example.aura ? other : source;
-  const spend = { type: 'declareOverwatch' as const, id: target.id, discount: source.id };
-  const wrong = example.aura ? other.id : twin.id;
+  const target = source;
+  const spend = { type: 'declareOverwatch' as const, id: target.id, discount: 'tacticalLeader:1-0' };
+  const wrong = 'tacticalLeader:1-2';
   expect(() => action(state, 1, { ...spend, discount: wrong })).toThrow(/Скидка/);
   expect(() => action(state, 1, { ...spend, discount: undefined })).toThrow(/Недостаточно CP/);
   const applied = applyAction(state, [], 1, spend, [board], pack);
-  expect(applied.label).toContain('0 CP · ' + example.rule);
+  expect(applied.label).toContain('0 CP · Tactical Leader');
   expect(applied.state.scores?.[1]?.cp).toBe(0);
   const restricted: Snapshot = { ...applied.state, overwatchTurn: undefined, round: state.round };
-  expect(() => action(restricted, 1, { ...spend, id: twin.id, discount: twin.id })).toThrow(/недоступно/);
+  expect(() => action(restricted, 1, { ...spend, id: twin.id, discount: 'tacticalLeader:1-2' })).toThrow(/недоступно/);
   expect(action({ ...restricted, round: 2 }, 1, spend).scores?.[1]?.cp).toBe(0);
-  if (example.aura) {
-    const far = structuredClone(state);
-    far.models![0].position = { x: 15, y: 25 };
-    expect(() => action(far, 1, spend)).toThrow(/Скидка/);
-  }
+  expect(stratagemDiscounts(state, 1, other.id, 'fireOverwatch').has('tacticalLeader:1-0')).toBe(false);
+  expect(() => action(state, 1, { ...spend, discount: source.id })).toThrow(/Скидка/);
 });
 
 test('Denuncia oratory offers a replacement quarry only while its bearer lives', async () => {
@@ -18830,30 +18830,45 @@ for (const [faction, name, rule, ranged] of [
   ['GREY KNIGHTS', 'Grand Master in Nemesis Dreadknight', 'Warrior Strategist', false],
   ['TYRANIDS', 'Hive Tyrant', 'Will of the Hive Mind', true],
   ['TYRANIDS', 'Winged Hive Tyrant', 'Will of the Hive Mind', true],
-] as const) test(`${name} uses the printed ${rule} CP discount once per round`, async () => {
+] as const) test(`${name} uses the current Tactical Leader (formerly ${rule}) CP discount once per round`, async () => {
   const { stratagemDiscounts } = await import('@techlab/protocol');
   const [base] = profiles(faction);
   const [profile] = await enrichGdcRoster([{ ...base, name, models: [{ ...base.models[0], name }] }]);
-  expect(profile.models[0].rules).toContain(rule);
-  const targetProfile = { ...base, models: [{ ...base.models[0], keywords: [faction, 'REGIMENT'] }] };
-  const ready = action(initial, 1, { type: 'setRoster', roster: [profile, targetProfile, profile] });
+  const tactical = 'Tactical Leader (Once per battle round, per army)';
+  expect(profile.models[0].rules).toContain(tactical);
+  expect(profile.models[0].rules).not.toContain(rule);
+  const ready = action(initial, 1, { type: 'setRoster', roster: [profile, base, profile] });
   const [source, ally, other] = ready.models!;
   source.position = { x: 20, y: 25 };
   ally.position = { x: 30, y: 25 };
   other.position = { x: 25, y: 25 };
-  const state: Snapshot = { ...ready, firstPlayer: 1, active: 1, phase: 2 };
-  const target = ranged ? ally : source;
-  const use = { type: 'recordManualStratagem' as const, name: 'Test GDC stratagem', cost: 1, units: [target.id], discount: source.id };
-  expect(stratagemDiscounts(state, 1, target.id).get(source.id)?.name).toBe(rule);
-  const invalid = ranged
-    ? { ...state, models: state.models?.map(model => model.id === ally.id ? { ...model, position: { x: 55, y: 25 } } : model) }
-    : state;
-  expect(stratagemDiscounts(invalid, 1, ally.id).has(source.id)).toBe(false);
-  const paid = applyAction(state, [], 1, use);
-  expect(paid.label).toContain('0 CP · ' + rule);
-  expect(stratagemDiscounts(paid.state, 1, target.id).has(source.id)).toBe(false);
-  expect(stratagemDiscounts(paid.state, 1, ranged ? ally.id : other.id).has(other.id)).toBe(rule === 'Grim Efficiency');
-  expect(stratagemDiscounts({ ...paid.state, round: 2 }, 1, target.id).has(source.id)).toBe(true);
+  const state: Snapshot = { ...ready, firstPlayer: 1, active: 1, phase: 1, scores: { 1: { primary: 0, secondary: 0, cp: 0 } } };
+  const key = 'tacticalLeader:1-0';
+  expect(stratagemDiscounts(state, 1, source.id, 'commandReroll').get(key)?.name).toBe('Tactical Leader');
+  expect(stratagemDiscounts(state, 1, ally.id, 'commandReroll').has(key)).toBe(false);
+  expect(stratagemDiscounts(state, 1, source.id, 'rosterStratagem').has(key)).toBe(false);
+  // Translocation Shroud has a fixed Advance and cannot legally reroll it;
+  // use an actual charge roll instead of inventing an unavailable Advance die.
+  const paid = name === 'Overlord with Translocation Shroud' ? (() => {
+    const withEnemy = action(ready, 2, { type: 'setRoster', roster: [base] });
+    for (const entry of withEnemy.models!.filter(m => m.owner === 1)) entry.position = state.models!.find(m => m.id === entry.id)!.position;
+    const chargeState: Snapshot = { ...withEnemy, firstPlayer: 1, active: 1, phase: 3, scores: state.scores };
+    chargeState.models!.find(m => m.owner === 2)!.position = { x: 26, y: 25 };
+    const charged = withRecordedMatchRandom([2, 2], () => action(chargeState, 1, {
+      type: 'rollCharge', id: source.id, targets: ['2-0'],
+    }));
+    expect(() => action(charged, 1, { type: 'rerollCharge', id: source.id, discount: source.id })).toThrow();
+    return withRecordedMatchRandom([4, 4], () => applyAction(charged, [], 1, { type: 'rerollCharge', id: source.id, discount: key }));
+  })() : (() => {
+    const advance = withRecordedMatchRandom([2], () => action(state, 1, { type: 'rollAdvance', id: source.id }));
+    expect(() => action(advance, 1, { type: 'rerollAdvance', id: source.id, discount: source.id })).toThrow();
+    return withRecordedMatchRandom([4], () => applyAction(advance, [], 1, { type: 'rerollAdvance', id: source.id, discount: key }));
+  })();
+  expect(paid.label).toContain('0 CP · Tactical Leader');
+  expect(paid.state.scores?.[1]?.cp).toBe(0);
+  expect(paid.state.stratagemDiscountUses?.['1:Tactical Leader']).toBe(1);
+  expect(stratagemDiscounts(paid.state, 1, other.id, 'commandReroll').has('tacticalLeader:1-2')).toBe(false);
+  expect(stratagemDiscounts({ ...paid.state, round: 2 }, 1, other.id, 'commandReroll').has('tacticalLeader:1-2')).toBe(true);
 });
 
 test('Native Reinforcements and Divine Intervention stay out of manual payments', async () => {
@@ -19989,7 +20004,7 @@ test('Assault Vehicle grants Shock Disembark after the Advance and keeps the cha
   const land = { type: 'arriveUnit' as const, id: passengers.id, mode: 'shock' as const,
     placements: [{ id: passengers.id, position: { x: 22, y: 27 } }] };
   const advanced = withEvaluationSeed(686, () => action(state, 1, { type: 'rollAdvance', id: carrier.id }));
-  expect(() => action(advanced, 1, land)).toThrow(/Assault Vehicle/);
+  expect(() => action(advanced, 1, land)).toThrow(/Assault Vehicle|завершите Advance/);
   const parked = action(advanced, 1, { type: 'placeModel', id: carrier.id, position: { x: 20, y: 27 } });
   const result = applyAction(parked, [], 1, land);
   expect(result.label).toContain('Shock Disembark');
@@ -20030,9 +20045,8 @@ test('Assault Ramp enables a charge after a completed Normal move and enforces i
   const rapid = action({ ...chaos, lastMovement: undefined }, 1, { ...land, mode: 'rapid' });
   expect(rapid.arrivals?.['1-1']).toMatchObject({ rapid: true, assault: true });
   const advanced: Snapshot = { ...chaos, advances: { '1-0': { turn: 3, roll: 4 } } };
-  const afterAdvance = action(advanced, 1, { ...land, mode: 'rapid' });
-  expect(afterAdvance.arrivals?.['1-1']?.assault).toBeUndefined();
-  expect(declareChargeIssue({ ...afterAdvance, phase: 3 }, 1, [afterAdvance.models![1]])).toMatch(/высадки/);
+  // Assault Ramp authorizes a charge after Normal Move, not an Advance disembarkation.
+  expect(() => action(advanced, 1, { ...land, mode: 'rapid' })).toThrow(/Advance/);
 });
 
 test('высадка требует стоящего на поле транспорта и размещения всего отряда рядом с ним', () => {

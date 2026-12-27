@@ -2701,11 +2701,11 @@ test('Prowling Agitant opens a reactive move only after an enemy moves within 8 
 });
 
 test('Deeds that Speak to the Masses sets the extra Resurgence points from the first Command phase', () => {
-  const carrier = { ...guard, name: 'Primus', keywords: ['Genestealer Cults', 'Infantry', 'Character', 'Primus'], rules: ['Cult Ambush'] };
+  const carrier = { ...guard, name: 'Primus', keywords: ['Genestealer Cults', 'Infantry', 'Character', 'Primus', 'Warlord'], rules: ['Cult Ambush'] };
   const own = applyAction(initial, [], 1, { type: 'setRoster', detachments: ['Xenocreed Congregation'], roster: [
     { name: carrier.name, models: [carrier], enhancements: ['Deeds that Speak to the Masses'] },
   ] }).state;
-  const both = applyAction(own, [], 2, { type: 'setRoster', detachments: ['Subterranean Assault'], roster: [{ name: 'Enemy', models: [guard] }] }).state;
+  const both = applyAction(own, [], 2, { type: 'setRoster', detachments: ['Subterranean Assault'], roster: [{ name: 'Enemy', models: [{...guard, keywords: ['Tyranids', 'Infantry', 'Character', 'Warlord']}] }] }).state;
   both.models!.forEach((model, index) => { model.position = { x: 12 + index * 10, y: 12 }; });
   const ready: Snapshot = { ...both, setup: { sideWinner: 1, defender: 1, ready: [2], formations: {
     1: { reserves: [], passengers: [], pointLimit: 1000 }, 2: { reserves: [], passengers: [] },
@@ -6202,11 +6202,11 @@ test('Seer Council rolls the format Fate pool and consumes the matching die for 
   const psyker = { ...guard, keywords: ['Asuryani', 'Aeldari', 'Infantry', 'Psyker', 'Character'],
     weapons: [{ ...guard.weapons![0], keywords: ['Psychic'] }] };
   const set = applyAction(initial, [], 1, { type: 'setRoster', detachments: ['Seer Council'], roster: [
-    { name: 'Farseer', models: [psyker], enhancements: ['Lucid Eye'] },
+    { name: 'Farseer', models: [{...psyker, keywords: [...psyker.keywords, 'Warlord']}], enhancements: ['Lucid Eye'] },
     { name: 'Warlock', models: [psyker], enhancements: ['Runes of Warding'] },
     { name: 'Warlock 2', models: [psyker], enhancements: ['Stone of Eldritch Fury'] },
   ] }).state;
-  const both = applyAction(set, [], 2, { type: 'setRoster', detachments: ['Subterranean Assault'], roster: [{ name: 'Enemy', models: [guard] }] }).state;
+  const both = applyAction(set, [], 2, { type: 'setRoster', detachments: ['Subterranean Assault'], roster: [{ name: 'Enemy', models: [{...guard, keywords: ['Tyranids', 'Infantry', 'Character', 'Warlord']}] }] }).state;
   both.models!.forEach((model, index) => { model.position = { x: 12 + 3 * index, y: 12 }; });
   const [farseer, warded, stone] = both.models!;
   const ready: Snapshot = { ...both, setup: { sideWinner: 1, defender: 1, ready: [2], formations: {
@@ -6639,9 +6639,11 @@ test('Catechism of Divine Penitence grants Penitent only to its eligible bearer'
 
 test('Refrain of Enduring Faith protects the unit only while its Penitent bearer leads it', () => {
   const roster = applyAction(initial, [], 1, { type: 'setRoster', detachments: ['Penitent Host'], roster: [
-    { name: 'Repentia', enhancements: ['Refrain of Enduring Faith'], models: [
+    { name: 'Repentia', models: [
       { ...ravener, keywords: ['Adepta Sororitas', 'Penitent'] },
-      { ...ravener, name: 'Priest', sourceUnit: 'Priest', invulnerable: 4, keywords: ['Adepta Sororitas', 'Character', 'Penitent'] },
+    ] },
+    { name: 'Priest', attachedTo: 0, enhancements: ['Refrain of Enduring Faith'], models: [
+      { ...ravener, name: 'Priest', invulnerable: 4, keywords: ['Adepta Sororitas', 'Character', 'Penitent'] },
     ] },
   ] }).state;
   const [bodyguard, bearer] = roster.models!;
@@ -6687,11 +6689,11 @@ test('Verse of Holy Piety grants a previously used vow to the bearer’s unit fo
 
 test('Psalm of Righteous Judgement lets an on-board bearer exchange a Miracle Die after another Penitent unit kills', () => {
   const { state, source, enemy } = penitentOpening();
-  const bearer = { ...source, id: '1-1-0-0', position: { x: 20, y: 20 } };
+  const bearer = { ...source, id: '1-1-0-0', keywords: [...source.keywords ?? [], 'CHARACTER'], position: { x: 20, y: 20 } };
   const profile = state.armies![1]![0];
   enemy.wounds = 1;
   const fight: Snapshot = { ...state, phase: 4, models: [source, enemy, bearer], rosterSources: undefined,
-    armies: { ...state.armies, 1: [profile, { ...profile, enhancements: ['Psalm of Righteous Judgement'] }] },
+    armies: { ...state.armies, 1: [profile, { ...profile, enhancements: ['Psalm of Righteous Judgement'], models: profile.models.map(m => ({ ...m, keywords: [...m.keywords, 'CHARACTER'] })) }] },
     miracleDice: { 1: [{ id: 1, value: 3 }, { id: 2, value: 5 }] }, miracleSerial: 2 };
   fight.fightMovement = { phase: movementPhaseKey(fight), pileIn: { passes: [1, 2], moved: [] }, consolidate: { passes: [], moved: [] } };
   const kill = (battle: Snapshot) => {

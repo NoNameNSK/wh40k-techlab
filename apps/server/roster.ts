@@ -352,8 +352,22 @@ export function normalizeRoster(payload: unknown, catalogue: Catalogue = new Map
     const entry = armyData[id];
     const cards = catalogue.get(key(entry.name)) ?? [];
     const exportedModels = Object.values(entry.models.models);
-    const declaredWarlord = entry.warlord || hasKeyword(entry.keywords, 'WARLORD')
-      ? exportedModels.find(model => key(model.name) === key(entry.name)) ?? exportedModels[0] : undefined;
+    const explicitWarlords = exportedModels.filter(model => hasKeyword(model.keywords, 'WARLORD'));
+    const matchingCards = explicitFactionCards(cards, [...entry.factionKeywords ?? [], ...entry.keywords]);
+    const scopedCharacters = (matchingCards.length ? matchingCards : cards).filter(card =>
+      card.modelKeywords?.some(item => item.keywords.some(word => transportKeyword(word.en) === 'CHARACTER')));
+    const characterModels = scopedCharacters.length ? exportedModels.filter(model => scopedCharacters.every(card =>
+      card.modelKeywords?.some(item => compositionModelKey(item.name.en) === compositionModelKey(model.name) &&
+        item.keywords.some(word => transportKeyword(word.en) === 'CHARACTER')))) :
+      exportedModels.filter(model => hasKeyword(model.keywords, 'CHARACTER'));
+    // A unit-level export has not specified the model. For a command
+    // squad the catalogue identifies the only CHARACTER, irrespective of the
+    // order of the exported rows. Leave an ambiguous multi-CHARACTER choice
+    // open instead of silently nominating a non-character.
+    const declaredWarlord = entry.warlord || hasKeyword(entry.keywords, 'WARLORD') ?
+      explicitWarlords.length === 1 ? explicitWarlords[0] : explicitWarlords.length > 1 ? undefined :
+      characterModels.length === 1 ? characterModels[0] : scopedCharacters.length || characterModels.length > 1 ? undefined :
+      exportedModels.find(model => key(model.name) === key(entry.name)) ?? (exportedModels.length === 1 ? exportedModels[0] : undefined) : undefined;
     const singleModelName = new Set(exportedModels.map(model => key(model.name))).size === 1;
     const unitHull = singleModelName ? hulls.get(key(entry.name)) : undefined;
     const models = exportedModels.map(model => {
@@ -587,6 +601,7 @@ export function normalizeRoster(payload: unknown, catalogue: Catalogue = new Map
       return {
         name: model.name,
         count: model.number,
+        ...(model.number > 1 && (model === declaredWarlord || hasKeyword(model.keywords, 'WARLORD')) ? { warlordModel: 0 } : {}),
         narthecium: narthecium ? true as const : undefined,
         helixGauntlet: helixGauntlet ? true as const : undefined,
         nuncioAcquila: nuncioAcquila ? true as const : undefined,
@@ -1004,12 +1019,18 @@ export async function enrichGdcRoster(units: Roster, preferGdc = false): Promise
         const specific = card.modelKeywords?.find(entry => compositionModelKey(entry.name.en) === compositionModelKey(model.name));
         const specificWords = specific?.keywords.map(word => transportKeyword(word.en)) ?? [];
         const common = card.keywords.flatMap(word => word.en ? [transportKeyword(word.en)] : []);
-        const words = specificWords.some(word => modelTypes.includes(word)) ? common.filter(word => !modelTypes.includes(word)) : common;
+        const scopedCharacterKeywords = ['CHARACTER','OFFICER'].filter(keyword =>
+          card.modelKeywords?.some(entry => entry.keywords.some(word => transportKeyword(word.en) === keyword)));
+        const words = (specificWords.some(word => modelTypes.includes(word)) ? common.filter(word => !modelTypes.includes(word)) : common)
+          .filter(word => !scopedCharacterKeywords.includes(word));
         return [...new Set([...words, ...specificWords])].sort();
       }) : [];
       const allKeywordsKnown = keywordLists.length > 0 && keywordLists.every(words => words !== null);
       const catalogueKeywords = allKeywordsKnown ? keywordLists[0]!.filter(word => keywordLists.every(words => words!.includes(word))) : [];
-      const controlledKeywords = [...modelTypes, 'AIRCRAFT', 'FORTIFICATION', 'TRANSPORT', 'DEDICATED TRANSPORT', 'FLY', 'WALKER', 'TITANIC'];
+      const scopedCharacterKeywords = ['CHARACTER','OFFICER'].filter(keyword =>
+        preferGdc && candidates.length > 0 && candidates.every(card =>
+          card.modelKeywords?.some(entry => entry.keywords.some(word => transportKeyword(word.en) === keyword))));
+      const controlledKeywords = [...modelTypes, 'AIRCRAFT', 'FORTIFICATION', 'TRANSPORT', 'DEDICATED TRANSPORT', 'FLY', 'WALKER', 'TITANIC', ...scopedCharacterKeywords];
       const importedKeywords = model.keywords.filter(word => {
         const normalized = transportKeyword(word);
         return (!tigerShark || normalized !== 'TRANSPORT') && (!allKeywordsKnown || !controlledKeywords.includes(normalized) || keywordLists.some(words => words!.includes(normalized)));
@@ -3225,6 +3246,41 @@ function registeredSacresantsLoadout(unit: Roster[number], catalogue: Catalogue)
   return {...unit,models};
 }
 
+// The Arco-flagellants datasheet has 3–10 identical models and no wargear
+// alternatives. Recover the mandatory melee profile when import omits it.
+function registeredArcoFlagellantsLoadout(unit: Roster[number], catalogue: Catalogue): Roster[number] {
+  if (key(unit.name) !== 'arco-flagellants' || !unit.models.length ||
+      !unit.models.every(model => !model.sourceUnit && hasKeyword(model.keywords, 'ADEPTA SORORITAS') &&
+        hasKeyword(model.keywords, 'ARCO-FLAGELLANTS'))) return unit;
+  const card = catalogue.get('arco-flagellants')?.find(candidate => candidate.id === '88b82e4e-c012-50aa-976a-9b63482f25b2');
+  if (!card) return unit;
+  const name = 'Arco-flails';
+  const alias = (value: string) => key(value.replace(/\s*[‐‑–—-]\s*/g, '-'));
+  const raw = card.meleeWeapons?.flatMap(group => group.profiles).find(raw => {
+    const parsed = weaponStats.safeParse(raw);
+    const label = parsed.success && parsed.data.name;
+    return !!label && alias(typeof label === 'string' ? label : label.en) === alias(name);
+  });
+  if (!raw) return unit;
+  const profile = weaponFromStats(raw, name, 1);
+  if (!profile) return unit;
+  const error = (reason: string): never => { throw new MatchError('Arco-flagellants · ' + reason); };
+  const count = unit.models.reduce((n, model) => n + model.count, 0);
+  if (count < 3 || count > 10) error('допустимо от трёх до десяти моделей Arco-flagellants');
+  if (unit.models.some(model => !['arco-flagellant','arco-flagellants'].includes(compositionModelKey(model.name))))
+    error('допустимы только модели Arco-flagellants');
+  return {...unit, models: unit.models.map(model => {
+    let equipped = false;
+    for (const item of [...model.weapons ?? [], ...(model.unresolvedWeapons ?? []).map(name => ({name, count: 1})),
+        ...(model.wargear ?? []).map(name => ({name, count: 1}))]) {
+      if (alias(item.name) !== alias(name)) return error('недопустимое оружие: ' + item.name);
+      if (item.count !== 1 || equipped) error('допустим один экземпляр Arco-flails на модель');
+      equipped = true;
+    }
+    return {...model, weapons:[profile], unresolvedWeapons:undefined, wargear:undefined};
+  })};
+}
+
 // Penitent Engines each carry flamers and exactly one of the three
 // physical melee loadouts. The printed replacement uses plural "flails",
 // but the actual GDC weapon profile is singular.
@@ -3331,7 +3387,7 @@ export async function enrichRegisteredRoster(units: Roster): Promise<Roster> {
   const enriched = await enrichGdcRoster(units, true);
   const catalogue = await getCatalogue();
   return enriched.map(original => {
-    const normalized = registeredNeophyteLoadout(registeredAlphusLoadout(registeredAtalanLoadout(registeredAcolyteLoadout(registeredAchillesLoadout(registeredSacresantsLoadout(registeredPenitentEnginesLoadout(registeredSammaelLoadout(registeredAzraelWeaponAlias(original, catalogue), catalogue), catalogue), catalogue), catalogue), catalogue), catalogue), catalogue), catalogue);
+    const normalized = registeredNeophyteLoadout(registeredAlphusLoadout(registeredAtalanLoadout(registeredAcolyteLoadout(registeredAchillesLoadout(registeredSacresantsLoadout(registeredPenitentEnginesLoadout(registeredSammaelLoadout(registeredArcoFlagellantsLoadout(registeredAzraelWeaponAlias(original, catalogue), catalogue), catalogue), catalogue), catalogue), catalogue), catalogue), catalogue), catalogue), catalogue);
     const sanctus = registeredSanctusLoadout(registeredShroudOverlordLoadout(registeredKelermorphLoadout(registeredWarriorLoadout(registeredMagusLoadout(registeredNexosLoadout(registeredReanimatorLoadout(registeredLocusLoadout(registeredClamavusLoadout(registeredNekrosorLoadout(registeredBiophagusLoadout(registeredBenefictusLoadout(registeredMetamorphLoadout(registeredIconwardLoadout(registeredAbominantLoadout(registeredAberrantsLoadout(normalized, catalogue), catalogue), catalogue), catalogue), catalogue), catalogue), catalogue), catalogue), catalogue), catalogue), catalogue), catalogue), catalogue), catalogue), catalogue), catalogue);
     const wraiths = registeredPurestrainLoadout(registeredMacrocytesLoadout(registeredPatriarchLoadout(registeredGeomancerLoadout(registeredPrimusLoadout(registeredPsychomancerLoadout(registeredGoliathTruckLoadout(registeredPlasmancerLoadout(registeredRockgrinderLoadout(registeredChronomancerLoadout(registeredReductusSaboteurLoadout(registeredRoyalWardenLoadout(sanctus, catalogue), catalogue), catalogue), catalogue), catalogue), catalogue), catalogue), catalogue), catalogue), catalogue), catalogue), catalogue);
     const packed = registeredArkLoadout(registeredDoomstalkerLoadout(registeredConvergenceLoadout(registeredCommandBargeLoadout(registeredAnnihilationBargeLoadout(registeredTriarchStalkerLoadout(registeredSpydersLoadout(registeredScarabsLoadout(registeredWraithsLoadout(wraiths, catalogue), catalogue), catalogue), catalogue), catalogue), catalogue), catalogue), catalogue), catalogue);

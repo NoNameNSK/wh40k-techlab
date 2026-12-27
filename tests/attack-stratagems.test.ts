@@ -9542,3 +9542,49 @@ test('Condemnatory Psalms uses independently visible and in-range members of the
   separate.armies![1]!.push(structuredClone(separate.armies![1]![0]));
   assert.throws(()=>applyAction(separate,[],1,mark),/Condemnatory Psalms/);
 });
+
+test('Final Redemption uses confirmed marker ownership rather than interim Levels of Control', () => {
+  const state = lethalFixture('Penitent Host', ['PENITENT', 'ADEPTA SORORITAS']);
+  const [source, foe] = state.models!;
+  state.active = 2;
+  state.layout = { id: 'goal', name: 'Goal', terrain: [], objectives: [{ name: 'West Gate', marker: source.position! }] };
+  state.objectiveState = [{ controller: 1 }];
+  foe.position = { x: source.position!.x + 3, y: source.position!.y };
+  foe.oc = 5;
+  assert.equal(objectiveControlForState(state)[0].controller, 2);
+  const lost = applyAction(state, [], 1, { type: 'setWounds', id: source.id, wounds: 0 }).state;
+  assert.equal(objectiveStratagemTargets(snapshot.parse(lost), 1, 'Final Redemption').length, 1);
+  const paid = applyAction(lost, [], 1, { type: 'useObjectiveStratagem', rule: 'Final Redemption', unit: '1-0', objective: 0 }).state;
+  assert.equal(paid.objectiveState?.[0]?.secured, 1);
+  const boundary = applyAction({ ...paid, pending: { type: 'transition', approvals: [2], reaction: null } }, [], 1, { type: 'approve' }).state;
+  assert.equal(boundary.objectiveState?.[0]?.controller, 2);
+  assert.equal(boundary.objectiveState?.[0]?.secured, undefined);
+  for (const controller of [2, null] as const) {
+    const other = structuredClone(state);
+    other.models![1].position = { x: 35, y: 20 };
+    other.objectiveState = [{ controller }];
+    assert.equal(objectiveControlForState(other)[0].controller, 1);
+    const killed = applyAction(other, [], 1, { type: 'setWounds', id: source.id, wounds: 0 }).state;
+    assert.equal(objectiveStratagemTargets(killed, 1, 'Final Redemption').length, 0);
+  }
+});
+
+test('Final Redemption cannot borrow PENITENT from an already destroyed attached leader', () => {
+  const state = lethalFixture('Penitent Host', ['ADEPTA SORORITAS', 'BATTLELINE']);
+  const [body] = state.models!;
+  state.active = 2;
+  state.layout = { id: 'goal', name: 'Goal', terrain: [], objectives: [{ name: 'West Gate', marker: body.position! }] };
+  state.objectiveState = [{ controller: 1 }];
+  state.armies![1]![0].models.push({ ...shooter, name: 'Priest', sourceUnit: 'Ministorum Priest', keywords: ['ADEPTA SORORITAS', 'CHARACTER', 'PENITENT'] });
+  const priest = { ...body, id: '1-0-1-0', name: 'Priest', keywords: ['ADEPTA SORORITAS', 'CHARACTER', 'PENITENT'], wounds: 0, position: null };
+  state.models!.push(priest);
+  const deadBody = applyAction(state, [], 1, { type: 'setWounds', id: body.id, wounds: 0 }).state;
+  assert.equal(objectiveStratagemTargets(snapshot.parse(deadBody), 1, 'Final Redemption').length, 0);
+  const reversed = structuredClone(state);
+  reversed.models![0].wounds = 0;
+  reversed.models![0].position = null;
+  reversed.models!.find(m => m.id === priest.id)!.wounds = 1;
+  reversed.models!.find(m => m.id === priest.id)!.position = body.position;
+  const deadPriest = applyAction(reversed, [], 1, { type: 'setWounds', id: priest.id, wounds: 0 }).state;
+  assert.equal(objectiveStratagemTargets(snapshot.parse(deadPriest), 1, 'Final Redemption').length, 1);
+});
