@@ -1,0 +1,102 @@
+{
+  "baselineFingerprint": "b03221afce453fada7e9a90454b08f7d7b65bfcaf040e2ab8c015161b915d800",
+  "candidate": {
+    "artifact": ".practice-artifacts/intent-residual-v3-v1/cap-2.0-l2-0.01.json",
+    "featureParity": {
+      "file": ".practice-artifacts/intent-v3-combined/production-parity.json",
+      "sha256": "7990756e57a4d1fdbe420ec2f2c5b9c6bd68da02fdc88dea4503fc52e1ef14d3"
+    },
+    "policy": "model",
+    "selection": {
+      "file": ".practice-artifacts/policy-comparison-intent-v3/intent-policy-selection.json",
+      "sha256": "6996d71115bbff5cc9c50ded55a1b4e6d0bd9055016c1cb2f095d9e82c6c1472"
+    },
+    "sha256": "1057809dddc6eafb01476871889b3e305449d782ebfbf5d7a412fae5554e62db",
+    "validation": {
+      "file": ".practice-artifacts/intent-residual-v3-v1/report.json",
+      "sha256": "cf6410027628368df706e63a2cd2c5e715b8e172dc2f6a62d8fb84bd5850fb3c"
+    }
+  },
+  "currentActualAblation": {
+    "budgetBreaches": 0,
+    "exactCommands": 1660,
+    "explicitIntentFallback": 0,
+    "fallbacks": 0,
+    "fullGames": 6,
+    "illegal": 0,
+    "plainDecisions": 525,
+    "plainModelIntentScored": 516,
+    "report": {
+      "file": ".practice-artifacts/policy-comparison-intent-v3/summary.json",
+      "sha256": "9c404593d23e4bbccbdb368758789b7d19e06899707a28b70e94473c836d6817"
+    }
+  },
+  "currentBrowser": {
+    "actualFiveRoundEvents": 238,
+    "evidence": {
+      "file": "docs/ai/local-practice-frozen-v3-results.json",
+      "sha256": "2614610e0da3fb195fec4f6bc6b8757eb0768c6ca60a4c02259ca10a944a2e40"
+    },
+    "humanSeat": "scripted",
+    "localPassed": 3,
+    "nonemptyForbiddenFields": 0,
+    "ordinaryNetworkPassed": 4,
+    "replayFrames": 239
+  },
+  "currentControls": {
+    "candidateFourLegalExercises": {
+      "file": ".practice-artifacts/intent-residual-v3-v1/policy-smoke.json",
+      "sha256": "94b88c8153415fe02fe48c907444b02cc5d57ac2a39058c0cd0f681e3f06cf8c"
+    },
+    "equalZeroResidualBaselineProbeTest": {
+      "file": "techlab-dot-intent-policy-zero.log",
+      "sha256": "1d309bd4cfd584b29e24f3a3ae5c4b327f0dda057dd698627f8ea0b6680d916d"
+    },
+    "evaluationNative": 14,
+    "intentLoaderAndFeatureTests": 13,
+    "localNative": 4,
+    "productionMatchedActualFeatureVectors": 308
+  },
+  "currentDiverseBaselineGames": {
+    "commands": 1757,
+    "failure": 0,
+    "illegal": 0,
+    "report": {
+      "file": ".practice-artifacts/diversity-v4/summary.json",
+      "sha256": "0a7ebaecad4128bba931f516995bda804502b7e61a331fbd1db7ec4e1cc8fc89"
+    },
+    "sixFullExactGames": 6,
+    "source": "training only; not used to fit the nominated V3"
+  },
+  "currentGlobalTypecheck": {
+    "baselineKnownDiagnostics": 169,
+    "fixedFourOptionalProfileDiagnosticsAndExactParityPreserved": true,
+    "fullPostprototypeRunBeforeOptionalProfileGuards": 173,
+    "lastSequentialRun": "exit124 timeout after 200s; no diagnostics emitted; not a pass",
+    "targetedCurrentFullTypeCheck": "not yet established"
+  },
+  "limitations": [
+    "actual human replay pending",
+    "no human tournament strength evidence",
+    "independent V3 strength untested; ablation is disclosed only",
+    "training-side Secure Asset home objective task incorrect; preserved exact fixture and separate future correction; no engine scoring bug shown",
+    "prior V7 calibration partial SIGKILL preserved/no sizing; fresh whole pilot uses same fixed criteria"
+  ],
+  "priorEngineCorrectnessEvidence": {
+    "file": "docs/ai/evaluation-correctness-evidence.json",
+    "sha256": "96a2e21dd1a11b1ea19b379ed33a05c98daaa41bb3917f26b66340016cb86211"
+  },
+  "priorFullNative": {
+    "failed": 0,
+    "log": {
+      "file": "techlab-dot-final-v6-native.log",
+      "sha256": "fc2fd48c1a5bce7936818996f9a65a86c4ffac4da06ac4b3a1a14b099721e3bd"
+    },
+    "passed": 2272,
+    "runtimeCommit": "dc3cef5",
+    "skipped": 7,
+    "total": 2279
+  },
+  "runtimeCommit": "a3a6e6600458c5bed61eda2f45c9ef47d1c3934d",
+  "version": "practice-baseline-correctness-intent-v3-v1"
+}

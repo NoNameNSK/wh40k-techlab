@@ -1,0 +1,6 @@
+# Practice provenance checks hash these files byte for byte.
+data/gdc-11th/**/*.json text eol=lf
+data/armageddon-*.json text eol=lf
+apps/server/practice/**/*.ts text eol=lf
+scripts/practice/**/*.ts text eol=lf
+tests/fixtures/practice*.json text eol=lf

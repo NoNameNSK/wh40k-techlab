@@ -1,0 +1,10 @@
+.practice-setup{width:min(100%,780px);margin:auto;text-align:left}
+.practice-setup form{display:grid;gap:1rem}
+.practice-rosters{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:.8rem}
+.practice-setup fieldset{min-width:0;padding:1rem;border:1px solid #657081;border-radius:.5rem}
+.practice-setup fieldset p{font-size:.85rem;line-height:1.45}
+.practice-setup label{display:grid;gap:.35rem;margin:.75rem 0}
+.practice-setup select{width:100%;min-width:0}
+.practice-notice{padding:.65rem 1rem;border:1px solid #657081;border-radius:.5rem;margin:.5rem 0}
+.practice-notice p{margin:.25rem 0}
+@media(max-width:620px){.practice-rosters{grid-template-columns:1fr}}

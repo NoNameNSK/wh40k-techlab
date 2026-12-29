@@ -29,3 +29,7 @@ playwright-report/
 *.jks
 /*.pdf
 /*.bmp
+
+/.practice-artifacts/
+
+__pycache__/

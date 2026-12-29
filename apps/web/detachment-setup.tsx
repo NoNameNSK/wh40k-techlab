@@ -1,3 +1,4 @@
+import { roomApiPath } from './practice-path';
 import { useEffect, useState } from 'react';
 import { detachmentNames, hasKeyword, type Command, type Room, type Seat } from '@techlab/protocol';
 import { DecisionPrompt } from './decision-prompt';
@@ -20,7 +21,7 @@ export function useDetachmentSetup(room?: Room) {
   useEffect(() => {
     if (!code) return;
     const request = new AbortController();
-    fetch('/api/rooms/' + code + '/detachments', { signal: request.signal })
+    fetch(roomApiPath(code) + '/detachments', { signal: request.signal })
       .then(async response => {
         if (!response.ok) throw new Error('Catalogue unavailable');
         const catalogues: Catalogues = await response.json();

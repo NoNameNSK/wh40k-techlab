@@ -37,3 +37,67 @@ test('Legacy interrupted chain can resolve an already-started emergency allocati
  const ready=act(finished,owner,{type:'allocateDeadlyDemise',id:x.id});
  assert.equal(ready.deadlyDemiseDamage,undefined);assert.deepEqual(ready.deadlyDemise,[c.id]);assert.ok(ready.emergencyDisembarkHazards?.[c.id+':'+unit(p.id)]);
 });
+
+for(const owner of [1,2] as const)test('Practice emergency evacuation uses actual wound allocation/landing and preserves queued aftermath '+owner,async()=>{
+ const P=await import('@techlab/protocol');
+ const {decisionOwners,generateCandidates}=await import('../apps/server/practice/candidates.ts');
+ const {maskSnapshot}=await import('../apps/server/replay-view.ts');
+ const {withEvaluationSeed}=await import('../apps/server/match-random.ts');
+ const {s,c,x,p,enemy}=await fixture(owner);
+ const enemyModel=s.models!.find(m=>m.owner===enemy)!;
+ // Different owner of preceding explosion must not yield to the new wreck.
+ const prior={...s,deadlyDemiseDamage:[{target:unit(enemyModel.id),wounds:1}]};
+ assert.deepEqual(decisionOwners(maskSnapshot(prior,owner)),[enemy]);
+ assert.deepEqual(generateCandidates(maskSnapshot(prior,owner),owner),[]);
+ const priorCandidates=generateCandidates(maskSnapshot(prior,enemy),enemy);
+ assert.ok(priorCandidates.length&&priorCandidates.every(c=>c.action.type==='allocateDeadlyDemise'));
+ const earlier=generateCandidates(maskSnapshot(s,owner),owner);
+ assert.ok(earlier.length&&earlier.every(c=>c.action.type==='allocateDeadlyDemise'));
+ let state=act(s,owner,{type:'allocateDeadlyDemise',id:x.id});
+ assert.deepEqual(decisionOwners(maskSnapshot(state,enemy)),[owner]);assert.deepEqual(generateCandidates(maskSnapshot(state,enemy),enemy),[]);
+ assert.throws(()=>act(state,owner,{type:'resolveDeadlyDemise',id:c.id}),/аварийную высадку/);
+ const roll=generateCandidates(maskSnapshot(state,owner),owner);
+ assert.deepEqual(roll.map(c=>c.action.type),['rollEmergencyDisembark']);
+ state=withEvaluationSeed(63,()=>act(state,owner,roll[0].action));
+ // If RNG generated passenger mortal wounds, only actual embarked targets
+ // are offered; no repeat risk roll or premature landing/detonation.
+ for(let i=0;i<8&&state.emergencyDisembarkDamage;i++){
+  const target=state.emergencyDisembarkDamage.target,legal=P.mortalWoundTargets(state,target,true).map(m=>m.id);
+  const choices=generateCandidates(maskSnapshot(state,owner),owner);
+  assert.ok(choices.length&&choices.every(c=>c.action.type==='allocateEmergencyDisembark'&&legal.includes(c.action.id)));
+  assert.deepEqual(generateCandidates(maskSnapshot(state,enemy),enemy),[]);
+  state=act(state,owner,choices[0].action);
+ }
+ assert.equal(state.emergencyDisembarkDamage,undefined);
+ const landing=generateCandidates(maskSnapshot(state,owner),owner);
+ assert.ok(landing.length&&landing.every(c=>c.action.type==='arriveUnit'));
+ assert.throws(()=>act(state,owner,{type:'rollEmergencyDisembark',id:p.id}),/недоступны/);
+ const chosen=landing[0].action;
+ assert.ok(chosen.type==='arriveUnit');
+ assert.equal(chosen.placements.length,state.models?.filter(m=>m.id.startsWith(unit(p.id)+'-')&&m.wounds>0&&!m.position).length);
+ assert.ok(chosen.placements.every(place=>!P.emergencyDisembarkPlacementIssue(state.models!.find(m=>m.id===place.id)!,place.position,place.angle??0,c)));
+ const arrived=act(state,owner,chosen);
+ assert.deepEqual(P.trappedPassengerUnits(arrived,arrived.models!.find(m=>m.id===c.id)!),[]);
+ const aftermath=generateCandidates(maskSnapshot(arrived,owner),owner);
+ assert.ok(aftermath.some(c=>c.action.type==='resolveDeadlyDemise'));
+ assert.ok(aftermath.every(c=>c.action.type!=='rollEmergencyDisembark'&&c.action.type!=='arriveUnit'));
+ const done=withEvaluationSeed(7,()=>act(arrived,owner,aftermath.find(c=>c.action.type==='resolveDeadlyDemise')!.action));
+ assert.ok(!done.deadlyDemise?.includes(c.id));
+ // Artificial no-position wreck: finite search cannot establish a legal
+ // placement. Do not auto-destroy a live passenger or claim impossibility.
+ const noLanding=structuredClone(state);noLanding.models!.find(m=>m.id===c.id)!.position=null;
+ assert.ok(generateCandidates(maskSnapshot(noLanding,owner),owner).every(c=>c.action.type!=='destroyUnplacedPassenger'));
+});
+
+test('Practice saved emergency damage precedes previous explosion allocations',async()=>{
+ const {decisionOwners,generateCandidates}=await import('../apps/server/practice/candidates.ts');
+ const {maskSnapshot}=await import('../apps/server/replay-view.ts');
+ const owner:Seat=1,{s,c,x,p}=await fixture(owner);
+ const old={...s,emergencyDisembarkHazards:{[c.id+':'+unit(p.id)]:true},emergencyDisembarkDamage:{owner,target:unit(p.id),wounds:1}};
+ assert.deepEqual(decisionOwners(maskSnapshot(old,2)),[owner]);
+ const first=generateCandidates(maskSnapshot(old,owner),owner);
+ assert.ok(first.length&&first.every(c=>c.action.type==='allocateEmergencyDisembark'));
+ const finished=act(old,owner,first[0].action);
+ assert.ok(!finished.emergencyDisembarkDamage&&finished.deadlyDemiseDamage?.length);
+ assert.ok(generateCandidates(maskSnapshot(finished,owner),owner).every(c=>c.action.type==='allocateDeadlyDemise'));
+});

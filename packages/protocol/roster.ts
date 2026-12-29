@@ -265,6 +265,9 @@ export const modelProfile = z.object({
   servoScribes: z.literal(true).optional(),
   markerDrone: z.literal(true).optional(),
   guardianDrone: z.literal(true).optional(),
+  gravInhibitorDrone: z.literal(true).optional(),
+  kustomForceField: z.literal(true).optional(),
+  iconOfDespair: z.literal(true).optional(),
   shieldDrones: z.number().int().min(1).max(2).optional(),
   wargear: z.array(z.string().trim().min(1).max(160)).max(100).optional(),
   count: z.number().int().min(1).max(100),
@@ -336,3 +339,71 @@ export const roster = z.preprocess(raw => Array.isArray(raw) && raw.some(unit=>u
 export type Roster = z.infer<typeof roster>;
 export type ModelProfile = z.infer<typeof modelProfile>;
 export type Footprint = z.infer<typeof footprint>;
+
+// Explicit physical selection, never inferred from the datasheet ability list.
+export const gravInhibitorEquipmentKey = (name: string) => normalizeKeyword(name).replace(/[‐‑‒–—−]/g, '-');
+export const isGravInhibitorDrone = (name:string) => gravInhibitorEquipmentKey(name)==='grav-inhibitor drone';
+export const isGravInhibitorConflict = (name:string) => ['pulse accelerator drone','recon drone','drone burst cannon'].includes(gravInhibitorEquipmentKey(name));
+export function gravInhibitorDroneIssue(units: Roster) {
+  for (const unit of units) {
+    const selected = unit.models.filter(model => model.gravInhibitorDrone);
+    if (unit.models.some(model => [...model.unresolvedWeapons ?? [], ...model.wargear ?? [], ...(model.weapons ?? []).map(w=>w.name)].some(isGravInhibitorDrone)))
+      return 'Grav-inhibitor Drone: требуется явный выбор снаряжения';
+    if (!selected.length) continue;
+    if (normalizeKeyword(unit.name) !== 'pathfinder team' || selected.length !== 1 ||
+        unit.models.filter(model => normalizeKeyword(model.name) === "pathfinder shas'ui").reduce((n,m)=>n+m.count,0)!==1)
+      return 'Grav-inhibitor Drone: только один Pathfinder Shas’ui';
+    const model=selected[0];
+    if (model.count!==1 || model.sourceUnit || normalizeKeyword(model.name)!=="pathfinder shas'ui" ||
+        !hasKeyword(model.keywords, 'T’AU EMPIRE') || armyFactionKeywords.some(faction=>faction!=='T’au Empire' && hasKeyword(model.keywords,faction)) ||
+        unit.models.some(m=>[...m.rules??[],...m.wargear??[],...m.unresolvedWeapons??[],...(m.weapons??[]).map(w=>w.name)].some(isGravInhibitorConflict)))
+      return 'Grav-inhibitor Drone: недопустимый носитель или другой специальный дрон';
+  }
+}
+
+// Big Mek in Mega Armour's optional field is neither a weapon nor an aura.
+export const isKustomForceField=(name:string)=>normalizeKeyword(name)==='kustom force field';
+export const isTellyportBlasta=(name:string)=>normalizeKeyword(name)==='tellyport blasta';
+export const kustomForceFieldForeignFaction=(words:readonly string[])=>armyFactionKeywords.some(faction=>faction!=='Orks' && hasKeyword(words,faction)) ||
+  hasKeyword(words,'AELDARI','IMPERIUM','CHAOS','TAU EMPIRE','CHAOS DAEMONS');
+export function kustomForceFieldIssue(units:Roster) {
+  for(const unit of units){
+    const selected=unit.models.filter(model=>model.kustomForceField);
+    const physicalNames=(model:ModelProfile)=>[...model.unresolvedWeapons??[],...model.wargear??[],...(model.weapons??[]).map(w=>w.name)];
+    if(unit.models.some(model=>physicalNames(model).some(isKustomForceField)))
+      return 'Kustom Force Field: требуется явный выбор снаряжения';
+    if(!selected.length)continue;
+    const model=selected[0];
+    if(normalizeKeyword(unit.name)!=='big mek in mega armour' || selected.length!==1 || unit.models.length!==1 ||
+        model.count!==1 || model.sourceUnit || normalizeKeyword(model.name)!=='big mek in mega armour' ||
+        !hasKeyword(model.keywords,'ORKS') || kustomForceFieldForeignFaction(model.keywords) ||
+        [...model.rules??[],...physicalNames(model)].some(isTellyportBlasta))
+      return 'Kustom Force Field: один Big Mek in Mega Armour без Tellyport Blasta';
+  }
+}
+
+
+// Icon of Despair is selected physical wargear, not a stock datasheet aura.
+export const isIconOfDespair=(name:string)=>/^icon of despair(?: \(aura\))?$/.test(normalizeKeyword(name));
+export const iconOfDespairForeignFaction=(words:readonly string[])=>armyFactionKeywords.some(faction=>faction!=='Death Guard' && hasKeyword(words,faction)) ||
+  hasKeyword(words,'AELDARI','IMPERIUM','TAU EMPIRE','CHAOS DAEMONS');
+export const iconOfDespairHost=(unit:string,model:string)=>normalizeKeyword(unit)==='deathshroud terminators' && normalizeKeyword(model)==='deathshroud champion' ||
+  normalizeKeyword(unit)==='plague marines' && normalizeKeyword(model)==='plague marine';
+export const iconOfDespairBoltgun=(names:readonly {name:string;count:number}[])=>names.filter(w=>normalizeKeyword(w.name)==='boltgun').length===1 &&
+  names.some(w=>normalizeKeyword(w.name)==='boltgun' && w.count===1) &&
+  names.every(w=>['boltgun','plague knives'].includes(normalizeKeyword(w.name)));
+export function iconOfDespairIssue(units:Roster) {
+  for(const unit of units){
+    const selected=unit.models.filter(model=>model.iconOfDespair);
+    if(unit.models.some(model=>[...model.unresolvedWeapons??[],...model.wargear??[],...(model.weapons??[]).map(w=>w.name)].some(isIconOfDespair)))
+      return 'Icon of Despair: требуется явный выбор снаряжения';
+    if(!selected.length)continue;
+    const model=selected[0];
+    if(selected.length!==1 || model.count!==1 || model.sourceUnit || !iconOfDespairHost(unit.name,model.name) ||
+        !hasKeyword(model.keywords,'DEATH GUARD') || iconOfDespairForeignFaction(model.keywords) ||
+        normalizeKeyword(unit.name)==='deathshroud terminators' &&
+          unit.models.filter(m=>normalizeKeyword(m.name)==='deathshroud champion').reduce((n,m)=>n+m.count,0)!==1 ||
+        normalizeKeyword(unit.name)==='plague marines' && !iconOfDespairBoltgun(model.weapons??[]))
+      return 'Icon of Despair: один Deathshroud Champion или Plague Marine с boltgun';
+  }
+}

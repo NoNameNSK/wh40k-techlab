@@ -1,0 +1,106 @@
+{
+  "version": "practice-target-aware-fresh-v4-correctness-v1",
+  "scope": "generation-only deterministic nomination, actual disclosed equivalence and latest native/browser controls, no closed score used for selection",
+  "frozenRuntimeCommit": "91a3834eb343fa20ef80223ef0509d7e2e04ee5d",
+  "testCorrectionCommit": "cf2056c",
+  "runtime": {
+    "baselineFingerprint": "740ce01e29d086b40986de87339edb98dcfa7578f4346b7b1d87249386044d1d",
+    "executionFingerprint": "00c50f546a5ec2d5232b80bb871e467c56900f720b99893bd92f713fa8f281d5"
+  },
+  "candidate": {
+    "file": ".practice-artifacts/target-aware-generation-nomination/target-aware-policy.json",
+    "sha256": "ec89f33d6cb4c9de3ea8776ad184960fbbcb6e6ee6fd6a2812dfc7ff08ed7d37"
+  },
+  "design": {
+    "file": ".practice-artifacts/target-aware-generation-nomination/target-aware-design-evidence.json",
+    "sha256": "dc41ad603ec83acc23eae51c197dcbfa6bad2913ba1a6f96323895196d9904f5"
+  },
+  "sourceLineage": {
+    "file": ".practice-artifacts/structural-design-lineage-v2/split.json",
+    "sha256": "51e513ddfb5c026c879e59483d1845c9221675fe52c3e5ed1d39e3fa3519b70c"
+  },
+  "sourceSidecar": {
+    "file": ".practice-artifacts/structural-design-lineage-v2/training-lineage.json",
+    "sha256": "933a29b9aa117d3a65c8e7a4fcc2c1fec84e353cb54ebeb69680dd38220d00cf"
+  },
+  "nomination": {
+    "file": ".practice-artifacts/target-aware-generation-nomination/nomination.json",
+    "sha256": "ede890677e7b8c72bb547a9fbc15b1988020ee310c8df78d3b69abbdd2471c5d"
+  },
+  "disclosedScreen": {
+    "file": ".practice-artifacts/soft-combat-generation-screen-v1/summary.json",
+    "sha256": "a6d3ceefef5436109556281569b46c66fe15132d207f486406ef8ea211b34298"
+  },
+  "actualDescriptorFullDispatch": {
+    "file": ".practice-artifacts/target-aware-descriptor-full-proof/proof.json",
+    "sha256": "10f8c3c941855a487b3c4d21f8fba793288be20e4218b5e43550c89243e3f0ea"
+  },
+  "prospectiveNoFit": {
+    "immutableBranches": {
+      "file": ".practice-artifacts/attack-staging-branches-v1/summary.json",
+      "sha256": "7c727966db59971828e38549c52df9f49e579563201c9d8b6f1c1b70a232d415"
+    },
+    "branchCount": 52,
+    "exact": 52,
+    "commands": 6543,
+    "modelFittingPerformed": false
+  },
+  "native": {
+    "total": 2351,
+    "passed": 2344,
+    "skipped": 7,
+    "failed": 0,
+    "log": {
+      "file": ".practice-artifacts/target-aware-final-native-r2.log",
+      "sha256": "8fac0d4920d4cd23f9aa6340723b33991616bed75c00645df65555833c94290d"
+    },
+    "originalFailure": {
+      "file": ".practice-artifacts/target-aware-final-native.log",
+      "sha256": "556fd8b069c7080b5f62bdc229578b2f2dc75d60bf6d89d9eff2e0ffef57e32f"
+    },
+    "historicalArtifactCorrection": {
+      "file": ".practice-artifacts/target-aware-historical-role-test.log",
+      "sha256": "2c15cfc2beb65e0e0ee959c13168c8b640946c9abf51ce3a12236c4d4b6da0c0"
+    },
+    "note": "historical role policy rejected due strategy source drift; test corrected, no runtime loosening"
+  },
+  "browser": {
+    "local": 3,
+    "ordinary": 4,
+    "passed": 7,
+    "proof": {
+      "file": ".practice-artifacts/target-aware-local-browser/summary.json",
+      "sha256": "f6246b0583c04f31e97af22212667c82f3251d43f68087a76eb068ebad882502"
+    },
+    "actualUnadmittedRejection": {
+      "file": ".practice-artifacts/target-aware-local-unadmitted/summary.json",
+      "sha256": "0f08bb3a40be862120597a8a49e364cf8cc9551b6d993b4e1f0d14bec53656b1"
+    }
+  },
+  "priorClosedManifestExclusions": [
+    {
+      "file": ".practice-artifacts/closed-v1/manifest.json",
+      "sha256": "830192d25362f6f78828a833ec5d02ad8f420a7e30e82b664913fa87a9eca999"
+    },
+    {
+      "file": ".practice-artifacts/closed-v3/manifest.json",
+      "sha256": "87eb8c7a5a0a9609ddfd20166eaa1146db5f8cf6052cd895e99186febb3b9850"
+    },
+    {
+      "file": ".practice-artifacts/closed-role-v1/manifest.json",
+      "sha256": "3b18f7db8638ec2e819c49976c5e2f6eb7f69f692ecde055d72968799912cb1c"
+    },
+    {
+      "file": ".practice-artifacts/closed-legacy-v4-v1/manifest.json",
+      "sha256": "e982d34fae2e4597bb6914c18d0897673dfa28e92f8c208a3ac616ea49505f76"
+    },
+    {
+      "file": ".practice-artifacts/closed-legacy-v4-fresh-v3/manifest.json",
+      "sha256": "76df9de23f15a28295f456ef39043ea726d54c492323803698817d8f8ac6844a"
+    }
+  ],
+  "closedInputsReadForTrainingOrSelection": false,
+  "defaultChanged": false,
+  "typecheck": "not certified; known full-project baseline diagnostics, current full tsc pending at evidence capture; no claim clean typecheck",
+  "liveWindowsOrUserDbVerified": false
+}

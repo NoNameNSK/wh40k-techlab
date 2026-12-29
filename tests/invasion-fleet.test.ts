@@ -7,7 +7,7 @@ import { reanimationActions } from './legal-actions.ts';
 import { casualtyOrder } from '../apps/server/casualties.ts';
 import { applyAction } from '../apps/server/match.ts';
 import { setRosterForSyntheticEnhancementFixture } from './synthetic-enhancement-fixture.ts';
-import { withEvaluationSeed, withRecordedMatchRandom } from '../apps/server/match-random.ts';
+import { withEvaluationSeed, withRecordedMatchRandom, withExactMatchRandom } from '../apps/server/match-random.ts';
 import { boardModelProfile, destructionRevivalWounds, detachmentChargeRollBonus, hasDeepStrike, hasModelRule, objectiveControlForState,
   layout, movementCharacteristic, overwatchTargetProtection, datasheetRedeployOptions, fallBackOptions, freeChargeRerollRule,
   leaderAdvanceReroll, normalMoveCrossesEnemy, reserveIngressRound, daemonicEmpowerment, fixedAdvance,
@@ -1344,14 +1344,29 @@ test('Armour of Abhorrence weakens the pending attacker’s AP', () => {
   assert.equal(resolve(sheltered).models![0].wounds, 2);
 });
 
-test('Protection of the Dark Prince opens after allocation and protects against the same attack', () => {
+test('Protection of the Dark Prince opens after allocation and protects against the same attack', async () => {
   const pending = incomingFight(coterieState().state);
-  const paused = withEvaluationSeed(30238, () => applyAction(pending, [], 1, { type: 'approve' })).state;
+  // The original seed scenario was hit 6, wound 6, failed save 1,
+  // then three successful FNP 6s. Replay of the first three dice must
+  // not consume new entropy when the optional allocation window resumes.
+  const paused = (await withExactMatchRandom([6, 6, 1], () => applyAction(pending, [], 1, { type: 'approve' }))).state;
   assert.equal(paused.attackRollWindow?.rule, 'Protection of the Dark Prince');
   assert.equal(paused.attackRollWindow?.stage, 'allocation');
-  const after = withEvaluationSeed(30238, () => applyAction(paused, [], 1, { type: 'resolveAttackRoll', choice: 'change' })).state;
+  assert.deepEqual(paused.attackRollWindow?.trace,[6,6,1]);
+  assert.equal(paused.scores?.[1]?.cp,1);
+  assert.equal(paused.models![0].wounds,2);
+  const after = (await withExactMatchRandom([6,6,6], () => applyAction(paused, [], 1, { type: 'resolveAttackRoll', choice: 'change' }))).state;
   assert.equal(after.scores?.[1]?.cp, 0);
   assert.equal(after.models![0].wounds, 2);
+  assert.deepEqual(after.lastShot?.dicePools?.[0].feelNoPain?.map(r => [r.rolled,r.threshold]),[[6,6],[6,6],[6,6]]);
+  const partial = (await withExactMatchRandom([6,6,1], () => applyAction(paused, [], 1, { type: 'resolveAttackRoll', choice: 'change' }))).state;
+  assert.equal(partial.scores?.[1]?.cp,0);
+  assert.equal(partial.models![0].wounds,1);
+  assert.deepEqual(partial.lastShot?.dicePools?.[0].feelNoPain?.map(r => [r.rolled,r.threshold]),[[6,6],[6,6],[1,6]]);
+  const declined=(await withExactMatchRandom([],()=>applyAction(paused,[],1,{type:'resolveAttackRoll',choice:'pass'}))).state;
+  assert.equal(declined.scores?.[1]?.cp,1);
+  assert.equal(declined.models![0].wounds,0);
+  assert.deepEqual(declined.lastShot?.dicePools?.[0].feelNoPain??[],[]);
 });
 
 test('Pledge of Unholy Fortune substitutes a hit for a bodyguard while its bearer is alive', () => {

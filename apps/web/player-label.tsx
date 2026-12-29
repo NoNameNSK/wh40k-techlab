@@ -1,3 +1,4 @@
+import { roomApiPath } from './practice-path';
 import { createContext, useContext, useEffect, useState, type ReactNode } from 'react';
 import type { ArmyReference, Room, Seat, Snapshot } from '@techlab/protocol';
 import { useReportGameError } from './game-errors';
@@ -24,7 +25,7 @@ export function PlayerFactions({ room, children }: { room?: Room; children: Reac
     const request = new AbortController();
     for (const player of [1, 2] as const) {
       if (!(player === 1 ? first : second)) continue;
-      fetch('/api/rooms/' + code + '/army-reference/' + player, { signal: request.signal })
+      fetch(roomApiPath(code) + '/army-reference/' + player, { signal: request.signal })
         .then(async response => {
           if (!response.ok) throw new Error();
           const reference: ArmyReference = await response.json();

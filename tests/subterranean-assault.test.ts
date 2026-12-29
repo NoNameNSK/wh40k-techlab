@@ -24,7 +24,7 @@ import { captureHallowedGround, gateOfInfinityRemaining, purgationSnapThreshold,
 import { channelledForceOption, greyKnightEnhancementOptions, greyKnightMoveOptions, sigilOfExigenceOptions } from '@techlab/protocol';
 import { availableOverwatchAbilities, battleFocusReactionOption, chargeMoveCrossesEnemy, commandRerollOffers, conductorOfTormentOption, fallBackOptions, guidingPresenceOptions, leaderAdvanceReroll, overwatchHitThreshold, painEmpowered, phantasmalSmoke, reaperWagerStanding, scoutRange } from '@techlab/protocol';
 import { detachmentSelection } from '../apps/server/army-reference.ts';
-import { withEvaluationSeed, withRecordedMatchRandom } from '../apps/server/match-random.ts';
+import { withEvaluationSeed, withRecordedMatchRandom, withExactMatchRandom } from '../apps/server/match-random.ts';
 import { finishChivalricRound, finishChivalricTurn } from '../apps/server/chivalry.ts';
 import { battleTurnIndex, bondsmanOptions, crushingImpactOptions, dreadAbilities, dreadAbilityApplies, dreadChoiceWindow, hasChivalricQuality, knightDefensiveLine, objectiveStratagemPayments, onKnightDefensiveLine, questorisEnhancementOptions,
   questorForgepactAura, spearheadTeaching, warDogAuraApplies } from '@techlab/protocol';
@@ -283,7 +283,7 @@ test('Warpforged Cabal adds a Channel reroll with a mortal wound cost, Vehicle p
   assert.equal(destroyed.deadlyDemiseThresholds?.[engine.id], 5);
 });
 
-test('Warpfire Infusion reports a reroll source and allows an additional stage only within Psyker range', () => {
+test('Warpfire Infusion reports a reroll source and allows an additional stage only within Psyker range', async () => {
   const vehicle = { ...guard, name: 'Predator', keywords: ['Thousand Sons', 'Vehicle'] };
   const psyker = { ...guard, name: 'Sorcerer', keywords: ['Thousand Sons', 'Psyker', 'Infantry'] };
   const own = applyAction(initial, [], 1, { type: 'setRoster', armyFaction: 'Thousand Sons', detachments: ['Warpforged Cabal'],
@@ -292,22 +292,26 @@ test('Warpfire Infusion reports a reroll source and allows an additional stage o
   const [source, enabler, enemy] = roster.models!;
   source.position = { x: 10, y: 10 }; enemy.position = { x: 16, y: 10 };
   const firing: Snapshot = { ...roster, firstPlayer: 1, active: 1, phase: 2 };
-  const seed = 2305;
   const reroll = { type: 'resolveAttackRoll' as const, choice: { rerollIndex: 0 } };
-  function attack(near: boolean) {
+  async function attack(near: boolean) {
     enabler.position = near ? { x: 10, y: 14 } : { x: 10, y: 22 };
     const pending = applyAction(firing, [], 1, { type: 'proposeShot', attacker: source.id, target: enemy.id, weapon: 0 }).state;
-    const hit = withEvaluationSeed(seed, () => applyAction(pending, [], 2, { type: 'approve' })).state;
+    const hit = (await withExactMatchRandom([1], () => applyAction(pending, [], 2, { type: 'approve' }))).state;
     assert.equal(hit.attackRollWindow?.rule, 'Warpfire Infusion');
     assert.equal(hit.attackRollWindow?.stage, 'hit');
-    return withEvaluationSeed(seed, () => applyAction(hit, [], 1, reroll)).state;
+    assert.deepEqual(hit.attackRollWindow?.trace,[1]);
+    // Original semantic hit reroll 3 passes; new wound roll 1 fails.
+    return (await withExactMatchRandom([3,1], () => applyAction(hit, [], 1, reroll))).state;
   }
-  const close = attack(true);
+  const close = await attack(true);
   assert.equal(close.attackRollWindow?.stage, 'wound');
-  const complete = withEvaluationSeed(seed, () => applyAction(close, [], 1, reroll)).state;
+  assert.deepEqual(close.attackRollWindow?.trace,[1,3,1]);
+  const complete = (await withExactMatchRandom([6,4], () => applyAction(close, [], 1, reroll))).state;
   assert.equal(complete.lastShot?.dicePools?.[0].hitRerolls[0]?.source, 'Warpfire Infusion');
   assert.equal(complete.lastShot?.dicePools?.[0].woundRerolls[0]?.source, 'Warpfire Infusion');
-  assert.equal(attack(false).attackRollWindow, undefined);
+  const far=await attack(false);
+  assert.equal(far.attackRollWindow, undefined);
+  assert.deepEqual(far.lastShot?.dicePools?.[0].woundRerolls,[]);
 });
 
 test('Hexwarp Thrallband freezes controlled regions at phase opening and applies printed Psychic weapon effects', () => {
@@ -4562,7 +4566,7 @@ test('Shadowkeepers protect an objective, shock one engaged unit and can select 
   assert.equal(shocked.models?.find(model => model.id === enemy.id)?.battleShocked, true);
 });
 
-test('Emperor’s Chosen prompts for one hit and one wound reroll per unit and applies both bearer upgrades', () => {
+test('Emperor’s Chosen prompts for one hit and one wound reroll per unit and applies both bearer upgrades', async () => {
   const first = ravener.weapons![0];
   const profile = { ...ravener, keywords: ['Adeptus Custodes', 'Infantry', 'Character'],
     weapons: [first, { ...first, name: 'Another weapon', strength: 5 }, { ...first, name: 'Honoured Spear', range: null }] };
@@ -4582,18 +4586,21 @@ test('Emperor’s Chosen prompts for one hit and one wound reroll per unit and a
   assert.ok(!boardModelProfile(state, mantle)?.weapons?.[2].keywords?.includes('Devastating Wounds'));
   const aimed = applyAction(state, [], 1, { type: 'proposeShot', attacker: source.id, target: enemy.id, weapon: 0,
     additionalWeapons: [{ attacker: source.id, target: enemy.id, weapon: 1 }] }).state;
-  const attackSeed = 2305;
-  const hit = withEvaluationSeed(attackSeed, () => applyAction(aimed, [], 2, { type: 'approve' })).state;
+  const hit = (await withExactMatchRandom([1], () => applyAction(aimed, [], 2, { type: 'approve' }))).state;
   assert.equal(hit.attackRollWindow?.rule, 'Magna Imperator');
   assert.equal(hit.attackRollWindow?.stage, 'hit');
+  assert.deepEqual(hit.attackRollWindow?.trace,[1]);
   const reroll = { type: 'resolveAttackRoll', choice: { rerollIndex: 0 } } as const;
-  const wound = withEvaluationSeed(attackSeed, () => applyAction(hit, [], 1, reroll)).state;
+  const wound = (await withExactMatchRandom([3,1], () => applyAction(hit, [], 1, reroll))).state;
   assert.equal(wound.attackRollWindow?.stage, 'wound');
-  const complete = withEvaluationSeed(attackSeed, () => applyAction(wound, [], 1, reroll)).state;
+  assert.deepEqual(wound.attackRollWindow?.trace,[1,3,1]);
+  const complete = (await withExactMatchRandom([6,4,1], () => applyAction(wound, [], 1, reroll))).state;
   assert.equal(complete.attackRollWindow, undefined);
   assert.equal(complete.lastShot?.dicePools?.length, 2);
   assert.equal(complete.lastShot?.dicePools?.[0].hitRerolls[0]?.source, 'Magna Imperator');
   assert.equal(complete.lastShot?.dicePools?.[0].woundRerolls[0]?.source, 'Magna Imperator');
+  assert.deepEqual(complete.lastShot?.dicePools?.[1].hitRerolls,[]);
+  assert.deepEqual(complete.lastShot?.dicePools?.[1].woundRerolls,[]);
   const incoming = applyAction({ ...state, active: 2 }, [], 2,
     { type: 'proposeShot', attacker: enemy.id, target: mantle.id, weapon: 0 }).state;
   const missed = withRecordedMatchRandom([1], () => applyAction(incoming, [], 1, { type: 'approve' })).state;
@@ -4755,7 +4762,7 @@ test('Null Maiden Vigil promotes Prosecutors, offers a Warlord and applies its m
   assert.equal(result.lastShot?.dicePools?.[0]?.wound.threshold, 3);
 });
 
-test('Haloscreed Battle Clade enforces the format limit, upgrades its units and grants a free Hazardous reroll', () => {
+test('Haloscreed Battle Clade enforces the format limit, upgrades its units and grants a free Hazardous reroll', async () => {
   const weapon = { ...ravener.weapons![0], keywords: ['Hazardous'] };
   const profile = { ...ravener, keywords: ['Adeptus Mechanicus', 'Infantry', 'Character'], weapons: [weapon], rules: ['Doctrina Imperatives'] };
   const construct = { ...profile, keywords: ['Adeptus Mechanicus', 'Kastelan Robots', 'Vehicle'] };
@@ -4803,12 +4810,14 @@ test('Haloscreed Battle Clade enforces the format limit, upgrades its units and 
   }
   const aimed = applyAction({ ...braced, phase: 2 }, [], 1,
     { type: 'proposeShot', attacker: ordnance.id, target: enemy.id, weapon: 0 }).state;
-  const risky = withEvaluationSeed(1982, () => applyAction(aimed, [], 2, { type: 'approve' })).state;
+  const risky = (await withExactMatchRandom([1,1], () => applyAction(aimed, [], 2, { type: 'approve' }))).state;
   assert.equal(risky.attackRollWindow?.hazardRerolls?.[0]?.source, 'Sanctified Ordnance');
-  const shot = withEvaluationSeed(1982, () => applyAction(risky, [], 1,
-    { type: 'resolveAttackRoll', choice: { hazardReroll: 'Sanctified Ordnance' } })).state;
+  assert.deepEqual(risky.attackRollWindow?.trace,[1,1]);
+  const shot = (await withExactMatchRandom([6], () => applyAction(risky, [], 1,
+    { type: 'resolveAttackRoll', choice: { hazardReroll: 'Sanctified Ordnance' } }))).state;
   assert.equal(shot.lastShot?.hazardRolls?.[0]?.source, 'Sanctified Ordnance');
   assert.equal(shot.lastShot?.hazardRolls?.[0]?.roll, 6);
+  assert.deepEqual(shot.scores,risky.scores);
 });
 
 test('Eradication Cohort uses both imperatives on the same Skitarii unit and modifies the equipped profiles', () => {
@@ -6326,7 +6335,7 @@ test('T’au support assigns Scouts and objective bonuses and preserves Hidden u
   assert.equal(isHidden(fired, pathfinder), true);
 });
 
-test('Arisen Tyrant lets the attacker choose successful or failed hits after setup and falls back to rerolling ones', () => {
+test('Arisen Tyrant lets the attacker choose successful or failed hits after setup and falls back to rerolling ones', async () => {
   const army = arrivedAttackArmy('Hypercrypt Legion', 'Necrons', 'Arisen Tyrant', false);
   const profile = boardModelProfile(army.state, army.source)!;
   const state: Snapshot = { ...army.state, phase: 2, spawnedProfiles: { [army.source.id]: {
@@ -6334,20 +6343,22 @@ test('Arisen Tyrant lets the attacker choose successful or failed hits after set
   } } };
   const proposed = applyAction(state, [], 1,
     { type: 'proposeShot', attacker: army.source.id, target: army.target.id, weapon: 0 }).state;
-  const waiting = snapshot.parse(withEvaluationSeed(57, () => applyAction(proposed, [], 2, { type: 'approve' })).state);
+  const waiting = snapshot.parse((await withExactMatchRandom([2,3,6], () => applyAction(proposed, [], 2, { type: 'approve' }))).state);
   assert.deepEqual(waiting.attackRollWindow?.rerollDice, [
     { index: 0, value: 2, failed: true }, { index: 1, value: 3, failed: false }, { index: 2, value: 6, failed: false },
   ]);
   assert.throws(() => applyAction(waiting, [], 1, { type: 'resolveAttackRoll', choice: { rerollIndices: [0, 0] } }));
   assert.throws(() => applyAction(waiting, [], 1, { type: 'resolveAttackRoll', choice: { rerollIndices: [4] } }));
   assert.throws(() => applyAction(waiting, [], 2, { type: 'resolveAttackRoll', choice: { rerollIndices: [0] } }));
-  const decided = withEvaluationSeed(57, () =>
-    applyAction(waiting, [], 1, { type: 'resolveAttackRoll', choice: { rerollIndices: [0, 1] } })).state;
+  assert.deepEqual(waiting.attackRollWindow?.trace,[2,3,6]);
+  // Same original semantic rerolls 5,3; then wounds 2,6,6 and saves 4,6.
+  const decided = (await withExactMatchRandom([5,3,2,6,6,4,6], () =>
+    applyAction(waiting, [], 1, { type: 'resolveAttackRoll', choice: { rerollIndices: [0, 1] } }))).state;
   assert.deepEqual(decided.lastShot?.dicePools?.[0]?.hitRerolls, [
     { index: 0, value: 5, source: 'Arisen Tyrant' }, { index: 1, value: 3, source: 'Arisen Tyrant' },
   ]);
-  const kept = withEvaluationSeed(57, () =>
-    applyAction(waiting, [], 1, { type: 'resolveAttackRoll', choice: 'keep' })).state;
+  const kept = (await withExactMatchRandom([5,3,2], () =>
+    applyAction(waiting, [], 1, { type: 'resolveAttackRoll', choice: 'keep' }))).state;
   assert.deepEqual(kept.lastShot?.dicePools?.[0]?.hitRerolls, []);
   assert.deepEqual(fireIngressShot(army, [2], 3)?.hitRerolls, []);
   assert.equal(fireIngressShot(army, [1, 5, 5, 1], 3)?.hitRerolls?.[0]?.source, 'Arisen Tyrant');

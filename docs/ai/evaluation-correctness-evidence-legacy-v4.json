@@ -1,0 +1,109 @@
+{
+  "version": "practice-legacy-corrected-v4-correctness-v1",
+  "scope": "selected V4 corrected legacy learned residual; disclosed selection only, before independent outcomes; no activation",
+  "frozenRuntimeCommit": "cd3070c",
+  "runtime": {
+    "baselineFingerprint": "5126524336215f0a515ee1f11048a5c5e723a7adc753c8838ee35fd36df48edc",
+    "executionFingerprint": "61446cbbf00dfa504f15f44cda3c25793cc4068dcc42f9ca59e91af8f3e507ff"
+  },
+  "candidate": {
+    "file": ".practice-artifacts/paired-intent-v4-fit/legacy-cap-2.0-l2-0.01.json",
+    "sha256": "74aca320f80f455c06863c8f0e9e5098ad83a2bd84d119ff781c096599c899dc"
+  },
+  "fittedTrainingSplit": {
+    "file": ".practice-artifacts/legacy-intent-v4/split.json",
+    "sha256": "96c801aac53bae5bf0ba0e8fb8d0d908ec890f36dc5d614917ffe3a50260b59f"
+  },
+  "fittedSplitCanonicalSha256": "723051cc70e14ece38f2e94cd636452f1d65435cd710de682bbc8bf4f694f355",
+  "additionalSelectionSplit": {
+    "file": ".practice-artifacts/legacy-intent-v4-onpolicy/split.json",
+    "sha256": "dfc3ef404d310a66b5c78c94555d345cf3ccaeacd81e598d4e671f5f90b860c4"
+  },
+  "selectionSplitCanonicalSha256": "1a38b1b92eb475121fb287f5984909073bf09ac67bcea45f0e25d15dd4e2cae9",
+  "selectionLineageProof": {
+    "file": ".practice-artifacts/legacy-v4-onpolicy-lineage-proof.json",
+    "sha256": "80353fa4eeb7286a4d4638b83e8bac4b7c37eae26d61b839ee4fa5f46686ad55"
+  },
+  "selectionReport": {
+    "file": ".practice-artifacts/paired-intent-v4-onpolicy-fit/report.json",
+    "sha256": "31c44381c4ca61ce575ade54abb68671f8b3e188adcac2d95496450b20977655"
+  },
+  "validation": {
+    "pairs": 170,
+    "trainGroups": 86,
+    "validationGroups": 84,
+    "priorShortRegret": 0.9705882352941176,
+    "selectedShortRegret": 0.6470588235294118,
+    "priorPairwise": 0.5306122448979592,
+    "selectedPairwise": 0.5918367346938775,
+    "terminalRegretUnchanged": 0.0625,
+    "note": "no measured movement gain and new informative pairs from one validation parent; 12 refits failed to beat frozen candidate"
+  },
+  "actualDisclosedScreen": {
+    "games": 4,
+    "wins": 3,
+    "losses": 1,
+    "meanVpDiff": 12.75,
+    "exactCommands": 1143,
+    "candidateDecisions": 574,
+    "candidateIntentScored": 571,
+    "explicitPublicOnly": 3,
+    "incumbentDecisions": 561,
+    "illegal": 0,
+    "fallbacks": 0,
+    "report": {
+      "file": ".practice-artifacts/learned-v4-disclosed-screen-v1/summary.json",
+      "sha256": "e24a43cae7d0f8e4dc728d6fe48452d70d48c3fdd6a8fbfc94a4ce43a1ad5cae"
+    },
+    "plan": {
+      "file": ".practice-artifacts/learned-v4-disclosed-screen-v1/plan.json",
+      "sha256": "0376d36f5b12e12935bb6b2bf3d3d2a172d869eadcd370958e8b535e4cbef4b6"
+    },
+    "note": "predeclared development screen passed, not independent; objective task proxy model 9/78 vs baseline 11/73"
+  },
+  "overrunCorrectness": {
+    "oldExact": 189,
+    "newAccepted": 145,
+    "terminalExact": 334,
+    "illegal": 0,
+    "regression": 25,
+    "proof": {
+      "file": ".practice-artifacts/role-overrun-parent5-resume-proof.json",
+      "sha256": "d0ae53946d9feb757906677ba96786887ad2b594eaaaacb479f44c8b804ed08d"
+    },
+    "note": "incomplete parent excluded from training; replay repair only"
+  },
+  "nativeFull": {
+    "passed": 2311,
+    "total": 2318,
+    "skipped": 7,
+    "failed": 0,
+    "note": "post gameplay/loader fix before evaluator-only audit patch",
+    "log": {
+      "file": ".practice-artifacts/legacy-v4-native-final-before-evaluator-audit.log",
+      "sha256": "57ea86ab07610e8cdcd1b2fd754e916bc744f6ba33ef2cb49e11101f4c9f5bc7"
+    }
+  },
+  "finalEvaluatorControls": {
+    "passed": 35,
+    "failed": 0,
+    "skipped": 0,
+    "actualV4DecisionAndCopiedArtifactAudit": true,
+    "actualSourceLineageAudit": true,
+    "log": {
+      "file": ".practice-artifacts/legacy-v4-final-evaluator-controls.log",
+      "sha256": "79dc6e7ed0ccb31f90e5395b84a82c3f2fb833094bd01a3051dd2f8ad9561920"
+    }
+  },
+  "previousIndependent": {
+    "allThreeManifestsExcluded": true,
+    "freshV2RemainingPredeclaredGroups": 4,
+    "noClosedInputsUsedForFitOrSelection": true
+  },
+  "limitations": [
+    "human versus human journal not supplied; no real human strength claim",
+    "full TypeScript semantic check pre-existing known diagnostics and earlier timeout, native/Vite tests not a typecheck",
+    "actual baseline-only browser 3/3 scripted human seat on current gameplay; ordinary isolated room regressing; no user database",
+    "all prior disclosed outcomes excluded from new tournament; full success contingent on precommitted pilot and CI"
+  ]
+}

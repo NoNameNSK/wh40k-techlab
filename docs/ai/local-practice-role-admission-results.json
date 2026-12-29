@@ -1,0 +1,120 @@
+{
+  "startUtc": "2026-12-27T11:06:41.696605+00:00",
+  "sourceHead": "af47e287cfd55b40975f018f59d8a302da85c800",
+  "localServerSha256": "a53163e4b5a32b3436502f0e38afc8f53976c58c9c71d7fd670731a0726946c6",
+  "rulesVersion": "f27bc41:ba562bb81036eab954eaecf602011a4b7b213243",
+  "candidateId": "deterministic-role-v1",
+  "candidateSha256": "7123e27ffa623c29e1c05f4efb7b7062b93e4a842150d2d3d994a504fb36c549",
+  "baselineFingerprintExpected": "a11c0f474473ebe24272438631b3d4b2b5adc0f887e1ee1415662679a91cfb6c",
+  "manifestFingerprint": "a5f3fd5dbff05e52e50b1a49dc8d5596f9257f1b6741bcad2ad8a600ceeb9eb2",
+  "executionFingerprint": "1bb589959f94235250e2964ce532db9c72f1bed53abb410c6969d57943568984",
+  "poolId": "fresh-v1",
+  "poolFingerprint": "072fc5e4ace98b6a2b3325ac2a001dcbda09524b27449f2c1ab2284184b0d075",
+  "scopeFingerprint": "c005379b0dc15962206bcd4a8775a5be0fe2d081f1ab880016afd84b4a616f75",
+  "reportVerdict": "rejected",
+  "reportSummary": {
+    "draws": 0,
+    "games": 16,
+    "losses": 11,
+    "matchScore": 0.3125,
+    "meanCandidatePreventedScoring": null,
+    "meanCandidatePrimary": 16.875,
+    "meanCandidateSecondary": 12.5,
+    "meanIncumbentPreventedScoring": null,
+    "meanIncumbentPrimary": 22.25,
+    "meanIncumbentSecondary": 13.8125,
+    "meanVpDifference": -6.6875,
+    "wins": 5
+  },
+  "confidence95": [
+    -0.25,
+    -0.0625
+  ],
+  "scheduledGames": 16,
+  "completedGames": 16,
+  "nonterminalGames": 0,
+  "inputs": {
+    "manifest": {
+      "path": ".practice-artifacts/closed-role-v1/manifest.json",
+      "sha256": "3b18f7db8638ec2e819c49976c5e2f6eb7f69f692ecde055d72968799912cb1c"
+    },
+    "execution": {
+      "path": ".practice-artifacts/closed-role-v1/execution.json",
+      "sha256": "0480773508d33c32df58231bbef695e59028e10d3d8d67abd26adbec05d29259"
+    },
+    "report": {
+      "path": ".practice-artifacts/closed-role-v1/report.json",
+      "sha256": "7e108f78ccf6e568ec826519f8026d1f6138887d5e515d202524f9bcc39ebe56"
+    },
+    "rawResults": {
+      "path": ".practice-artifacts/closed-role-v1/raw-results.json",
+      "sha256": "56ac5d1d45aea0b3c8ecf65d5b4ef4b7e87fd8def1ed51154ad34f7bfdead958"
+    },
+    "candidate": {
+      "path": ".practice-artifacts/closed-role-v1/role-policy.json",
+      "sha256": "7123e27ffa623c29e1c05f4efb7b7062b93e4a842150d2d3d994a504fb36c549"
+    },
+    "scope": {
+      "path": ".practice-artifacts/closed-role-v1/closed-scope.json",
+      "sha256": "051075f3b7e24d9b4ea412f45151e5dacc7b3ff3865a47653870e7389993eee5"
+    },
+    "roleDesignEvidence": {
+      "path": ".practice-artifacts/closed-role-v1/role-design-evidence.json",
+      "sha256": "1623629f046e4d63f1c10bf8e754fc7ada6c945f306aa65d5bd6b3155543d31e"
+    },
+    "prior-830192d25362f6f78828a833ec5d02ad8f420a7e30e82b664913fa87a9eca999.json": {
+      "path": ".practice-artifacts/closed-role-v1/prior-closed-manifests/830192d25362f6f78828a833ec5d02ad8f420a7e30e82b664913fa87a9eca999.json",
+      "sha256": "830192d25362f6f78828a833ec5d02ad8f420a7e30e82b664913fa87a9eca999"
+    },
+    "prior-87eb8c7a5a0a9609ddfd20166eaa1146db5f8cf6052cd895e99186febb3b9850.json": {
+      "path": ".practice-artifacts/closed-role-v1/prior-closed-manifests/87eb8c7a5a0a9609ddfd20166eaa1146db5f8cf6052cd895e99186febb3b9850.json",
+      "sha256": "87eb8c7a5a0a9609ddfd20166eaa1146db5f8cf6052cd895e99186febb3b9850"
+    }
+  },
+  "listener": "127.0.0.1:4397",
+  "cpuAffinity": [
+    5
+  ],
+  "nice": 10,
+  "negative": {
+    "isolatedIndexSha256": "21b06e1e9dcc0503bea191eb7a5051dad454c7b2a14843b8be5395057d24b683",
+    "exitCode": 1,
+    "seconds": 59.705,
+    "portObservations": 396,
+    "listenerEverObserved": false,
+    "portClosedAfterExit": true,
+    "explicitRejection": true
+  },
+  "unknownPoolNegative": {
+    "isolatedIndexSha256": "7f393f30f33fc578fde0b3ee359ef7d27fe77c64fea6a1dd4214d1dc2f35e46c",
+    "exitCode": 1,
+    "seconds": 2.577,
+    "portObservations": 17,
+    "listenerEverObserved": false,
+    "portClosedAfterExit": true,
+    "explicitRejection": true
+  },
+  "positive": {
+    "status": 200,
+    "activeVersion": "baseline-v1",
+    "versions": [
+      {
+        "id": "baseline-v1",
+        "admission": "baseline",
+        "rulesVersion": "f27bc41:ba562bb81036eab954eaecf602011a4b7b213243",
+        "fingerprint": "a11c0f474473ebe24272438631b3d4b2b5adc0f887e1ee1415662679a91cfb6c"
+      }
+    ],
+    "seconds": 2.69,
+    "portClosedAfterStop": true
+  },
+  "endUtc": "2026-12-27T11:07:46.713812+00:00",
+  "inputsUnchanged": true,
+  "outputSha256": {
+    "baseline-config.json": "6cf62f621534372cdeb7758ebafce80cb7c91d296d05e3bf2577b2fc94e810bf",
+    "baseline-startup.log": "fa0e6d3b83575c0e17ab76612e16fb1334500d4527f075cb0122f60712be7308",
+    "candidate-rejected.log": "e47a39ff24ae0cbecaa77746f5a80e048671d70327a268e6ec05f8aaa307fe5d",
+    "index-reference.json": "68bf1c46f7fecc1dced16c98fa89217019511714aa88457cc2d5d3a200d1ab64",
+    "unknown-pool-rejected.log": "54b2d2866bcfb0014b71ab0fe086fd90ae6db44bfa6f6530843c38e47f137921"
+  }
+}

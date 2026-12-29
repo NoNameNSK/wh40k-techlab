@@ -1,0 +1,26 @@
+# Soft target-aware movement generation v1 (disclosed-only experiment)
+
+Base: 6edd769b08d62df351e5e7ecb7e8e5051ce705f1. This is an opt-in heuristic generation experiment, **not** a promoted/trained policy or evidence of stronger play. Existing corrected legacy V4 is untouched and explicitly outside this switch. No held-out, pilot, prospective-40 or closed result was used.
+
+## Method
+
+The existing roster-derived TurnPlan, exclusive assignment, deadline, suggested replacements and current occupied controls remain authoritative to the unchanged score/ranker. A separate per-unit soft agenda may propose up to two *specific* target/model/weapon/mode hypotheses, sampling at most six target units, three own models and two target models per group. It uses printed weapon range and rough visible LOS/charge lower bounds, not fixed range buckets. A later-turn tag is conditional on another own normal movement; it is not a feasible route, hit, declaration, future reservation or mission score.
+
+Only the Movement phase ordinary queues participate. Pass/mandatory preparation and the first ordinary per-unit rotation precede agenda construction. Up to two target-specific endpoints per unit share the normal rotation, attempts, engine-probe cap and deadline. Broad geometry rejects invalid translations before the same engine validates the remainder. No new scoring term, hard role allocation or extra simulation budget. Some subsequent ordinary candidates may be displaced at the existing cap; the candidate set is not guaranteed a superset under that cap.
+
+There are limitations: formation translation only (no global route optimizer), a bounded set of straight directions, simplified charge distance, conditional LOS not guaranteed after enemy reply, approximate printed effectiveness used only for shortlist priority. The existing scorer may reject every new endpoint. It is not a measure of realized offensive effect.
+
+## Disclosed fixtures
+
+- R1 role comparison, seat 1 R3, exact prefix snapshot v145: an added 18-inch ranged geometry proposal retains the actual holder's objective 1 and a visible lane. A separate alternative improves a feasible charge target against 2-3; the actual historical later melee was against Lucius, not proof of success for the new target.
+- Train role-onpolicy parent 1, seat 2 R2 v75: historical later charge declarations did not result in displacement, shots or melee. Extra target-specific charge lower-bound and later-move alternatives are legal Movement actions only; the current home holder 2-2 remains occupied in the checked previews.
+- Train role-onpolicy parent 2, seat 1 R2 v91: historical full own turn had no shots/charges/mission declaration. One extra 48-inch printed-range visible lane candidate is generated, while the home control remains; **no hit, declaration or future attack is inferred**.
+- Existing disclosed opening-movement fixture: legacy capture objectives and occupied home controls remain unchanged. Artificial negative controls remove a target and set round five; stale dead target not proposed and no later-round promise in final round.
+
+All three new fixtures are exact source-tape prefix replays with every authoritative prefix digest verified, then masked for the indicated seat; fixture carries original tape-file SHA256 and final digest. The test suite also checks candidate budget/engine legality and identical scoring for the same action.
+
+## Predeclared comparison (NOT run; separate approval to execute)
+
+Run only after root authorizes an isolated *disclosed* experiment, with the base heuristic comparator and new generation-only heuristic under same scenario pair, start layout, seat swap, mission, independent identical planner/rules RNG streams, style, absolute budget, probe/candidate limits, and exact replay accounting. Select public/disclosed scenario seeds before observing results, paired across seats (at least four scenario families with combat roles and terrain; ≥2 paired swaps per family). Never reuse the current prospective/closed split as development data. Keep the comparator generation unchanged and do not mix model tuning.
+
+First predeclare attack-staging selection from a neutral baseline turn sample: movement owners with actual live board source/target and existing current or next-own-move printed-range/charge lower-bound (not objective-only staging), include no-op/blocked LOS and end-game holder negative controls. Audit target identity, actual route and objective holder/replacement at start/end; distinguish declaration, completed charge displacement, completed attack resolution, wounds/destroyed value, enemy denied mission/VP and next-own-turn realized attack. No credit merely for geometric proximity or a declaration. Report per paired game and family, not independent pseudo-samples of many turns. Secondary metrics: VP and material trade, objective hold/replacement, mission completion, illegal actions, exact replay mismatch, fallback/probe/time overruns and p95 wall time. Stop on legality/replay regression; do not claim strength if coverage absent, no additional realized combat, or mission/holder/speed materially regresses. No promotion without a separately frozen independent check.

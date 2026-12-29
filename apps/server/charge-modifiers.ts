@@ -1,4 +1,4 @@
-import { internalRivalriesCharacter, avatarOfPerfectionActive, movementPhaseKey, lightOfTheEmperorApplies, attackBoostChargePenalty, cpTurn, postShotMovementPenalty, skyMoveFor, annihilationLegionUnit, unitBelowHalfStrength, hasChivalricQuality, khorneBlessingApplies, commanderModeApplies, matriarchAuraApplies, datasheetMovementRollBonus, synapticImperativeActive, detachmentChargeRollBonus, attackBoostChargeBonus, csmUnitBearer, chaosMarkedEnemy, rosterStratagemActive, graviticPulseActive, chargeRunesOfFortune, type Seat, type Snapshot } from '@techlab/protocol';
+import { internalRivalriesCharacter, avatarOfPerfectionActive, movementPhaseKey, lightOfTheEmperorApplies, attackBoostChargePenalty, cpTurn, postShotMovementPenalty, skyMoveFor, annihilationLegionUnit, unitBelowHalfStrength, hasChivalricQuality, khorneBlessingApplies, commanderModeApplies, matriarchAuraApplies, datasheetMovementRollBonus, synapticImperativeActive, detachmentChargeRollBonus, attackBoostChargeBonus, csmUnitBearer, chaosMarkedEnemy, rosterStratagemActive, graviticPulseActive, chargeRunesOfFortune, gravInhibitorChargeTargets, type Seat, type Snapshot } from '@techlab/protocol';
 
 // Pure model of a normal declaration, shared by game resolution and search.
 // Reactions applied after declaration may still change the roll or targets.
@@ -21,5 +21,6 @@ export function declaredChargeModifiers(state: Snapshot, actor: Seat, members: N
   const gravitic = !rivalsIgnore && graviticPulseActive(state, unit) ? true as const : undefined;
   const runesOfFortune = rivalsIgnore ? undefined : chargeRunesOfFortune(state, targets);
 
-  return { penalty, bonus, gravitic, runesOfFortune, annihilation };
+  return { penalty, bonus, gravitic, runesOfFortune, annihilation,
+    gravInhibitorTargets: gravInhibitorChargeTargets(state,members[0],targets) };
 }

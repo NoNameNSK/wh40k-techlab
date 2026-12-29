@@ -1,3 +1,5 @@
+import { practiceMode, roomApiPath, sessionStorageKey, enterApiPath } from './practice-path';
+import { PracticeLobby } from './practice-lobby';
 import { SensorMarkerSetup } from "./mission-objective-tokens";
 import { sensorMarkerSetupOptions } from "@techlab/protocol";
 import { Brand } from './brand';
@@ -127,7 +129,7 @@ function KhorneBlessingChoice({ snapshot, me, connected, act }: {
 }
 
 function savedSession(): Session | null {
-  try { return JSON.parse(localStorage.getItem('techlab-session') ?? 'null'); }
+  try { return JSON.parse(localStorage.getItem(sessionStorageKey) ?? 'null'); }
   catch { return null; }
 }
 
@@ -301,13 +303,13 @@ function App() {
   async function enter(path: string, body: object) {
     setError('');
     try {
-      const response = await fetch('/api/' + path, {
+      const response = await fetch(enterApiPath(path), {
         method: 'POST', headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify(body),
       });
       const payload = await response.json();
       if (!response.ok) throw new Error(payload.error);
-      localStorage.setItem('techlab-session', JSON.stringify(payload));
+      localStorage.setItem(sessionStorageKey, JSON.stringify(payload));
       setRoom(undefined);
       setSession(payload);
       if (path === 'recover' || path === 'join' && hash.startsWith('#join=')) {
@@ -321,8 +323,8 @@ function App() {
     }
   }
 
-  const recovery = new URLSearchParams(hash.slice(1)).get('recover');
-  const resumeRoom = new URLSearchParams(hash.slice(1)).get('resume');
+  const recovery = practiceMode ? null : new URLSearchParams(hash.slice(1)).get('recover');
+  const resumeRoom = practiceMode ? null : new URLSearchParams(hash.slice(1)).get('resume');
   const resumeSeat = new URLSearchParams(hash.slice(1)).get('seat');
   useEffect(() => {
     if (!resumeRoom || !/^[A-F0-9]{10}$/i.test(resumeRoom) || (resumeSeat !== '1' && resumeSeat !== '2')) return;
@@ -338,10 +340,10 @@ function App() {
       return;
     }
     setError('');
-    void fetch('/api/rooms/' + code + '/layouts', { signal: controller.signal }).then(response => {
+    void fetch(roomApiPath(code) + '/layouts', { signal: controller.signal }).then(response => {
       if (!response.ok) throw new Error('В этом браузере не найдена действующая сессия комнаты. Откройте личную ссылку восстановления.');
       const restored: Session = { code, seat };
-      localStorage.setItem('techlab-session', JSON.stringify(restored));
+      localStorage.setItem(sessionStorageKey, JSON.stringify(restored));
       setRoom(undefined);
       setSession(restored);
       clearResume();
@@ -352,17 +354,18 @@ function App() {
     });
     return () => controller.abort();
   }, [resumeRoom, resumeSeat, session?.code, session?.seat]);
-  const invitation = new URLSearchParams(hash.slice(1)).get('join');
+  const invitation = practiceMode ? null : new URLSearchParams(hash.slice(1)).get('join');
   const simulation = hash === '#simulate';
   const combat = hash === '#combat';
 
   const roomCode = room?.code;
+  const practice = (room as (Room & {practice?:{modelVersion:string;rulesVersion:string;thinking:boolean;problem?:string}})|undefined)?.practice;
   useEffect(() => {
     if (!roomCode) return;
     const controller = new AbortController();
     setConfigurationError('');
     const get = async (suffix: string) => {
-      const response = await fetch('/api/rooms/' + roomCode + suffix, { signal: controller.signal });
+      const response = await fetch(roomApiPath(roomCode) + suffix, { signal: controller.signal });
       if (!response.ok) throw new Error('Настройки партии недоступны');
       return response.json();
     };
@@ -388,7 +391,7 @@ function App() {
     let ws: WebSocket;
     let disconnectReported = false;
     function connect() {
-      const url = new URL('/api/rooms/' + session!.code + '/live', location.href);
+      const url = new URL(roomApiPath(session!.code) + '/live', location.href);
       url.protocol = location.protocol === 'https:' ? 'wss:' : 'ws:';
       ws = new WebSocket(url);
       socket.current = ws;
@@ -632,12 +635,12 @@ function App() {
   const identity = session && (
       <div className="room-identity">
         {battleStarted && <button type="button" aria-pressed={strategy} onClick={() => setStrategy(!strategy)}>Интерфейс · {strategy ? 'Strategy' : 'Классика'}</button>}
-        <h1>Комната {session.code}</h1>
+        <h1>{practiceMode ? 'Тренировка ' : 'Комната '}{session.code}</h1>
         <span className="room-connection" data-connected={connected}>{connected ? 'На связи' : 'Подключение…'}</span>
       {recoveryLink && <details><summary>Личная ссылка восстановления</summary>
         <input aria-label="Личная ссылка" readOnly value={recoveryLink} onFocus={event => event.target.select()} />
       </details>}
-      <button onClick={() => { localStorage.removeItem('techlab-session'); setSession(null); setRoom(undefined); setConnected(false); }}>К выбору комнаты</button>
+      <button onClick={() => { localStorage.removeItem(sessionStorageKey); setSession(null); setRoom(undefined); setConnected(false); }}>{practiceMode?'К выбору тренировки':'К выбору комнаты'}</button>
       </div>
   );
   const replayPicker = <label className="file">{lobby && <LobbyIcon icon="replay" />}Открыть файл повтора <input type="file" accept=".json,.json.gz,.gz,application/json,application/gzip"
@@ -647,7 +650,7 @@ function App() {
     <header><Brand />
       {compactHeader && identity}
       <nav aria-label="Режим игры">
-        <a href="./" aria-current={lobby ? 'page' : undefined}>Сетевая партия</a>
+        <a href={practiceMode ? "/practice" : "./"} aria-current={lobby ? 'page' : undefined}>{practiceMode ? 'Локальная тренировка' : 'Сетевая партия'}</a>
       </nav>
       <GameGuide />
     </header>
@@ -663,6 +666,7 @@ function App() {
       <h1>Возврат в партию</h1>
       <button onClick={() => void enter('recover', { recovery })}>Восстановить место</button>
     </section> : !session || lobby ? <section className="lobby-menu">
+      {practiceMode ? <><PracticeLobby enter={body=>enter('create',body)} />{replayPicker}</> : <>
       <div className="lobby-edition">Warhammer 40,000</div>
       <h1>Комната партии</h1>
       <div className="lobby-modes">
@@ -673,9 +677,13 @@ function App() {
       <form className="lobby-join" onSubmit={join}><label htmlFor="join-code">Код комнаты</label>
         <input id="join-code" placeholder="Код или ссылка" value={code} onChange={event => setCode(parseRoomCode(event.target.value))} required pattern="[a-fA-F0-9]{10}" title="Введите 10 символов кода или вставьте приглашение" />
         <button disabled={!code}>Присоединиться</button></form>
-      {replayPicker}
+      {replayPicker}</>}
     </section> : <section className="match-room">
       {!compactHeader && identity}
+      {practiceMode && practice && <aside className="practice-notice" aria-label="Статус локального соперника">
+        <p>Версия соперника: <strong>{practice.modelVersion}</strong> · {practice.thinking ? 'Соперник обдумывает ход…' : 'Ожидание решения'}</p>
+        {practice.problem && <p role="alert">{practice.problem}</p>}
+      </aside>}
       {room && room.seats < 2 && <InvitePanel key={session.code} code={session.code} />}
       {room && <>
         <PhaseAnnouncement key={room.code} snapshot={room.snapshot} me={me} />
@@ -808,7 +816,8 @@ function App() {
           {me && <span className="outcome-score">Я · {totalPoints(room.snapshot.scores?.[me])} VP
             {' / '}Оппонент · {totalPoints(room.snapshot.scores?.[me === 1 ? 2 : 1])} VP</span>}
           <span>Партия завершена · {room.snapshot.finished}</span>
-          <a href={'/api/rooms/' + room.code + '/replay'} download>Сохранить повтор</a>
+          <a href={roomApiPath(room.code) + '/replay'} download>Сохранить повтор</a>
+          {practiceMode && <a href={roomApiPath(room.code) + '/analysis'} download="analysis.json">Сохранить анализ решений</a>}
         </div>}
         {battleStarted && !room.snapshot.finished && !room.snapshot.finalScoring && <div className="turn-panel room-turn-panel">
           {battleStarted && <>
@@ -1107,8 +1116,8 @@ function App() {
                 patronSelection={patronSelection} onPatronSelection={selectPatrons}
                 mapAttackRequest={mapAttackRequest?.code === room.code &&
                   mapAttackRequest.turn === [room.snapshot.round, room.snapshot.active, room.snapshot.phase].join(':') ? mapAttackRequest : undefined} />}
-              {battleStarted && !room.snapshot.finalScoring && !room.snapshot.finished && <MatchFinishControls room={room} me={me} connected={connected} act={act} />}
-                <a href={'/api/rooms/' + session.code + '/replay'}>Скачать повтор</a>
+              {!practiceMode && battleStarted && !room.snapshot.finalScoring && !room.snapshot.finished && <MatchFinishControls room={room} me={me} connected={connected} act={act} />}
+                <a href={roomApiPath(session.code) + '/replay'}>Скачать повтор</a>
                 {settingsBelowMap && replayPicker}
               </>}
               layouts={config?.layouts} stagedSelection={pack?.stagedSelection ?? (config ? false : undefined)}
@@ -1117,7 +1126,7 @@ function App() {
 
         </div>}
         {(room.seats !== 2 || !me) && <MatchJournal key={room.code} room={room} connected={connected} act={act} />}
-        {!settingsBelowMap && <a href={'/api/rooms/' + session.code + '/replay'}>Скачать повтор</a>}
+        {!settingsBelowMap && <a href={roomApiPath(session.code) + '/replay'}>Скачать повтор</a>}
       </>}
     </section>}
     {!lobby && !record && !settingsBelowMap && replayPicker}
@@ -1133,7 +1142,7 @@ function Root() {
     return ()=>window.removeEventListener('hashchange',update);
   },[]);
   const params=new URLSearchParams(hash.slice(1));
-  if(params.has('replays') || params.has('replay')) return <ReplayLibrary params={params}/>;
+  if(!practiceMode && (params.has('replays') || params.has('replay'))) return <ReplayLibrary params={params}/>;
   return <App />;
 }
 
