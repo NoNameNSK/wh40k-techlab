@@ -388,9 +388,42 @@ function App() {
     setMovementPreviews({});
     let disposed = false;
     let retry: number;
-    let ws: WebSocket;
+    let ws: WebSocket | undefined;
+    const controller = new AbortController();
     let disconnectReported = false;
-    function connect() {
+    function reconnect() {
+      if (!disconnectReported) {
+        disconnectReported = true;
+        reportGameError({ title: 'Потеряно соединение', message: 'Связь с игровой комнатой прервана. NadvalCyberFly пытается подключиться снова.' });
+      }
+      retry = window.setTimeout(connect, 800);
+    }
+    async function connect() {
+      // A rejected WebSocket handshake hides the HTTP status from the browser.
+      // Check the room cookie first, keeping proxy authentication separate.
+      try {
+        const response = await fetch(roomApiPath(session!.code) + '/layouts', {
+          method: 'HEAD', cache: 'no-store', signal: controller.signal,
+        });
+        if (disposed) return;
+        if (response.status === 401 && response.headers.has('WWW-Authenticate')) {
+          setError('Для доступа к серверу обновите страницу и войдите снова. Сессия комнаты сохранена.');
+          return;
+        }
+        if (response.status === 401) {
+          if (savedSession()?.code === session!.code) localStorage.removeItem(sessionStorageKey);
+          setConnected(false);
+          setRoom(undefined);
+          setSession(null);
+          setError(practiceMode ? 'Сессия тренировки завершена. Начните новую тренировку.' :
+            'Сохранённая сессия комнаты недоступна. Откройте личную ссылку восстановления или выберите другую комнату.');
+          return;
+        }
+        if (!response.ok) return reconnect();
+      } catch {
+        if (!disposed) reconnect();
+        return;
+      }
       const url = new URL(roomApiPath(session!.code) + '/live', location.href);
       url.protocol = location.protocol === 'https:' ? 'wss:' : 'ws:';
       ws = new WebSocket(url);
@@ -436,16 +469,12 @@ function App() {
       };
       ws.onclose = () => {
         if (disposed) return;
-        if (!disconnectReported) {
-          disconnectReported = true;
-          reportGameError({ title: 'Потеряно соединение', message: 'Связь с игровой комнатой прервана. NadvalCyberFly пытается подключиться снова.' });
-        }
         phaseCommands.current.clear();
         movementCommands.current.clear();
         setConnected(false);
         setMovementPreviews({});
         previewQueue.current.sent = undefined;
-        retry = window.setTimeout(connect, 800);
+        reconnect();
       };
     }
     connect();
@@ -454,7 +483,8 @@ function App() {
       window.clearTimeout(retry);
       window.clearTimeout(previewQueue.current.timer);
       previewQueue.current = {};
-      ws.close();
+      controller.abort();
+      ws?.close();
     };
   }, [session, recovery, reportGameError, setError]);
 
