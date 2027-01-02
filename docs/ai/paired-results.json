@@ -1,0 +1,1754 @@
+{
+  "modelHash": "adc3b6912c7928451df9032a7894d2a345533c33f7b76392e9b6a49d500ef906",
+  "stableHash": "9fda2e129ab164da3dadbf9649f1be332deb1a9d0bb6c189fa5ff42bc0769b3c",
+  "summary": [
+    {
+      "variant": "paired",
+      "phase": "development",
+      "games": 6,
+      "wins": 3,
+      "draws": 0,
+      "losses": 3,
+      "changed": 4,
+      "better": 1,
+      "worse": 1,
+      "delta": -2,
+      "decisions": 17,
+      "replacements": 5
+    },
+    {
+      "variant": "stable",
+      "phase": "development",
+      "games": 6,
+      "wins": 4,
+      "draws": 0,
+      "losses": 2,
+      "changed": 3,
+      "better": 1,
+      "worse": 1,
+      "delta": 10,
+      "decisions": 17,
+      "replacements": 3
+    },
+    {
+      "variant": "stable",
+      "phase": "final",
+      "games": 12,
+      "wins": 5,
+      "draws": 1,
+      "losses": 6,
+      "changed": 4,
+      "better": 0,
+      "worse": 4,
+      "delta": -42,
+      "decisions": 25,
+      "replacements": 4
+    },
+    {
+      "variant": "guarded",
+      "phase": "retest",
+      "games": 5,
+      "wins": 5,
+      "draws": 0,
+      "losses": 0,
+      "changed": 1,
+      "better": 0,
+      "worse": 1,
+      "delta": -2,
+      "decisions": 11,
+      "replacements": 1
+    },
+    {
+      "variant": "guarded",
+      "phase": "fresh",
+      "games": 6,
+      "wins": 3,
+      "draws": 0,
+      "losses": 3,
+      "changed": 1,
+      "better": 0,
+      "worse": 0,
+      "delta": 0,
+      "decisions": 18,
+      "replacements": 1
+    }
+  ],
+  "controls": [
+    {
+      "name": "control-2411-9-1",
+      "variant": "control",
+      "seed": 2411,
+      "page": "9",
+      "seat": 1,
+      "first": 2,
+      "layout": "armageddon-v1.3-p9",
+      "points": [
+        44,
+        36
+      ],
+      "digest": "e854874b869218f98c154499491b96742f3a17129ecf725bf9a721f4bac895be",
+      "commands": 311,
+      "finished": true,
+      "round": 5,
+      "illegal": 0,
+      "fallback": 0,
+      "replay": true,
+      "trace": []
+    },
+    {
+      "name": "control-2467-10-1",
+      "variant": "control",
+      "seed": 2467,
+      "page": "10",
+      "seat": 1,
+      "first": 1,
+      "layout": "armageddon-v1.4-p10",
+      "points": [
+        53,
+        14
+      ],
+      "digest": "4617ee0e1a381fe1b34bc92ed3f72d03dba3df25422a8aa0c704a53bd03d6f67",
+      "commands": 293,
+      "finished": true,
+      "round": 5,
+      "illegal": 0,
+      "fallback": 0,
+      "replay": true,
+      "trace": []
+    },
+    {
+      "name": "control-2521-11-1",
+      "variant": "control",
+      "seed": 2521,
+      "page": "11",
+      "seat": 1,
+      "first": 1,
+      "layout": "armageddon-v1.4-p11",
+      "points": [
+        41,
+        23
+      ],
+      "digest": "4bf5ee072a7569dd9a21340c1c6ebd07ded6b6b7be553824a0e85d3a2445d404",
+      "commands": 330,
+      "finished": true,
+      "round": 5,
+      "illegal": 0,
+      "fallback": 0,
+      "replay": true,
+      "trace": []
+    },
+    {
+      "name": "control-2609-9-1",
+      "variant": "control",
+      "seed": 2609,
+      "page": "9",
+      "seat": 1,
+      "first": 2,
+      "layout": "armageddon-v1.3-p9",
+      "points": [
+        39,
+        56
+      ],
+      "digest": "5322012974d68608733eada278908440ee14ada967ded213c7441f1cc6d64b0e",
+      "commands": 266,
+      "finished": true,
+      "round": 5,
+      "illegal": 0,
+      "fallback": 0,
+      "replay": true,
+      "trace": []
+    },
+    {
+      "name": "control-2671-10-1",
+      "variant": "control",
+      "seed": 2671,
+      "page": "10",
+      "seat": 1,
+      "first": 1,
+      "layout": "armageddon-v1.4-p10",
+      "points": [
+        43,
+        16
+      ],
+      "digest": "e5d4a5a729ae8a7e55e66dfe761ec06d65ea52f1b7f0d4c0401a1ad00a22deb3",
+      "commands": 305,
+      "finished": true,
+      "round": 5,
+      "illegal": 0,
+      "fallback": 0,
+      "replay": true,
+      "trace": []
+    },
+    {
+      "name": "control-2731-11-1",
+      "variant": "control",
+      "seed": 2731,
+      "page": "11",
+      "seat": 1,
+      "first": 1,
+      "layout": "armageddon-v1.4-p11",
+      "points": [
+        41,
+        35
+      ],
+      "digest": "bd5890a2e14989743d3a9dd5ae2c5923944c0d70e264f26e41e3c6b170da4f1f",
+      "commands": 262,
+      "finished": true,
+      "round": 5,
+      "illegal": 0,
+      "fallback": 0,
+      "replay": true,
+      "trace": []
+    },
+    {
+      "name": "control-2801-9-1",
+      "variant": "control",
+      "seed": 2801,
+      "page": "9",
+      "seat": 1,
+      "first": 1,
+      "layout": "armageddon-v1.3-p9",
+      "points": [
+        46,
+        38
+      ],
+      "digest": "4f0ca6e74592a77b7174c8dc01c30159a24e0caaa19f7dda95d92a2e5bc4442d",
+      "commands": 279,
+      "finished": true,
+      "round": 5,
+      "illegal": 0,
+      "fallback": 0,
+      "replay": true,
+      "trace": []
+    },
+    {
+      "name": "control-2851-10-1",
+      "variant": "control",
+      "seed": 2851,
+      "page": "10",
+      "seat": 1,
+      "first": 1,
+      "layout": "armageddon-v1.4-p10",
+      "points": [
+        48,
+        19
+      ],
+      "digest": "cfd6babb3194c63377a14929ac4d080540f6c17893c47642c36aadf599087c58",
+      "commands": 258,
+      "finished": true,
+      "round": 5,
+      "illegal": 0,
+      "fallback": 0,
+      "replay": true,
+      "trace": []
+    },
+    {
+      "name": "control-2903-11-1",
+      "variant": "control",
+      "seed": 2903,
+      "page": "11",
+      "seat": 1,
+      "first": 1,
+      "layout": "armageddon-v1.4-p11",
+      "points": [
+        55,
+        24
+      ],
+      "digest": "cd43cf8640c993fb3b2e6e26db8d1685ed614edac21c2274fac88049578939b6",
+      "commands": 297,
+      "finished": true,
+      "round": 5,
+      "illegal": 0,
+      "fallback": 0,
+      "replay": true,
+      "trace": []
+    },
+    {
+      "name": "control-3001-9-1",
+      "variant": "control",
+      "seed": 3001,
+      "page": "9",
+      "seat": 1,
+      "first": 2,
+      "layout": "armageddon-v1.3-p9",
+      "points": [
+        57,
+        47
+      ],
+      "digest": "dd71f7f12b4ecd2aa6b8bafb4d783d4f57d2f7b8872002130f67f2b2fc47c198",
+      "commands": 294,
+      "finished": true,
+      "round": 5,
+      "illegal": 0,
+      "fallback": 0,
+      "replay": true,
+      "trace": []
+    },
+    {
+      "name": "control-3061-10-1",
+      "variant": "control",
+      "seed": 3061,
+      "page": "10",
+      "seat": 1,
+      "first": 2,
+      "layout": "armageddon-v1.4-p10",
+      "points": [
+        46,
+        26
+      ],
+      "digest": "e3f5480fd4b85737cb6b344810f9d6b445bab0aed55cd61ec02be5354716ec08",
+      "commands": 335,
+      "finished": true,
+      "round": 5,
+      "illegal": 0,
+      "fallback": 0,
+      "replay": true,
+      "trace": []
+    },
+    {
+      "name": "control-3121-11-1",
+      "variant": "control",
+      "seed": 3121,
+      "page": "11",
+      "seat": 1,
+      "first": 1,
+      "layout": "armageddon-v1.4-p11",
+      "points": [
+        62,
+        17
+      ],
+      "digest": "5dfad4c062a8b4d64b1eb695726bc1cd50bbd4ceac50837e0844ee25a0cfcc2b",
+      "commands": 273,
+      "finished": true,
+      "round": 5,
+      "illegal": 0,
+      "fallback": 0,
+      "replay": true,
+      "trace": []
+    }
+  ],
+  "rows": [
+    {
+      "name": "paired-2411-9-1",
+      "phase": "development",
+      "variant": "paired",
+      "seat": 1,
+      "seed": 2411,
+      "points": [
+        44,
+        36
+      ],
+      "margin": 8,
+      "delta": 0,
+      "commands": 311,
+      "fallback": 0,
+      "changes": 0,
+      "decisions": [
+        {
+          "version": 94,
+          "round": 2,
+          "kind": "reformUnit",
+          "gain": -0.6145814778180422,
+          "minimum": -1.5579543709670747,
+          "maximum": -0.17619555276366694,
+          "changed": false
+        },
+        {
+          "version": 236,
+          "round": 4,
+          "kind": "reformUnit",
+          "gain": -0.8166265651454094,
+          "minimum": -1.7090483224403048,
+          "maximum": 0.15778251256964418,
+          "changed": false
+        },
+        {
+          "version": 243,
+          "round": 4,
+          "kind": "proposeShot",
+          "gain": -3.0161505009142466,
+          "minimum": -4.041350272214188,
+          "maximum": -1.037165177071358,
+          "changed": false
+        }
+      ]
+    },
+    {
+      "name": "paired-2411-9-2",
+      "phase": "development",
+      "variant": "paired",
+      "seat": 2,
+      "seed": 2411,
+      "points": [
+        44,
+        36
+      ],
+      "margin": -8,
+      "delta": 0,
+      "commands": 311,
+      "fallback": 0,
+      "changes": 1,
+      "decisions": [
+        {
+          "version": 73,
+          "round": 2,
+          "kind": "reformUnit",
+          "gain": -3.064051821480392,
+          "minimum": -4.441896786994344,
+          "maximum": -0.18916496430434904,
+          "changed": false
+        },
+        {
+          "version": 193,
+          "round": 4,
+          "kind": "reformUnit",
+          "gain": -0.5598686669523887,
+          "minimum": -1.0292399644316041,
+          "maximum": 0.2990058563564367,
+          "changed": false
+        },
+        {
+          "version": 208,
+          "round": 4,
+          "kind": "rollCharge",
+          "gain": 0.6724322338315212,
+          "minimum": -0.7000869113515475,
+          "maximum": 1.6437639190037663,
+          "changed": true
+        }
+      ]
+    },
+    {
+      "name": "stable-2411-9-1",
+      "phase": "development",
+      "variant": "stable",
+      "seat": 1,
+      "seed": 2411,
+      "points": [
+        44,
+        36
+      ],
+      "margin": 8,
+      "delta": 0,
+      "commands": 311,
+      "fallback": 0,
+      "changes": 0,
+      "decisions": [
+        {
+          "version": 94,
+          "round": 2,
+          "kind": "reformUnit",
+          "gain": -0.3467928567329772,
+          "minimum": -0.5813112007341474,
+          "maximum": 0.03712074015883472,
+          "changed": false
+        },
+        {
+          "version": 236,
+          "round": 4,
+          "kind": "reformUnit",
+          "gain": 0,
+          "minimum": 0,
+          "maximum": 0,
+          "changed": false
+        },
+        {
+          "version": 243,
+          "round": 4,
+          "kind": "proposeShot",
+          "gain": 0.003308365983769184,
+          "minimum": 0,
+          "maximum": 0.017215688644869102,
+          "changed": false
+        }
+      ]
+    },
+    {
+      "name": "stable-2411-9-2",
+      "phase": "development",
+      "variant": "stable",
+      "seat": 2,
+      "seed": 2411,
+      "points": [
+        40,
+        46
+      ],
+      "margin": 6,
+      "delta": 14,
+      "commands": 301,
+      "fallback": 0,
+      "changes": 1,
+      "decisions": [
+        {
+          "version": 73,
+          "round": 2,
+          "kind": "reformUnit",
+          "gain": -4.359534834606031,
+          "minimum": -5.003747312177603,
+          "maximum": -1.033487117052967,
+          "changed": false
+        },
+        {
+          "version": 193,
+          "round": 4,
+          "kind": "reformUnit",
+          "gain": 0.7168312525416836,
+          "minimum": 0.3748159295247524,
+          "maximum": 0.8965836894098203,
+          "changed": true
+        },
+        {
+          "version": 208,
+          "round": 4,
+          "kind": "rollCharge",
+          "gain": -2.012373376844109,
+          "minimum": -2.2178661439372727,
+          "maximum": -1.3009665756659048,
+          "changed": false
+        }
+      ]
+    },
+    {
+      "name": "paired-2467-10-1",
+      "phase": "development",
+      "variant": "paired",
+      "seat": 1,
+      "seed": 2467,
+      "points": [
+        55,
+        14
+      ],
+      "margin": 41,
+      "delta": 2,
+      "commands": 281,
+      "fallback": 0,
+      "changes": 2,
+      "decisions": [
+        {
+          "version": 74,
+          "round": 2,
+          "kind": "reformUnit",
+          "gain": -0.07851335977437043,
+          "minimum": -0.7528584453748545,
+          "maximum": 0.6052389042670293,
+          "changed": false
+        },
+        {
+          "version": 142,
+          "round": 3,
+          "kind": "rollCharge",
+          "gain": 1.6121061535808927,
+          "minimum": 0.2299536491211761,
+          "maximum": 2.362767689231532,
+          "changed": true
+        },
+        {
+          "version": 193,
+          "round": 4,
+          "kind": "reformUnit",
+          "gain": 0.4738729062624033,
+          "minimum": -0.2544645336852426,
+          "maximum": 1.4741885667188495,
+          "changed": true
+        }
+      ]
+    },
+    {
+      "name": "paired-2467-10-2",
+      "phase": "development",
+      "variant": "paired",
+      "seat": 2,
+      "seed": 2467,
+      "points": [
+        55,
+        12
+      ],
+      "margin": -43,
+      "delta": -4,
+      "commands": 299,
+      "fallback": 0,
+      "changes": 1,
+      "decisions": [
+        {
+          "version": 107,
+          "round": 2,
+          "kind": "reformUnit",
+          "gain": -1.057391850427463,
+          "minimum": -2.1372127357677826,
+          "maximum": -0.5051980626382352,
+          "changed": false
+        },
+        {
+          "version": 179,
+          "round": 3,
+          "kind": "rollCharge",
+          "gain": 2.006360242182962,
+          "minimum": 1.0589279999665202,
+          "maximum": 3.573324631312615,
+          "changed": true
+        }
+      ]
+    },
+    {
+      "name": "stable-2467-10-1",
+      "phase": "development",
+      "variant": "stable",
+      "seat": 1,
+      "seed": 2467,
+      "points": [
+        53,
+        14
+      ],
+      "margin": 39,
+      "delta": 0,
+      "commands": 293,
+      "fallback": 0,
+      "changes": 0,
+      "decisions": [
+        {
+          "version": 74,
+          "round": 2,
+          "kind": "reformUnit",
+          "gain": -0.23694054683837962,
+          "minimum": -0.34052855050483044,
+          "maximum": 0.05452040337963726,
+          "changed": false
+        },
+        {
+          "version": 142,
+          "round": 3,
+          "kind": "rollCharge",
+          "gain": -0.5659800122374056,
+          "minimum": -0.6237748529823579,
+          "maximum": -0.3658968494060357,
+          "changed": false
+        },
+        {
+          "version": 201,
+          "round": 4,
+          "kind": "reformUnit",
+          "gain": 0.37413233096153914,
+          "minimum": 0.1681216412405235,
+          "maximum": 0.42535137657670896,
+          "changed": false
+        }
+      ]
+    },
+    {
+      "name": "stable-2467-10-2",
+      "phase": "development",
+      "variant": "stable",
+      "seat": 2,
+      "seed": 2467,
+      "points": [
+        55,
+        12
+      ],
+      "margin": -43,
+      "delta": -4,
+      "commands": 299,
+      "fallback": 0,
+      "changes": 1,
+      "decisions": [
+        {
+          "version": 107,
+          "round": 2,
+          "kind": "reformUnit",
+          "gain": -0.3319840000132672,
+          "minimum": -0.7838083238571067,
+          "maximum": 0.04835413165122886,
+          "changed": false
+        },
+        {
+          "version": 179,
+          "round": 3,
+          "kind": "rollCharge",
+          "gain": 0.5659800122374055,
+          "minimum": 0.3658968494060356,
+          "maximum": 0.6237748529823578,
+          "changed": true
+        }
+      ]
+    },
+    {
+      "name": "paired-2521-11-1",
+      "phase": "development",
+      "variant": "paired",
+      "seat": 1,
+      "seed": 2521,
+      "points": [
+        46,
+        28
+      ],
+      "margin": 18,
+      "delta": 0,
+      "commands": 304,
+      "fallback": 0,
+      "changes": 1,
+      "decisions": [
+        {
+          "version": 74,
+          "round": 2,
+          "kind": "reformUnit",
+          "gain": 1.760513182051779,
+          "minimum": 0.6264804626991041,
+          "maximum": 2.688904599948512,
+          "changed": true
+        },
+        {
+          "version": 124,
+          "round": 3,
+          "kind": "proposeShot",
+          "gain": -2.2093206326920614,
+          "minimum": -2.880568509932867,
+          "maximum": -1.3257199730004092,
+          "changed": false
+        },
+        {
+          "version": 194,
+          "round": 4,
+          "kind": "reformUnit",
+          "gain": -0.6667108026553248,
+          "minimum": -1.1626324767170881,
+          "maximum": 0.03999896196881003,
+          "changed": false
+        }
+      ]
+    },
+    {
+      "name": "paired-2521-11-2",
+      "phase": "development",
+      "variant": "paired",
+      "seat": 2,
+      "seed": 2521,
+      "points": [
+        41,
+        23
+      ],
+      "margin": -18,
+      "delta": 0,
+      "commands": 330,
+      "fallback": 0,
+      "changes": 0,
+      "decisions": [
+        {
+          "version": 98,
+          "round": 2,
+          "kind": "reformUnit",
+          "gain": -1.1779630481186698,
+          "minimum": -2.189490341228752,
+          "maximum": -0.1822474641681831,
+          "changed": false
+        },
+        {
+          "version": 235,
+          "round": 4,
+          "kind": "reformUnit",
+          "gain": -1.0316842560323145,
+          "minimum": -1.849842051327441,
+          "maximum": -0.06714656443756221,
+          "changed": false
+        },
+        {
+          "version": 241,
+          "round": 4,
+          "kind": "proposeShot",
+          "gain": -2.9951149529302494,
+          "minimum": -4.017701231700786,
+          "maximum": -0.9929839473193574,
+          "changed": false
+        }
+      ]
+    },
+    {
+      "name": "stable-2521-11-1",
+      "phase": "development",
+      "variant": "stable",
+      "seat": 1,
+      "seed": 2521,
+      "points": [
+        46,
+        28
+      ],
+      "margin": 18,
+      "delta": 0,
+      "commands": 304,
+      "fallback": 0,
+      "changes": 1,
+      "decisions": [
+        {
+          "version": 74,
+          "round": 2,
+          "kind": "reformUnit",
+          "gain": 1.8265205441499708,
+          "minimum": 0.2872400399788887,
+          "maximum": 2.3202892808212807,
+          "changed": true
+        },
+        {
+          "version": 124,
+          "round": 3,
+          "kind": "proposeShot",
+          "gain": 0,
+          "minimum": 0,
+          "maximum": 0,
+          "changed": false
+        },
+        {
+          "version": 194,
+          "round": 4,
+          "kind": "reformUnit",
+          "gain": 0.3088388712256483,
+          "minimum": 0.07164380363475978,
+          "maximum": 0.44983867558391505,
+          "changed": false
+        }
+      ]
+    },
+    {
+      "name": "stable-2521-11-2",
+      "phase": "development",
+      "variant": "stable",
+      "seat": 2,
+      "seed": 2521,
+      "points": [
+        41,
+        23
+      ],
+      "margin": -18,
+      "delta": 0,
+      "commands": 330,
+      "fallback": 0,
+      "changes": 0,
+      "decisions": [
+        {
+          "version": 98,
+          "round": 2,
+          "kind": "reformUnit",
+          "gain": -1.220803662477609,
+          "minimum": -1.5629920657270355,
+          "maximum": -0.3063475515501188,
+          "changed": false
+        },
+        {
+          "version": 235,
+          "round": 4,
+          "kind": "reformUnit",
+          "gain": -0.16644466234201985,
+          "minimum": -0.31702068569244707,
+          "maximum": -0.07378386262828221,
+          "changed": false
+        },
+        {
+          "version": 241,
+          "round": 4,
+          "kind": "proposeShot",
+          "gain": -0.028080944665333882,
+          "minimum": -0.09131164931606878,
+          "maximum": 0,
+          "changed": false
+        }
+      ]
+    },
+    {
+      "name": "stable-2609-9-1",
+      "phase": "final",
+      "variant": "stable",
+      "seat": 1,
+      "seed": 2609,
+      "points": [
+        39,
+        56
+      ],
+      "margin": -17,
+      "delta": 0,
+      "commands": 266,
+      "fallback": 0,
+      "changes": 0,
+      "decisions": [
+        {
+          "version": 95,
+          "round": 2,
+          "kind": "reformUnit",
+          "gain": -0.054885225069960374,
+          "minimum": -0.08012951986316412,
+          "maximum": -0.0018550615018224168,
+          "changed": false
+        },
+        {
+          "version": 198,
+          "round": 4,
+          "kind": "reformUnit",
+          "gain": -0.14626100627886196,
+          "minimum": -0.5702540795109058,
+          "maximum": 0.18540237543789972,
+          "changed": false
+        }
+      ]
+    },
+    {
+      "name": "stable-2609-9-2",
+      "phase": "final",
+      "variant": "stable",
+      "seat": 2,
+      "seed": 2609,
+      "points": [
+        39,
+        56
+      ],
+      "margin": 17,
+      "delta": 0,
+      "commands": 266,
+      "fallback": 0,
+      "changes": 0,
+      "decisions": [
+        {
+          "version": 74,
+          "round": 2,
+          "kind": "reformUnit",
+          "gain": -3.6298753259363012,
+          "minimum": -4.343294060036795,
+          "maximum": -0.7452441101706965,
+          "changed": false
+        },
+        {
+          "version": 163,
+          "round": 4,
+          "kind": "reformUnit",
+          "gain": 0.026917249130673154,
+          "minimum": -0.019404820786781997,
+          "maximum": 0.0615432366273102,
+          "changed": false
+        },
+        {
+          "version": 171,
+          "round": 4,
+          "kind": "rollCharge",
+          "gain": 0,
+          "minimum": 0,
+          "maximum": 0,
+          "changed": false
+        }
+      ]
+    },
+    {
+      "name": "stable-2671-10-1",
+      "phase": "final",
+      "variant": "stable",
+      "seat": 1,
+      "seed": 2671,
+      "points": [
+        42,
+        25
+      ],
+      "margin": 17,
+      "delta": -10,
+      "commands": 276,
+      "fallback": 0,
+      "changes": 1,
+      "decisions": [
+        {
+          "version": 72,
+          "round": 2,
+          "kind": "reformUnit",
+          "gain": 0.747113981759343,
+          "minimum": 0.11749172527879327,
+          "maximum": 0.9490835287782967,
+          "changed": true
+        },
+        {
+          "version": 182,
+          "round": 4,
+          "kind": "reformUnit",
+          "gain": 0.2814372423511141,
+          "minimum": 0.09762869279490882,
+          "maximum": 0.5246083092658128,
+          "changed": false
+        }
+      ]
+    },
+    {
+      "name": "stable-2671-10-2",
+      "phase": "final",
+      "variant": "stable",
+      "seat": 2,
+      "seed": 2671,
+      "points": [
+        43,
+        16
+      ],
+      "margin": -27,
+      "delta": 0,
+      "commands": 305,
+      "fallback": 0,
+      "changes": 0,
+      "decisions": [
+        {
+          "version": 98,
+          "round": 2,
+          "kind": "reformUnit",
+          "gain": -0.6282277253158499,
+          "minimum": -0.8165615937555873,
+          "maximum": -0.11924621333764138,
+          "changed": false
+        },
+        {
+          "version": 246,
+          "round": 4,
+          "kind": "reformUnit",
+          "gain": 0.04362691550472761,
+          "minimum": -0.029693801420264426,
+          "maximum": 0.15404155276074302,
+          "changed": false
+        }
+      ]
+    },
+    {
+      "name": "stable-2731-11-1",
+      "phase": "final",
+      "variant": "stable",
+      "seat": 1,
+      "seed": 2731,
+      "points": [
+        38,
+        38
+      ],
+      "margin": 0,
+      "delta": -6,
+      "commands": 266,
+      "fallback": 0,
+      "changes": 1,
+      "decisions": [
+        {
+          "version": 73,
+          "round": 2,
+          "kind": "reformUnit",
+          "gain": 2.6353706016498117,
+          "minimum": 0.41444042849754326,
+          "maximum": 3.347798182497484,
+          "changed": true
+        },
+        {
+          "version": 181,
+          "round": 4,
+          "kind": "reformUnit",
+          "gain": -0.16177999664067377,
+          "minimum": -0.3698916098925092,
+          "maximum": 0.11662825671591798,
+          "changed": false
+        }
+      ]
+    },
+    {
+      "name": "stable-2731-11-2",
+      "phase": "final",
+      "variant": "stable",
+      "seat": 2,
+      "seed": 2731,
+      "points": [
+        41,
+        35
+      ],
+      "margin": -6,
+      "delta": 0,
+      "commands": 262,
+      "fallback": 0,
+      "changes": 0,
+      "decisions": [
+        {
+          "version": 94,
+          "round": 2,
+          "kind": "reformUnit",
+          "gain": 0.03240901218633775,
+          "minimum": -0.012430458141930226,
+          "maximum": 0.048486585728382894,
+          "changed": false
+        },
+        {
+          "version": 203,
+          "round": 4,
+          "kind": "reformUnit",
+          "gain": -0.015021651975202648,
+          "minimum": -0.03846040621180877,
+          "maximum": 0.005242513156001098,
+          "changed": false
+        }
+      ]
+    },
+    {
+      "name": "stable-2801-9-1",
+      "phase": "final",
+      "variant": "stable",
+      "seat": 1,
+      "seed": 2801,
+      "points": [
+        46,
+        38
+      ],
+      "margin": 8,
+      "delta": 0,
+      "commands": 279,
+      "fallback": 0,
+      "changes": 0,
+      "decisions": [
+        {
+          "version": 72,
+          "round": 2,
+          "kind": "reformUnit",
+          "gain": 0.26054453700762276,
+          "minimum": -0.49748046120206774,
+          "maximum": 0.9035467023569986,
+          "changed": false
+        },
+        {
+          "version": 187,
+          "round": 4,
+          "kind": "reformUnit",
+          "gain": 0.0978460838769523,
+          "minimum": -0.07053788123382487,
+          "maximum": 0.2237139710622547,
+          "changed": false
+        }
+      ]
+    },
+    {
+      "name": "stable-2801-9-2",
+      "phase": "final",
+      "variant": "stable",
+      "seat": 2,
+      "seed": 2801,
+      "points": [
+        46,
+        38
+      ],
+      "margin": -8,
+      "delta": 0,
+      "commands": 279,
+      "fallback": 0,
+      "changes": 0,
+      "decisions": [
+        {
+          "version": 91,
+          "round": 2,
+          "kind": "reformUnit",
+          "gain": 0.5375352274631187,
+          "minimum": -0.08933394147173358,
+          "maximum": 0.8315616352207391,
+          "changed": false
+        },
+        {
+          "version": 208,
+          "round": 4,
+          "kind": "reformUnit",
+          "gain": -1.123562232706886,
+          "minimum": -1.5039217330161407,
+          "maximum": 0.03475539190820992,
+          "changed": false
+        }
+      ]
+    },
+    {
+      "name": "stable-2851-10-1",
+      "phase": "final",
+      "variant": "stable",
+      "seat": 1,
+      "seed": 2851,
+      "points": [
+        43,
+        31
+      ],
+      "margin": 12,
+      "delta": -17,
+      "commands": 295,
+      "fallback": 0,
+      "changes": 1,
+      "decisions": [
+        {
+          "version": 74,
+          "round": 2,
+          "kind": "reformUnit",
+          "gain": 0.747113981759343,
+          "minimum": 0.11749172527879327,
+          "maximum": 0.9490835287782967,
+          "changed": true
+        },
+        {
+          "version": 190,
+          "round": 4,
+          "kind": "reformUnit",
+          "gain": -8.75843664020401,
+          "minimum": -10.11347196504673,
+          "maximum": -4.412221019687562,
+          "changed": false
+        }
+      ]
+    },
+    {
+      "name": "stable-2851-10-2",
+      "phase": "final",
+      "variant": "stable",
+      "seat": 2,
+      "seed": 2851,
+      "points": [
+        48,
+        19
+      ],
+      "margin": -29,
+      "delta": 0,
+      "commands": 258,
+      "fallback": 0,
+      "changes": 0,
+      "decisions": [
+        {
+          "version": 98,
+          "round": 2,
+          "kind": "reformUnit",
+          "gain": -0.6468409315242715,
+          "minimum": -1.1981167687604137,
+          "maximum": 0.15731957854421694,
+          "changed": false
+        }
+      ]
+    },
+    {
+      "name": "stable-2903-11-1",
+      "phase": "final",
+      "variant": "stable",
+      "seat": 1,
+      "seed": 2903,
+      "points": [
+        43,
+        21
+      ],
+      "margin": 22,
+      "delta": -9,
+      "commands": 261,
+      "fallback": 0,
+      "changes": 1,
+      "decisions": [
+        {
+          "version": 74,
+          "round": 2,
+          "kind": "reformUnit",
+          "gain": 2.6353706016498117,
+          "minimum": 0.41444042849754326,
+          "maximum": 3.347798182497484,
+          "changed": true
+        },
+        {
+          "version": 169,
+          "round": 4,
+          "kind": "reformUnit",
+          "gain": 0.06896472293754975,
+          "minimum": -0.10746235786176855,
+          "maximum": 0.31648503047083376,
+          "changed": false
+        }
+      ]
+    },
+    {
+      "name": "stable-2903-11-2",
+      "phase": "final",
+      "variant": "stable",
+      "seat": 2,
+      "seed": 2903,
+      "points": [
+        55,
+        24
+      ],
+      "margin": -31,
+      "delta": 0,
+      "commands": 297,
+      "fallback": 0,
+      "changes": 0,
+      "decisions": [
+        {
+          "version": 96,
+          "round": 2,
+          "kind": "reformUnit",
+          "gain": -0.16038316942998387,
+          "minimum": -0.19891884797105516,
+          "maximum": 0.003543498151704967,
+          "changed": false
+        },
+        {
+          "version": 220,
+          "round": 4,
+          "kind": "reformUnit",
+          "gain": -0.23459100695625634,
+          "minimum": -0.9585372348121458,
+          "maximum": 0.2526576671868941,
+          "changed": false
+        },
+        {
+          "version": 229,
+          "round": 4,
+          "kind": "rollCharge",
+          "gain": -2.138146712896866,
+          "minimum": -2.356482777933352,
+          "maximum": -1.3822769866450237,
+          "changed": false
+        }
+      ]
+    },
+    {
+      "name": "guarded-3001-9-1",
+      "phase": "fresh",
+      "variant": "guarded",
+      "seat": 1,
+      "seed": 3001,
+      "points": [
+        57,
+        47
+      ],
+      "margin": 10,
+      "delta": 0,
+      "commands": 294,
+      "fallback": 0,
+      "changes": 0,
+      "decisions": [
+        {
+          "version": 96,
+          "round": 2,
+          "kind": "reformUnit",
+          "gain": 1.488829089042691,
+          "minimum": 0.3529472160206688,
+          "maximum": 1.7088347347183017,
+          "changed": false
+        },
+        {
+          "version": 148,
+          "round": 3,
+          "kind": "proposeShot",
+          "gain": -0.0820582091476248,
+          "minimum": -0.26724169768329614,
+          "maximum": 0,
+          "changed": false
+        },
+        {
+          "version": 216,
+          "round": 4,
+          "kind": "reformUnit",
+          "gain": 3.4295303162661748,
+          "minimum": 1.514786759848703,
+          "maximum": 4.513980517466562,
+          "changed": false
+        }
+      ]
+    },
+    {
+      "name": "guarded-3001-9-2",
+      "phase": "fresh",
+      "variant": "guarded",
+      "seat": 2,
+      "seed": 3001,
+      "points": [
+        54,
+        44
+      ],
+      "margin": -10,
+      "delta": 0,
+      "commands": 305,
+      "fallback": 0,
+      "changes": 1,
+      "decisions": [
+        {
+          "version": 74,
+          "round": 2,
+          "kind": "reformUnit",
+          "gain": 1.027818826526283,
+          "minimum": 0.1665033408229484,
+          "maximum": 1.3043551890028575,
+          "changed": true
+        },
+        {
+          "version": 138,
+          "round": 3,
+          "kind": "rollCharge",
+          "gain": -2.012373376844109,
+          "minimum": -2.2178661439372727,
+          "maximum": -1.3009665756659048,
+          "changed": false
+        },
+        {
+          "version": 190,
+          "round": 4,
+          "kind": "reformUnit",
+          "gain": -0.8552646941157742,
+          "minimum": -1.1707668123095625,
+          "maximum": -0.004075457187031242,
+          "changed": false
+        }
+      ]
+    },
+    {
+      "name": "guarded-3061-10-1",
+      "phase": "fresh",
+      "variant": "guarded",
+      "seat": 1,
+      "seed": 3061,
+      "points": [
+        46,
+        26
+      ],
+      "margin": 20,
+      "delta": 0,
+      "commands": 335,
+      "fallback": 0,
+      "changes": 0,
+      "decisions": [
+        {
+          "version": 117,
+          "round": 2,
+          "kind": "reformUnit",
+          "gain": 0,
+          "minimum": 0,
+          "maximum": 0,
+          "changed": false
+        },
+        {
+          "version": 196,
+          "round": 3,
+          "kind": "proposeShot",
+          "gain": -0.04250598921001268,
+          "minimum": -0.16991832824413466,
+          "maximum": 0,
+          "changed": false
+        },
+        {
+          "version": 256,
+          "round": 4,
+          "kind": "reformUnit",
+          "gain": -0.14529724825987897,
+          "minimum": -0.19495342158327456,
+          "maximum": -0.0078072764244233655,
+          "changed": false
+        }
+      ]
+    },
+    {
+      "name": "guarded-3061-10-2",
+      "phase": "fresh",
+      "variant": "guarded",
+      "seat": 2,
+      "seed": 3061,
+      "points": [
+        46,
+        26
+      ],
+      "margin": -20,
+      "delta": 0,
+      "commands": 335,
+      "fallback": 0,
+      "changes": 0,
+      "decisions": [
+        {
+          "version": 73,
+          "round": 2,
+          "kind": "reformUnit",
+          "gain": -0.020919299481943838,
+          "minimum": -0.028199750825748618,
+          "maximum": 0.00017838633704853272,
+          "changed": false
+        },
+        {
+          "version": 160,
+          "round": 3,
+          "kind": "rollCharge",
+          "gain": -1.5721667006594604,
+          "minimum": -1.7327079249509947,
+          "maximum": -1.0163801372389882,
+          "changed": false
+        },
+        {
+          "version": 217,
+          "round": 4,
+          "kind": "reformUnit",
+          "gain": 0,
+          "minimum": 0,
+          "maximum": 0,
+          "changed": false
+        }
+      ]
+    },
+    {
+      "name": "guarded-3121-11-1",
+      "phase": "fresh",
+      "variant": "guarded",
+      "seat": 1,
+      "seed": 3121,
+      "points": [
+        62,
+        17
+      ],
+      "margin": 45,
+      "delta": 0,
+      "commands": 273,
+      "fallback": 0,
+      "changes": 0,
+      "decisions": [
+        {
+          "version": 73,
+          "round": 2,
+          "kind": "reformUnit",
+          "gain": 0.9372114285435086,
+          "minimum": 0.08723560332727884,
+          "maximum": 1.1067392938768168,
+          "changed": false
+        },
+        {
+          "version": 131,
+          "round": 3,
+          "kind": "proposeShot",
+          "gain": -0.22217697037615666,
+          "minimum": -0.7465563501234899,
+          "maximum": 0,
+          "changed": false
+        },
+        {
+          "version": 183,
+          "round": 4,
+          "kind": "reformUnit",
+          "gain": -3.3730585297581457,
+          "minimum": -3.889768475881703,
+          "maximum": -1.5461022319612192,
+          "changed": false
+        }
+      ]
+    },
+    {
+      "name": "guarded-3121-11-2",
+      "phase": "fresh",
+      "variant": "guarded",
+      "seat": 2,
+      "seed": 3121,
+      "points": [
+        62,
+        17
+      ],
+      "margin": -45,
+      "delta": 0,
+      "commands": 273,
+      "fallback": 0,
+      "changes": 0,
+      "decisions": [
+        {
+          "version": 98,
+          "round": 2,
+          "kind": "reformUnit",
+          "gain": -0.39243427127085284,
+          "minimum": -0.8484644578737705,
+          "maximum": 0.20535224140087474,
+          "changed": false
+        },
+        {
+          "version": 160,
+          "round": 3,
+          "kind": "rollCharge",
+          "gain": -2.138146712896866,
+          "minimum": -2.356482777933352,
+          "maximum": -1.3822769866450237,
+          "changed": false
+        },
+        {
+          "version": 206,
+          "round": 4,
+          "kind": "reformUnit",
+          "gain": -0.16219434784285347,
+          "minimum": -0.7562411830985832,
+          "maximum": 0.24146192231788066,
+          "changed": false
+        }
+      ]
+    },
+    {
+      "name": "guarded-2521-11-1",
+      "phase": "retest",
+      "variant": "guarded",
+      "seat": 1,
+      "seed": 2521,
+      "points": [
+        44,
+        28
+      ],
+      "margin": 16,
+      "delta": -2,
+      "commands": 316,
+      "fallback": 0,
+      "changes": 1,
+      "decisions": [
+        {
+          "version": 74,
+          "round": 2,
+          "kind": "reformUnit",
+          "gain": 1.8265205441499708,
+          "minimum": 0.2872400399788887,
+          "maximum": 2.3202892808212807,
+          "changed": false
+        },
+        {
+          "version": 212,
+          "round": 4,
+          "kind": "reformUnit",
+          "gain": 1.0179964584554502,
+          "minimum": 0.5595784543277794,
+          "maximum": 1.3772596954048875,
+          "changed": true
+        },
+        {
+          "version": 266,
+          "round": 5,
+          "kind": "proposeShot",
+          "gain": 0.24440134807524724,
+          "minimum": 0,
+          "maximum": 0.8713721842120603,
+          "changed": false
+        }
+      ]
+    },
+    {
+      "name": "guarded-2671-10-1",
+      "phase": "retest",
+      "variant": "guarded",
+      "seat": 1,
+      "seed": 2671,
+      "points": [
+        43,
+        16
+      ],
+      "margin": 27,
+      "delta": 0,
+      "commands": 305,
+      "fallback": 0,
+      "changes": 0,
+      "decisions": [
+        {
+          "version": 72,
+          "round": 2,
+          "kind": "reformUnit",
+          "gain": 0.747113981759343,
+          "minimum": 0.11749172527879327,
+          "maximum": 0.9490835287782967,
+          "changed": false
+        },
+        {
+          "version": 212,
+          "round": 4,
+          "kind": "reformUnit",
+          "gain": -0.28826834470455404,
+          "minimum": -0.3379484303768321,
+          "maximum": -0.1291001832471943,
+          "changed": false
+        }
+      ]
+    },
+    {
+      "name": "guarded-2731-11-1",
+      "phase": "retest",
+      "variant": "guarded",
+      "seat": 1,
+      "seed": 2731,
+      "points": [
+        41,
+        35
+      ],
+      "margin": 6,
+      "delta": 0,
+      "commands": 262,
+      "fallback": 0,
+      "changes": 0,
+      "decisions": [
+        {
+          "version": 73,
+          "round": 2,
+          "kind": "reformUnit",
+          "gain": 2.6353706016498117,
+          "minimum": 0.41444042849754326,
+          "maximum": 3.347798182497484,
+          "changed": false
+        },
+        {
+          "version": 182,
+          "round": 4,
+          "kind": "reformUnit",
+          "gain": -0.16300388530825088,
+          "minimum": -0.3726898924922102,
+          "maximum": 0.11751056605377092,
+          "changed": false
+        }
+      ]
+    },
+    {
+      "name": "guarded-2851-10-1",
+      "phase": "retest",
+      "variant": "guarded",
+      "seat": 1,
+      "seed": 2851,
+      "points": [
+        48,
+        19
+      ],
+      "margin": 29,
+      "delta": 0,
+      "commands": 258,
+      "fallback": 0,
+      "changes": 0,
+      "decisions": [
+        {
+          "version": 74,
+          "round": 2,
+          "kind": "reformUnit",
+          "gain": 0.747113981759343,
+          "minimum": 0.11749172527879327,
+          "maximum": 0.9490835287782967,
+          "changed": false
+        },
+        {
+          "version": 184,
+          "round": 4,
+          "kind": "reformUnit",
+          "gain": -0.3021004121137867,
+          "minimum": -0.34330096347923306,
+          "maximum": -0.1357598134139597,
+          "changed": false
+        }
+      ]
+    },
+    {
+      "name": "guarded-2903-11-1",
+      "phase": "retest",
+      "variant": "guarded",
+      "seat": 1,
+      "seed": 2903,
+      "points": [
+        55,
+        24
+      ],
+      "margin": 31,
+      "delta": 0,
+      "commands": 297,
+      "fallback": 0,
+      "changes": 0,
+      "decisions": [
+        {
+          "version": 74,
+          "round": 2,
+          "kind": "reformUnit",
+          "gain": 2.6353706016498117,
+          "minimum": 0.41444042849754326,
+          "maximum": 3.347798182497484,
+          "changed": false
+        },
+        {
+          "version": 195,
+          "round": 4,
+          "kind": "reformUnit",
+          "gain": 2.140308552899956,
+          "minimum": 0.9248902954675111,
+          "maximum": 2.3620211230627106,
+          "changed": false
+        }
+      ]
+    }
+  ]
+}

@@ -6,9 +6,11 @@ import {contentHash,replayTape} from '../../apps/server/practice/simulator.ts';
 import {labPolicy,refineDecision} from './probability-bot.ts';
 import {planConsequences,type SearchSession} from './consequence-bot.ts';
 
+import {pairedDecision,type EffectSession} from './counterfactual.ts';
+
 const [variant,seedArg,page,side]=process.argv.slice(2);
 const seed=Number(seedArg),seat=Number(side);
-assert.ok(['control','pilot','revised','adaptive','tuned','confirmed','modeled','calibrated'].includes(variant)&&Number.isSafeInteger(seed)&&seed>=0&&seed<=0xffffffff&&
+assert.ok(['control','pilot','revised','adaptive','tuned','confirmed','modeled','calibrated','paired','stable','guarded'].includes(variant)&&Number.isSafeInteger(seed)&&seed>=0&&seed<=0xffffffff&&
   (seat===1||seat===2)&&['9','10','11'].includes(page));
 const scenario=await loadPracticeScenario();
 const board=scenario.layouts.find(l=>l.id.endsWith('-p'+page));
@@ -27,11 +29,22 @@ if(session&&'model' in session){
   assert.ok(model.format===1&&model.weights.length===11&&model.weights.every(Number.isFinite));
   assert.ok(![...model.training,...model.validation].includes(seed),'model evaluation requires a fresh seed');
 }
+const paired:EffectSession|undefined=variant==='paired'||variant==='stable'||variant==='guarded'
+  ?{used:new Set(),mode:variant,model:JSON.parse(await readFile('scripts/practice/paired-model.json','utf8'))[variant==='paired'?'model':'stable']}:undefined;
+if(paired)assert.ok(![...paired.model.training,...paired.model.validation].includes(seed),'counterfactual evaluation requires a fresh seed');
+type Effect=NonNullable<ReturnType<typeof pairedDecision>['trace']>;
+const effects:(Effect&{version:number})[]=[];
 const game=await runPracticeGame(scenario,{seed,policies:{1:labPolicy(),2:labPolicy(),
-  [seat]:{...labPolicy(),collectAlternatives:!!session}},maxGameMs:1200000,maxCommands:2000,
+  [seat]:{...labPolicy(),collectAlternatives:!!session||!!paired}},maxGameMs:1200000,maxCommands:2000,
   async onDecision(sim,actor,d){
     const view=sim.observe(actor);
     if(variant==='control'||actor!==seat){d.action=refineDecision(view,actor,d,'control').action;return;}
+    if(paired){
+      const result=pairedDecision(view,actor,d,paired);
+      d.action=result.action;
+      if(result.trace)effects.push({...result.trace,version:sim.version});
+      return;
+    }
     const result=await planConsequences(view,actor,d,2,variant!=='pilot',session);
     d.action=result.action;
     if(!result.trace)return;
@@ -44,7 +57,7 @@ const replay=await replayTape(scenario.config,game.tape);
 const points=([1,2] as const).map(i=>{
   const p=game.state.scores?.[i];return (p?.primary??0)+(p?.secondary??0)+(p?.battleReady??0);
 });
-const report={name,variant,seed,page,seat,...(session&&'model' in session?{modelHash:contentHash(session.model)}:{}),first:game.state.firstPlayer,layout:game.state.layout?.id,points,
+const report={name,variant,seed,page,seat,...(paired?{effects,modelHash:contentHash(paired.model)}:{}),...(session&&'model' in session?{modelHash:contentHash(session.model)}:{}),first:game.state.firstPlayer,layout:game.state.layout?.id,points,
   digest:game.digest,commands:game.metrics.commands,finished:game.finished,round:game.state.round,illegal:game.illegal,
   failure:game.failure,fallback:game.decisions.filter(d=>d.fallback).length,replay:replay.ok,trace};
 export type MatchReport=typeof report;
