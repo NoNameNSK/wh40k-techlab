@@ -1,0 +1,44 @@
+import {mkdir,writeFile} from 'node:fs/promises';
+import assert from 'node:assert/strict';
+import {loadPracticeScenario} from '../../apps/server/practice/scenarios.ts';
+import {runPracticeGame} from '../../apps/server/practice/runner.ts';
+import {contentHash,replayTape} from '../../apps/server/practice/simulator.ts';
+import {labPolicy,refineDecision} from './probability-bot.ts';
+import {planConsequences} from './consequence-bot.ts';
+
+const [variant,seedArg,page,side]=process.argv.slice(2);
+const seed=Number(seedArg),seat=Number(side);
+assert.ok(['control','pilot','revised'].includes(variant)&&Number.isSafeInteger(seed)&&seed>=0&&seed<=0xffffffff&&
+  (seat===1||seat===2)&&['9','10','11'].includes(page));
+const scenario=await loadPracticeScenario();
+const board=scenario.layouts.find(l=>l.id.endsWith('-p'+page));
+assert.ok(board);
+scenario.config.layouts=scenario.layouts=[board];
+const dir='.practice-artifacts/consequences/';
+await mkdir(dir,{recursive:true});
+const name=[variant,seed,page,seat].join('-');
+type Trace=NonNullable<Awaited<ReturnType<typeof planConsequences>>['trace']>;
+const trace:(Trace&{version:number;changed:boolean})[]=[];
+const game=await runPracticeGame(scenario,{seed,policies:{1:labPolicy(),2:labPolicy()},maxGameMs:1200000,maxCommands:2000,
+  async onDecision(sim,actor,d){
+    const view=sim.observe(actor);
+    if(variant==='control'||actor!==seat){d.action=refineDecision(view,actor,d,'control').action;return;}
+    const result=await planConsequences(view,actor,d,2,variant==='revised');
+    d.action=result.action;
+    if(!result.trace)return;
+    const changed=contentHash(result.trace.original)!==contentHash(d.action);
+    trace.push({...result.trace,version:sim.version,changed});
+    console.log(name,sim.version,result.trace.kind,result.trace.reason,result.trace.failure??'',changed);
+  }
+});
+const replay=await replayTape(scenario.config,game.tape);
+const points=([1,2] as const).map(i=>{
+  const p=game.state.scores?.[i];return (p?.primary??0)+(p?.secondary??0)+(p?.battleReady??0);
+});
+const report={name,variant,seed,page,seat,first:game.state.firstPlayer,layout:game.state.layout?.id,points,
+  digest:game.digest,commands:game.metrics.commands,finished:game.finished,round:game.state.round,illegal:game.illegal,
+  failure:game.failure,fallback:game.decisions.filter(d=>d.fallback).length,replay:replay.ok,trace};
+export type MatchReport=typeof report;
+await writeFile(dir+name+'.json',JSON.stringify({report,tape:game.tape}));
+assert.ok(replay.ok&&game.finished&&game.state.round===5&&!game.illegal&&!game.failure,game.failure);
+console.log(name,points,game.metrics.commands);

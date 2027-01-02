@@ -1,0 +1,71 @@
+import assert from 'node:assert/strict';
+import {execFile} from 'node:child_process';
+import {readFile} from 'node:fs/promises';
+import {parseArgs,promisify} from 'node:util';
+import type {MatchReport} from './consequence-match.ts';
+import type {Tape} from '../../apps/server/practice/simulator.ts';
+
+const dev=[[701,11],[797,10],[887,9],[997,11]];
+const final=[[1103,9],[1151,10],[1201,11],[1259,9],[1301,10],[1361,11]];
+const {values}=parseArgs({options:{run:{type:'boolean'},json:{type:'boolean'}}});
+const jobs=[...dev,...final].flatMap(([seed,page])=>[
+  ['control',seed,page,1],
+  ...(dev.some(([n])=>n===seed)?[['pilot',seed,page,1],['pilot',seed,page,2]]:[]),
+  ['revised',seed,page,1],['revised',seed,page,2]
+]);
+if(values.run){
+  const queue=jobs.slice();
+  await Promise.all(Array.from({length:6},async()=>{
+    while(queue.length){
+      const job=queue.shift()!;
+      const r=await promisify(execFile)(process.execPath,['scripts/practice/consequence-match.ts',...job.map(String)]);
+      console.error(r.stdout.trim());
+    }
+  }));
+}
+type RecordFile={report:MatchReport;tape:Tape};
+const controls=new Map<number,RecordFile>();
+const rows=[];
+for(const job of jobs){
+  const name=job.join('-');
+  const record=JSON.parse(await readFile('.practice-artifacts/consequences/'+name+'.json','utf8')) as RecordFile;
+  const {report:r,tape}=record;
+  assert.ok(r.name===name&&r.variant===job[0]&&r.seed===job[1]&&Number(r.page)===job[2]&&r.seat===job[3]&&
+    r.layout?.endsWith('-p'+r.page)&&r.finished&&!r.failure&&!r.illegal&&r.round===5&&r.replay&&
+    r.commands===tape.entries.length&&r.digest===tape.entries.at(-1)?.digest,name);
+  if(r.variant==='control'){controls.set(r.seed,record);continue;}
+  const base=controls.get(r.seed)!;
+  assert.equal(r.first,base.report.first);
+  const changes=r.trace.filter(t=>t.changed);
+  for(const t of r.trace){
+    const entry=tape.entries[t.version-1];
+    assert.equal(entry.actor,r.seat);
+    assert.deepEqual(entry.action,t.action);
+    if(t.changed){
+      assert.notDeepEqual(t.action,t.original);
+      assert.deepEqual(t.action,t.alternative);
+      assert.equal(t.samples.length,2);
+    }else assert.deepEqual(t.action,t.original);
+  }
+  if(!changes.length)assert.deepEqual(tape.entries,base.tape.entries,name);
+  else{
+    const i=changes[0].version-1;
+    assert.deepEqual(tape.entries.slice(0,i),base.tape.entries.slice(0,i),name);
+    assert.deepEqual(changes[0].original,base.tape.entries[i].action);
+  }
+  const margin=(p:number[])=>p[r.seat-1]-p[2-r.seat];
+  rows.push({name,phase:dev.some(([n])=>n===r.seed)?'development':'final',variant:r.variant,
+    seed:r.seed,seat:r.seat,points:r.points,margin:margin(r.points),delta:margin(r.points)-margin(base.report.points),
+    commands:r.commands,fallback:r.fallback,comparisons:r.trace.length,incomplete:r.trace.filter(t=>t.failure).length,
+    changes:changes.map(t=>[t.version,t.kind])});
+}
+const summary=[];
+for(const [variant,phase] of [['pilot','development'],['revised','development'],['revised','final']]){
+  const games=rows.filter(x=>x.phase===phase&&x.variant===variant);
+  summary.push({variant,phase,games:games.length,wins:games.filter(r=>r.margin>0).length,draws:games.filter(r=>!r.margin).length,
+    losses:games.filter(r=>r.margin<0).length,changed:games.filter(r=>r.changes.length).length,
+    better:games.filter(r=>r.delta>0).length,worse:games.filter(r=>r.delta<0).length,delta:games.reduce((a,r)=>a+r.delta,0),
+    comparisons:games.reduce((n,r)=>n+r.comparisons,0),incomplete:games.reduce((n,r)=>n+r.incomplete,0)});
+}
+if(values.json)console.log(JSON.stringify({summary,controls:[...controls.values()].map(({report})=>report),rows},null,2));
+else{console.table(summary);console.log('Verified '+rows.length+' matches and '+controls.size+' V5 controls');}

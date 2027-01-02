@@ -1,0 +1,814 @@
+{
+  "summary": [
+    {
+      "variant": "pilot",
+      "phase": "development",
+      "games": 8,
+      "wins": 5,
+      "draws": 0,
+      "losses": 3,
+      "changed": 5,
+      "better": 4,
+      "worse": 1,
+      "delta": 9,
+      "comparisons": 10,
+      "incomplete": 0
+    },
+    {
+      "variant": "revised",
+      "phase": "development",
+      "games": 8,
+      "wins": 5,
+      "draws": 0,
+      "losses": 3,
+      "changed": 3,
+      "better": 3,
+      "worse": 0,
+      "delta": 24,
+      "comparisons": 9,
+      "incomplete": 0
+    },
+    {
+      "variant": "revised",
+      "phase": "final",
+      "games": 12,
+      "wins": 5,
+      "draws": 2,
+      "losses": 5,
+      "changed": 2,
+      "better": 1,
+      "worse": 1,
+      "delta": 9,
+      "comparisons": 10,
+      "incomplete": 0
+    }
+  ],
+  "controls": [
+    {
+      "name": "control-701-11-1",
+      "variant": "control",
+      "seed": 701,
+      "page": "11",
+      "seat": 1,
+      "first": 1,
+      "layout": "armageddon-v1.4-p11",
+      "points": [
+        59,
+        31
+      ],
+      "digest": "ef90fd8332b5f7a13ea87a9d879238d137aded88dddb0cc61fa10d25e029dde4",
+      "commands": 294,
+      "finished": true,
+      "round": 5,
+      "illegal": 0,
+      "fallback": 0,
+      "replay": true,
+      "trace": []
+    },
+    {
+      "name": "control-797-10-1",
+      "variant": "control",
+      "seed": 797,
+      "page": "10",
+      "seat": 1,
+      "first": 1,
+      "layout": "armageddon-v1.4-p10",
+      "points": [
+        46,
+        22
+      ],
+      "digest": "573a229fac2a48ae6ec448e190e9a190ff14653c093336841bfe50c7f9eaa34d",
+      "commands": 316,
+      "finished": true,
+      "round": 5,
+      "illegal": 0,
+      "fallback": 0,
+      "replay": true,
+      "trace": []
+    },
+    {
+      "name": "control-887-9-1",
+      "variant": "control",
+      "seed": 887,
+      "page": "9",
+      "seat": 1,
+      "first": 2,
+      "layout": "armageddon-v1.3-p9",
+      "points": [
+        33,
+        62
+      ],
+      "digest": "221bb5cde6327b18eb291140d6fbffa5fe382a26281cd213e443da37511bbe46",
+      "commands": 269,
+      "finished": true,
+      "round": 5,
+      "illegal": 0,
+      "fallback": 0,
+      "replay": true,
+      "trace": []
+    },
+    {
+      "name": "control-997-11-1",
+      "variant": "control",
+      "seed": 997,
+      "page": "11",
+      "seat": 1,
+      "first": 2,
+      "layout": "armageddon-v1.4-p11",
+      "points": [
+        41,
+        40
+      ],
+      "digest": "3307489b7693568b744be510326e0c07d4e6b63cbfe804ba40fec423a283cc5c",
+      "commands": 270,
+      "finished": true,
+      "round": 5,
+      "illegal": 0,
+      "fallback": 0,
+      "replay": true,
+      "trace": []
+    },
+    {
+      "name": "control-1103-9-1",
+      "variant": "control",
+      "seed": 1103,
+      "page": "9",
+      "seat": 1,
+      "first": 2,
+      "layout": "armageddon-v1.3-p9",
+      "points": [
+        36,
+        36
+      ],
+      "digest": "00575eeb4c16374974a546e8d1669f27aa8119b3db651f730c33815abdcd58e1",
+      "commands": 262,
+      "finished": true,
+      "round": 5,
+      "illegal": 0,
+      "fallback": 0,
+      "replay": true,
+      "trace": []
+    },
+    {
+      "name": "control-1151-10-1",
+      "variant": "control",
+      "seed": 1151,
+      "page": "10",
+      "seat": 1,
+      "first": 1,
+      "layout": "armageddon-v1.4-p10",
+      "points": [
+        34,
+        45
+      ],
+      "digest": "c5ba90ea6c35f5e9dc42823b0f706d69f7773e7936e2f887b2b770fe45805db5",
+      "commands": 297,
+      "finished": true,
+      "round": 5,
+      "illegal": 0,
+      "fallback": 0,
+      "replay": true,
+      "trace": []
+    },
+    {
+      "name": "control-1201-11-1",
+      "variant": "control",
+      "seed": 1201,
+      "page": "11",
+      "seat": 1,
+      "first": 1,
+      "layout": "armageddon-v1.4-p11",
+      "points": [
+        60,
+        34
+      ],
+      "digest": "b29ce05de856c23a95b7ff53afc08396a604fa3133753bc4fc982097d5505b03",
+      "commands": 279,
+      "finished": true,
+      "round": 5,
+      "illegal": 0,
+      "fallback": 0,
+      "replay": true,
+      "trace": []
+    },
+    {
+      "name": "control-1259-9-1",
+      "variant": "control",
+      "seed": 1259,
+      "page": "9",
+      "seat": 1,
+      "first": 1,
+      "layout": "armageddon-v1.3-p9",
+      "points": [
+        36,
+        60
+      ],
+      "digest": "8411e98b4b2f4cec2094fd03a46ff8a41dade990f93a6d59759312ff36c223d9",
+      "commands": 258,
+      "finished": true,
+      "round": 5,
+      "illegal": 0,
+      "fallback": 0,
+      "replay": true,
+      "trace": []
+    },
+    {
+      "name": "control-1301-10-1",
+      "variant": "control",
+      "seed": 1301,
+      "page": "10",
+      "seat": 1,
+      "first": 2,
+      "layout": "armageddon-v1.4-p10",
+      "points": [
+        53,
+        36
+      ],
+      "digest": "b68f71bd1d5208c9d876baef311c1a08a209de294c0f1ef54146658517af6630",
+      "commands": 298,
+      "finished": true,
+      "round": 5,
+      "illegal": 0,
+      "fallback": 0,
+      "replay": true,
+      "trace": []
+    },
+    {
+      "name": "control-1361-11-1",
+      "variant": "control",
+      "seed": 1361,
+      "page": "11",
+      "seat": 1,
+      "first": 1,
+      "layout": "armageddon-v1.4-p11",
+      "points": [
+        66,
+        12
+      ],
+      "digest": "f5895ea794dd22497cbdf41691b128b58d6494f956e6caf08a2b44223108f929",
+      "commands": 277,
+      "finished": true,
+      "round": 5,
+      "illegal": 0,
+      "fallback": 0,
+      "replay": true,
+      "trace": []
+    }
+  ],
+  "rows": [
+    {
+      "name": "pilot-701-11-1",
+      "phase": "development",
+      "variant": "pilot",
+      "seed": 701,
+      "seat": 1,
+      "points": [
+        58,
+        21
+      ],
+      "margin": 37,
+      "delta": 9,
+      "commands": 290,
+      "fallback": 0,
+      "comparisons": 2,
+      "incomplete": 0,
+      "changes": [
+        [
+          79,
+          "shooting"
+        ]
+      ]
+    },
+    {
+      "name": "pilot-701-11-2",
+      "phase": "development",
+      "variant": "pilot",
+      "seed": 701,
+      "seat": 2,
+      "points": [
+        43,
+        28
+      ],
+      "margin": -15,
+      "delta": 13,
+      "commands": 294,
+      "fallback": 0,
+      "comparisons": 1,
+      "incomplete": 0,
+      "changes": [
+        [
+          101,
+          "movement"
+        ]
+      ]
+    },
+    {
+      "name": "revised-701-11-1",
+      "phase": "development",
+      "variant": "revised",
+      "seed": 701,
+      "seat": 1,
+      "points": [
+        58,
+        21
+      ],
+      "margin": 37,
+      "delta": 9,
+      "commands": 290,
+      "fallback": 0,
+      "comparisons": 2,
+      "incomplete": 0,
+      "changes": [
+        [
+          79,
+          "shooting"
+        ]
+      ]
+    },
+    {
+      "name": "revised-701-11-2",
+      "phase": "development",
+      "variant": "revised",
+      "seed": 701,
+      "seat": 2,
+      "points": [
+        43,
+        28
+      ],
+      "margin": -15,
+      "delta": 13,
+      "commands": 294,
+      "fallback": 0,
+      "comparisons": 1,
+      "incomplete": 0,
+      "changes": [
+        [
+          101,
+          "movement"
+        ]
+      ]
+    },
+    {
+      "name": "pilot-797-10-1",
+      "phase": "development",
+      "variant": "pilot",
+      "seed": 797,
+      "seat": 1,
+      "points": [
+        46,
+        22
+      ],
+      "margin": 24,
+      "delta": 0,
+      "commands": 316,
+      "fallback": 0,
+      "comparisons": 1,
+      "incomplete": 0,
+      "changes": []
+    },
+    {
+      "name": "pilot-797-10-2",
+      "phase": "development",
+      "variant": "pilot",
+      "seed": 797,
+      "seat": 2,
+      "points": [
+        41,
+        22
+      ],
+      "margin": -19,
+      "delta": 5,
+      "commands": 304,
+      "fallback": 0,
+      "comparisons": 3,
+      "incomplete": 0,
+      "changes": [
+        [
+          178,
+          "charge"
+        ]
+      ]
+    },
+    {
+      "name": "revised-797-10-1",
+      "phase": "development",
+      "variant": "revised",
+      "seed": 797,
+      "seat": 1,
+      "points": [
+        46,
+        22
+      ],
+      "margin": 24,
+      "delta": 0,
+      "commands": 316,
+      "fallback": 0,
+      "comparisons": 1,
+      "incomplete": 0,
+      "changes": []
+    },
+    {
+      "name": "revised-797-10-2",
+      "phase": "development",
+      "variant": "revised",
+      "seed": 797,
+      "seat": 2,
+      "points": [
+        46,
+        22
+      ],
+      "margin": -24,
+      "delta": 0,
+      "commands": 316,
+      "fallback": 0,
+      "comparisons": 2,
+      "incomplete": 0,
+      "changes": []
+    },
+    {
+      "name": "pilot-887-9-1",
+      "phase": "development",
+      "variant": "pilot",
+      "seed": 887,
+      "seat": 1,
+      "points": [
+        33,
+        62
+      ],
+      "margin": -29,
+      "delta": 0,
+      "commands": 269,
+      "fallback": 0,
+      "comparisons": 0,
+      "incomplete": 0,
+      "changes": []
+    },
+    {
+      "name": "pilot-887-9-2",
+      "phase": "development",
+      "variant": "pilot",
+      "seed": 887,
+      "seat": 2,
+      "points": [
+        45,
+        54
+      ],
+      "margin": 9,
+      "delta": -20,
+      "commands": 288,
+      "fallback": 0,
+      "comparisons": 2,
+      "incomplete": 0,
+      "changes": [
+        [
+          176,
+          "charge-retry"
+        ]
+      ]
+    },
+    {
+      "name": "revised-887-9-1",
+      "phase": "development",
+      "variant": "revised",
+      "seed": 887,
+      "seat": 1,
+      "points": [
+        33,
+        62
+      ],
+      "margin": -29,
+      "delta": 0,
+      "commands": 269,
+      "fallback": 0,
+      "comparisons": 0,
+      "incomplete": 0,
+      "changes": []
+    },
+    {
+      "name": "revised-887-9-2",
+      "phase": "development",
+      "variant": "revised",
+      "seed": 887,
+      "seat": 2,
+      "points": [
+        33,
+        62
+      ],
+      "margin": 29,
+      "delta": 0,
+      "commands": 269,
+      "fallback": 0,
+      "comparisons": 2,
+      "incomplete": 0,
+      "changes": []
+    },
+    {
+      "name": "pilot-997-11-1",
+      "phase": "development",
+      "variant": "pilot",
+      "seed": 997,
+      "seat": 1,
+      "points": [
+        41,
+        40
+      ],
+      "margin": 1,
+      "delta": 0,
+      "commands": 270,
+      "fallback": 0,
+      "comparisons": 0,
+      "incomplete": 0,
+      "changes": []
+    },
+    {
+      "name": "pilot-997-11-2",
+      "phase": "development",
+      "variant": "pilot",
+      "seed": 997,
+      "seat": 2,
+      "points": [
+        44,
+        45
+      ],
+      "margin": 1,
+      "delta": 2,
+      "commands": 260,
+      "fallback": 0,
+      "comparisons": 1,
+      "incomplete": 0,
+      "changes": [
+        [
+          137,
+          "charge"
+        ]
+      ]
+    },
+    {
+      "name": "revised-997-11-1",
+      "phase": "development",
+      "variant": "revised",
+      "seed": 997,
+      "seat": 1,
+      "points": [
+        41,
+        40
+      ],
+      "margin": 1,
+      "delta": 0,
+      "commands": 270,
+      "fallback": 0,
+      "comparisons": 0,
+      "incomplete": 0,
+      "changes": []
+    },
+    {
+      "name": "revised-997-11-2",
+      "phase": "development",
+      "variant": "revised",
+      "seed": 997,
+      "seat": 2,
+      "points": [
+        44,
+        45
+      ],
+      "margin": 1,
+      "delta": 2,
+      "commands": 260,
+      "fallback": 0,
+      "comparisons": 1,
+      "incomplete": 0,
+      "changes": [
+        [
+          137,
+          "charge"
+        ]
+      ]
+    },
+    {
+      "name": "revised-1103-9-1",
+      "phase": "final",
+      "variant": "revised",
+      "seed": 1103,
+      "seat": 1,
+      "points": [
+        36,
+        36
+      ],
+      "margin": 0,
+      "delta": 0,
+      "commands": 262,
+      "fallback": 0,
+      "comparisons": 0,
+      "incomplete": 0,
+      "changes": []
+    },
+    {
+      "name": "revised-1103-9-2",
+      "phase": "final",
+      "variant": "revised",
+      "seed": 1103,
+      "seat": 2,
+      "points": [
+        36,
+        36
+      ],
+      "margin": 0,
+      "delta": 0,
+      "commands": 262,
+      "fallback": 0,
+      "comparisons": 0,
+      "incomplete": 0,
+      "changes": []
+    },
+    {
+      "name": "revised-1151-10-1",
+      "phase": "final",
+      "variant": "revised",
+      "seed": 1151,
+      "seat": 1,
+      "points": [
+        34,
+        45
+      ],
+      "margin": -11,
+      "delta": 0,
+      "commands": 297,
+      "fallback": 0,
+      "comparisons": 2,
+      "incomplete": 0,
+      "changes": []
+    },
+    {
+      "name": "revised-1151-10-2",
+      "phase": "final",
+      "variant": "revised",
+      "seed": 1151,
+      "seat": 2,
+      "points": [
+        34,
+        45
+      ],
+      "margin": 11,
+      "delta": 0,
+      "commands": 297,
+      "fallback": 0,
+      "comparisons": 1,
+      "incomplete": 0,
+      "changes": []
+    },
+    {
+      "name": "revised-1201-11-1",
+      "phase": "final",
+      "variant": "revised",
+      "seed": 1201,
+      "seat": 1,
+      "points": [
+        60,
+        34
+      ],
+      "margin": 26,
+      "delta": 0,
+      "commands": 279,
+      "fallback": 0,
+      "comparisons": 0,
+      "incomplete": 0,
+      "changes": []
+    },
+    {
+      "name": "revised-1201-11-2",
+      "phase": "final",
+      "variant": "revised",
+      "seed": 1201,
+      "seat": 2,
+      "points": [
+        60,
+        34
+      ],
+      "margin": -26,
+      "delta": 0,
+      "commands": 279,
+      "fallback": 0,
+      "comparisons": 0,
+      "incomplete": 0,
+      "changes": []
+    },
+    {
+      "name": "revised-1259-9-1",
+      "phase": "final",
+      "variant": "revised",
+      "seed": 1259,
+      "seat": 1,
+      "points": [
+        36,
+        60
+      ],
+      "margin": -24,
+      "delta": 0,
+      "commands": 258,
+      "fallback": 0,
+      "comparisons": 0,
+      "incomplete": 0,
+      "changes": []
+    },
+    {
+      "name": "revised-1259-9-2",
+      "phase": "final",
+      "variant": "revised",
+      "seed": 1259,
+      "seat": 2,
+      "points": [
+        36,
+        60
+      ],
+      "margin": 24,
+      "delta": 0,
+      "commands": 258,
+      "fallback": 0,
+      "comparisons": 4,
+      "incomplete": 0,
+      "changes": []
+    },
+    {
+      "name": "revised-1301-10-1",
+      "phase": "final",
+      "variant": "revised",
+      "seed": 1301,
+      "seat": 1,
+      "points": [
+        53,
+        36
+      ],
+      "margin": 17,
+      "delta": 0,
+      "commands": 298,
+      "fallback": 0,
+      "comparisons": 1,
+      "incomplete": 0,
+      "changes": []
+    },
+    {
+      "name": "revised-1301-10-2",
+      "phase": "final",
+      "variant": "revised",
+      "seed": 1301,
+      "seat": 2,
+      "points": [
+        57,
+        38
+      ],
+      "margin": -19,
+      "delta": -2,
+      "commands": 302,
+      "fallback": 0,
+      "comparisons": 1,
+      "incomplete": 0,
+      "changes": [
+        [
+          155,
+          "charge-retry"
+        ]
+      ]
+    },
+    {
+      "name": "revised-1361-11-1",
+      "phase": "final",
+      "variant": "revised",
+      "seed": 1361,
+      "seat": 1,
+      "points": [
+        66,
+        12
+      ],
+      "margin": 54,
+      "delta": 0,
+      "commands": 277,
+      "fallback": 0,
+      "comparisons": 0,
+      "incomplete": 0,
+      "changes": []
+    },
+    {
+      "name": "revised-1361-11-2",
+      "phase": "final",
+      "variant": "revised",
+      "seed": 1361,
+      "seat": 2,
+      "points": [
+        57,
+        14
+      ],
+      "margin": -43,
+      "delta": 11,
+      "commands": 282,
+      "fallback": 0,
+      "comparisons": 1,
+      "incomplete": 0,
+      "changes": [
+        [
+          180,
+          "charge"
+        ]
+      ]
+    }
+  ]
+}
