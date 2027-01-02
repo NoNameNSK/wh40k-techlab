@@ -175,7 +175,7 @@ function onObjective(model: Positioned, objective: Layout['objectives'][number])
   return distanceToObjective(model, objective) <= (objectiveAreas(objective).length ? 1e-7 : 3);
 }
 
-function unitQuarter(unit: Unit, requireMissionEligibility = true) {
+export function unitQuarter(unit: Unit, requireMissionEligibility = true) {
   if (requireMissionEligibility && !unit.every(eligibleForMission)) return -1;
   const position = unit[0].position;
   const quarter = Number(position.x > 30) + 2 * Number(position.y > 22);
@@ -218,7 +218,7 @@ function sabotageBonus(state: Snapshot, actor: Seat, unit: string) {
   return forward.some(objective => members.some(model => modelInObjectiveRange(model, objective))) ? 2 : 0;
 }
 
-function outflankStatus(state: Snapshot, actor: Seat, own: Map<string, Unit>) {
+export function outflankStatus(state: Snapshot, actor: Seat, own: Map<string, Unit>) {
   const territory = outflankTerritoryDistance(state, actor);
   return [...own].flatMap(([unit, members]) => {
     if (!members.every(eligibleForMission)) return [];

@@ -8,12 +8,15 @@ import {challenger,planConsequences,type SearchSession} from './consequence-bot.
 
 import {tacticalPair} from './tactical.ts';
 import {acceptTactic,predict,type Specialists,type Tactic} from '../../apps/server/practice/specialists.ts';
+import {executeOpening,exploreOpening,rankOpening} from './mission-openings.ts';
 import {pairedDecision,type EffectSession} from './counterfactual.ts';
 
 const [variant,seedArg,page,side]=process.argv.slice(2);
 const seed=Number(seedArg),seat=Number(side);
-assert.ok(['control','pilot','revised','adaptive','tuned','confirmed','modeled','calibrated','paired','stable','guarded','streams','risk','specialists','adjusted','evidence'].includes(variant)&&Number.isSafeInteger(seed)&&seed>=0&&seed<=0xffffffff&&
+assert.ok(['control','pilot','revised','adaptive','tuned','confirmed','modeled','calibrated','paired','stable','guarded','streams','risk','specialists','adjusted','evidence','explore','mission','prepared'].includes(variant)&&Number.isSafeInteger(seed)&&seed>=0&&seed<=0xffffffff&&
   (seat===1||seat===2)&&['9','10','11'].includes(page));
+const ordinal=Number(process.argv[6]);
+if(variant==='explore')assert.ok(Number.isSafeInteger(ordinal)&&ordinal>=0,'explore needs an opening ordinal');
 const scenario=await loadPracticeScenario();
 const board=scenario.layouts.find(l=>l.id.endsWith('-p'+page));
 assert.ok(board);
@@ -46,11 +49,45 @@ const specialists:Specialists|undefined=variant==='specialists'||variant==='adju
 if(specialists)assert.ok(![...specialists.training,...specialists.validation].includes(seed));
 const tactical:{version:number;kind:Tactic;round:number;x:number[];gain:number;changed:boolean}[]=[];
 const used=new Set<string>();
+const prepared=variant==='prepared';
+const assignments:(NonNullable<ReturnType<typeof executeOpening>>['trace']&{version:number})[]=[];
+const opening=variant==='mission'||prepared?JSON.parse(await readFile('scripts/practice/mission-model.json','utf8')):undefined;
+if(opening)assert.ok(!opening.sources.some(([id]:number[])=>id===seed));
+const openings:(NonNullable<ReturnType<typeof rankOpening>>['trace']&{version:number})[]=[];
+let placements=0,intervened=false;
 const game=await runPracticeGame(scenario,{seed,policies:{1:labPolicy(),2:labPolicy(),
-  [seat]:{...labPolicy(),collectAlternatives:!!session||!!paired||!!specialists}},maxGameMs:1200000,maxCommands:2000,
+  [seat]:{...labPolicy(),collectAlternatives:!!session||!!paired||!!specialists||prepared}},maxGameMs:1200000,maxCommands:2000,
   async onDecision(sim,actor,d){
     const view=sim.observe(actor);
     if(variant==='control'||actor!==seat){d.action=refineDecision(view,actor,d,'control').action;return;}
+    if(opening){
+      const a=refineDecision(view,actor,d,'control').action;
+      d.action=a;
+      if(!intervened&&a.type==='deployGrid'){
+        const result=rankOpening(view,actor,a,opening.weights,prepared);
+        if(result){
+          openings.push({...result.trace,version:sim.version});
+          d.action=result.action;
+          intervened=result.trace.changed;
+        }
+      }else if(prepared&&a.type==='reformUnit'){
+        const movement=executeOpening(view,actor,a,d.alternatives??[]);
+        if(movement){
+          assignments.push({...movement.trace,version:sim.version});
+          d.action=movement.action;
+        }
+      }
+      return;
+    }
+    if(variant==='explore'){
+      const a=refineDecision(view,actor,d,'control').action;
+      d.action=a;
+      if(!intervened&&a.type==='deployGrid'){
+        d.action=exploreOpening(view,actor,a,placements++,ordinal);
+        intervened=d.action!==a;
+      }
+      return;
+    }
     if(specialists){
       const original=refineDecision(view,actor,d,'control').action;
       const alternative=challenger(original,[d.action,...d.alternatives??[]]);
@@ -82,7 +119,7 @@ const replay=await replayTape(scenario.config,game.tape);
 const points=([1,2] as const).map(i=>{
   const p=game.state.scores?.[i];return (p?.primary??0)+(p?.secondary??0)+(p?.battleReady??0);
 });
-const report={name,variant,seed,page,seat,...(specialists?{tactical,modelHash:contentHash(specialists)}:{}),...(paired?{effects,modelHash:contentHash(paired.model)}:{}),...(session&&'model' in session?{modelHash:contentHash(session.model)}:{}),first:game.state.firstPlayer,layout:game.state.layout?.id,points,
+const report={name,variant,seed,page,seat,...(opening?{openings,assignments,modelHash:contentHash(opening)}:{}),...(specialists?{tactical,modelHash:contentHash(specialists)}:{}),...(paired?{effects,modelHash:contentHash(paired.model)}:{}),...(session&&'model' in session?{modelHash:contentHash(session.model)}:{}),first:game.state.firstPlayer,layout:game.state.layout?.id,points,
   digest:game.digest,commands:game.metrics.commands,finished:game.finished,round:game.state.round,illegal:game.illegal,
   failure:game.failure,fallback:game.decisions.filter(d=>d.fallback).length,replay:replay.ok,trace};
 export type MatchReport=typeof report;
