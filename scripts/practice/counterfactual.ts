@@ -1,4 +1,5 @@
 import {contrasts,estimateEffect,acceptEffect,type EffectMode,type EffectModel} from '../../apps/server/practice/paired-value.ts';
+import {streamDecision,type StreamMode,type StreamModel} from '../../apps/server/practice/stream-value.ts';
 import type {Seat,Snapshot} from '@techlab/protocol';
 import {positionFeatures} from '../../apps/server/practice/strategy.ts';
 import {evaluatePracticeCandidate,type PracticeDecision} from '../../apps/server/practice/policy.ts';
@@ -45,15 +46,23 @@ export function proposal(s:Snapshot,seat:Seat,d:PracticeDecision){
 export type Proposal=NonNullable<ReturnType<typeof proposal>>;
 export type Example=Proposal&{seed:number;seat:Seat;version:number;before:string;baseline:number;result:number;delta:number};
 
-export type EffectSession={model:EffectModel;used:Set<string>;mode:EffectMode};
+export type EffectSession={used:Set<string>}&(
+  {model:EffectModel;mode:EffectMode}|{model:StreamModel;mode:StreamMode});
 export function pairedDecision(s:Snapshot,seat:Seat,d:PracticeDecision,session:EffectSession){
   const candidate=proposal(s,seat,d);
   if(!candidate)return {action:refineDecision(s,seat,d,'control').action};
   const key=candidate.kind==='reformUnit'?'move-'+s.round:'combat';
   if(session.used.has(key))return {action:candidate.original};
-  session.used.add(key);
+  if(session.mode!=='risk')session.used.add(key);
+  if(session.mode==='streams'||session.mode==='risk'){
+    const decision=streamDecision(session.model,session.mode,candidate.kind,candidate.x);
+    if(!decision)return {action:candidate.original};
+    if(decision.changed)session.used.add(key);
+    return {action:decision.changed?candidate.alternative:candidate.original,trace:{...candidate,...decision}};
+  }
   const stable=session.mode!=='paired';
   const x=stable?contrasts(candidate.x):candidate.x;
+  if(!('weights' in session.model))throw Error('Expected single-stream model');
   const effect=estimateEffect(session.model,x);
   const changed=acceptEffect(session.mode,candidate.kind,x,effect.gain,effect.minimum);
   return {action:changed?candidate.alternative:candidate.original,trace:{...candidate,x,...effect,changed}};

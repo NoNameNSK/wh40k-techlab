@@ -10,7 +10,7 @@ import {pairedDecision,type EffectSession} from './counterfactual.ts';
 
 const [variant,seedArg,page,side]=process.argv.slice(2);
 const seed=Number(seedArg),seat=Number(side);
-assert.ok(['control','pilot','revised','adaptive','tuned','confirmed','modeled','calibrated','paired','stable','guarded'].includes(variant)&&Number.isSafeInteger(seed)&&seed>=0&&seed<=0xffffffff&&
+assert.ok(['control','pilot','revised','adaptive','tuned','confirmed','modeled','calibrated','paired','stable','guarded','streams','risk'].includes(variant)&&Number.isSafeInteger(seed)&&seed>=0&&seed<=0xffffffff&&
   (seat===1||seat===2)&&['9','10','11'].includes(page));
 const scenario=await loadPracticeScenario();
 const board=scenario.layouts.find(l=>l.id.endsWith('-p'+page));
@@ -29,9 +29,14 @@ if(session&&'model' in session){
   assert.ok(model.format===1&&model.weights.length===11&&model.weights.every(Number.isFinite));
   assert.ok(![...model.training,...model.validation].includes(seed),'model evaluation requires a fresh seed');
 }
-const paired:EffectSession|undefined=variant==='paired'||variant==='stable'||variant==='guarded'
+const paired:EffectSession|undefined=variant==='streams'||variant==='risk'
+  ?{used:new Set(),mode:variant,model:JSON.parse(await readFile('scripts/practice/stream-model.json','utf8')).model}
+  :variant==='paired'||variant==='stable'||variant==='guarded'
   ?{used:new Set(),mode:variant,model:JSON.parse(await readFile('scripts/practice/paired-model.json','utf8'))[variant==='paired'?'model':'stable']}:undefined;
-if(paired)assert.ok(![...paired.model.training,...paired.model.validation].includes(seed),'counterfactual evaluation requires a fresh seed');
+if(paired){
+  const model='value' in paired.model?paired.model.value:paired.model;
+  assert.ok(![...model.training,...model.validation].includes(seed),'counterfactual evaluation requires a fresh seed');
+}
 type Effect=NonNullable<ReturnType<typeof pairedDecision>['trace']>;
 const effects:(Effect&{version:number})[]=[];
 const game=await runPracticeGame(scenario,{seed,policies:{1:labPolicy(),2:labPolicy(),

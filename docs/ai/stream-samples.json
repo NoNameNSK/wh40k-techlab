@@ -1,0 +1,2920 @@
+{
+  "summary": {
+    "positions": 69,
+    "train": 51,
+    "held": 18,
+    "pairs": 207,
+    "mixed": 29,
+    "zeroMAE": 7.027777777777778,
+    "singleMAE": 7.21856736642433,
+    "streamMAE": 7.060503766376671
+  },
+  "rejected": [
+    {
+      "seed": 701,
+      "version": 153,
+      "replica": 2,
+      "reason": "223563582 alternative no V5 reply at 242"
+    }
+  ],
+  "samples": [
+    {
+      "seed": 701,
+      "version": 99,
+      "kind": "reformUnit",
+      "x": [
+        1,
+        0,
+        0,
+        0,
+        -0.2913126124515909,
+        0,
+        0,
+        0.9336313226606601,
+        0,
+        0,
+        0
+      ],
+      "outcomes": [
+        {
+          "stream": 701,
+          "base": -28,
+          "alternative": -35
+        },
+        {
+          "stream": 2661639212,
+          "base": -37,
+          "alternative": -9
+        },
+        {
+          "stream": 2419399195,
+          "base": 4,
+          "alternative": -11
+        }
+      ],
+      "mean": 2,
+      "sd": 22.869193252058544,
+      "winBase": 0.3333333333333333,
+      "winAlternative": 0,
+      "downside": 0.3333333333333333,
+      "upside": 0.3333333333333333,
+      "mixed": true
+    },
+    {
+      "seed": 701,
+      "version": 153,
+      "kind": "proposeShot",
+      "x": [
+        0,
+        0,
+        1,
+        0,
+        0.8004990217606297,
+        0,
+        0,
+        0,
+        0,
+        -0.579554176330566,
+        -0.6119213104248045
+      ],
+      "outcomes": [
+        {
+          "stream": 701,
+          "base": 28,
+          "alternative": 35
+        },
+        {
+          "stream": 3093008388,
+          "base": 15,
+          "alternative": 20
+        },
+        {
+          "stream": 4250076604,
+          "base": 18,
+          "alternative": 34
+        }
+      ],
+      "mean": 9.333333333333334,
+      "sd": 5.859465277082315,
+      "winBase": 1,
+      "winAlternative": 1,
+      "downside": 0,
+      "upside": 0.3333333333333333,
+      "mixed": false
+    },
+    {
+      "seed": 701,
+      "version": 212,
+      "kind": "reformUnit",
+      "x": [
+        1,
+        0,
+        0,
+        1,
+        0.9836748576936802,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0
+      ],
+      "outcomes": [
+        {
+          "stream": 701,
+          "base": 28,
+          "alternative": 28
+        },
+        {
+          "stream": 2790063988,
+          "base": 28,
+          "alternative": 28
+        },
+        {
+          "stream": 1463476654,
+          "base": 29,
+          "alternative": 29
+        }
+      ],
+      "mean": 0,
+      "sd": 0,
+      "winBase": 1,
+      "winAlternative": 1,
+      "downside": 0,
+      "upside": 0,
+      "mixed": false
+    },
+    {
+      "seed": 797,
+      "version": 117,
+      "kind": "reformUnit",
+      "x": [
+        1,
+        0,
+        0,
+        0,
+        0.09966799462495582,
+        0.18400000000000005,
+        0,
+        0.4177638557438863,
+        0,
+        0,
+        0
+      ],
+      "outcomes": [
+        {
+          "stream": 797,
+          "base": -24,
+          "alternative": -27
+        },
+        {
+          "stream": 2787382875,
+          "base": -19,
+          "alternative": 6
+        },
+        {
+          "stream": 1584052198,
+          "base": 7,
+          "alternative": -12
+        }
+      ],
+      "mean": 1,
+      "sd": 22.271057451320086,
+      "winBase": 0.3333333333333333,
+      "winAlternative": 0.3333333333333333,
+      "downside": 0.3333333333333333,
+      "upside": 0.3333333333333333,
+      "mixed": true
+    },
+    {
+      "seed": 797,
+      "version": 150,
+      "kind": "proposeShot",
+      "x": [
+        0,
+        0,
+        1,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        -0.4961610665154458,
+        -0.3187491773479151
+      ],
+      "outcomes": [
+        {
+          "stream": 797,
+          "base": 24,
+          "alternative": 4
+        },
+        {
+          "stream": 2864996642,
+          "base": 18,
+          "alternative": 18
+        },
+        {
+          "stream": 1145403856,
+          "base": 12,
+          "alternative": -12
+        }
+      ],
+      "mean": -14.666666666666666,
+      "sd": 12.858201014657274,
+      "winBase": 1,
+      "winAlternative": 0.6666666666666666,
+      "downside": 0.6666666666666666,
+      "upside": 0,
+      "mixed": false
+    },
+    {
+      "seed": 797,
+      "version": 178,
+      "kind": "rollCharge",
+      "x": [
+        0,
+        1,
+        0,
+        0,
+        0.2913126124515909,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0.24999999999999994
+      ],
+      "outcomes": [
+        {
+          "stream": 797,
+          "base": -24,
+          "alternative": 7
+        },
+        {
+          "stream": 3114266901,
+          "base": -5,
+          "alternative": 0
+        },
+        {
+          "stream": 2939015688,
+          "base": 12,
+          "alternative": -8
+        }
+      ],
+      "mean": 5.333333333333333,
+      "sd": 25.501633934580216,
+      "winBase": 0.3333333333333333,
+      "winAlternative": 0.3333333333333333,
+      "downside": 0.3333333333333333,
+      "upside": 0.3333333333333333,
+      "mixed": true
+    },
+    {
+      "seed": 797,
+      "version": 192,
+      "kind": "reformUnit",
+      "x": [
+        1,
+        0,
+        0,
+        1,
+        0.7615941559557649,
+        -2,
+        0.5284923420334692,
+        -0.08105475255026473,
+        -0.5,
+        0,
+        0
+      ],
+      "outcomes": [
+        {
+          "stream": 797,
+          "base": 24,
+          "alternative": 25
+        },
+        {
+          "stream": 2037822206,
+          "base": 19,
+          "alternative": 12
+        },
+        {
+          "stream": 621149829,
+          "base": 22,
+          "alternative": 25
+        }
+      ],
+      "mean": -1,
+      "sd": 5.291502622129181,
+      "winBase": 1,
+      "winAlternative": 1,
+      "downside": 0,
+      "upside": 0,
+      "mixed": true
+    },
+    {
+      "seed": 887,
+      "version": 73,
+      "kind": "reformUnit",
+      "x": [
+        1,
+        0,
+        0,
+        0,
+        0.46211715726000974,
+        0,
+        0,
+        1.6450691050639854,
+        0,
+        0,
+        0
+      ],
+      "outcomes": [
+        {
+          "stream": 887,
+          "base": 29,
+          "alternative": 11
+        },
+        {
+          "stream": 3850903100,
+          "base": 32,
+          "alternative": 2
+        },
+        {
+          "stream": 329306098,
+          "base": 25,
+          "alternative": -3
+        }
+      ],
+      "mean": -25.333333333333332,
+      "sd": 6.429100507328636,
+      "winBase": 1,
+      "winAlternative": 0.6666666666666666,
+      "downside": 1,
+      "upside": 0,
+      "mixed": false
+    },
+    {
+      "seed": 887,
+      "version": 188,
+      "kind": "reformUnit",
+      "x": [
+        1,
+        0,
+        0,
+        1,
+        -0.9910074536781176,
+        0,
+        0,
+        -0.0769182093653571,
+        0,
+        0,
+        0
+      ],
+      "outcomes": [
+        {
+          "stream": 887,
+          "base": -29,
+          "alternative": -14
+        },
+        {
+          "stream": 2922260471,
+          "base": -27,
+          "alternative": -43
+        },
+        {
+          "stream": 4078250941,
+          "base": -27,
+          "alternative": -17
+        }
+      ],
+      "mean": 3,
+      "sd": 16.64331697709324,
+      "winBase": 0,
+      "winAlternative": 0,
+      "downside": 0.3333333333333333,
+      "upside": 0.6666666666666666,
+      "mixed": true
+    },
+    {
+      "seed": 887,
+      "version": 222,
+      "kind": "rollCharge",
+      "x": [
+        0,
+        1,
+        0,
+        1,
+        0.9910074536781176,
+        0,
+        0,
+        0,
+        0,
+        0,
+        -0.75
+      ],
+      "outcomes": [
+        {
+          "stream": 887,
+          "base": 29,
+          "alternative": 29
+        },
+        {
+          "stream": 1832844930,
+          "base": 27,
+          "alternative": 24
+        },
+        {
+          "stream": 1775606176,
+          "base": 24,
+          "alternative": 22
+        }
+      ],
+      "mean": -1.6666666666666667,
+      "sd": 1.5275252316519465,
+      "winBase": 1,
+      "winAlternative": 1,
+      "downside": 0,
+      "upside": 0,
+      "mixed": false
+    },
+    {
+      "seed": 997,
+      "version": 75,
+      "kind": "reformUnit",
+      "x": [
+        1,
+        0,
+        0,
+        0,
+        0.9051482536448664,
+        0,
+        0,
+        0.16657476563568974,
+        0,
+        0,
+        0
+      ],
+      "outcomes": [
+        {
+          "stream": 997,
+          "base": -1,
+          "alternative": -9
+        },
+        {
+          "stream": 1713023645,
+          "base": -5,
+          "alternative": 6
+        },
+        {
+          "stream": 1758051051,
+          "base": -14,
+          "alternative": -1
+        }
+      ],
+      "mean": 5.333333333333333,
+      "sd": 11.590225767142472,
+      "winBase": 0,
+      "winAlternative": 0.3333333333333333,
+      "downside": 0,
+      "upside": 0.6666666666666666,
+      "mixed": true
+    },
+    {
+      "seed": 997,
+      "version": 137,
+      "kind": "rollCharge",
+      "x": [
+        0,
+        1,
+        0,
+        0,
+        0.9051482536448664,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0.6944444444444445
+      ],
+      "outcomes": [
+        {
+          "stream": 997,
+          "base": -1,
+          "alternative": 1
+        },
+        {
+          "stream": 3533456923,
+          "base": -4,
+          "alternative": -4
+        },
+        {
+          "stream": 3809962786,
+          "base": -6,
+          "alternative": -6
+        }
+      ],
+      "mean": 0.6666666666666666,
+      "sd": 1.1547005383792517,
+      "winBase": 0,
+      "winAlternative": 0.3333333333333333,
+      "downside": 0,
+      "upside": 0,
+      "mixed": false
+    },
+    {
+      "seed": 997,
+      "version": 203,
+      "kind": "reformUnit",
+      "x": [
+        1,
+        0,
+        0,
+        1,
+        -0.5370495669980353,
+        0,
+        0.41211183065387325,
+        -0.6250882447076149,
+        0,
+        0,
+        0
+      ],
+      "outcomes": [
+        {
+          "stream": 997,
+          "base": 1,
+          "alternative": -11
+        },
+        {
+          "stream": 1834576475,
+          "base": 1,
+          "alternative": -11
+        },
+        {
+          "stream": 3351714435,
+          "base": -4,
+          "alternative": -5
+        }
+      ],
+      "mean": -8.333333333333334,
+      "sd": 6.350852961085883,
+      "winBase": 0.6666666666666666,
+      "winAlternative": 0,
+      "downside": 0.6666666666666666,
+      "upside": 0,
+      "mixed": false
+    },
+    {
+      "seed": 1103,
+      "version": 72,
+      "kind": "reformUnit",
+      "x": [
+        1,
+        0,
+        0,
+        0,
+        0.2913126124515909,
+        0,
+        0,
+        0.8971489028980724,
+        0,
+        0,
+        0
+      ],
+      "outcomes": [
+        {
+          "stream": 1103,
+          "base": 0,
+          "alternative": -1
+        },
+        {
+          "stream": 2680774746,
+          "base": -15,
+          "alternative": 9
+        },
+        {
+          "stream": 1182842003,
+          "base": -6,
+          "alternative": -11
+        }
+      ],
+      "mean": 6,
+      "sd": 15.716233645501712,
+      "winBase": 0,
+      "winAlternative": 0.3333333333333333,
+      "downside": 0,
+      "upside": 0.3333333333333333,
+      "mixed": true
+    },
+    {
+      "seed": 1103,
+      "version": 130,
+      "kind": "rollCharge",
+      "x": [
+        0,
+        1,
+        0,
+        0,
+        0.46211715726000974,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0.1388888888888889
+      ],
+      "outcomes": [
+        {
+          "stream": 1103,
+          "base": 0,
+          "alternative": 0
+        },
+        {
+          "stream": 1033178064,
+          "base": -12,
+          "alternative": -12
+        },
+        {
+          "stream": 3564556190,
+          "base": -5,
+          "alternative": -5
+        }
+      ],
+      "mean": 0,
+      "sd": 0,
+      "winBase": 0,
+      "winAlternative": 0,
+      "downside": 0,
+      "upside": 0,
+      "mixed": false
+    },
+    {
+      "seed": 1151,
+      "version": 121,
+      "kind": "reformUnit",
+      "x": [
+        1,
+        0,
+        0,
+        0,
+        0.2913126124515909,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0
+      ],
+      "outcomes": [
+        {
+          "stream": 1151,
+          "base": 11,
+          "alternative": 11
+        },
+        {
+          "stream": 99078922,
+          "base": 29,
+          "alternative": -12
+        },
+        {
+          "stream": 3946551734,
+          "base": 7,
+          "alternative": -6
+        }
+      ],
+      "mean": -18,
+      "sd": 20.952326839756964,
+      "winBase": 1,
+      "winAlternative": 0.3333333333333333,
+      "downside": 0.6666666666666666,
+      "upside": 0,
+      "mixed": false
+    },
+    {
+      "seed": 1151,
+      "version": 210,
+      "kind": "reformUnit",
+      "x": [
+        1,
+        0,
+        0,
+        1,
+        -0.3799489622552249,
+        0,
+        0,
+        -0.3622246918055172,
+        0,
+        0,
+        0
+      ],
+      "outcomes": [
+        {
+          "stream": 1151,
+          "base": -11,
+          "alternative": -1
+        },
+        {
+          "stream": 3605415284,
+          "base": -11,
+          "alternative": -18
+        },
+        {
+          "stream": 3637816414,
+          "base": -7,
+          "alternative": -7
+        }
+      ],
+      "mean": 1,
+      "sd": 8.54400374531753,
+      "winBase": 0,
+      "winAlternative": 0,
+      "downside": 0,
+      "upside": 0.3333333333333333,
+      "mixed": true
+    },
+    {
+      "seed": 1151,
+      "version": 214,
+      "kind": "proposeShot",
+      "x": [
+        0,
+        0,
+        1,
+        1,
+        -0.3799489622552249,
+        0,
+        0,
+        0,
+        0,
+        -0.64389922815533,
+        -0.21008806322752732
+      ],
+      "outcomes": [
+        {
+          "stream": 1151,
+          "base": -11,
+          "alternative": -7
+        },
+        {
+          "stream": 1550836542,
+          "base": -7,
+          "alternative": -11
+        },
+        {
+          "stream": 2930671551,
+          "base": -7,
+          "alternative": -11
+        }
+      ],
+      "mean": -1.3333333333333333,
+      "sd": 4.618802153517007,
+      "winBase": 0,
+      "winAlternative": 0,
+      "downside": 0,
+      "upside": 0,
+      "mixed": true
+    },
+    {
+      "seed": 1201,
+      "version": 74,
+      "kind": "reformUnit",
+      "x": [
+        1,
+        0,
+        0,
+        0,
+        0.7615941559557649,
+        0,
+        -0.15010680667291265,
+        -0.38772004182228237,
+        0,
+        0,
+        0
+      ],
+      "outcomes": [
+        {
+          "stream": 1201,
+          "base": 26,
+          "alternative": 19
+        },
+        {
+          "stream": 1574861497,
+          "base": 48,
+          "alternative": 7
+        },
+        {
+          "stream": 1874568214,
+          "base": 30,
+          "alternative": 10
+        }
+      ],
+      "mean": -22.666666666666668,
+      "sd": 17.15614564327703,
+      "winBase": 1,
+      "winAlternative": 1,
+      "downside": 0.6666666666666666,
+      "upside": 0,
+      "mixed": false
+    },
+    {
+      "seed": 1201,
+      "version": 136,
+      "kind": "proposeShot",
+      "x": [
+        0,
+        0,
+        1,
+        0,
+        0.935409070603099,
+        0,
+        0,
+        0,
+        0,
+        -0.8875017166137689,
+        -0.6119213104248045
+      ],
+      "outcomes": [
+        {
+          "stream": 1201,
+          "base": 26,
+          "alternative": 31
+        },
+        {
+          "stream": 1240069520,
+          "base": 28,
+          "alternative": 43
+        },
+        {
+          "stream": 256286749,
+          "base": 36,
+          "alternative": 41
+        }
+      ],
+      "mean": 8.333333333333334,
+      "sd": 5.773502691896257,
+      "winBase": 1,
+      "winAlternative": 1,
+      "downside": 0,
+      "upside": 0.3333333333333333,
+      "mixed": false
+    },
+    {
+      "seed": 1201,
+      "version": 202,
+      "kind": "reformUnit",
+      "x": [
+        1,
+        0,
+        0,
+        1,
+        -0.9866142981514303,
+        0.13004000000000016,
+        -0.06222021709805381,
+        -1.0230058097920445,
+        0,
+        0,
+        0
+      ],
+      "outcomes": [
+        {
+          "stream": 1201,
+          "base": -26,
+          "alternative": -22
+        },
+        {
+          "stream": 602077730,
+          "base": -26,
+          "alternative": -34
+        },
+        {
+          "stream": 3477678952,
+          "base": -28,
+          "alternative": -31
+        }
+      ],
+      "mean": -2.3333333333333335,
+      "sd": 6.027713773341708,
+      "winBase": 0,
+      "winAlternative": 0,
+      "downside": 0,
+      "upside": 0,
+      "mixed": true
+    },
+    {
+      "seed": 1259,
+      "version": 72,
+      "kind": "reformUnit",
+      "x": [
+        1,
+        0,
+        0,
+        0,
+        0.2913126124515909,
+        -1.8599999999999999,
+        0.7468146516593007,
+        0.03326592091696323,
+        0,
+        0,
+        0
+      ],
+      "outcomes": [
+        {
+          "stream": 1259,
+          "base": -24,
+          "alternative": 17
+        },
+        {
+          "stream": 302048999,
+          "base": -13,
+          "alternative": 22
+        },
+        {
+          "stream": 892479150,
+          "base": 0,
+          "alternative": 11
+        }
+      ],
+      "mean": 29,
+      "sd": 15.874507866387544,
+      "winBase": 0,
+      "winAlternative": 1,
+      "downside": 0,
+      "upside": 1,
+      "mixed": false
+    },
+    {
+      "seed": 1259,
+      "version": 149,
+      "kind": "rollCharge",
+      "x": [
+        0,
+        1,
+        0,
+        0,
+        -0.197375320224904,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0
+      ],
+      "outcomes": [
+        {
+          "stream": 1259,
+          "base": 24,
+          "alternative": 24
+        },
+        {
+          "stream": 545668043,
+          "base": 16,
+          "alternative": 16
+        },
+        {
+          "stream": 1432170437,
+          "base": 7,
+          "alternative": 7
+        }
+      ],
+      "mean": 0,
+      "sd": 0,
+      "winBase": 1,
+      "winAlternative": 1,
+      "downside": 0,
+      "upside": 0,
+      "mixed": false
+    },
+    {
+      "seed": 1259,
+      "version": 182,
+      "kind": "reformUnit",
+      "x": [
+        1,
+        0,
+        0,
+        1,
+        0.7162978701990245,
+        0,
+        -0.0773496687628783,
+        0.5189921234056061,
+        0,
+        0,
+        0
+      ],
+      "outcomes": [
+        {
+          "stream": 1259,
+          "base": 24,
+          "alternative": 16
+        },
+        {
+          "stream": 3107178677,
+          "base": 14,
+          "alternative": 11
+        },
+        {
+          "stream": 522238821,
+          "base": 13,
+          "alternative": 21
+        }
+      ],
+      "mean": -1,
+      "sd": 8.18535277187245,
+      "winBase": 1,
+      "winAlternative": 1,
+      "downside": 0,
+      "upside": 0,
+      "mixed": true
+    },
+    {
+      "seed": 1301,
+      "version": 118,
+      "kind": "reformUnit",
+      "x": [
+        1,
+        0,
+        0,
+        0,
+        0.2913126124515909,
+        -1.6600000000000006,
+        0.19617752470299515,
+        0.46853879690283584,
+        0,
+        0,
+        0
+      ],
+      "outcomes": [
+        {
+          "stream": 1301,
+          "base": 17,
+          "alternative": 19
+        },
+        {
+          "stream": 2379073516,
+          "base": 29,
+          "alternative": 26
+        },
+        {
+          "stream": 850953860,
+          "base": 17,
+          "alternative": 27
+        }
+      ],
+      "mean": 3,
+      "sd": 6.557438524302,
+      "winBase": 1,
+      "winAlternative": 1,
+      "downside": 0,
+      "upside": 0.3333333333333333,
+      "mixed": true
+    },
+    {
+      "seed": 1301,
+      "version": 197,
+      "kind": "reformUnit",
+      "x": [
+        1,
+        0,
+        0,
+        1,
+        -0.8853516482022625,
+        0,
+        0,
+        -0.182509230504166,
+        0,
+        0,
+        0
+      ],
+      "outcomes": [
+        {
+          "stream": 1301,
+          "base": -17,
+          "alternative": -14
+        },
+        {
+          "stream": 2799536717,
+          "base": -40,
+          "alternative": -35
+        },
+        {
+          "stream": 733340400,
+          "base": -29,
+          "alternative": -33
+        }
+      ],
+      "mean": 1.3333333333333333,
+      "sd": 4.725815626252609,
+      "winBase": 0,
+      "winAlternative": 0,
+      "downside": 0,
+      "upside": 0,
+      "mixed": true
+    },
+    {
+      "seed": 1361,
+      "version": 75,
+      "kind": "reformUnit",
+      "x": [
+        1,
+        0,
+        0,
+        0,
+        0.8336546070121552,
+        0,
+        -0.06147226177478904,
+        -0.49053364738598937,
+        0,
+        0,
+        0
+      ],
+      "outcomes": [
+        {
+          "stream": 1361,
+          "base": 54,
+          "alternative": 52
+        },
+        {
+          "stream": 1399686517,
+          "base": 37,
+          "alternative": 37
+        },
+        {
+          "stream": 196639519,
+          "base": 28,
+          "alternative": 42
+        }
+      ],
+      "mean": 4,
+      "sd": 8.717797887081348,
+      "winBase": 1,
+      "winAlternative": 1,
+      "downside": 0,
+      "upside": 0.3333333333333333,
+      "mixed": true
+    },
+    {
+      "seed": 1361,
+      "version": 180,
+      "kind": "rollCharge",
+      "x": [
+        0,
+        1,
+        0,
+        0,
+        -0.9704519366134539,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0.9444444444444445
+      ],
+      "outcomes": [
+        {
+          "stream": 1361,
+          "base": -54,
+          "alternative": -43
+        },
+        {
+          "stream": 220338310,
+          "base": -50,
+          "alternative": -45
+        },
+        {
+          "stream": 1204752997,
+          "base": -57,
+          "alternative": -40
+        }
+      ],
+      "mean": 11,
+      "sd": 6,
+      "winBase": 0,
+      "winAlternative": 0,
+      "downside": 0,
+      "upside": 0.6666666666666666,
+      "mixed": false
+    },
+    {
+      "seed": 1361,
+      "version": 197,
+      "kind": "proposeShot",
+      "x": [
+        0,
+        0,
+        1,
+        1,
+        0.9977749279342794,
+        0,
+        0,
+        0,
+        0,
+        -0.775979526352979,
+        -0.39208390758449574
+      ],
+      "outcomes": [
+        {
+          "stream": 1361,
+          "base": 54,
+          "alternative": 57
+        },
+        {
+          "stream": 3629667091,
+          "base": 45,
+          "alternative": 57
+        },
+        {
+          "stream": 407724186,
+          "base": 45,
+          "alternative": 39
+        }
+      ],
+      "mean": 3,
+      "sd": 9,
+      "winBase": 1,
+      "winAlternative": 1,
+      "downside": 0,
+      "upside": 0.3333333333333333,
+      "mixed": true
+    },
+    {
+      "seed": 1361,
+      "version": 220,
+      "kind": "reformUnit",
+      "x": [
+        1,
+        0,
+        0,
+        1,
+        -0.9981778976111987,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0
+      ],
+      "outcomes": [
+        {
+          "stream": 1361,
+          "base": -54,
+          "alternative": -54
+        },
+        {
+          "stream": 4091582513,
+          "base": -29,
+          "alternative": -29
+        },
+        {
+          "stream": 397626022,
+          "base": -49,
+          "alternative": -44
+        }
+      ],
+      "mean": 1.6666666666666667,
+      "sd": 2.8867513459481287,
+      "winBase": 0,
+      "winAlternative": 0,
+      "downside": 0,
+      "upside": 0,
+      "mixed": false
+    },
+    {
+      "seed": 1423,
+      "version": 96,
+      "kind": "reformUnit",
+      "x": [
+        1,
+        0,
+        0,
+        0,
+        -0.3799489622552249,
+        0,
+        0.009548517560824588,
+        1.5754936143413998,
+        0,
+        0,
+        0
+      ],
+      "outcomes": [
+        {
+          "stream": 1423,
+          "base": -4,
+          "alternative": -3
+        },
+        {
+          "stream": 1620113815,
+          "base": 10,
+          "alternative": 23
+        },
+        {
+          "stream": 3495209743,
+          "base": -2,
+          "alternative": 27
+        }
+      ],
+      "mean": 14.333333333333334,
+      "sd": 14.047538337136984,
+      "winBase": 0.3333333333333333,
+      "winAlternative": 0.6666666666666666,
+      "downside": 0,
+      "upside": 0.6666666666666666,
+      "mixed": false
+    },
+    {
+      "seed": 1423,
+      "version": 154,
+      "kind": "proposeShot",
+      "x": [
+        0,
+        0,
+        1,
+        0,
+        -0.6640367702678491,
+        0,
+        0,
+        0,
+        0,
+        -0.5961610665154459,
+        -0.3187491773479151
+      ],
+      "outcomes": [
+        {
+          "stream": 1423,
+          "base": -4,
+          "alternative": -9
+        },
+        {
+          "stream": 725349992,
+          "base": -11,
+          "alternative": -11
+        },
+        {
+          "stream": 2817512493,
+          "base": 2,
+          "alternative": -1
+        }
+      ],
+      "mean": -2.6666666666666665,
+      "sd": 2.5166114784235836,
+      "winBase": 0.3333333333333333,
+      "winAlternative": 0,
+      "downside": 0,
+      "upside": 0,
+      "mixed": false
+    },
+    {
+      "seed": 1423,
+      "version": 171,
+      "kind": "reformUnit",
+      "x": [
+        1,
+        0,
+        0,
+        1,
+        0.8336546070121552,
+        0,
+        0,
+        0.5479109838510463,
+        0,
+        0,
+        0
+      ],
+      "outcomes": [
+        {
+          "stream": 1423,
+          "base": 4,
+          "alternative": 0
+        },
+        {
+          "stream": 3911085907,
+          "base": 4,
+          "alternative": 0
+        },
+        {
+          "stream": 3973733793,
+          "base": 0,
+          "alternative": 0
+        }
+      ],
+      "mean": -2.6666666666666665,
+      "sd": 2.3094010767585034,
+      "winBase": 0.6666666666666666,
+      "winAlternative": 0,
+      "downside": 0,
+      "upside": 0,
+      "mixed": false
+    },
+    {
+      "seed": 1481,
+      "version": 92,
+      "kind": "reformUnit",
+      "x": [
+        1,
+        0,
+        0,
+        0,
+        0.6043677771171636,
+        0,
+        -0.17997567817447135,
+        -0.6752428986457133,
+        0,
+        0,
+        0
+      ],
+      "outcomes": [
+        {
+          "stream": 1481,
+          "base": -4,
+          "alternative": -4
+        },
+        {
+          "stream": 1964351678,
+          "base": 28,
+          "alternative": 23
+        },
+        {
+          "stream": 2754090588,
+          "base": 1,
+          "alternative": 2
+        }
+      ],
+      "mean": -1.3333333333333333,
+      "sd": 3.2145502536643185,
+      "winBase": 0.6666666666666666,
+      "winAlternative": 0.6666666666666666,
+      "downside": 0,
+      "upside": 0,
+      "mixed": true
+    },
+    {
+      "seed": 1481,
+      "version": 230,
+      "kind": "proposeShot",
+      "x": [
+        0,
+        0,
+        1,
+        1,
+        0.2913126124515909,
+        0,
+        0,
+        0,
+        0,
+        -0.2381075541178388,
+        -0.2824172973632814
+      ],
+      "outcomes": [
+        {
+          "stream": 1481,
+          "base": -4,
+          "alternative": -6
+        },
+        {
+          "stream": 2818359606,
+          "base": -2,
+          "alternative": -2
+        },
+        {
+          "stream": 43434040,
+          "base": 13,
+          "alternative": -5
+        }
+      ],
+      "mean": -6.666666666666667,
+      "sd": 9.865765724632494,
+      "winBase": 0.3333333333333333,
+      "winAlternative": 0,
+      "downside": 0.3333333333333333,
+      "upside": 0,
+      "mixed": false
+    },
+    {
+      "seed": 1481,
+      "version": 250,
+      "kind": "reformUnit",
+      "x": [
+        1,
+        0,
+        0,
+        1,
+        0,
+        -2,
+        0.15141394643925996,
+        -0.21355277893022828,
+        -0.5,
+        0,
+        0
+      ],
+      "outcomes": [
+        {
+          "stream": 1481,
+          "base": 4,
+          "alternative": 0
+        },
+        {
+          "stream": 1313163880,
+          "base": -7,
+          "alternative": -2
+        },
+        {
+          "stream": 796867042,
+          "base": 5,
+          "alternative": -2
+        }
+      ],
+      "mean": -2,
+      "sd": 6.244997998398398,
+      "winBase": 0.6666666666666666,
+      "winAlternative": 0,
+      "downside": 0,
+      "upside": 0,
+      "mixed": true
+    },
+    {
+      "seed": 1531,
+      "version": 75,
+      "kind": "reformUnit",
+      "x": [
+        1,
+        0,
+        0,
+        0,
+        0.2913126124515909,
+        -0.10511999999999988,
+        -0.007309998495571901,
+        -0.5358826173865188,
+        0,
+        0,
+        0
+      ],
+      "outcomes": [
+        {
+          "stream": 1531,
+          "base": -27,
+          "alternative": -22
+        },
+        {
+          "stream": 27493544,
+          "base": -18,
+          "alternative": -31
+        },
+        {
+          "stream": 216101823,
+          "base": -23,
+          "alternative": -21
+        }
+      ],
+      "mean": -2,
+      "sd": 9.643650760992955,
+      "winBase": 0,
+      "winAlternative": 0,
+      "downside": 0.3333333333333333,
+      "upside": 0,
+      "mixed": true
+    },
+    {
+      "seed": 1531,
+      "version": 140,
+      "kind": "rollCharge",
+      "x": [
+        0,
+        1,
+        0,
+        0,
+        0.46211715726000974,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0.3333333333333333
+      ],
+      "outcomes": [
+        {
+          "stream": 1531,
+          "base": -27,
+          "alternative": -9
+        },
+        {
+          "stream": 1100013028,
+          "base": -31,
+          "alternative": -9
+        },
+        {
+          "stream": 3679866843,
+          "base": -20,
+          "alternative": -20
+        }
+      ],
+      "mean": 13.333333333333334,
+      "sd": 11.718930554164631,
+      "winBase": 0,
+      "winAlternative": 0,
+      "downside": 0,
+      "upside": 0.6666666666666666,
+      "mixed": false
+    },
+    {
+      "seed": 1531,
+      "version": 171,
+      "kind": "proposeShot",
+      "x": [
+        0,
+        0,
+        1,
+        0,
+        -0.09966799462495582,
+        0,
+        0,
+        0,
+        0,
+        0.6688769348226072,
+        0.6828280084371573
+      ],
+      "outcomes": [
+        {
+          "stream": 1531,
+          "base": 27,
+          "alternative": 13
+        },
+        {
+          "stream": 917984101,
+          "base": 13,
+          "alternative": 22
+        },
+        {
+          "stream": 2213659829,
+          "base": 32,
+          "alternative": 22
+        }
+      ],
+      "mean": -5,
+      "sd": 12.288205727444508,
+      "winBase": 1,
+      "winAlternative": 1,
+      "downside": 0.6666666666666666,
+      "upside": 0,
+      "mixed": true
+    },
+    {
+      "seed": 1531,
+      "version": 219,
+      "kind": "reformUnit",
+      "x": [
+        1,
+        0,
+        0,
+        1,
+        0.8336546070121552,
+        0,
+        -0.15722440592646159,
+        0.15937611704367782,
+        0,
+        0,
+        0
+      ],
+      "outcomes": [
+        {
+          "stream": 1531,
+          "base": 27,
+          "alternative": 27
+        },
+        {
+          "stream": 3030549175,
+          "base": 13,
+          "alternative": 17
+        },
+        {
+          "stream": 3275289806,
+          "base": 13,
+          "alternative": 17
+        }
+      ],
+      "mean": 2.6666666666666665,
+      "sd": 2.3094010767585034,
+      "winBase": 1,
+      "winAlternative": 1,
+      "downside": 0,
+      "upside": 0,
+      "mixed": false
+    },
+    {
+      "seed": 1601,
+      "version": 75,
+      "kind": "reformUnit",
+      "x": [
+        1,
+        0,
+        0,
+        0,
+        0.2913126124515909,
+        -2,
+        0.4220710360929748,
+        -0.17399418778588505,
+        -0.5,
+        0,
+        0
+      ],
+      "outcomes": [
+        {
+          "stream": 1601,
+          "base": -20,
+          "alternative": -12
+        },
+        {
+          "stream": 144132061,
+          "base": 0,
+          "alternative": 2
+        },
+        {
+          "stream": 933492020,
+          "base": 7,
+          "alternative": 13
+        }
+      ],
+      "mean": 5.333333333333333,
+      "sd": 3.0550504633038935,
+      "winBase": 0.3333333333333333,
+      "winAlternative": 0.6666666666666666,
+      "downside": 0,
+      "upside": 0,
+      "mixed": false
+    },
+    {
+      "seed": 1601,
+      "version": 187,
+      "kind": "reformUnit",
+      "x": [
+        1,
+        0,
+        0,
+        1,
+        -0.46211715726000974,
+        0,
+        -0.2577574354796591,
+        0.12256048167816758,
+        0,
+        0,
+        0
+      ],
+      "outcomes": [
+        {
+          "stream": 1601,
+          "base": 20,
+          "alternative": 15
+        },
+        {
+          "stream": 3271514894,
+          "base": 19,
+          "alternative": 17
+        },
+        {
+          "stream": 3346637380,
+          "base": 24,
+          "alternative": 14
+        }
+      ],
+      "mean": -5.666666666666667,
+      "sd": 4.041451884327381,
+      "winBase": 1,
+      "winAlternative": 1,
+      "downside": 0.3333333333333333,
+      "upside": 0,
+      "mixed": false
+    },
+    {
+      "seed": 1601,
+      "version": 196,
+      "kind": "proposeShot",
+      "x": [
+        0,
+        0,
+        1,
+        1,
+        -0.46211715726000974,
+        0,
+        0,
+        0,
+        0,
+        -0.6839579369736816,
+        -0.21008806322752732
+      ],
+      "outcomes": [
+        {
+          "stream": 1601,
+          "base": 20,
+          "alternative": 0
+        },
+        {
+          "stream": 377130083,
+          "base": 14,
+          "alternative": 17
+        },
+        {
+          "stream": 1194026729,
+          "base": -2,
+          "alternative": 0
+        }
+      ],
+      "mean": -5,
+      "sd": 13,
+      "winBase": 0.6666666666666666,
+      "winAlternative": 0.3333333333333333,
+      "downside": 0.3333333333333333,
+      "upside": 0,
+      "mixed": true
+    },
+    {
+      "seed": 1663,
+      "version": 127,
+      "kind": "reformUnit",
+      "x": [
+        1,
+        0,
+        0,
+        0,
+        -0.9216685544064713,
+        -0.15119999999999978,
+        -0.13766688631407603,
+        -0.91745455977465,
+        0,
+        0,
+        0
+      ],
+      "outcomes": [
+        {
+          "stream": 1663,
+          "base": -26,
+          "alternative": -28
+        },
+        {
+          "stream": 308743780,
+          "base": -31,
+          "alternative": -41
+        },
+        {
+          "stream": 1617441809,
+          "base": -18,
+          "alternative": -35
+        }
+      ],
+      "mean": -9.666666666666666,
+      "sd": 7.505553499465135,
+      "winBase": 0,
+      "winAlternative": 0,
+      "downside": 0.6666666666666666,
+      "upside": 0,
+      "mixed": false
+    },
+    {
+      "seed": 1663,
+      "version": 173,
+      "kind": "rollCharge",
+      "x": [
+        0,
+        1,
+        0,
+        0,
+        0.9836748576936802,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0.5555555555555556
+      ],
+      "outcomes": [
+        {
+          "stream": 1663,
+          "base": 26,
+          "alternative": 26
+        },
+        {
+          "stream": 103275729,
+          "base": 24,
+          "alternative": 28
+        },
+        {
+          "stream": 346378774,
+          "base": 24,
+          "alternative": 24
+        }
+      ],
+      "mean": 1.3333333333333333,
+      "sd": 2.3094010767585034,
+      "winBase": 1,
+      "winAlternative": 1,
+      "downside": 0,
+      "upside": 0,
+      "mixed": false
+    },
+    {
+      "seed": 1663,
+      "version": 197,
+      "kind": "rollCharge",
+      "x": [
+        0,
+        1,
+        0,
+        0,
+        -0.9704519366134539,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0.1388888888888889
+      ],
+      "outcomes": [
+        {
+          "stream": 1663,
+          "base": -26,
+          "alternative": -39
+        },
+        {
+          "stream": 2099482675,
+          "base": -22,
+          "alternative": -43
+        },
+        {
+          "stream": 502916219,
+          "base": -19,
+          "alternative": -33
+        }
+      ],
+      "mean": -16,
+      "sd": 4.358898943540674,
+      "winBase": 0,
+      "winAlternative": 0,
+      "downside": 1,
+      "upside": 0,
+      "mixed": false
+    },
+    {
+      "seed": 1663,
+      "version": 212,
+      "kind": "reformUnit",
+      "x": [
+        1,
+        0,
+        0,
+        1,
+        0.9977749279342794,
+        0,
+        0.3314074661665289,
+        0.0015859475445205717,
+        0,
+        0,
+        0
+      ],
+      "outcomes": [
+        {
+          "stream": 1663,
+          "base": 26,
+          "alternative": 21
+        },
+        {
+          "stream": 4029899567,
+          "base": 21,
+          "alternative": 22
+        },
+        {
+          "stream": 1949159041,
+          "base": 27,
+          "alternative": 27
+        }
+      ],
+      "mean": -1.3333333333333333,
+      "sd": 3.2145502536643185,
+      "winBase": 1,
+      "winAlternative": 1,
+      "downside": 0,
+      "upside": 0,
+      "mixed": true
+    },
+    {
+      "seed": 1723,
+      "version": 99,
+      "kind": "reformUnit",
+      "x": [
+        1,
+        0,
+        0,
+        0,
+        -0.5370495669980353,
+        0,
+        -0.032567387954581584,
+        0.48253247436933844,
+        0,
+        0,
+        0
+      ],
+      "outcomes": [
+        {
+          "stream": 1723,
+          "base": -37,
+          "alternative": -16
+        },
+        {
+          "stream": 220573944,
+          "base": -44,
+          "alternative": -42
+        },
+        {
+          "stream": 550901050,
+          "base": -43,
+          "alternative": -28
+        }
+      ],
+      "mean": 12.666666666666666,
+      "sd": 9.71253485622231,
+      "winBase": 0,
+      "winAlternative": 0,
+      "downside": 0,
+      "upside": 0.6666666666666666,
+      "mixed": false
+    },
+    {
+      "seed": 1723,
+      "version": 134,
+      "kind": "proposeShot",
+      "x": [
+        0,
+        0,
+        1,
+        0,
+        0.9562374581277391,
+        0,
+        0,
+        0,
+        0,
+        -0.21633027394612636,
+        -0.2824172973632814
+      ],
+      "outcomes": [
+        {
+          "stream": 1723,
+          "base": 37,
+          "alternative": 37
+        },
+        {
+          "stream": 2889010862,
+          "base": 30,
+          "alternative": 41
+        },
+        {
+          "stream": 1414700722,
+          "base": 30,
+          "alternative": 35
+        }
+      ],
+      "mean": 5.333333333333333,
+      "sd": 5.507570547286102,
+      "winBase": 1,
+      "winAlternative": 1,
+      "downside": 0,
+      "upside": 0.3333333333333333,
+      "mixed": false
+    },
+    {
+      "seed": 1723,
+      "version": 161,
+      "kind": "rollCharge",
+      "x": [
+        0,
+        1,
+        0,
+        0,
+        -0.9468060128462683,
+        0,
+        0,
+        0,
+        0,
+        0,
+        -0.9444444444444445
+      ],
+      "outcomes": [
+        {
+          "stream": 1723,
+          "base": -37,
+          "alternative": -42
+        },
+        {
+          "stream": 2908631036,
+          "base": -37,
+          "alternative": -29
+        },
+        {
+          "stream": 3698231445,
+          "base": -44,
+          "alternative": -32
+        }
+      ],
+      "mean": 5,
+      "sd": 8.888194417315589,
+      "winBase": 0,
+      "winAlternative": 0,
+      "downside": 0,
+      "upside": 0.3333333333333333,
+      "mixed": true
+    },
+    {
+      "seed": 1723,
+      "version": 184,
+      "kind": "reformUnit",
+      "x": [
+        1,
+        0,
+        0,
+        1,
+        0.9959493592219002,
+        0,
+        0,
+        -0.7498677136931908,
+        0,
+        0,
+        0
+      ],
+      "outcomes": [
+        {
+          "stream": 1723,
+          "base": 37,
+          "alternative": 39
+        },
+        {
+          "stream": 3760977176,
+          "base": 52,
+          "alternative": 42
+        },
+        {
+          "stream": 1810909784,
+          "base": 47,
+          "alternative": 37
+        }
+      ],
+      "mean": -6,
+      "sd": 6.928203230275509,
+      "winBase": 1,
+      "winAlternative": 1,
+      "downside": 0.6666666666666666,
+      "upside": 0,
+      "mixed": true
+    },
+    {
+      "seed": 1789,
+      "version": 73,
+      "kind": "reformUnit",
+      "x": [
+        1,
+        0,
+        0,
+        0,
+        0.2913126124515909,
+        0,
+        0,
+        -0.13467607276786264,
+        0,
+        0,
+        0
+      ],
+      "outcomes": [
+        {
+          "stream": 1789,
+          "base": -7,
+          "alternative": -7
+        },
+        {
+          "stream": 3562135200,
+          "base": 4,
+          "alternative": -3
+        },
+        {
+          "stream": 129419437,
+          "base": -15,
+          "alternative": -18
+        }
+      ],
+      "mean": -3.3333333333333335,
+      "sd": 3.5118845842842465,
+      "winBase": 0.3333333333333333,
+      "winAlternative": 0,
+      "downside": 0,
+      "upside": 0,
+      "mixed": false
+    },
+    {
+      "seed": 1789,
+      "version": 127,
+      "kind": "proposeShot",
+      "x": [
+        0,
+        0,
+        1,
+        0,
+        0.9216685544064713,
+        0,
+        0,
+        0,
+        0,
+        -0.0948559670781893,
+        0
+      ],
+      "outcomes": [
+        {
+          "stream": 1789,
+          "base": -7,
+          "alternative": -7
+        },
+        {
+          "stream": 1395332480,
+          "base": 7,
+          "alternative": -21
+        },
+        {
+          "stream": 3598748367,
+          "base": 3,
+          "alternative": 3
+        }
+      ],
+      "mean": -9.333333333333334,
+      "sd": 16.165807537309522,
+      "winBase": 0.6666666666666666,
+      "winAlternative": 0.3333333333333333,
+      "downside": 0.3333333333333333,
+      "upside": 0,
+      "mixed": false
+    },
+    {
+      "seed": 1789,
+      "version": 171,
+      "kind": "proposeShot",
+      "x": [
+        0,
+        0,
+        1,
+        0,
+        -0.9640275800758169,
+        0,
+        0,
+        0,
+        0,
+        -1.023453404485896,
+        -0.8220093736523318
+      ],
+      "outcomes": [
+        {
+          "stream": 1789,
+          "base": 7,
+          "alternative": -29
+        },
+        {
+          "stream": 3204113412,
+          "base": -17,
+          "alternative": -9
+        },
+        {
+          "stream": 2237462906,
+          "base": -12,
+          "alternative": -7
+        }
+      ],
+      "mean": -7.666666666666667,
+      "sd": 24.583192089989726,
+      "winBase": 0.3333333333333333,
+      "winAlternative": 0,
+      "downside": 0.3333333333333333,
+      "upside": 0,
+      "mixed": true
+    },
+    {
+      "seed": 1789,
+      "version": 231,
+      "kind": "reformUnit",
+      "x": [
+        1,
+        0,
+        0,
+        1,
+        -0.9757431300314515,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0
+      ],
+      "outcomes": [
+        {
+          "stream": 1789,
+          "base": 7,
+          "alternative": 7
+        },
+        {
+          "stream": 1831624472,
+          "base": -3,
+          "alternative": -3
+        },
+        {
+          "stream": 1653679971,
+          "base": -8,
+          "alternative": -8
+        }
+      ],
+      "mean": 0,
+      "sd": 0,
+      "winBase": 0.3333333333333333,
+      "winAlternative": 0.3333333333333333,
+      "downside": 0,
+      "upside": 0,
+      "mixed": false
+    },
+    {
+      "seed": 1823,
+      "version": 78,
+      "kind": "reformUnit",
+      "x": [
+        1,
+        0,
+        0,
+        0,
+        0.2913126124515909,
+        0,
+        0.03521914862716696,
+        0,
+        0,
+        0,
+        0
+      ],
+      "outcomes": [
+        {
+          "stream": 1823,
+          "base": -31,
+          "alternative": -17
+        },
+        {
+          "stream": 1033294685,
+          "base": -37,
+          "alternative": -44
+        },
+        {
+          "stream": 3160329474,
+          "base": -20,
+          "alternative": -36
+        }
+      ],
+      "mean": -3,
+      "sd": 15.394804318340652,
+      "winBase": 0,
+      "winAlternative": 0,
+      "downside": 0.3333333333333333,
+      "upside": 0.3333333333333333,
+      "mixed": true
+    },
+    {
+      "seed": 1823,
+      "version": 156,
+      "kind": "rollCharge",
+      "x": [
+        0,
+        1,
+        0,
+        0,
+        -0.3799489622552249,
+        0,
+        0,
+        0,
+        0,
+        0,
+        -0.5555555555555556
+      ],
+      "outcomes": [
+        {
+          "stream": 1823,
+          "base": -31,
+          "alternative": -45
+        },
+        {
+          "stream": 3732129059,
+          "base": -23,
+          "alternative": -41
+        },
+        {
+          "stream": 3691530013,
+          "base": -16,
+          "alternative": -43
+        }
+      ],
+      "mean": -19.666666666666668,
+      "sd": 6.6583281184793925,
+      "winBase": 0,
+      "winAlternative": 0,
+      "downside": 1,
+      "upside": 0,
+      "mixed": false
+    },
+    {
+      "seed": 1823,
+      "version": 238,
+      "kind": "reformUnit",
+      "x": [
+        1,
+        0,
+        0,
+        1,
+        0.9562374581277391,
+        -2,
+        0.6528556956243606,
+        -1.3444444444444446,
+        0,
+        0,
+        0
+      ],
+      "outcomes": [
+        {
+          "stream": 1823,
+          "base": 31,
+          "alternative": 10
+        },
+        {
+          "stream": 284044803,
+          "base": 24,
+          "alternative": 7
+        },
+        {
+          "stream": 536745339,
+          "base": 27,
+          "alternative": 9
+        }
+      ],
+      "mean": -18.666666666666668,
+      "sd": 2.081665999466133,
+      "winBase": 1,
+      "winAlternative": 1,
+      "downside": 1,
+      "upside": 0,
+      "mixed": false
+    },
+    {
+      "seed": 1877,
+      "version": 78,
+      "kind": "reformUnit",
+      "x": [
+        1,
+        0,
+        0,
+        0,
+        0.7615941559557649,
+        0,
+        -0.06147226177478898,
+        -0.4068877163949467,
+        0,
+        0,
+        0
+      ],
+      "outcomes": [
+        {
+          "stream": 1877,
+          "base": 42,
+          "alternative": 36
+        },
+        {
+          "stream": 37848809,
+          "base": 50,
+          "alternative": 49
+        },
+        {
+          "stream": 1219022690,
+          "base": 43,
+          "alternative": 50
+        }
+      ],
+      "mean": 0,
+      "sd": 6.557438524302,
+      "winBase": 1,
+      "winAlternative": 1,
+      "downside": 0,
+      "upside": 0,
+      "mixed": true
+    },
+    {
+      "seed": 1877,
+      "version": 140,
+      "kind": "proposeShot",
+      "x": [
+        0,
+        0,
+        1,
+        0,
+        0.9562374581277391,
+        0,
+        0,
+        0,
+        0,
+        -0.40460847218831386,
+        -0.2824172973632814
+      ],
+      "outcomes": [
+        {
+          "stream": 1877,
+          "base": 42,
+          "alternative": 42
+        },
+        {
+          "stream": 1009408078,
+          "base": 35,
+          "alternative": 40
+        },
+        {
+          "stream": 4097065444,
+          "base": 40,
+          "alternative": 40
+        }
+      ],
+      "mean": 1.6666666666666667,
+      "sd": 2.8867513459481287,
+      "winBase": 1,
+      "winAlternative": 1,
+      "downside": 0,
+      "upside": 0,
+      "mixed": false
+    },
+    {
+      "seed": 1877,
+      "version": 224,
+      "kind": "reformUnit",
+      "x": [
+        1,
+        0,
+        0,
+        1,
+        -0.9890274022010992,
+        -0.3252000000000015,
+        0.019376708562217293,
+        0.45232819091566334,
+        0,
+        0,
+        0
+      ],
+      "outcomes": [
+        {
+          "stream": 1877,
+          "base": -42,
+          "alternative": -49
+        },
+        {
+          "stream": 4026066881,
+          "base": -47,
+          "alternative": -42
+        },
+        {
+          "stream": 2500662027,
+          "base": -40,
+          "alternative": -44
+        }
+      ],
+      "mean": -2,
+      "sd": 6.244997998398398,
+      "winBase": 0,
+      "winAlternative": 0,
+      "downside": 0,
+      "upside": 0,
+      "mixed": true
+    },
+    {
+      "seed": 1877,
+      "version": 234,
+      "kind": "proposeShot",
+      "x": [
+        0,
+        0,
+        1,
+        1,
+        -0.9890274022010992,
+        0,
+        0,
+        0,
+        0,
+        -0.0948559670781893,
+        0
+      ],
+      "outcomes": [
+        {
+          "stream": 1877,
+          "base": -42,
+          "alternative": -46
+        },
+        {
+          "stream": 791019504,
+          "base": -45,
+          "alternative": -45
+        },
+        {
+          "stream": 3844490945,
+          "base": -44,
+          "alternative": -44
+        }
+      ],
+      "mean": -1.3333333333333333,
+      "sd": 2.3094010767585034,
+      "winBase": 0,
+      "winAlternative": 0,
+      "downside": 0,
+      "upside": 0,
+      "mixed": false
+    },
+    {
+      "seed": 1931,
+      "version": 72,
+      "kind": "reformUnit",
+      "x": [
+        1,
+        0,
+        0,
+        0,
+        0.2913126124515909,
+        -1.7999999999999998,
+        0.7468146516593007,
+        0.02317578201753001,
+        -0.5,
+        0,
+        0
+      ],
+      "outcomes": [
+        {
+          "stream": 1931,
+          "base": 18,
+          "alternative": 46
+        },
+        {
+          "stream": 784620184,
+          "base": 7,
+          "alternative": 47
+        },
+        {
+          "stream": 3563987994,
+          "base": 13,
+          "alternative": 14
+        }
+      ],
+      "mean": 23,
+      "sd": 19.974984355438178,
+      "winBase": 1,
+      "winAlternative": 1,
+      "downside": 0,
+      "upside": 0.6666666666666666,
+      "mixed": false
+    },
+    {
+      "seed": 1931,
+      "version": 127,
+      "kind": "proposeShot",
+      "x": [
+        0,
+        0,
+        1,
+        0,
+        0.935409070603099,
+        0,
+        0,
+        0,
+        0,
+        0.18204651749730982,
+        0.3187491773479151
+      ],
+      "outcomes": [
+        {
+          "stream": 1931,
+          "base": 18,
+          "alternative": 27
+        },
+        {
+          "stream": 2181233290,
+          "base": 27,
+          "alternative": 27
+        },
+        {
+          "stream": 2758926480,
+          "base": 12,
+          "alternative": 23
+        }
+      ],
+      "mean": 6.666666666666667,
+      "sd": 5.8594652770823155,
+      "winBase": 1,
+      "winAlternative": 1,
+      "downside": 0,
+      "upside": 0.3333333333333333,
+      "mixed": false
+    },
+    {
+      "seed": 1931,
+      "version": 195,
+      "kind": "reformUnit",
+      "x": [
+        1,
+        0,
+        0,
+        1,
+        -0.9562374581277391,
+        0,
+        0.06447604523165906,
+        0.6450993401943714,
+        0,
+        0,
+        0
+      ],
+      "outcomes": [
+        {
+          "stream": 1931,
+          "base": -18,
+          "alternative": -16
+        },
+        {
+          "stream": 3385973918,
+          "base": -6,
+          "alternative": -9
+        },
+        {
+          "stream": 2879079196,
+          "base": -16,
+          "alternative": -21
+        }
+      ],
+      "mean": -2,
+      "sd": 3.605551275463989,
+      "winBase": 0,
+      "winAlternative": 0,
+      "downside": 0,
+      "upside": 0,
+      "mixed": true
+    },
+    {
+      "seed": 1993,
+      "version": 99,
+      "kind": "reformUnit",
+      "x": [
+        1,
+        0,
+        0,
+        0,
+        -0.9468060128462683,
+        0,
+        0,
+        -0.043101676096292785,
+        0,
+        0,
+        0
+      ],
+      "outcomes": [
+        {
+          "stream": 1993,
+          "base": -6,
+          "alternative": -7
+        },
+        {
+          "stream": 1094058579,
+          "base": -9,
+          "alternative": -12
+        },
+        {
+          "stream": 1006529203,
+          "base": 7,
+          "alternative": 0
+        }
+      ],
+      "mean": -3.6666666666666665,
+      "sd": 3.0550504633038935,
+      "winBase": 0.3333333333333333,
+      "winAlternative": 0,
+      "downside": 0,
+      "upside": 0,
+      "mixed": false
+    },
+    {
+      "seed": 1993,
+      "version": 171,
+      "kind": "reformUnit",
+      "x": [
+        1,
+        0,
+        0,
+        1,
+        0.9757431300314515,
+        0,
+        -0.06792223510909479,
+        2,
+        0,
+        0,
+        0
+      ],
+      "outcomes": [
+        {
+          "stream": 1993,
+          "base": 6,
+          "alternative": 1
+        },
+        {
+          "stream": 1822238544,
+          "base": -1,
+          "alternative": -6
+        },
+        {
+          "stream": 380830265,
+          "base": 7,
+          "alternative": 7
+        }
+      ],
+      "mean": -3.3333333333333335,
+      "sd": 2.886751345948129,
+      "winBase": 0.6666666666666666,
+      "winAlternative": 0.6666666666666666,
+      "downside": 0,
+      "upside": 0,
+      "mixed": false
+    },
+    {
+      "seed": 1993,
+      "version": 184,
+      "kind": "rollCharge",
+      "x": [
+        0,
+        1,
+        0,
+        1,
+        0.9757431300314515,
+        0,
+        0,
+        0,
+        0,
+        0,
+        -0.24999999999999994
+      ],
+      "outcomes": [
+        {
+          "stream": 1993,
+          "base": 6,
+          "alternative": 1
+        },
+        {
+          "stream": 2275943772,
+          "base": 3,
+          "alternative": 9
+        },
+        {
+          "stream": 1022786832,
+          "base": 11,
+          "alternative": 3
+        }
+      ],
+      "mean": -2.3333333333333335,
+      "sd": 7.3711147958319945,
+      "winBase": 1,
+      "winAlternative": 1,
+      "downside": 0,
+      "upside": 0,
+      "mixed": true
+    },
+    {
+      "seed": 1993,
+      "version": 270,
+      "kind": "proposeShot",
+      "x": [
+        0,
+        0,
+        1,
+        1,
+        -0.9910074536781176,
+        0,
+        0,
+        0,
+        0,
+        2,
+        0.7449330107761379
+      ],
+      "outcomes": [
+        {
+          "stream": 1993,
+          "base": -6,
+          "alternative": -6
+        },
+        {
+          "stream": 2412355808,
+          "base": -11,
+          "alternative": -6
+        },
+        {
+          "stream": 4281691328,
+          "base": -11,
+          "alternative": -6
+        }
+      ],
+      "mean": 3.3333333333333335,
+      "sd": 2.886751345948129,
+      "winBase": 0,
+      "winAlternative": 0,
+      "downside": 0,
+      "upside": 0,
+      "mixed": false
+    }
+  ]
+}
