@@ -1,0 +1,97 @@
+{
+  "startUtc": "2026-12-27T10:29:17.829274+00:00",
+  "sourceHead": "13937664c7ac11ca17a757e0c2c52be6e8d92a98",
+  "frozenRuntimeCommit": "a3a6e6600458c5bed61eda2f45c9ef47d1c3934d",
+  "rulesVersion": "f27bc41:ba562bb81036eab954eaecf602011a4b7b213243",
+  "candidateId": "learned-intent-v3",
+  "candidateSha256": "1057809dddc6eafb01476871889b3e305449d782ebfbf5d7a412fae5554e62db",
+  "baselineFingerprintExpected": "b03221afce453fada7e9a90454b08f7d7b65bfcaf040e2ab8c015161b915d800",
+  "manifestFingerprint": "18a7f5806bf372f7fdb9c3d3e111235983c9adc4798f0b63c84e02a41ce28ed3",
+  "executionFingerprint": "478ac70580326e7d79adf25c494a1e9286c597db21fda0a192028fd6048ae849",
+  "scopeFingerprint": "2f13cd3ce4190a3e95a9fe764eb0c2cd9b63863ed983e750c421da288146c123",
+  "reportVerdict": "invalid",
+  "reportSummary": {
+    "draws": 0,
+    "games": 9,
+    "losses": 3,
+    "matchScore": 0.6666666666666666,
+    "meanCandidatePreventedScoring": null,
+    "meanCandidatePrimary": 16.88888888888889,
+    "meanCandidateSecondary": 12.666666666666666,
+    "meanIncumbentPreventedScoring": null,
+    "meanIncumbentPrimary": 17.555555555555557,
+    "meanIncumbentSecondary": 12.333333333333334,
+    "meanVpDifference": -0.3333333333333333,
+    "wins": 6
+  },
+  "confidence95": null,
+  "scheduledGames": 16,
+  "completedGames": 9,
+  "nonterminalGames": 7,
+  "inputs": {
+    "manifest": {
+      "path": ".practice-artifacts/closed-v3/manifest.json",
+      "sha256": "87eb8c7a5a0a9609ddfd20166eaa1146db5f8cf6052cd895e99186febb3b9850"
+    },
+    "execution": {
+      "path": ".practice-artifacts/closed-v3/execution.json",
+      "sha256": "d8926818589a5e7a69a90aabf45c0b19d0c6f36b690edfa28b266f24dd05f1f0"
+    },
+    "report": {
+      "path": ".practice-artifacts/closed-v3/report.json",
+      "sha256": "d839f71f4a9b5fb73dde365f53e71d2916460191e8373f77abaa98c51404f3e6"
+    },
+    "rawResults": {
+      "path": ".practice-artifacts/closed-v3/raw-results.json",
+      "sha256": "4c0e33435e8b43a79ca1dbdca7e28db0cc2aa9a403cbf7a4967ad5e6cf44f26e"
+    },
+    "candidate": {
+      "path": ".practice-artifacts/intent-residual-v3-v1/cap-2.0-l2-0.01.json",
+      "sha256": "1057809dddc6eafb01476871889b3e305449d782ebfbf5d7a412fae5554e62db"
+    },
+    "scope": {
+      "path": ".practice-artifacts/closed-v3/closed-scope.json",
+      "sha256": "5d14440e333b6289b2b0d8d6e8e473b4ec64471748c1817c09a6ec3241a3ead3"
+    },
+    "previousClosedManifest": {
+      "path": ".practice-artifacts/closed-v3/previous-closed-manifest.json",
+      "sha256": "830192d25362f6f78828a833ec5d02ad8f420a7e30e82b664913fa87a9eca999"
+    }
+  },
+  "listener": "127.0.0.1:4398",
+  "cpuAffinity": [
+    5
+  ],
+  "nice": 10,
+  "isolatedIndexSha256": "7226837b7f152e7c436d55a81139f503d11da4c13bbaee029b907859c64359ec",
+  "negative": {
+    "exitCode": 1,
+    "seconds": 43.654,
+    "portObservations": 288,
+    "listenerEverObserved": false,
+    "portClosedAfterExit": true,
+    "explicitIndependentRejection": true
+  },
+  "positive": {
+    "status": 200,
+    "activeVersion": "baseline-v1",
+    "versions": [
+      {
+        "id": "baseline-v1",
+        "admission": "baseline",
+        "rulesVersion": "f27bc41:ba562bb81036eab954eaecf602011a4b7b213243",
+        "fingerprint": "b03221afce453fada7e9a90454b08f7d7b65bfcaf040e2ab8c015161b915d800"
+      }
+    ],
+    "seconds": 2.828,
+    "portClosedAfterStop": true
+  },
+  "endUtc": "2026-12-27T10:30:04.354045+00:00",
+  "inputsUnchanged": true,
+  "outputSha256": {
+    "baseline-config.json": "690e230a29db680a724a48d499753d04c1d4db526e27beb49779d9aaed9aaca0",
+    "baseline-startup.log": "b36be1fe7daa7fb4774e649f28631490fbf7beeaac06dff51334c11b1f8b9538",
+    "candidate-rejected.log": "a39c8f1103c7eb27a685072550cc22ce56164b9d780c3288cb5c077f4cd47741",
+    "index-reference.json": "ed1bac4edbcc07643f07e502ccfb85174446c4071d7755804ec341df2e95b211"
+  }
+}

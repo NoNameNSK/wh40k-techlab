@@ -1,28 +1,11 @@
 import assert from 'node:assert/strict';
 import {test} from 'node:test';
-import {importListhammerList} from '../apps/server/listhammer.ts';
+import {readFileSync} from 'node:fs';
+import {roster} from '@techlab/protocol';
 import {applyAction} from '../apps/server/match.ts';
 import {automaticWeaponAbilities,boardModelProfile,initial} from '@techlab/protocol';
-const squad=`Kroot Farstalkers (75 Points)
-• 1x Kroot Kill-broker
-• 1x Kroot pistol
-1x Ritual blade
-1x T’au-tech rifle
-• 9x Kroot Farstalker
-• 9x Close combat weapon
-1x Dvorgite skinner
-8x Farstalker firearm
-9x Kroot pistol
-1x Pech’ra
-• 2x Kroot Hound
-• 2x Ripping fangs`;
-const plain=squad.replace('1x Dvorgite skinner\n8x Farstalker firearm','9x Farstalker firearm').replace('1x Pech’ra\n','');
-function payload(text:string){ return {
- listUid:'synthetic-foo',faction:"T'au Empire",disposition:'Take and Hold',detachment:'Kroot Hunting Pack',
- listText:'Kroot import\n\nOTHER DATASHEETS\n\n'+text,eventUid:'synthetic-event',startDate:'2026-10-24'
-};}
-test('aggregate Farstalkers import with correct profiles and unit-wide Pech’ra only while its equipped model lives',async()=>{
- const {action}=await importListhammerList(payload(squad+'\n\n'+plain),1);
+test('Farstalker profiles and unit-wide Pech’ra only while its equipped model lives',()=>{
+ const action={type:'setRoster' as const,roster:roster.parse(JSON.parse(readFileSync(new URL('./fixtures/farstalkers.json',import.meta.url),'utf8')))};
  const a=action.roster[0];
  assert.equal(a.models.reduce((n,m)=>n+m.count,0),12);
  assert.equal(a.models[0].name,'Kroot Kill-broker');
@@ -45,8 +28,4 @@ test('aggregate Farstalkers import with correct profiles and unit-wide Pech’ra
  assert.equal(hasIgnore(state,other,true),false);
  const without={...state,models:state.models!.map(m=>m.id===`1-0-${birdIdx}-0`?{...m,wounds:0}:m)};
  assert.equal(hasIgnore(without,leader,true),false);
-});
-test('does not guess the composition if aggregate Farstalker equipment overcounts its gunners',async()=>{
- await assert.rejects(()=>importListhammerList(payload(squad.replace('8x Farstalker firearm','7x Farstalker firearm')),1),
-  /mixed equipment that needs individual assignment/);
 });

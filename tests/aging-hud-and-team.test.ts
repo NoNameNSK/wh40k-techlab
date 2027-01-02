@@ -2,10 +2,7 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { initial, layout, objectiveControlForState, type ModelProfile, type Snapshot } from '@techlab/protocol';
 import { attackHudUnits, objectiveBadge, profileDamageEstimate, replayPointSwings, unspentChargeUnits, type Shot } from '../apps/web/battle-hud.ts';
-import { forwardTeamOpening } from '../apps/server/ai-forward-team.ts';
-import { candidates, defensiveControlChange, type Decision } from '../apps/server/ai-policy.ts';
 import { applyAction, MatchError } from '../apps/server/match.ts';
-import { activeTacticalPolicy } from '../apps/server/ai-tactical-policy.ts';
 
 const rect = (l: number, t: number, r: number, b: number) =>
   [{ x: l, y: t }, { x: r, y: t }, { x: r, y: b }, { x: l, y: b }];
@@ -41,77 +38,6 @@ test('a split or extra attack retains all attackers and inherits its default tar
   const estimate = profileDamageEstimate(state, basic);
   assert.ok(estimate !== undefined && estimate > 0 && estimate <= 4);
   assert.equal(profileDamageEstimate(state, basic), estimate);
-});
-
-const move = (id: string, x: number, y: number, intent: 'attack' | 'support', targetUnit?: string): Decision => ({
-  action: { type: 'moveUnit', id, position: { x, y } }, movement: {
-    fixed: 0, score: 3, intent, targetUnit,
-    features: { mission: 0, concealment: 0, safety: 0, territory: 0, role: 0, nextTurn: 0 },
-  },
-});
-const ranked = [move(state.models![0].id, 22, 19, 'attack', '2-0'), move(state.models![1].id, 21, 22.5, 'support')];
-const preview = (action: Decision['action'], from: Snapshot) => {
-  try {
-    return applyAction(from, [], 1, action, [board]).state;
-  } catch (error) {
-    if (!(error instanceof MatchError)) throw error;
-  }
-};
-
-test('screen and strike can complete in the same window, leaving separate holder on the point', () => {
-  const team = forwardTeamOpening(state, 1, ranked, preview);
-  assert.ok(team);
-  assert.deepEqual([team.screen, team.strike, team.holder], ['1-1', '1-0', '1-2']);
-  const screened = preview(team.opening.action, state)!;
-  const followed = preview(team.followUp.action, screened)!;
-  assert.equal(objectiveControlForState(followed)[1].controller, 1);
-  assert.deepEqual(followed.models?.[2].position, state.models![2].position);
-});
-
-test('coordination rejects a blocked follow-up, a next-turn-only attack and a missing holder', () => {
-  assert.equal(forwardTeamOpening(state, 1, ranked, (action, from) => from === state ? preview(action, from) : undefined), undefined);
-  assert.equal(forwardTeamOpening(state, 1, [{ ...ranked[0], movement: { ...ranked[0].movement!, attackSetup: 1 } }, ranked[1]], preview), undefined);
-  assert.equal(forwardTeamOpening({ ...state, models: state.models?.filter((_, i) => i !== 2) }, 1, ranked, preview), undefined);
-});
-
-test('countercharge counts only actual flips, not loss of excess OC', () => {
-  const before = [{ controller: 1 as const, oc: 14 }];
-  assert.deepEqual(defensiveControlChange(before, [{ ...before[0] }], 1), { lost: 0, gained: 0 });
-  assert.deepEqual(defensiveControlChange(before, [{ controller: null }], 1), { lost: 1, gained: 0 });
-});
-
-test('charge reaction leaves a legal finish option when there are no countercharge candidates', () => {
-  const window: Snapshot = { ...state, phase: 3, pending: { type: 'transition', approvals: [1], reaction: 2 },
-    scores: { 1: { primary: 0, secondary: 0, battleReady: 0, cp: 0 }, 2: { primary: 0, secondary: 0, battleReady: 0, cp: 0 } } };
-  const options = candidates({ state: window, turnStart: state, actor: 2, layouts: [board],
-    tacticalPolicy: { ...activeTacticalPolicy, aggressiveTrade: true } });
-  assert.equal(options[0]?.action.type, 'finishReaction');
-  assert.doesNotThrow(() => applyAction(window, [], 2, options[0].action, [board]));
-});
-
-test('Heroic Intervention spends CP for a strong reply with control intact, but holds for a weak reply', () => {
-  const arena: Snapshot = { ...state, phase: 3, active: 2, pending: { type: 'transition', approvals: [2], reaction: 1 },
-    scores: { 1: { primary: 0, secondary: 0, battleReady: 0, cp: 1 }, 2: { primary: 0, secondary: 0, battleReady: 0, cp: 0 } },
-    charges: { '2-0': { phase: '2:2:3', targets: ['1-2'], dice: [3, 4], moved: true, successful: true } },
-    models: state.models?.map((m, i) => ({ ...m, oc: i === 2 ? 5 : i === 3 ? 1 : m.oc, battleShocked: i === 1,
-      position: [{ x: 24.5, y: 21 }, { x: 10, y: 10 }, { x: 30, y: 21 }, { x: 28.6, y: 21 }][i] })) };
-  const choose = (snapshot: Snapshot) => candidates({ state: snapshot, turnStart: state, actor: 1, layouts: [board],
-    tacticalPolicy: { ...activeTacticalPolicy, aggressiveTrade: true } })[0]?.action;
-  const changeProfile = (snapshot: Snapshot, seat: 1 | 2, unit: number, attacks: number): Snapshot => ({
-    ...snapshot, armies: { ...snapshot.armies, [seat]: snapshot.armies![seat]!.map((entry, index) => index !== unit ? entry :
-      { ...entry, models: entry.models.map(profile => ({ ...profile, weapons: profile.weapons?.map(w => ({ ...w, attacks })) })) }) },
-  });
-  const strong = changeProfile(changeProfile(arena, 1, 0, 16), 2, 0, 1);
-  const strongReply = choose(strong);
-  assert.equal(strongReply?.type, 'rollCountercharge');
-  const next = applyAction(strong, [], 1, strongReply!, [board]).state;
-  assert.equal(next.scores?.[1]?.cp, 0);
-  assert.equal(objectiveControlForState(next)[1].controller, 1);
-  const weak = changeProfile(changeProfile(arena, 1, 0, 1), 2, 0, 16);
-  const pass = choose(weak);
-  assert.equal(pass?.type, 'finishReaction');
-  const held = applyAction(weak, [], 1, pass!, [board]).state;
-  assert.equal(held.scores?.[1]?.cp, 1);
 });
 
 test('the replay lists confirmed score swings with original slider indices, excluding voided awards', () => {

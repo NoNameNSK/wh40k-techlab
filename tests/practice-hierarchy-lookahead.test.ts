@@ -1,0 +1,21 @@
+import assert from 'node:assert/strict';
+import {test} from 'node:test';
+import {readFileSync} from 'node:fs';
+import type {Seat,Snapshot} from '@techlab/protocol';
+import {contentHash,PracticeSimulator} from '../apps/server/practice/simulator.ts';
+import {loadPracticeScenario} from '../apps/server/practice/scenarios.ts';
+import {compareHierarchyPhasePlans} from '../apps/server/practice/hierarchical-lookahead.ts';
+type Row={id:string;seat:Seat;snapshot:Snapshot;snapshotHash:string};
+test('disclosed movement alternative arms use accepted events and equal finite next-phase bound',async()=>{
+ const row=(JSON.parse(readFileSync(new URL('./fixtures/practice-role-allocation-disclosed.json',import.meta.url),'utf8')) as {rows:Row[]}).rows.find(r=>r.id==='opening-movement')!;
+ const s=row.snapshot,base=await loadPracticeScenario(),sim=new PracticeSimulator({...base.config,layouts:[s.layout!],missionPack:s.missions?.pack},s,333,1);
+ const before=contentHash(sim.snapshot());
+ const result=await compareHierarchyPhasePlans(sim,row.seat,{seed:714,plannerSeed:1347662696,maxCommands:12,maxSimulations:96});
+ assert.equal(result.arms.length,2);assert.equal(result.executionGroups.length,2);assert.equal(result.comparable,true);assert.equal(result.sourceMaskSha,row.snapshotHash);
+ assert.equal(contentHash(sim.snapshot()),before);assert.equal(sim.version,1);
+ assert.ok(result.arms.every(a=>a.commands>0&&a.commands<=12&&a.illegal===0&&a.fallback===0&&a.events.every(e=>e.probes<=96)));
+ assert.ok(result.arms.every(a=>a.events[0].mode===a.initialAlternative.split(':')[1]));
+ assert.ok(!result.arms.some(a=>typeof a.exactReplay!=='number'));
+ assert.notDeepEqual(result.arms[0].events[0].action,result.arms[1].events[0].action);
+ console.log(JSON.stringify({comparable:result.comparable,arms:result.arms.map(a=>({id:a.initialAlternative,commands:a.commands,endpoint:a.endpoint,differentFirst:a.events[0].action,exact:a.exactReplay,control:a.control}))}));
+});

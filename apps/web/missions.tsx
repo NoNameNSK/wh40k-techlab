@@ -1,3 +1,4 @@
+import { roomApiPath, practiceMode } from './practice-path';
 import { MissionName } from './mission-name';
 import { playerLabel } from './player-label';
 import { deploymentEdges, deploymentOrder } from './deployment-edges';
@@ -35,7 +36,7 @@ export function Missions({ room, me, connected, act, compact, endTurnScoring, hi
   useEffect(() => {
     if (!reviewScoring) return;
     const controller = new AbortController();
-    fetch('/api/rooms/' + room.code + '/secondary-scoring', { signal: controller.signal })
+    fetch(roomApiPath(room.code) + '/secondary-scoring', { signal: controller.signal })
       .then(response => {
         if (!response.ok) throw Error('Не удалось проверить вторичные миссии');
         return response.json() as Promise<{ version: number; options: SecondaryAward[] }>;
@@ -50,7 +51,7 @@ export function Missions({ room, me, connected, act, compact, endTurnScoring, hi
   useEffect(() => {
     if (compact || hasPack) return;
     const controller = new AbortController();
-    fetch('/api/rooms/' + room.code + '/mission-pack', { signal: controller.signal })
+    fetch(roomApiPath(room.code) + '/mission-pack', { signal: controller.signal })
       .then(response => {
         if (!response.ok) throw new Error();
         return response.json();
@@ -163,7 +164,7 @@ export function Missions({ room, me, connected, act, compact, endTurnScoring, hi
           const award = own ? availableAwards.find(option => option.card === id) : undefined;
           const guide = onToggleArea && secondaryAreas(room.snapshot, player, id);
           const areaShown = highlighted?.player === player && highlighted.card === id;
-          const adjust = connected && own && !finished && pending?.type !== 'finish'
+          const adjust = !practiceMode && connected && own && !finished && pending?.type !== 'finish'
             ? (delta: 1 | -1) => act({ type: 'adjustMissionVP', card: id, delta, reason: scoreReasons[id]?.trim() || undefined })
             : undefined;
           return <div key={id} className="actions secondary-mission">
@@ -214,7 +215,7 @@ export function Missions({ room, me, connected, act, compact, endTurnScoring, hi
             const card = deck.secondary.find(entry => entry.id === id);
             return <li key={id} className="secondary-mission-score">
               <MissionName name={card?.name ?? id} url={card?.url} kind="secondary" version={deck.source?.version}
-                onAdjust={connected && own && !finished && pending?.type !== 'finish' ? delta => act({ type: 'adjustMissionVP', card: id, delta }) : undefined} />
+                onAdjust={!practiceMode && connected && own && !finished && pending?.type !== 'finish' ? delta => act({ type: 'adjustMissionVP', card: id, delta }) : undefined} />
               <span>{mission.earned[id]} VP</span>
             </li>;
           })}</ul>

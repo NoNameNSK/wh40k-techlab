@@ -1,0 +1,64 @@
+{
+  "actualCorrectedMandatoryProof": {
+    "file": ".practice-artifacts/required-window-fix-proof/summary.json",
+    "sha256": "f7ee34a02da72a84c828acffa95432064f3b25e42e465ba354d035d38f855e8f"
+  },
+  "actualDisclosedRoleComparison": {
+    "file": ".practice-artifacts/role-candidate/comparison-r2/summary.json",
+    "sha256": "24f11cd2c13db6f1abddfbf88aaf55c0d2664a7b11874f4ed056c8461142ffd4"
+  },
+  "actualRoleArtifactDispatch": {
+    "file": ".practice-artifacts/role-policy-v1/dispatch-proof.json",
+    "sha256": "560c43adcb57c6b1ac9b129cdc9ffe8c1c1cc2d1ee57e3b41d52da4bbe2cef55"
+  },
+  "candidate": {
+    "file": ".practice-artifacts/role-policy-v1/candidate.json",
+    "sha256": "7123e27ffa623c29e1c05f4efb7b7062b93e4a842150d2d3d994a504fb36c549"
+  },
+  "correctedGameplayNative": {
+    "failed": 0,
+    "full": 2294,
+    "note": "after required-window and Secure Asset fixes & fresh evaluator before opt-in role allocator merge",
+    "passed": 2287,
+    "skipped": 7
+  },
+  "designEvidence": {
+    "file": ".practice-artifacts/role-design-v1/design-evidence.json",
+    "sha256": "1623629f046e4d63f1c10bf8e754fc7ada6c945f306aa65d5bd6b3155543d31e"
+  },
+  "dispatchResult": "258/258 exact commands; identical actual tape vs explicit allocator R1, 134 role decisions/122 legacy, zero illegal",
+  "freshPoolSetup": {
+    "file": ".practice-artifacts/fresh-eval-pool-implementation-proof.json",
+    "sha256": "9bfe2bd03158c01709b762417a7121f0cf9b08474990496f915ce0288f093361"
+  },
+  "limitations": [
+    "disclosed comparisons used for design only",
+    "no learned weights in deterministic descriptor",
+    "human game journal still external",
+    "full semantic TS check on V3 timed out, known baseline diagnostics; current actual native tests are not a typecheck",
+    "all prior V6/V3 closed scenarios excluded; role-only model not trained on closed outcomes"
+  ],
+  "nomination": {
+    "file": ".practice-artifacts/role-policy-v1/nomination.json",
+    "sha256": "4a16dc51b6e181de126f40ca67c2f370360e2cd4481b919ed368857607dbd3ef"
+  },
+  "priorBrowser": {
+    "local": 3,
+    "note": "previous frozen V3 source, before mandatory fixes/role allocator; actual browser recheck on final admitted runtime if gate passes",
+    "ordinary": 4
+  },
+  "roleCandidateControls": {
+    "candidateFirstActionPreferences": 20,
+    "evaluatorNativeCombinedAndSeal": 22,
+    "legacyActualExercises": 20,
+    "localNative": 4,
+    "newStandaloneRoleTests": 9,
+    "rolePolicyDescriptorTests": 2
+  },
+  "scope": "deterministic role-aware heuristic candidate only; no learned residual; no independent strength proof yet",
+  "split": {
+    "file": ".practice-artifacts/role-design-v1/split.json",
+    "sha256": "62632e8787a5c141b0fe1f20aa1c12862b9bdf29be2366f696de1f29d6e358fa"
+  },
+  "version": "practice-role-policy-correctness-v1"
+}

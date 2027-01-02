@@ -1,6 +1,7 @@
+import { roomApiPath } from './practice-path';
 import {randomMovementForUnit, randomMovementRecord} from '@techlab/protocol';
 import { useEffect, useState } from 'react';
-import { activeHagiomnifex, activeRighteousUnits, boardModelProfile, crusherStampedeBearer, dreadAbilities, dreadAbilityApplies, hymnsOfBattleApplies, sacredChampionsBonus, unendingSwarmUnitEnhancement } from '@techlab/protocol';
+import { isIconOfDespair, kustomForceFieldSave, isKustomForceField, phaseDefenceSave, activeHagiomnifex, activeRighteousUnits, boardModelProfile, crusherStampedeBearer, dreadAbilities, dreadAbilityApplies, hymnsOfBattleApplies, sacredChampionsBonus, unendingSwarmUnitEnhancement } from '@techlab/protocol';
 import type { ArmyReference, Seat, Snapshot } from '@techlab/protocol';
 import { automaticWeaponAbilities, combatDoctrineActive, combatDoctrines, cursedLegionMovementBonus, dirgeheartOfKharisApplies, empoweredEnginesBonus, hasKeyword, hasModelRule, immovableConquerors, standardOfTheEmperorAscendant, stormlanceMovementBonus, synapticImperativeActive, vanguardPrimeApplies, wolfTouchedUnit } from '@techlab/protocol';
 import { ArmySubtitle, playerLabel } from './player-label';
@@ -20,7 +21,7 @@ export function ModelDatasheet({ code, snapshot, id, me, onClose, armyReference 
   useEffect(() => {
     if (armyReference !== undefined || !referenceKey || reference?.key === referenceKey) return;
     const request = new AbortController();
-    fetch('/api/rooms/' + code + '/army-reference/' + owner, { signal: request.signal })
+    fetch(roomApiPath(code) + '/army-reference/' + owner, { signal: request.signal })
       .then(async response => {
         if (!response.ok) throw new Error();
         if (!request.signal.aborted) {
@@ -34,16 +35,18 @@ export function ModelDatasheet({ code, snapshot, id, me, onClose, armyReference 
   const details = armyReference ?? (reference?.key === referenceKey ? reference?.data : undefined);
   const supplemental = details?.profiles.find(entry => entry.unit === unit?.name && entry.model === model.name);
   const suppressHunterOrganism = vanguardPrimeApplies(snapshot, model);
-  const hiddenRule = (name: string) => suppressHunterOrganism && hasModelRule({ keywords: [name] }, 'Hunter Organism');
-  const listed = (supplemental?.abilities ?? []).filter(rule => !hiddenRule(rule.name));
+  const hiddenRule = (name: string) => suppressHunterOrganism && hasModelRule({ keywords: [name] }, 'Hunter Organism') || isIconOfDespair(name) && !profile?.iconOfDespair;
+  const listed = (supplemental?.abilities ?? []).filter(rule => !hiddenRule(rule.name) && (!isKustomForceField(rule.name) || profile?.kustomForceField));
   const keywords = profile?.keywords.length ? profile.keywords : model.keywords ?? [];
-  const rules = [...new Set([...(profile?.rules ?? []), ...(supplemental?.rules ?? []).filter(rule => !hiddenRule(rule)), ...listed.map(rule => rule.name)])];
+  const rules = [...new Set([...(profile?.rules ?? []).filter(rule => !isIconOfDespair(rule) || profile?.iconOfDespair), ...(profile?.iconOfDespair ? ['Icon of Despair (Aura)'] : []), ...(supplemental?.rules ?? []).filter(rule => !hiddenRule(rule)), ...listed.map(rule => rule.name)])];
   const dread = dreadAbilities.filter(ability => dreadAbilityApplies(snapshot, model, ability));
   const doctrines = combatDoctrines.filter(doctrine => combatDoctrineActive(snapshot, model, doctrine));
   const save = (value?: number) => value === undefined ? '—' : value + '+';
   const baseInvulnerable = profile?.invulnerable ?? supplemental?.invulnerable;
   const invulnerable = synapticImperativeActive(snapshot, model.id, 'Synaptic Augmentation') ?
     Math.min(baseInvulnerable ?? 7, 5) : baseInvulnerable;
+  const field = kustomForceFieldSave(snapshot,model,false);
+  const rangedInvulnerable = field ? Math.min(field,invulnerable??7,phaseDefenceSave(snapshot,model.id,model)??7) : undefined;
   const righteous = activeRighteousUnits(snapshot, model.owner).includes(model.id.split('-').slice(0, 2).join('-'));
   const leadership = profile?.leadership ?? supplemental?.leadership;
   const rite = activeHagiomnifex(snapshot, model.id);
@@ -68,6 +71,7 @@ export function ModelDatasheet({ code, snapshot, id, me, onClose, armyReference 
       Number(standardOfTheEmperorAscendant(snapshot, model)) + Number(immovableConquerors(snapshot, model)) +
       3 * Number(crusherStampedeBearer(snapshot, model, 'Ominous Presence'))],
     ...(invulnerable ? [['Inv', save(invulnerable)]] : []),
+    ...(rangedInvulnerable ? [['Inv (стрельба)', save(rangedInvulnerable)]] : []),
   ];
   const parasiticAttacks = snapshot.parasiticBiomorphologyUnits?.includes(model.id.split('-').slice(0, 2).join('-'));
   const weapons = [

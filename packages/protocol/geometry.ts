@@ -400,6 +400,18 @@ export function baseDistance(a: Piece, b: Piece) {
   return vertical === 0 ? horizontal : Math.hypot(horizontal, vertical);
 }
 
+/** Exact threshold comparison when the polygon metric need not return its
+ * full minimum. gap's early return is only a witnessed distance <= within;
+ * otherwise it performs its original complete calculation. Preserve the
+ * original metric for elevations, segmented footprints, round/round and
+ * unusual thresholds. No additional epsilon or approximate distance. */
+export function baseDistanceAtMost(a: Piece, b: Piece, threshold: number): boolean {
+  if (!a.position || !b.position || !Number.isFinite(threshold) || threshold < 0 ||
+      (a.position.z ?? 0) !== (b.position.z ?? 0) || a.parts?.length || b.parts?.length ||
+      a.shape === 'round' && b.shape === 'round') return baseDistance(a,b) <= threshold;
+  return gap(outline(a,a.position),outline(b,b.position),threshold) <= threshold;
+}
+
 export function distanceToUnit(model: Piece, members: Piece[]) {
   return members.reduce((nearest, target) => target.wounds > 0 && target.position
     ? Math.min(nearest, baseDistance(model, target)) : nearest, Infinity);

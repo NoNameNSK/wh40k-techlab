@@ -1,0 +1,85 @@
+{
+  "browserPriorRuntime": {
+    "evidence": {
+      "file": "docs/ai/local-practice-frozen-results.json",
+      "sha256": "ddf69d39d67122de4f4157c6535222c8b22ffd99a51b5f7b158af997ea3a206d"
+    },
+    "humanSeat": "scripted, not actual human",
+    "localPassed": 3,
+    "model": "baseline-v1",
+    "networkPassed": 4,
+    "ordinaryNativePassed": 3
+  },
+  "currentArchivedOpponent": {
+    "evidence": {
+      "file": ".practice-artifacts/archive-match-v6/exact-replay.json",
+      "sha256": "3921aade064b2a96d9baa0b9d30e916ce7471de4ead979854aaec3469a07b2c3"
+    },
+    "exactCommands": 263,
+    "illegal": 0,
+    "policyProof": {
+      "file": ".practice-artifacts/archive-match-v6/policy-proof.json",
+      "sha256": "e8d5b5451ecb53ece50e0f88d9a6d54cdc2f677c0f828c729975c70283e87197"
+    }
+  },
+  "currentPlannerRegression": {
+    "after": {
+      "file": "techlab-dot-default-planner-after.log",
+      "sha256": "0adc0b2c0420fba0714a0d76880ba86baa6ea57d2a361a2e351a076e3b3b8f71"
+    },
+    "before": {
+      "file": "techlab-dot-default-planner-before.log",
+      "sha256": "d625852bcce5c4869d053b5e1a11a31bc999c8f55e807bed5b9e8c8c6f476320"
+    },
+    "failed": 0,
+    "meaning": "same actual match seed, implicit and explicit independent planner streams identical; before correction failed",
+    "passed": 1,
+    "realDecisionsCompared": 150
+  },
+  "currentSixGameAblation": {
+    "budgetOverruns": 0,
+    "exactCommands": 1651,
+    "exactGames": 6,
+    "fallback": 0,
+    "illegal": 0,
+    "report": {
+      "file": ".practice-artifacts/policy-comparison-v6/summary.json",
+      "sha256": "b712150b85bfa785a256232664632100be774d2c722db8a9ca0dcbbc3fc943e5"
+    },
+    "selection": {
+      "file": ".practice-artifacts/policy-comparison-v6/policy-selection.json",
+      "sha256": "87345c02016504fd8977357ec0e9b70e5a09f55ff538a0a573068eb8f8884a25"
+    }
+  },
+  "engineParity": {
+    "roomPostgresVsMemory254": {
+      "file": "techlab-dot-full-room-parity.log",
+      "sha256": "c19c82ccecb7b4b83a870bb8e632ac85997d9c665fd8db0a9cbe426056f4522a"
+    },
+    "sourceNote": "Both exact tapes predate public default planner seed correction; engine semantics unchanged.",
+    "swappedFullGame308": {
+      "file": "techlab-dot-baseline-swap-fixed.log",
+      "sha256": "55cbe2aee88b3ce31ca178b9320d2ac1eeb304d8233445f85fc89b493a709c8f"
+    }
+  },
+  "fullNativeBeforePlannerSeedCorrection": {
+    "failed": 0,
+    "log": {
+      "file": "techlab-dot-streaming-native.log",
+      "sha256": "4c4f066ab145059a4b17b7c2e7fe7944a5c1214658a8469dfe1ac6a2c5ba1498"
+    },
+    "passed": 2263,
+    "runtimeCommit": "decb3aa",
+    "skipped": 7,
+    "total": 2270
+  },
+  "limitations": [
+    "1.1 actual experienced two-human replay missing",
+    "no human tournament strength evidence",
+    "full repository strict typecheck already had 169 source diagnostics; current rerun pending",
+    "candidate validation tied baseline; no proof of improvement before independent evaluation"
+  ],
+  "runtimeCommit": "dc3cef5",
+  "scope": "current engine legal baseline; not human skill evidence or admission",
+  "version": "practice-baseline-correctness-v1"
+}

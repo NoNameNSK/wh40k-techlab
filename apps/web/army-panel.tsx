@@ -1,3 +1,4 @@
+import { roomApiPath } from './practice-path';
 import { ModelDatasheet } from './model-datasheet';
 import { unitTitle } from './unit-title';
 import { ArmyRuleCard } from './army-rule-card';
@@ -187,7 +188,7 @@ export function ArmyPanel({ code, snapshot, player, me, connected, act, focusedU
     const request = new AbortController();
     setReference(undefined);
     setReferenceError(false);
-    fetch('/api/rooms/' + code + '/army-reference/' + player, { signal: request.signal })
+    fetch(roomApiPath(code) + '/army-reference/' + player, { signal: request.signal })
       .then(response => {
         if (!response.ok) throw new Error('Army reference unavailable');
         return response.json();

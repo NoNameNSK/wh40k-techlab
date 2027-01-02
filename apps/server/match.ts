@@ -1,7 +1,7 @@
 import {randomMovementRollOption, randomMovementForUnit, randomMovementRecord, pendingRandomMovementUnit, randomMovementParts, manualExtremeDiceOption} from '@techlab/protocol';
 import { ministorumPriestEffects } from '@techlab/protocol';
 import { allocatesBeforeWatcher, foulSporesStealth, infectiousMurderMadnessAura, timesplinterMantleApplies } from '@techlab/protocol';
-import { immobileByProfile } from '@techlab/protocol';
+import { immobileByProfile, canContinueManualMove } from '@techlab/protocol';
 import { skullThroneBlessingReady } from '@techlab/protocol';
 import { declaredChargeModifiers } from './charge-modifiers.ts';
 import { ancientCoverModelCover, broodProgenitorApplies, carnifexAlphaLeader, carnifexEnhancedSenses, guardianOrganismApplies, gscAttachedFnpThreshold, gscCultDemagogueApplies, gscIndustrialisedDestruction, malignWardingsApplies, ritesOfReanimationApplies, sightGeometry, smokyGubbinzCover, stalwartProtectorModelCover, sumpSmogUnitCover, terrainCoverForAttack } from '@techlab/protocol';
@@ -10,6 +10,7 @@ import { canReplaceTacticalSecondary, activeSecondaryReviewClosed, opponentSecon
 import { sensorMission, sensorMarkerSetupOptions, sensorSweepCompletion, sensorSweepRemovalOptions, missionActionAttackDeclared, missionTokenLabels, objectiveMissionActions, objectiveMissionRules, objectiveMissionTokenKind, deathTrapOptions, vanguardOperationOptions, vanguardOperationCompleted } from '@techlab/protocol';
 import { coherence, coherenceCasualtyUnits, enemyWithin, fitsZone, hasSecondaryTarget, incoherentUnits, initial, invalidMovementPositions, isEmptyDedicatedTransport, matchesMissionPair, needsTerrainHeight, overlapsAt, phases, primaryPair, routeLength, tacticalPool, totalPoints, touchesZone, traceTemporaryMovement, translatePosition, validateTerrain, strategicReserveEdgePlacement, inheritedIngressPlacement, largeSetupRestricted, type Command, type Layout, type MatchEvent, type MissionPack, type Seat, type Snapshot } from '@techlab/protocol';
 import { AsyncLocalStorage } from 'node:async_hooks';
+import { serialize } from 'node:v8';
 import { acceptableLossesEngagedUnits, atonementOptions, cultChargeSupportTargets, detachmentRetainedFighterOption, distanceToObjective, fluxRollAvailable, fluxStratagemCanSpend, fluxTokenCount, hasFatesInFlux, holyPietyBearers, livingUpToLegendTargets, penitentVowApplies, securePositionsPassengers, unitHasIngressEnhancementBearer, unitSetUpThisTurn, vengeanceForTheMartyrOptions } from '@techlab/protocol';
 import { hasRighteousJudgementBearer, manualOfSaintGriseldaOption, righteousJudgementChoice, righteousRageOption } from '@techlab/protocol';
 import { markOfDevotionBonus, righteousPurposeOptions, triptychOfJudgementApplies } from '@techlab/protocol';
@@ -71,7 +72,7 @@ import { fightEmpowermentAttackBonus, manualPainAttackOptions, meleeChargeEffect
 import { canScuttle, mantaCarriesLoadedDevilfish, mantaDisembarkRequiresCombat, reservePointsStatus, sanctifiersAttachmentAllowed, scuttlingMoveIssue, strategicReserveUnits } from '@techlab/protocol';
 import { advanceFor, advanceIssue, canGainExtraCp, cpTurn, demiCompanyCommanderTargets, deploymentZoneIssue, disembarkIssues, distanceToUnit, fitsBattlefield, hasKeyword, maximumCharge, normalizeKeyword, solidTerrainAt, transportArrival } from '@techlab/protocol';
 import { ceramiteEntrenched, hiddenBeyondDetection, paidCloseDeepStrikeStratagem } from '@techlab/protocol';
-import { casualtyOrder } from './ai-casualties.ts';
+import { casualtyOrder } from './casualties.ts';
 import { temptingTargetChoices } from '@techlab/protocol';
 import { activePostShotEffects, archonsWillActive, canSelectArchonsWill, canSelectRaiderMode, chargeImpactRules, chargeMortalStratagemOptions, chargeMortalStratagems, combatEmbarkationOptions, timedShootingBan,
   embarkOptions, explosivesOptions, firingDeckSelections, fixedAdvance, madcapArtilleryEffect, modelInObjectiveRange, moveImpactRules,
@@ -79,7 +80,7 @@ import { activePostShotEffects, archonsWillActive, canSelectArchonsWill, canSele
   postShotSupportApplies, raiderPassengerCount, reactiveEmbarkOptions, securedObjectiveRules,
   stratagemDiscounts, stratagemRefundLoadout, stratagemTargetAvailable, translocationShroud, transportAcceptsRoster, transportCapacityAvailable, boardTransportCapacityAvailable,
   whirlingAdvance, willOfIronPlacementIssue, destructionRevivalRules, destructionRevivalWounds } from '@techlab/protocol';
-import { boardMovementMode, canOverrunFight, canReroll, chargeFor, chargeRunesOfFortune, currentFightMovement, declareChargeIssue, engagedFightUnits, fightOrder, gridPositions, inMeleeRange, isEndOfBattleRound, movementCountercharge, movementPhaseKey, movementSpent, transportDisembarkBlocksCharge, unleashWrathOptions } from '@techlab/protocol';
+import { virulentAuraApplies, iconOfDespairIssue, kustomForceFieldIssue, kustomForceFieldSave, gravInhibitorDroneIssue, gravInhibitorChargeTargets, chargePenaltyTotal, boardMovementMode, canOverrunFight, canReroll, chargeFor, chargeRunesOfFortune, currentFightMovement, declareChargeIssue, engagedFightUnits, fightOrder, gridPositions, inMeleeRange, isEndOfBattleRound, movementCountercharge, movementPhaseKey, movementSpent, transportDisembarkBlocksCharge, unleashWrathOptions } from '@techlab/protocol';
 import { automaticWeaponAbilities, boardModelProfile, hasDeepStrike, hasExtraAttacks, hasModelRule, rangedAttackBonuses, resolveOrderedAttackPool, supportsAutomaticMelee, supportsAutomaticShooting, weaponTargetMatches } from '@techlab/protocol';
 import { loneOperativeTargetIssue } from '@techlab/protocol';
 import { alternativeWeaponProfileGroup, chargeForSelectedTargets, chargeTargetsAfterRoll, closestAttackRuleOption, combatDeploymentTransport, gravAssaultUnit, infernalAegisApplies, manualFightTargetUnits, manualOverwatchTargets, manualOverwatchWeaponCanTarget, manualShootingShooters, overwatchTargetProtection, proximityShotUsesSourceOnly, smokescreenCoverSources, unitShotThisPhase, warDogAuraApplies, weaponTargetIssue, wreathedInShadowsIssue } from '@techlab/protocol';
@@ -98,7 +99,7 @@ import { bondsmanStratagemPartners, chaosPackPartners, commandSupportTargets, fl
 import { activeTauGuidance, pinpointCounteroffensiveApplies, tauAttackGuidance, tauObserverSelection, tauObserverTargets } from '@techlab/protocol';
 import { battleTurnIndex, canWarCry, unitHasWaaagh, waaaghRiledUp } from '@techlab/protocol';
 import { bloodTitheActive, bloodTitheBlessings, bloodTitheOptions, bloodTitheStratagemOptions, bloodyVengeanceApplies, bloodyVengeanceOptions, brazenIdolOptions, daemonicFuryMelee, daemontideOptions, drawnToTheSlaughterOptions, fightMoveDistance, fightOnDeathName, khorneBlessingApplies, khorneBlessingOptions, khorneBlessingWindow, khorneIdolAura, khorneIdolOptions, khorneMeleeBlessings, rebornInBloodOptions } from '@techlab/protocol';
-import { activeDarkPact, alliedChaosCult, alliedKnightRule, alliedRosterRule, armyFactionMatches, commandCpEnhancementOptions, darkPactOptions, darkPactParticipants, desperatePactOption, factionBattleSize, factionWarlordOptions, invalidTransportFormationSplits, knightAllyRules, rosterFactionOptions, roundCpWarlord, standardBattleSizes } from '@techlab/protocol';
+import { activeDarkPact, alliedChaosCult, alliedKnightRule, alliedRosterRule, armyFactionMatches, commandCpEnhancementOptions, darkPactOptions, darkPactParticipants, desperatePactOption, factionBattleSize, factionWarlordIssue, factionWarlordOptions, invalidTransportFormationSplits, knightAllyRules, rosterFactionOptions, roundCpWarlord, standardBattleSizes } from '@techlab/protocol';
 import { activeLocalDoctrine, combatDoctrineActive, combatDoctrineOptions, doctrineBattlelineSupport, elementalEnsnarementActive, hiveTyrantOnslaught, imperativeActive, imperativeWindow, unitDoctrineOptions, unitRangedAssault } from '@techlab/protocol';
 import { autarchLeadsUnit, battleFocusMembers, battleFocusMovementOptions, battleFocusReactionOption, battleFocusReactions, canRerollBattleFocusReaction, hasBattleFocusArmy } from '@techlab/protocol';
 import { cabalRituals, cabalRitualOptions, cabalRitualTargets } from '@techlab/protocol';
@@ -244,6 +245,15 @@ function rollOff(state: Snapshot) {
 
 const other = (actor: Seat): Seat => actor === 1 ? 2 : 1;
 const unitKey = (id: string) => id.split('-').slice(0, 2).join('-');
+/** Exact automatic Virulent Blessing visibility; range, target availability
+ * and opening ownership are separately verified by timedEnemyMarkOptions. */
+export function virulentBlessingTargetVisible(state:Snapshot,source:NonNullable<Snapshot['models']>[number],target:string):boolean {
+  return (state.models??[]).some(member=>member.owner!==source.owner&&unitKey(member.id)===target&&
+    !!member.position&&member.wounds>0&&visibleToShooter(state,source,member));
+}
+/** Blight Bombardment, like Virulent Blessing, selects a visible
+ * enemy unit. Range/timing/owner remain the protocol's separate gate. */
+export const blightBombardmentTargetVisible=virulentBlessingTargetVisible;
 function buildRosterUnitTokens(unit: NonNullable<NonNullable<Snapshot['armies']>[Seat]>[number], actor: Seat, unitIndex: number) {
   return unit.models.flatMap((base, profileIndex) => {
     const profile = unit.daemonicAllegiance && !base.sourceUnit ? daemonicAllegianceProfile(base, unit.daemonicAllegiance) : base;
@@ -256,7 +266,10 @@ function buildRosterUnitTokens(unit: NonNullable<NonNullable<Snapshot['armies']>
     return Array.from({ length: profile.count }, (_, index) => ({
       id: [actor, unitIndex, profileIndex, index].join('-'), unit: unit.name, name: profile.name,
       owner: actor, position: null, movement, wounds: absent ? 0 : wounds, maxWounds: wounds, oc,
-      diameter: width, shape: footprint.shape, width, length, keywords: profile.keywords.map(keyword => keyword.trim()).filter(Boolean),
+      diameter: width, shape: footprint.shape, width, length,
+      keywords: [...profile.keywords.map(keyword => keyword.trim()).filter(keyword => Boolean(keyword) &&
+        (profile.warlordModel === undefined || !hasKeyword([keyword], 'WARLORD'))),
+        ...(profile.warlordModel === index ? ['WARLORD'] : [])],
     }));
   });
 }
@@ -425,7 +438,11 @@ function queueAttackKillReward(state: Snapshot, owner: Seat, rule: NonNullable<S
 
 function queueRighteousJudgement(before: Snapshot, state: Snapshot, owner: Seat, source: string, targets: ReadonlySet<string>) {
   if (!targets.size || !hasRighteousJudgementBearer(before, owner)) return;
-  if ((before.models ?? []).some(model => model.position && model.wounds > 0 && unitKey(model.id) === source &&
+  // A model making its permitted attack on death still belongs to the
+  // attacking unit until that attack resolves. Do not lose its Penitent
+  // destruction credit merely because its wounds have already reached zero.
+  if ((before.models ?? []).some(model => model.position && model.owner === owner &&
+      presentForDestructionTriggers(before, model) && unitKey(model.id) === source &&
       hasKeyword(boardModelProfile(before, model)?.keywords ?? model.keywords, 'PENITENT'))) {
     queueAttackKillReward(state, owner, 'Psalm of Righteous Judgement', targets);
   }
@@ -1449,7 +1466,7 @@ function resolveChargeBattleShock(state: Snapshot, charged: NonNullable<Snapshot
   return [...manual, ...queueMoraleTests(state, 'Battle-shock после чарджа', tests)];
 }
 
-function queueFloatingDeath(before: Snapshot, state: Snapshot, actor: Seat, units: Set<string>) {
+function queueFloatingDeath(before: Snapshot, state: Snapshot, actor: Seat, units: Set<string>, completedManualDraft = false) {
   if (!state.firstPlayer || state.preBattle || !units.size) return;
   const mines = (state.models ?? []).filter(mine => {
     if (!mine.position || mine.wounds <= 0 || !/^(Spore Mines|Mucolid Spores)(?: \(.+\))?$/i.test(mine.unit)) return false;
@@ -1464,8 +1481,9 @@ function queueFloatingDeath(before: Snapshot, state: Snapshot, actor: Seat, unit
     const unit = unitKey(model.id);
     if (!units.has(unit) || invalid.has(unit) || !model.position) return [];
     const previous = before.models?.find(candidate => candidate.id === model.id)?.position;
-    if (!previous || previous.x === model.position.x && previous.y === model.position.y &&
-        (previous.z ?? 0) === (model.position.z ?? 0)) return [];
+    const committed = completedManualDraft && before.manualMovementDraft === unit && movementSpent(model,movementPhaseKey(state)) > 1e-7;
+    if (!committed && (!previous || previous.x === model.position.x && previous.y === model.position.y &&
+        (previous.z ?? 0) === (model.position.z ?? 0))) return [];
     const members = (state.models ?? []).filter(candidate => unitKey(candidate.id) === unit && candidate.wounds > 0);
     return coherence(members) ? [unit] : [];
   }));
@@ -2449,9 +2467,15 @@ function recordMoveImpactCrossings(state: Snapshot, actor: Seat, model: NonNulla
   if (state.phase !== 1 || state.active !== actor || !state.firstPlayer || state.preBattle || !model.position) return;
   const unit = unitKey(model.id);
   if (routeLength(model.position, [destination]) <= 1e-7 ||
-      !(state.models ?? []).some(member => unitKey(member.id) === unit && member.wounds > 0 &&
-        moveImpactRules.some(rule => 'crossed' in rule && boardModelProfile(state, member)?.rules?.some(name =>
-          proximityMoveRuleKey(name) === proximityMoveRuleKey(rule.name))))) return;
+      !(state.models ?? []).some(member => {
+        if (unitKey(member.id) !== unit || member.wounds <= 0) return false;
+        // The effective profile is a pure query of this exact member and
+        // unchanged snapshot. Reuse only inside this predicate, not across
+        // placements, so dynamic grants and all crossing checks stay live.
+        const profile = boardModelProfile(state, member);
+        return moveImpactRules.some(rule => 'crossed' in rule && profile?.rules?.some(name =>
+          proximityMoveRuleKey(name) === proximityMoveRuleKey(rule.name)));
+      })) return;
   const flight = fliesForMove(state, model);
   const horizontal = (point: NonNullable<typeof model.position>) => flight ? { ...point, z: 0 } : point;
   const origin = { ...model, position: horizontal(model.position) };
@@ -2543,7 +2567,10 @@ function finishCommandMove(state: Snapshot, actor: Seat, units: Set<string>) {
     return members.length && coherence(members) ? [[unit, members] as const] : [];
   }));
   if (!completed.size) return;
-  state.lastMovement = { phase, units: [...completed.keys()], serial: (state.lastMovement?.serial ?? 0) + 1 };
+  const serial = Math.max(state.movementCompletionSerial ?? 0, state.lastMovement?.serial ?? 0) + 1;
+  if (!Number.isSafeInteger(serial) || serial < 1) throw new MatchError('Исчерпан счётчик завершённых перемещений');
+  state.movementCompletionSerial = serial;
+  state.lastMovement = { phase, units: [...completed.keys()], serial };
   if (state.riledMoveStart && completed.has(state.riledMoveStart.unit)) delete state.riledMoveStart;
   for (const [unit, members] of completed) {
     const walker = state.superHeavyMoves?.[unit];
@@ -3097,9 +3124,9 @@ function triggerFiresOfCovenant(before: Snapshot, state: Snapshot, actor: Seat, 
   const origins = new Map(before.models?.map(model => [model.id, model.position]));
   const units = action.type === 'finishFallBack' && state.fallBacks?.[action.unit]?.moved ? [action.unit] :
     action.type === 'arriveUnit' && live.some(model => unitKey(model.id) === unitKey(action.id) && !origins.get(model.id)) ? [unitKey(action.id)] :
-      ['checkUnit', 'placeModel', 'moveUnit', 'positionSelection', 'reformUnit'].includes(action.type) &&
+      (['checkUnit', 'placeModel', 'moveUnit', 'positionSelection', 'reformUnit'].includes(action.type) || action.type === 'request' && !!before.manualMovementDraft) &&
       state.lastMovement?.phase === movementPhaseKey(state) ? state.lastMovement.units.filter(unit =>
-        live.some(model => {
+        (before.manualMovementDraft === unit && !state.manualMovementDraft) || live.some(model => {
           const origin = origins.get(model.id);
           return unitKey(model.id) === unit && model.owner === actor && origin && routeLength(origin, [model.position!]) > 1e-7;
         })) : [];
@@ -3323,6 +3350,23 @@ function validateRosterFaction(roster: NonNullable<Snapshot['armies']>[Seat], de
         !hasKeyword(model.keywords, 'EPIC HERO', 'EPIC HEROES')))
         throw new MatchError(name + ' · улучшение доступно только ' +
           (name === 'Writ of Compunction' ? 'Celestian Sacresants' : 'ADEPTA SORORITAS CHARACTER'));
+    }
+  }
+  // Penitent Host ordinary enhancements are purchased for the individual
+  // eligible source Character, never for the attached body's inherited keywords.
+  for (const unit of roster ?? []) {
+    for (const name of ['Catechism of Divine Penitence', 'Refrain of Enduring Faith',
+      'Psalm of Righteous Judgement', 'Verse of Holy Piety']) {
+      if (!hasKeyword(unit.enhancements, name)) continue;
+      if (!hasKeyword(detachments, 'Penitent Host'))
+        throw new MatchError(name + ' · выберите детачмент Penitent Host');
+      const eligible = unit.models.some(model => !model.sourceUnit &&
+        ['ADEPTA SORORITAS', 'CHARACTER'].every(keyword => hasKeyword(model.keywords, keyword)) &&
+        !hasKeyword(model.keywords, 'EPIC HERO', 'EPIC HEROES') &&
+        (name === 'Catechism of Divine Penitence'
+          ? hasKeyword(model.keywords, 'CANONESS', 'PALATINE', 'MINISTORUM PRIEST')
+          : name === 'Psalm of Righteous Judgement' || hasKeyword(model.keywords, 'PENITENT')));
+      if (!eligible) throw new MatchError(name + ' · улучшение доступно только подходящему персонажу Adepta Sororitas');
     }
   }
   // Core FAQ 02.05.01: the compound DAEMON PRINCE WITH WINGS
@@ -5489,6 +5533,7 @@ function shootingPool(state: Snapshot, player: Seat, selection: Extract<Command[
     const repaired = state.repairBuffs?.[model.id]?.invulnerable;
     const will = archonsWillActive(state, unitKey(model.id));
     const invulnerable = Math.min(genius === 1 ? 4 : 7, defence.invulnerable ?? 7, repaired ?? 7, phaseDefenceSave(state, model.id, model) ?? 7,
+      kustomForceFieldSave(state,model,melee) ?? 7,
       hasKeyword(defence.keywords, 'HERETIC ASTARTES') && activeHereticAstartesLeaderAbility(state, model.id, 'Faithful Flock') ? 5 : 7,
       !melee && changehostAuraApplies(state, model, 'Daemonic Illusions') ? 4 : 7,
       hasKeyword(state.rosterDetachments?.[model.owner], 'Kroot Hunting Pack') && hasKeyword(model.keywords, 'KROOT') ? melee ? 6 : 5 : 7,
@@ -6174,6 +6219,7 @@ function shootingPool(state: Snapshot, player: Seat, selection: Extract<Command[
       championSlayer && 'Champion Slayer', spectacleReroll && 'Bloody Spectacle', psykerPrey && 'Hunter of Souls',
       geomantic && 'Geomantic Hunters', vowedTarget && 'Singular Purpose', objectiveTarget && 'Sadistic Raiders',
       timedRule('hitAndWoundRerolls'), huntedRule('woundRerolls', 'hitAndWoundRerolls'), supportRule('wound-reroll'),
+      !melee && virulentAuraApplies(state, attacker) && 'Virulent Aura',
     ].find((value): value is string => typeof value === 'string'),
     hitOnes: [
       rodOfOffice && 'Rod of Office',
@@ -6840,12 +6886,26 @@ function boardUnit(state: Snapshot, actor: Seat, unit: string, transport: string
   return members[0].unit;
 }
 
+function rememberGravInhibitorSelection(state:Snapshot, source:NonNullable<Snapshot['models']>[number], targets:string[], previous?:string[]) {
+  const unit=unitKey(source.id);
+  const selected=gravInhibitorChargeTargets(state,source,targets,previous);
+  if(selected) (state.gravInhibitorSelections??={})[unit]={phase:movementPhaseKey(state),targets:selected};
+  else clearGravInhibitorSelection(state,unit);
+}
+function clearGravInhibitorSelection(state:Snapshot, unit:string) {
+  if(state.gravInhibitorSelections) {
+    delete state.gravInhibitorSelections[unit];
+    if(!Object.keys(state.gravInhibitorSelections).length) delete state.gravInhibitorSelections;
+  }
+}
+
 function rollDeclaredCharge(state: Snapshot, actor: Seat, members: NonNullable<Snapshot['models']>, targets: string[],
   { miracle, bloodyFury, harpoonedTarget, raidersDueTargets, reactive }: {
     miracle?: number; bloodyFury?: true; harpoonedTarget?: string; raidersDueTargets?: string[];
     reactive?: NonNullable<Snapshot['pendingTeslaCharge']>['reactive'];
   } = {}) {
   const unit = unitKey(members[0].id);
+  rememberGravInhibitorSelection(state,members[0],targets);
   const tesla = teslaWeaveBeforeCharge(state, actor, unit, targets);
   if (tesla.wounds) {
     state.pendingTeslaCharge = { unit, owner: actor, targets, miracle, bloodyFury, harpoonedTarget, raidersDueTargets, reactive };
@@ -6854,10 +6914,10 @@ function rollDeclaredCharge(state: Snapshot, actor: Seat, members: NonNullable<S
   }
   const replacement = useMiracleDie(state, actor, unit, miracle);
   const dice: [number, number] = [replacement?.value ?? rollDie(state, actor), rollDie(state, actor)];
-  const { penalty, bonus, gravitic, runesOfFortune, annihilation } =
+  const { penalty, bonus, gravitic, runesOfFortune, annihilation, gravInhibitorTargets } =
     declaredChargeModifiers(state, actor, members, targets, harpoonedTarget);
   const engagedTargetBonus = attackBoostEngagedChargeBonus(state, members[0], targets);
-  const limit = chargeLimit({ phase: movementPhaseKey(state), moved: false, dice, penalty, bonus, gravitic, runesOfFortune, countercharge: reactive });
+  const limit = chargeLimit({ phase: movementPhaseKey(state), moved: false, dice, penalty, bonus, gravitic, runesOfFortune, gravInhibitorTargets, countercharge: reactive });
   const eligible = eligibleChargeTargets(state, actor, members);
   const bloodyFuryTarget = bloodyFury ? [...targets].sort((a, b) =>
     Math.min(...members.map(model => distanceToUnit(model, eligible.get(a) ?? []))) -
@@ -6865,13 +6925,14 @@ function rollDeclaredCharge(state: Snapshot, actor: Seat, members: NonNullable<S
   const rolled = { phase: movementPhaseKey(state), targets: targets.length ? targets : undefined,
     annihilationBonus: annihilation ? true as const : undefined,
     engagedTargetBonus,
-    dice, penalty, bonus, gravitic, runesOfFortune, bloodyFuryTarget, harpoonedTarget, raidersDueTargets,
+    dice, penalty, bonus, gravitic, runesOfFortune, gravInhibitorTargets, bloodyFuryTarget, harpoonedTarget, raidersDueTargets,
     countercharge: reactive, moved: false };
   const reachable = targets.length ? eligibleChargeTargets(state, actor, members, limit) :
     chargeTargetsAfterRoll(state, actor, members, rolled);
   const missed = targets.filter(unit => !reachable.has(unit));
   const failed = targets.length ? missed.length > 0 : !reachable.size;
   (state.charges ??= {})[unit] = { ...rolled, moved: failed, failed: failed ? true : undefined };
+  clearGravInhibitorSelection(state,unit);
   if (reactive && state.pending?.type === 'transition') state.pending.reaction =
     failed && (reactive === 'counterstrategist' || reactive === 'unleashWrath') ? null : actor;
   state.chargeRerollWindow = unit;
@@ -6881,7 +6942,7 @@ function rollDeclaredCharge(state: Snapshot, actor: Seat, members: NonNullable<S
     (raidersDueTargets?.length ? 'Raider’s Due · ' : '') + (annihilation ? 'Annihilation Protocol · ' : '') +
     (engagedTargetBonus ? 'Spreading Madness · ' : '') +
     'Чардж · ' + members[0].unit + (targets.length ? ' → ' + names(targets) : '') + ' · ' + dice.join(' + ') +
-    (bonus ? ' + ' + bonus : '') + (penalty ? ' − ' + penalty : '') + (runesOfFortune ? ' · Runes of Fortune −2' : '') +
+    (bonus ? ' + ' + bonus : '') + (gravInhibitorTargets?.length ? ' · Grav-inhibitor Drone (−' + chargePenaltyTotal(rolled) + ' total)' : (penalty ? ' − ' + penalty : '') + (runesOfFortune ? ' · Runes of Fortune −2' : '')) +
     (gravitic ? ' · Gravitic Pulse · ' + limit + '″' : '') + miracleLabel(state, actor, replacement) +
     (failed ? ' · недостаточная дальность' + (missed.length ? ' · ' + names(missed) : '') : '');
 }
@@ -6898,6 +6959,7 @@ function finishDeadlySnareCharge(state: Snapshot, entry: NonNullable<Snapshot['p
     if (charge) { charge.moved = true; charge.failed = true; }
     if (state.chargeRerollWindow === unit) delete state.chargeRerollWindow;
     (state.chargeCancelled ??= {})[unit] = movementPhaseKey(state);
+    clearGravInhibitorSelection(state,unit);
     return 'A Deadly Snare · чардж отменён';
   };
   if (!members.length) return cancel();
@@ -6924,7 +6986,8 @@ function finishDeadlySnareCharge(state: Snapshot, entry: NonNullable<Snapshot['p
   if (!targets.every(target => legal.has(target))) {
     if (!chargeTargetsAfterRoll(state, owner, members, charge).size) return cancel();
     const reset = chargeForSelectedTargets(state, members[0], charge, []);
-    Object.assign(charge, { targets: undefined, runesOfFortune: reset.runesOfFortune, bonus: reset.bonus,
+    rememberGravInhibitorSelection(state,members[0],targets.filter(target=>legal.has(target)),charge.gravInhibitorTargets);
+    Object.assign(charge, { targets: undefined, runesOfFortune: reset.runesOfFortune, gravInhibitorTargets: reset.gravInhibitorTargets, bonus: reset.bonus,
       annihilationBonus: reset.annihilationBonus, engagedTargetBonus: reset.engagedTargetBonus });
     return 'A Deadly Snare · выберите новые цели чарджа';
   }
@@ -6946,6 +7009,7 @@ function finishCounterchargeRoll(state: Snapshot, actor: Seat, members: NonNulla
     snarlingProtectorTargets: options.protectorTargets,
     gravitic: !rivalsIgnore && graviticPulseActive(state, unit) ? true as const : undefined,
     runesOfFortune: rivalsIgnore ? undefined : chargeRunesOfFortune(state, targets),
+    gravInhibitorTargets: gravInhibitorChargeTargets(state,members[0],targets),
     penalty: (!rivalsIgnore && postShotMovementPenalty(state, unit, 'charge')) || undefined,
     bonus: (Number(hasChivalricQuality(state, members[0], 'challenge')) +
       Number(khorneBlessingApplies(state, members[0], 'Unbridled Bloodlust')) +
@@ -6956,11 +7020,12 @@ function finishCounterchargeRoll(state: Snapshot, actor: Seat, members: NonNulla
   const reachable = counterchargeTargets(state, actor, members, options.mode, limit);
   const failed = dice[0] + dice[1] === 2 || targets.some(target => !reachable.has(target));
   (state.charges ??= {})[unit] = { ...next, moved: failed, failed: failed ? true : undefined };
+  clearGravInhibitorSelection(state,unit);
   state.chargeRerollWindow = unit;
   return (options.mode === 'ensnaringTrap' ? 'Ensnaring Trap' : (guardians ? 'Guardians of the Machine · ' : '') + 'Heroic Intervention · ' +
     (options.mode === 'defend' ? 'Leap to Defend' : 'Into the Fray')) +
     ' · ' + members[0].unit + ' → ' + targets.map(target => state.models?.find(model => unitKey(model.id) === target)?.unit ?? target).join(', ') +
-    ' · ' + dice.join(' + ') + (next.runesOfFortune ? ' · Runes of Fortune −2' : '') + ' = ' + limit + '″' +
+    ' · ' + dice.join(' + ') + (next.gravInhibitorTargets?.length ? ' · Grav-inhibitor Drone (−'+chargePenaltyTotal(next)+' total)' : next.runesOfFortune ? ' · Runes of Fortune −2' : '') + ' = ' + limit + '″' +
     (failed ? ' · провален' : '') + miracleLabel(state, actor, replacement) +
     (options.protectorName ? ' · Snarling Protector · защищает ' + options.protectorName : '');
 }
@@ -7118,6 +7183,76 @@ function stratagemCost(state: Snapshot, seat: Seat, unit: string, base: number, 
 type StratagemTaxPrompt = Omit<NonNullable<Snapshot['stratagemTaxWindow']>, 'resume'>;
 const stratagemTaxRules = ['Agent of Discord', 'Malign Presence', 'Mind like a Steel Trap', 'One Head Looks Back', 'Reign of Confusion', 'Lord of Deceit'];
 const stratagemTaxEvaluation = new AsyncLocalStorage<{ choices: (string | null)[]; position: number }>();
+
+// This memo is scoped to one synchronous candidate enumeration on a single
+// immutable player observation. It computes the real protocol query, not
+// a substitute eligibility model. Only byte-identical complete snapshots
+// may reuse a result: the observation itself and the reducer's initial
+// clone (which moves layout/mission definitions to the end of the object).
+// A changed snapshot, including any simulated position, phase, resource,
+// private choice or ability use, gets *no* cached proof.
+type OpeningMemo = {
+  active: boolean;
+  keys: Buffer[];
+  values: Map<string, ReturnType<typeof openingRosterStratagemOptions>>;
+  passedGuards: Set<string>;
+};
+const practiceOpeningMemo = new AsyncLocalStorage<OpeningMemo>();
+export function withPracticeOpeningRosterMemo<T>(source: Snapshot, evaluate: () => T): T {
+  if (source.pending || !source.phaseOpening && !source.rosterStratagemEffects?.['Scramble Field offer']) return evaluate();
+  // Match the initial reduceAction structural clone exactly. We do not
+  // canonicalize/strip properties, infer equality, or rely on a hash.
+  const original = structuredClone(source);
+  const { layout, missions, ...mutable } = original;
+  const reducerCopy: Snapshot = structuredClone(mutable);
+  if (layout) reducerCopy.layout = layout;
+  if (missions) {
+    const { pack, ...missionState } = missions;
+    reducerCopy.missions = { ...structuredClone(missionState), pack };
+  }
+  const memo: OpeningMemo = { active: true, keys: [serialize(original), serialize(reducerCopy)], values: new Map(), passedGuards: new Set() };
+  return practiceOpeningMemo.run(memo, () => {
+    try { return evaluate(); }
+    finally {
+      // Invalidate even if a caller scheduled an async child or threw.
+      // The authoritative simulator dispatch is never in this scope.
+      memo.active = false;
+      memo.keys.length = 0;
+      memo.values.clear();
+      memo.passedGuards.clear();
+    }
+  });
+}
+function previewOpeningMemoKey(state: Snapshot, actor: Seat, memo: OpeningMemo | undefined) {
+  if (!memo?.active || state.pending || !state.phaseOpening && !state.rosterStratagemEffects?.['Scramble Field offer']) return;
+  const encoded = serialize(state);
+  const index = memo.keys.findIndex(key => key.equals(encoded));
+  if (index < 0) return;
+  return index + ':' + movementPhaseKey(state) + ':' + actor;
+}
+export function previewOpeningRosterOptions(state: Snapshot, actor: Seat) {
+  const memo = practiceOpeningMemo.getStore();
+  const key = previewOpeningMemoKey(state, actor, memo);
+  if (!memo || key === undefined) return openingRosterStratagemOptions(state, actor);
+  if (!memo.values.has(key))
+    memo.values.set(key, structuredClone(openingRosterStratagemOptions(state, actor)));
+  // The cache owns its copy. No consumer can mutate the next validation.
+  return structuredClone(memo.values.get(key)!);
+}
+// The two phase-opening blocks below contain only state/actor queries and
+// throws. Cache *successful* proof only, not an error or action result.
+// A mutation during the check never yields a reusable proof; no other
+// action-dependent guards, RNG, transition or rule settlement are skipped.
+function checkPracticeOpeningGuard(state: Snapshot, actor: Seat, block: 'active'|'either', check: () => void) {
+  const memo = practiceOpeningMemo.getStore();
+  const key = previewOpeningMemoKey(state, actor, memo);
+  if (!memo || key === undefined) return check();
+  const entered = block + ':' + key;
+  if (memo.passedGuards.has(entered)) return;
+  check();
+  if (previewOpeningMemoKey(state, actor, memo) === key) memo.passedGuards.add(entered);
+}
+
 
 class StratagemTaxPause extends Error {
   readonly prompt: StratagemTaxPrompt;
@@ -8905,6 +9040,16 @@ export function applyAction(current: Snapshot, events: (Omit<MatchEvent, 'after'
   placingFightMove?: 'pileIn' | 'consolidate' | 'overrun', movementDraft?: MovementDraft, formationRosters?: FormationRosters,
   manualCasualties?: readonly Seat[], resumingPsychostaticArrival = false, missionTurnStart?: Snapshot):
   ReturnType<typeof reduceAction> {
+  // The opt-in singleton route is a single movement, not an opportunity
+  // to start another unit, change movement mode, use an end-of-move action,
+  // or edit the board between steps. Other legacy drafts remain unchanged.
+  if (current.manualMovementDraft && current.phase === 1 && current.active === actor) {
+    const sameUnit = 'id' in action && typeof action.id === 'string' && unitKey(action.id) === current.manualMovementDraft;
+    const continuing = sameUnit && action.type === 'placeModel' && action.continueMove && !action.override;
+    const finishing = sameUnit && action.type === 'checkUnit';
+    if (!continuing && !finishing && !['request','rollback','redoRollback'].includes(action.type))
+      throw new MatchError('Сначала завершите движение текущего отряда');
+  }
   // The proposer has already approved this exact result. Do not allow a
   // second player (or the proposer) to mutate it before the final vote.
   // Cancel the proposal or roll back explicitly before editing again.
@@ -9710,7 +9855,11 @@ export function applyAction(current: Snapshot, events: (Omit<MatchEvent, 'after'
         const control = objectiveControlForState(current);
         const controlledMarkers = current.layout?.objectives.map((_, index) => {
           const status = current.objectiveState?.[index];
-          return status?.override ? status.override.controller : control[index]?.controller ?? status?.secured ?? null;
+          // Objective ownership changes at a phase boundary, not whenever
+          // a casualty changes the current Levels of Control. Retain an
+          // explicitly uncontrolled marker too; use live OC only for legacy
+          // snapshots that have no confirmed objective state.
+          return status?.override ? status.override.controller : status ? status.controller : control[index]?.controller ?? null;
         });
         after.manualStratagemCasualties = { phase: movementPhaseKey(after),
           models: [...awaitingDemise, ...casualties.map(model => ({ id: model.id, position: previous.get(model.id)!, controlledMarkers,
@@ -10128,6 +10277,7 @@ export function applyAction(current: Snapshot, events: (Omit<MatchEvent, 'after'
         } else remaining.pending.reaction = null;
       }
       (remaining.chargeCancelled ??= {})[teslaCharge.unit] = movementPhaseKey(remaining);
+      clearGravInhibitorSelection(remaining,teslaCharge.unit);
       result.label += ' · чардж отменён после Metalodermal Tesla Weave';
     }
   }
@@ -10190,11 +10340,28 @@ function reduceAction(current: Snapshot, events: (Omit<MatchEvent, 'after'> & { 
   { state: Snapshot; label: string; voidFrom?: number } {
   const { layout, missions, ...mutable } = current;
   const state: Snapshot = structuredClone(mutable);
+  // Legacy snapshots have only a recent serial. Preserve it before any
+  // action can expire that window, without carrying its recency forward.
+  const previousMovementSerial = state.lastMovement?.serial === undefined ? 0 : state.lastMovement.serial;
+  const movementCompletionSerial = state.movementCompletionSerial === undefined ? 0 : state.movementCompletionSerial;
+  if (!Number.isSafeInteger(previousMovementSerial) || previousMovementSerial < 0 ||
+      !Number.isSafeInteger(movementCompletionSerial) || movementCompletionSerial < 0)
+    throw new MatchError('Некорректный счётчик завершённых перемещений');
+  if (previousMovementSerial > movementCompletionSerial)
+    state.movementCompletionSerial = previousMovementSerial;
   if (layout) state.layout = layout;
   if (missions) {
     const { pack, ...missionState } = missions;
     // The mission definitions are fixed. Only the players' mission state changes during the match.
     state.missions = { ...structuredClone(missionState), pack };
+  }
+  // In matched play the roster's Warlord must be resolved before an
+  // actual deployment. Unformatted or expressly overridden practice can
+  // still place models and complete setup without a generic Warlord.
+  if (!state.firstPlayer && state.setup?.formations && state.setup.deployment &&
+      ['placeModel','positionSelection','deployGrid','deployAegis','completeDeployment','moveUnit','reformUnit'].includes(action.type)) {
+    const issue = factionWarlordIssue(state, actor);
+    if (issue) throw new MatchError(issue);
   }
   if (action.type === 'choosePunishmentTargets') {
     const options = punishmentTargetOptions(state, actor);
@@ -10336,6 +10503,7 @@ function reduceAction(current: Snapshot, events: (Omit<MatchEvent, 'after'> & { 
       state.rosterStratagemEffects?.[rule + ' origin:' + charger]);
     if (!state.models?.some(model => unitKey(model.id) === charger && model.position && model.wounds > 0)) {
       delete state.pendingChargeDeclaration;
+      clearGravInhibitorSelection(state,charger);
       return { state, label };
     }
     if (state.floatingDeathDamage || state.deadlyDemise?.length) {
@@ -10556,71 +10724,73 @@ function reduceAction(current: Snapshot, events: (Omit<MatchEvent, 'after'> & { 
   }
   if (actor === state.active && state.phaseOpening && action.type !== 'rollback' && !keepsPhaseOpening(state, action) &&
       !state.floatingDeathDamage && !state.deadlyDemise?.length && !state.deadlyDemiseDamage?.length) {
-    const markedEnemy = chaosMarkedEnemyOptions(state, actor);
-    if (markedEnemy) throw new MatchError('Сначала выберите вражеский отряд · ' + markedEnemy.rule);
-    if (huronMotivationOptions(state, actor).length) throw new MatchError('Сначала выберите способность Tyrannical Motivation');
-    if (radBombardmentOptions(state, actor) || radBombardmentOptions(state, other(actor))) {
-      throw new MatchError('Rad-Bombardment · дождитесь решения об укрытии');
-    }
-    if (acquisitionObjectiveOptions(state, actor).length) throw new MatchError('Выберите Acquisition objective');
-    if (combatDrugOptions(state, actor)) throw new MatchError('Выберите Combat Drugs');
-    if (murderousAgendaOptions(state, actor).length || murderousAgendaOptions(state, other(actor)).length) {
-      throw new MatchError('Murderous Agenda · дождитесь выбора контракта');
-    }
-    if (leechbitePlateOptions(state, actor).length || leechbitePlateOptions(state, other(actor)).length) {
-      throw new MatchError('Дождитесь выбора Leechbite Plate');
-    }
-    if (lethalReprisalOptions(state, actor).length || lethalReprisalOptions(state, other(actor)).length) {
-      throw new MatchError('Дождитесь выбора Lethal Reprisal');
-    }
-    if (corsairArchraiderOptions(state, actor).length || corsairArchraiderOptions(state, other(actor)).length) {
-      throw new MatchError('Archraider · дождитесь выбора персонажа');
-    }
-    if (([1, 2] as const).some(owner => tauSupportOptions(state, owner).some(option => option.rule === 'Strategic Conqueror'))) {
-      throw new MatchError('Дождитесь выбора цели Strategic Conqueror');
-    }
-    if (omnissiahBenedictionOptions(state, actor) || omnissiahBenedictionOptions(state, other(actor))) {
-      throw new MatchError('Benedictions of the Omnissiah · дождитесь выбора');
-    }
-    if (canticThrallnetOptions(state, actor) || canticThrallnetOptions(state, other(actor))) {
-      throw new MatchError('Cantic Thrallnet · дождитесь выбора или пропуска');
-    }
-    const recovery = state.models?.flatMap(model => moraleAbilityOptions(state, model.owner, model.id)).find(option => option.recovery);
-    if (recovery) throw new MatchError('Примените или пропустите ' + recovery.rule);
-    if (state.models?.some(model => cultInfiltrationOptions(state, model.owner, model.id))) {
-      throw new MatchError('Примените или пропустите Cult Infiltration');
-    }
-    const commander = state.models?.map(model => commanderModeOptions(state, model.owner, model.id))
-      .find(option => option && (option.config.timing !== 'command' && option.config.rule !== 'Temple Relics' || option.config.rule === 'Full Throttle'));
-    if (commander) throw new MatchError('Сначала выберите режим ' + commander.config.rule + ' в меню модели');
-    if (state.models?.some(model => model.owner !== actor && treasonOfTzeentchTargets(state, model.owner, model.id).size)) {
-      throw new MatchError('Дождитесь выбора цели Treason of Tzeentch');
-    }
-    if (state.models?.some(model => model.owner !== actor && animusDamperOptions(state, model.owner, model.id).size)) {
-      throw new MatchError('Дождитесь выбора цели Animus Damper');
-    }
-    if (state.models?.some(model => psychicBarrierOption(state, model.owner, model.id))) {
-      throw new MatchError('Дождитесь решения соперника о Psychic Barrier');
-    }
-    if (state.models?.some(model => model.owner !== actor && smokescreenOptions(state, model.owner, model.id))) {
-      throw new MatchError('Дождитесь решения соперника о Smokescreen');
-    }
-    if (state.models?.some(model => mephistonPowerOption(state, model.owner, model.id, 'Transfixing Gaze'))) {
-      throw new MatchError('Дождитесь решения соперника о Transfixing Gaze');
-    }
-    if (canWarCry(state, other(actor))) throw new MatchError('Дождитесь решения соперника о War Cry');
-    if (dreadChoiceWindow(state, actor) || dreadChoiceWindow(state, other(actor))) {
-      throw new MatchError('Сначала разыграйте или пропустите Harbingers of Dread');
-    }
-    if (khorneBlessingWindow(state, actor) || khorneBlessingWindow(state, other(actor))) {
-      throw new MatchError('Сначала разыграйте или пропустите Blessings of Khorne');
-    }
-    if (imperativeWindow(state, other(actor))) throw new MatchError('Дождитесь выбора соперника для Doctrina Imperatives');
-    if (groundMineOptions(state, other(actor)).some(option => option.rule.opening)) {
-      throw new MatchError('Дождитесь решения соперника о мине в начале фазы');
-    }
-    if (shootingPowerOptions(state, actor, true).length) throw new MatchError('Сначала разыграйте способности начала фазы стрельбы');
-    if (shootingPowerOptions(state, other(actor), true).length) throw new MatchError('Дождитесь реакций соперника в начале Shooting');
+    checkPracticeOpeningGuard(state, actor, 'active', () => {
+      const markedEnemy = chaosMarkedEnemyOptions(state, actor);
+      if (markedEnemy) throw new MatchError('Сначала выберите вражеский отряд · ' + markedEnemy.rule);
+      if (huronMotivationOptions(state, actor).length) throw new MatchError('Сначала выберите способность Tyrannical Motivation');
+      if (radBombardmentOptions(state, actor) || radBombardmentOptions(state, other(actor))) {
+        throw new MatchError('Rad-Bombardment · дождитесь решения об укрытии');
+      }
+      if (acquisitionObjectiveOptions(state, actor).length) throw new MatchError('Выберите Acquisition objective');
+      if (combatDrugOptions(state, actor)) throw new MatchError('Выберите Combat Drugs');
+      if (murderousAgendaOptions(state, actor).length || murderousAgendaOptions(state, other(actor)).length) {
+        throw new MatchError('Murderous Agenda · дождитесь выбора контракта');
+      }
+      if (leechbitePlateOptions(state, actor).length || leechbitePlateOptions(state, other(actor)).length) {
+        throw new MatchError('Дождитесь выбора Leechbite Plate');
+      }
+      if (lethalReprisalOptions(state, actor).length || lethalReprisalOptions(state, other(actor)).length) {
+        throw new MatchError('Дождитесь выбора Lethal Reprisal');
+      }
+      if (corsairArchraiderOptions(state, actor).length || corsairArchraiderOptions(state, other(actor)).length) {
+        throw new MatchError('Archraider · дождитесь выбора персонажа');
+      }
+      if (([1, 2] as const).some(owner => tauSupportOptions(state, owner).some(option => option.rule === 'Strategic Conqueror'))) {
+        throw new MatchError('Дождитесь выбора цели Strategic Conqueror');
+      }
+      if (omnissiahBenedictionOptions(state, actor) || omnissiahBenedictionOptions(state, other(actor))) {
+        throw new MatchError('Benedictions of the Omnissiah · дождитесь выбора');
+      }
+      if (canticThrallnetOptions(state, actor) || canticThrallnetOptions(state, other(actor))) {
+        throw new MatchError('Cantic Thrallnet · дождитесь выбора или пропуска');
+      }
+      const recovery = state.models?.flatMap(model => moraleAbilityOptions(state, model.owner, model.id)).find(option => option.recovery);
+      if (recovery) throw new MatchError('Примените или пропустите ' + recovery.rule);
+      if (state.models?.some(model => cultInfiltrationOptions(state, model.owner, model.id))) {
+        throw new MatchError('Примените или пропустите Cult Infiltration');
+      }
+      const commander = state.models?.map(model => commanderModeOptions(state, model.owner, model.id))
+        .find(option => option && (option.config.timing !== 'command' && option.config.rule !== 'Temple Relics' || option.config.rule === 'Full Throttle'));
+      if (commander) throw new MatchError('Сначала выберите режим ' + commander.config.rule + ' в меню модели');
+      if (state.models?.some(model => model.owner !== actor && treasonOfTzeentchTargets(state, model.owner, model.id).size)) {
+        throw new MatchError('Дождитесь выбора цели Treason of Tzeentch');
+      }
+      if (state.models?.some(model => model.owner !== actor && animusDamperOptions(state, model.owner, model.id).size)) {
+        throw new MatchError('Дождитесь выбора цели Animus Damper');
+      }
+      if (state.models?.some(model => psychicBarrierOption(state, model.owner, model.id))) {
+        throw new MatchError('Дождитесь решения соперника о Psychic Barrier');
+      }
+      if (state.models?.some(model => model.owner !== actor && smokescreenOptions(state, model.owner, model.id))) {
+        throw new MatchError('Дождитесь решения соперника о Smokescreen');
+      }
+      if (state.models?.some(model => mephistonPowerOption(state, model.owner, model.id, 'Transfixing Gaze'))) {
+        throw new MatchError('Дождитесь решения соперника о Transfixing Gaze');
+      }
+      if (canWarCry(state, other(actor))) throw new MatchError('Дождитесь решения соперника о War Cry');
+      if (dreadChoiceWindow(state, actor) || dreadChoiceWindow(state, other(actor))) {
+        throw new MatchError('Сначала разыграйте или пропустите Harbingers of Dread');
+      }
+      if (khorneBlessingWindow(state, actor) || khorneBlessingWindow(state, other(actor))) {
+        throw new MatchError('Сначала разыграйте или пропустите Blessings of Khorne');
+      }
+      if (imperativeWindow(state, other(actor))) throw new MatchError('Дождитесь выбора соперника для Doctrina Imperatives');
+      if (groundMineOptions(state, other(actor)).some(option => option.rule.opening)) {
+        throw new MatchError('Дождитесь решения соперника о мине в начале фазы');
+      }
+      if (shootingPowerOptions(state, actor, true).length) throw new MatchError('Сначала разыграйте способности начала фазы стрельбы');
+      if (shootingPowerOptions(state, other(actor), true).length) throw new MatchError('Дождитесь реакций соперника в начале Shooting');
+    });
   }
   if (['request', 'approve', 'proposeShot', 'declareManualAttack', 'proposeManualFight', 'recordFight',
     'moveUnit', 'positionSelection', 'reformUnit', 'placeModel', 'useRosterStratagem'].includes(action.type)) {
@@ -10629,32 +10799,34 @@ function reduceAction(current: Snapshot, events: (Omit<MatchEvent, 'after'> & { 
   }
   if (state.phaseOpening && action.type !== 'rollback' && !keepsPhaseOpening(state, action) && (actor === state.active || state.phase === 4) &&
       !state.floatingDeathDamage && !state.deadlyDemise?.length && !state.deadlyDemiseDamage?.length) {
-    const openingCard = openingRosterStratagemOptions(state, actor)[0] ?? openingRosterStratagemOptions(state, other(actor))[0];
-    if (openingCard) throw new MatchError('Примените или пропустите ' + openingCard.rule + ' перед первым действием фазы');
-    const objectiveCard = openingObjectiveStratagemOptions(state, actor)[0] ?? openingObjectiveStratagemOptions(state, other(actor))[0];
-    if (objectiveCard) throw new MatchError('Примените или пропустите ' + objectiveCard + ' перед первым действием фазы');
-    if (state.models?.some(model => matriarchRelicOption(state, model.owner, model.id))) {
-      throw new MatchError('Сначала выберите или пропустите Relics of the Matriarchs');
-    }
-    if (state.models?.some(model => canSelectFatedHero(state, model.owner, model.id))) {
-      throw new MatchError('Сначала выберите свойство цели Fated Hero');
-    }
-    const phaseDefence = state.models?.map(model => phaseDefenceOption(state, model.owner, model.id)).find(Boolean);
-    if (phaseDefence) throw new MatchError('Сначала примените или пропустите ' + phaseDefence.rule.name);
-    if (state.phase === 0 && state.models?.some(model => moraleAbilityOptions(state, model.owner, model.id).some(entry => entry.rule === 'Soulless Horror'))) {
-      throw new MatchError('Сначала примените или пропустите Soulless Horror');
-    }
-    const timedMark = state.models?.flatMap(model => timedEnemyMarkOptions(state, model.owner, model.id))
-      .find(option => option.rule.timing === 'start' && ('required' in option.rule || 'opponent' in option.rule || option.rule.phase === 4));
-    if (timedMark) throw new MatchError('Сначала выберите цель ' + timedMark.rule.rule);
-    if (state.phase === 4) {
-      const openingMorale = state.models?.flatMap(model => moraleAbilityOptions(state, model.owner, model.id))
-        .find(option => !option.recovery);
-      if (openingMorale) throw new MatchError('Сначала разыграйте ' + openingMorale.rule);
-      const support = state.models?.map(model => fightSupportOptions(state, model.owner, model.id))
-        .find(option => option && option.rule !== 'Blinding Spray');
-      if (support) throw new MatchError('Сначала разыграйте ' + support.rule);
-    }
+    checkPracticeOpeningGuard(state, actor, 'either', () => {
+      const openingCard = previewOpeningRosterOptions(state, actor)[0] ?? previewOpeningRosterOptions(state, other(actor))[0];
+      if (openingCard) throw new MatchError('Примените или пропустите ' + openingCard.rule + ' перед первым действием фазы');
+      const objectiveCard = openingObjectiveStratagemOptions(state, actor)[0] ?? openingObjectiveStratagemOptions(state, other(actor))[0];
+      if (objectiveCard) throw new MatchError('Примените или пропустите ' + objectiveCard + ' перед первым действием фазы');
+      if (state.models?.some(model => matriarchRelicOption(state, model.owner, model.id))) {
+        throw new MatchError('Сначала выберите или пропустите Relics of the Matriarchs');
+      }
+      if (state.models?.some(model => canSelectFatedHero(state, model.owner, model.id))) {
+        throw new MatchError('Сначала выберите свойство цели Fated Hero');
+      }
+      const phaseDefence = state.models?.map(model => phaseDefenceOption(state, model.owner, model.id)).find(Boolean);
+      if (phaseDefence) throw new MatchError('Сначала примените или пропустите ' + phaseDefence.rule.name);
+      if (state.phase === 0 && state.models?.some(model => moraleAbilityOptions(state, model.owner, model.id).some(entry => entry.rule === 'Soulless Horror'))) {
+        throw new MatchError('Сначала примените или пропустите Soulless Horror');
+      }
+      const timedMark = state.models?.flatMap(model => timedEnemyMarkOptions(state, model.owner, model.id))
+        .find(option => option.rule.timing === 'start' && ('required' in option.rule || 'opponent' in option.rule || option.rule.phase === 4));
+      if (timedMark) throw new MatchError('Сначала выберите цель ' + timedMark.rule.rule);
+      if (state.phase === 4) {
+        const openingMorale = state.models?.flatMap(model => moraleAbilityOptions(state, model.owner, model.id))
+          .find(option => !option.recovery);
+        if (openingMorale) throw new MatchError('Сначала разыграйте ' + openingMorale.rule);
+        const support = state.models?.map(model => fightSupportOptions(state, model.owner, model.id))
+          .find(option => option && option.rule !== 'Blinding Spray');
+        if (support) throw new MatchError('Сначала разыграйте ' + support.rule);
+      }
+    });
   }
   if (state.reanimation && !state.floatingDeath?.length && !state.floatingDeathDamage &&
       !state.deadlyDemise?.length && !state.deadlyDemiseDamage?.length && !state.burningSpray &&
@@ -11046,7 +11218,13 @@ function reduceAction(current: Snapshot, events: (Omit<MatchEvent, 'after'> & { 
     delete pool.extremeChoice;
     return { state, label: label + 'Переброс D6: ' + changes.join(', ') };
   }
-  if (state.preBattle && !['rollback', 'approve', 'cancel'].includes(action.type)) {
+  // Experimental Augmentations is a mandatory faction choice before
+  // ordinary pre-battle passes. The actual owning seat can resolve its
+  // specific choice/reroll regardless of whose setup step is next; unlike
+  // an ordinary pre-battle action it does not consume that step or passes.
+  const preBattleBile = state.preBattle && (action.type === 'chooseBileAugmentations' || action.type === 'rerollBileAugmentations') &&
+    bileAugmentationOptions(state, actor);
+  if (state.preBattle && !preBattleBile && !['rollback', 'approve', 'cancel'].includes(action.type)) {
     if (!['chooseSensorOperationMarkers', 'preBattleAction', 'passPreBattle', 'placeTeleportHomer', 'placeVoxRelayBeacon', 'scoutMove', 'scoutReserve', 'roll', 'setCP', 'placeModel', 'moveUnit', 'reformUnit', 'selectTauSupport',
       'checkUnit', 'setWounds', 'setModelOC', 'setBattleShock', 'positionSelection'].includes(action.type)) throw new MatchError('Сначала завершите предбоевые действия');
     if (state.preBattle.next !== actor) throw new MatchError('Сейчас предбоевое действие другого игрока');
@@ -14061,7 +14239,18 @@ function reduceAction(current: Snapshot, events: (Omit<MatchEvent, 'after'> & { 
       const sacrifices = action.target ? option?.sacrifices.get(action.target) : undefined;
       const sacrifice = action.sacrifice && sacrifices?.has(action.sacrifice)
         ? state.models?.find(model => model.id === action.sacrifice) : undefined;
-      if (!option || (action.target ? !target || ('visible' in option.rule) !== (action.visible === true) :
+      // The exact automatic Virulent Blessing path submits no visibility
+      // assertion. The live referee checks unit visibility itself; existing
+      // explicit human visibility assertions and every other rule are unchanged.
+      const automaticVirulentVisibility = action.rule === 'Virulent Blessing' && action.visible === undefined &&
+        !!option && !!target && !!action.target && virulentBlessingTargetVisible(state, option.source, action.target);
+      // Blight Bombardment is a mandatory visible-unit mark. A bot
+      // submits the exact target without a human visibility claim.
+      // The practice simulator separately guards the automatic no-visible
+      // response; the human's manual no-visible adjudication is unchanged.
+      const automaticBlightVisibility = action.rule === 'Blight Bombardment' && action.visible === undefined &&
+        !!option && !!target && !!action.target && blightBombardmentTargetVisible(state, option.source, action.target);
+      if (!option || (action.target ? !target || ('visible' in option.rule) !== (action.visible === true || automaticVirulentVisibility || automaticBlightVisibility) :
           !!action.visible || 'required' in option.rule && !('visible' in option.rule)) ||
           (sacrifices ? !sacrifice : !!action.sacrifice) || action.external && (!action.target || option.rule.effect !== 'battleShock')) {
         throw new MatchError('Недопустимый выбор цели для ' + action.rule);
@@ -16788,7 +16977,7 @@ function reduceAction(current: Snapshot, events: (Omit<MatchEvent, 'after'> & { 
         return { state, label: (free ? free + ' · чардж · ' + members[0].unit + ' · ' :
           'Command Re-roll · чардж · ' + members[0].unit + ' · ') + previous +
           ' → ' + charge.dice.join(' + ') + (charge.bonus ? ' + ' + charge.bonus : '') +
-          (charge.penalty ? ' − ' + charge.penalty : '') + ' = ' + limit + '″' + (failed ? ' · провален' : '') +
+          (charge.gravInhibitorTargets?.length ? ' · Grav-inhibitor Drone (−'+chargePenaltyTotal(charge)+' total)' : charge.penalty ? ' − ' + charge.penalty : '') + ' = ' + limit + '″' + (failed ? ' · провален' : '') +
           miracleLabel(state, actor, replacement) + payment };
       }
       if (action.type === 'rollCountercharge') {
@@ -16801,6 +16990,7 @@ function reduceAction(current: Snapshot, events: (Omit<MatchEvent, 'after'> & { 
         if (action.snarlingProtector && (!protector || !targets.some(target => protector.targets.includes(target)))) {
           throw new MatchError('Snarling Protector · выберите Psyker в 12″ и хотя бы одну цель, связанную с ним боем');
         }
+        rememberGravInhibitorSelection(state,members[0],targets);
         const trap = action.mode === 'ensnaringTrap';
         const context = trap ? 'rosterStratagem' : 'heroicIntervention';
         const discount = action.discount ? stratagemDiscounts(state, actor, unit, context).get(action.discount) : undefined;
@@ -16855,6 +17045,7 @@ function reduceAction(current: Snapshot, events: (Omit<MatchEvent, 'after'> & { 
         if (!units.length || units.some(unit => !eligible.has(unit))) {
           throw new MatchError('Все цели чарджа должны быть в пределах 12″ и результата броска');
         }
+        rememberGravInhibitorSelection(state,members[0],units,charge.gravInhibitorTargets);
         if (!reacting && !revised && state.rosterStratagemEffects?.['Resolved Blind Grenades:' + unit] !== movementPhaseKey(state)) {
           state.pendingChargeDeclaration = { type: 'rollCharge', id: members[0].id, targets: units };
           const snare = chargeDeclarationStratagemOptions(state, other(actor)).find(entry => entry.rule === 'A Deadly Snare');
@@ -16875,6 +17066,8 @@ function reduceAction(current: Snapshot, events: (Omit<MatchEvent, 'after'> & { 
         }
         charge.targets = units;
         charge.runesOfFortune = adjusted.runesOfFortune;
+        charge.gravInhibitorTargets = adjusted.gravInhibitorTargets;
+        clearGravInhibitorSelection(state,unit);
         charge.bonus = adjusted.bonus;
         charge.annihilationBonus = adjusted.annihilationBonus;
         charge.engagedTargetBonus = adjusted.engagedTargetBonus;
@@ -16885,7 +17078,7 @@ function reduceAction(current: Snapshot, events: (Omit<MatchEvent, 'after'> & { 
           return { state, label: tesla.label };
         }
         return { state, label: 'Цели чарджа · ' + members[0].unit + ' → ' + units.map(unit => eligible.get(unit)![0].unit).join(', ') +
-          (adjusted.runesOfFortune ? ' · Runes of Fortune −2' : '') + (tesla.label ? ' · ' + tesla.label : '') };
+          (adjusted.gravInhibitorTargets?.length ? ' · Grav-inhibitor Drone (−'+chargePenaltyTotal(adjusted)+' total)' : adjusted.runesOfFortune ? ' · Runes of Fortune −2' : '') + (tesla.label ? ' · ' + tesla.label : '') };
       }
       const issue = declareChargeIssue(state, actor, members);
       if (issue) throw new MatchError(issue);
@@ -16905,6 +17098,7 @@ function reduceAction(current: Snapshot, events: (Omit<MatchEvent, 'after'> & { 
       if (!eligible.size || revised && !targets.length || targets.some(unit => !eligible.has(unit))) {
         throw new MatchError('Выберите цель в пределах ' + maximumCharge + '″');
       }
+      rememberGravInhibitorSelection(state,members[0],targets);
       const bloodyFury = action.bloodyFury ?? revised?.bloodyFury;
       if (bloodyFury && (!targets.length || !hasBloodyFury(state, unit))) throw new MatchError('Для Bloody Fury укажите цели чарджа');
       const harpoonedTarget = action.harpoonedTarget;
@@ -16991,9 +17185,12 @@ function reduceAction(current: Snapshot, events: (Omit<MatchEvent, 'after'> & { 
       const unit = unitKey(response.id);
       const charge = chargeFor(state, unit);
       if (response.changed) {
+        const charger=state.models?.find(model=>unitKey(model.id)===unit && model.position && model.wounds>0);
+        if(charger)rememberGravInhibitorSelection(state,charger,response.targets,charge?.gravInhibitorTargets);
         if (charge) {
           charge.targets = [];
           delete charge.runesOfFortune;
+          delete charge.gravInhibitorTargets;
         }
         return { state, label: label + ' · атакующий выбирает цели заново' };
       }
@@ -17002,6 +17199,8 @@ function reduceAction(current: Snapshot, events: (Omit<MatchEvent, 'after'> & { 
         charge.targets = response.targets;
         charge.runesOfFortune = internalRivalriesCharacter(state, unit) ? undefined : chargeRunesOfFortune(state, response.targets);
         const source = state.models?.find(model => unitKey(model.id) === unit && model.position && model.wounds > 0);
+        charge.gravInhibitorTargets = source && gravInhibitorChargeTargets(state,source,response.targets,charge.gravInhibitorTargets);
+        clearGravInhibitorSelection(state,unit);
         const engagedTargetBonus = source && attackBoostEngagedChargeBonus(state, source, response.targets);
         charge.bonus = ((charge.bonus ?? 0) - (charge.engagedTargetBonus ?? 0) + (engagedTargetBonus ?? 0)) || undefined;
         charge.engagedTargetBonus = engagedTargetBonus;
@@ -17018,6 +17217,7 @@ function reduceAction(current: Snapshot, events: (Omit<MatchEvent, 'after'> & { 
       if (charge) charge.moved = true;
       (state.chargeCancelled ??= {})[unit] = movementPhaseKey(state);
       delete state.combatEmbarkation;
+      clearGravInhibitorSelection(state,unit);
       return { state, label: 'Combat Embarkation · чардж отменён' };
     }
     case 'proposeManualShooting':
@@ -18068,9 +18268,21 @@ function reduceAction(current: Snapshot, events: (Omit<MatchEvent, 'after'> & { 
       if (!coherence(members) && !action.override) throw new MatchError('Модели отряда нарушают связность');
       const unit = unitKey(model.id);
       if (state.proximityMoveDraft?.includes(unit)) {
+        const manual = state.manualMovementDraft === unit;
+        if (manual) {
+          if (action.override || !state.firstPlayer || state.preBattle || state.phase !== 1 || state.active !== actor || pending)
+            throw new MatchError('Завершите движение без исключений в своей фазе движения');
+          const invalid = invalidMovementPositions(state, new Set(members.map(member => member.id)));
+          if (invalid.length) throw new MatchError('Исправьте конечную позицию · ' + invalid.flatMap(entry => entry.issues).join(' · '));
+          queueFloatingDeath(state, state, actor, new Set([unit]), true);
+          delete state.manualMovementDraft;
+        }
         state.proximityMoveDraft = state.proximityMoveDraft.filter(id => id !== unit);
         if (!action.override) {
           finishCommandMove(state, actor, new Set([unit]));
+          // Explicitly finishing an ordinary manual Advance also ends that
+          // unit's movement allowance; legacy atomic Advance semantics stay unchanged.
+          if (manual) (state.normalMoveCompleted ??= {})[unit] = movementPhaseKey(state);
           queueProximityMove(state, actor, new Set([unit]));
           queueDrakolithe(state, actor, new Set([unit]));
         }
@@ -18095,6 +18307,7 @@ function reduceAction(current: Snapshot, events: (Omit<MatchEvent, 'after'> & { 
       }
       const models = state.models ?? [];
       const units = new Set(action.type === 'positionSelection' ? action.moves.map(move => unitKey(move.id)) : [unitKey(anchor.id)]);
+      if (!action.override && !fightMove && state.manualMovementDraft && state.phase === 1) throw new MatchError('Сначала завершите пошаговое движение текущего отряда');
       const ordinaryMovementIssue = !action.override && !fightMove && normalMovementIssue(state, actor, units);
       if (ordinaryMovementIssue) throw new MatchError(ordinaryMovementIssue);
       if (!action.override && [...units].some(unit => ramJetsSource(state, actor, unit))) throw new MatchError('Сначала бросьте Ram Jets для Normal move');
@@ -19960,7 +20173,9 @@ function reduceAction(current: Snapshot, events: (Omit<MatchEvent, 'after'> & { 
       const carrier = transport && transportArrival(state, transport);
       const ingressCarrier = transport && carrier?.justArrived && state.arrivals?.[unitKey(transport.id)]?.method === 'reserve';
       if (transport && !waitingReserve && !transportReaction && !emergency && !action.override) {
-        const issue = advancedTransportDisembarkIssue(state, transport, unit);
+        // The ingress command clears the recent-movement marker in the reducer draft.
+        // Eligibility is evaluated at declaration, before that marker is consumed.
+        const issue = advancedTransportDisembarkIssue(current, transport, unit);
         if (issue) throw new MatchError(issue);
       }
       const moved = carrier?.moved;
@@ -19973,7 +20188,7 @@ function reduceAction(current: Snapshot, events: (Omit<MatchEvent, 'after'> & { 
         advanceFor(state, transport.id) && !vehicle && !carryFaithful &&
         hasKeyword(guardUnitEnhancement(state, unit, 'Mechanised Assault', 'Vanguard Honours')?.keywords, 'INFANTRY');
       const mode = emergency ? 'combat' : vanguard ? 'rapid' : arrivalMode ?? reactiveLanding?.mode ??
-        (rapidDeployment ? 'shock' : mantaCombat ? 'combat' : moved ? 'rapid' : 'tactical');
+        (vehicle === 'shock' ? 'shock' : mantaCombat ? 'combat' : moved ? 'rapid' : 'tactical');
       if (mantaCombat && mode !== 'combat' && !action.override) throw new MatchError('После высадки Devilfish из Manta требуется Combat Disembark');
       if (!emergency && mode === 'combat' && (waitingReserve || !combatDisembarkOption(state, actor, action.id)?.rolled)) {
         throw new MatchError('Сначала бросьте опасность для Combat Disembark');
@@ -19981,7 +20196,10 @@ function reduceAction(current: Snapshot, events: (Omit<MatchEvent, 'after'> & { 
       const ramp = transport && !waitingReserve && !transportReaction && !emergency && assaultRampMode(current, transport, unit);
       const assaultCarrier = transport && !waitingReserve && !emergency && assaultIngressCarrier(current, transport);
       if (mode === 'assault' && ramp !== 'assault') throw new MatchError('Assault Ramp доступна после завершения Normal move транспорта');
-      if (rapidDeployment && mode !== 'shock' && !action.override) throw new MatchError('Rapid Deployment требует Shock Disembark');
+      if (vehicle === 'shock' && mode !== 'shock' && !action.override)
+        throw new MatchError('После Advance требуется Shock Disembark');
+      if (vehicle === 'rapid' && mode !== 'rapid' && !action.override)
+        throw new MatchError('Assault Vehicle требует Rapid Disembark');
       if (mode === 'shock' && vehicle !== 'shock') throw new MatchError('Assault Vehicle доступна после завершения Advance транспорта');
       if (transportId && !emergency && !action.override && state.embarkedAtPhase?.[unit] === movementPhaseKey(state)) {
         throw new MatchError('Нельзя высаживаться в фазу посадки в транспорт');
@@ -20335,7 +20553,7 @@ function reduceAction(current: Snapshot, events: (Omit<MatchEvent, 'after'> & { 
         ingressRule + ' · Ingress' : rapidIngress.label.split(' · ')[0] + ' · Rapid Ingress') +
         ingressCost + (rapidIngress.enhancement ? ' · ' + rapidIngress.enhancement : '') :
         tunnel ? 'Surprise Assault · выход через Tunnel Marker' : summonedOrigin ? 'Summoned by Slaughter' + summonCost : saviour ? 'Miraculous Saviour · Ingress' : assaultCarrier ? assaultCarrier + ' · высадка' : recall ? 'Hyperphasic Recall · Monolith' : gate ? 'Eternity Gate · Ingress' : deff ? 'Deff from the Shadows · Ingress' : homer ? 'Teleport Homer · Rapid Ingress · 0 CP' : ambiguous ? 'Cult Ambush · высадка у маркера' : assault ? assaultRule + ' · высадка' :
-        shock ? shockRule + ' · Shock Disembark' : carryFaithful ? 'Carry Forth the Faithful · высадка после Advance' :
+        shock ? shockRule + (mode === 'rapid' ? ' · Rapid Disembark' : ' · Shock Disembark') : carryFaithful ? 'Carry Forth the Faithful · высадка после Advance' :
         blistering ? 'Blistering Advance · высадка после Advance' :
         emergency ? 'Аварийная высадка' : aggression ? 'Aggressive Disembarkation' + aggressionCost : mode === 'combat' ? 'Combat Disembark' :
         deepStrike || openIngress ? (action.closeDeepStrike ?? 'Deep Strike') + closeStrikeCost :
@@ -20360,20 +20578,43 @@ function reduceAction(current: Snapshot, events: (Omit<MatchEvent, 'after'> & { 
         (action.override ? ' · ' + action.override : '') };
     }
     case 'selectFactionWarlord': {
-      const warlord = factionWarlordOptions(state, actor).find(model => model.id === action.id);
-      if (!warlord) throw new MatchError('Выберите своего персонажа на роль Warlord до первого хода');
-      if (['GENESTEALER CULTS', 'PATRIARCH'].every(k => hasKeyword(warlord.keywords, k))) {
-        for (const model of state.models ?? []) if (model.owner === actor) {
-          model.keywords = (model.keywords ?? []).filter(k => !hasKeyword([k], 'WARLORD'));
-        }
-        // Keep the attached combat profile and the editable source roster
-        // consistent with the corrected selection when resuming an old setup.
-        for (const units of [state.armies?.[actor], state.rosterSources?.[actor]]) {
-          for (const unit of units ?? []) for (const model of unit.models) {
-            model.keywords = (model.keywords ?? []).filter(k => !hasKeyword([k], 'WARLORD'));
-            if (['GENESTEALER CULTS', 'PATRIARCH'].every(k => hasKeyword(model.keywords, k))) model.keywords.push('WARLORD');
+      const warlord = factionWarlordOptions(state, actor, true).find(model => model.id === action.id);
+      if (!warlord) throw new MatchError('Выберите допустимого своего персонажа на роль Warlord до первого хода');
+      const [, unitIndex, profileIndex, tokenIndex] = warlord.id.split('-').map(Number);
+      const army = state.armies?.[actor];
+      const selectedProfile = army?.[unitIndex]?.models[profileIndex];
+      const originals = state.rosterSources?.[actor];
+      let sourceProfile: typeof selectedProfile;
+      if (originals && selectedProfile) {
+        const host = originals.flatMap((entry, index) => entry.attachedTo === undefined ? [index] : [])[unitIndex];
+        if (host !== undefined) {
+          // Match the exact original group/profile in the same merge order
+          // used by setRoster, including two different attached characters.
+          let offset = profileIndex;
+          const groups = [originals[host], ...originals.filter(entry => entry.attachedTo === host)];
+          for (const group of groups) {
+            if (offset < group.models.length) { sourceProfile = group.models[offset]; break; }
+            offset -= group.models.length;
           }
+          if (sourceProfile && !hasKeyword([sourceProfile.name], selectedProfile.name)) sourceProfile = undefined;
         }
+        if (!sourceProfile) {
+          // Saved formations can have split groups. Resolve only a unique
+          // original profile; do not mark a different model with the same name.
+          const matching = originals.flatMap(entry => hasKeyword([entry.name], selectedProfile.sourceUnit ?? warlord.unit)
+            ? entry.models.filter(profile => hasKeyword([profile.name], selectedProfile.name)) : []);
+          if (matching.length === 1) sourceProfile = matching[0];
+        }
+      }
+      for (const model of state.models ?? []) if (model.owner === actor)
+        model.keywords = (model.keywords ?? []).filter(k => !hasKeyword([k], 'WARLORD'));
+      for (const units of [army, originals]) for (const unit of units ?? []) for (const profile of unit.models) {
+        profile.keywords = profile.keywords.filter(k => !hasKeyword([k], 'WARLORD'));
+        delete profile.warlordModel;
+      }
+      for (const profile of new Set([selectedProfile, sourceProfile])) if (profile) {
+        if (profile.count === 1) profile.keywords = [...profile.keywords, 'WARLORD'];
+        else profile.warlordModel = tokenIndex;
       }
       warlord.keywords = [...warlord.keywords ?? [], 'WARLORD'];
       return { state, label: 'Warlord · игрок ' + actor + ' · ' + warlord.name };
@@ -20384,6 +20625,8 @@ function reduceAction(current: Snapshot, events: (Omit<MatchEvent, 'after'> & { 
       }
       if (factionWarlordOptions(state, actor).length) throw new MatchError('Сначала выберите Warlord');
       for (const owner of [actor, ...state.setup.ready]) {
+        const issue = factionWarlordIssue(state, owner);
+        if (issue) throw new MatchError(issue);
         const models = (state.models ?? []).filter(model => model.owner === owner);
         const patriarchs = models.filter(model => ['GENESTEALER CULTS', 'PATRIARCH'].every(k => hasKeyword(model.keywords, k)));
         if (patriarchs.length > 1) throw new MatchError('Supreme Commander · в армии может быть только один Patriarch');
@@ -20475,6 +20718,8 @@ function reduceAction(current: Snapshot, events: (Omit<MatchEvent, 'after'> & { 
       state.pending = { type: 'finish', approvals: [actor], reason: action.reason };
       return { state, label: 'Предложено завершение партии: ' + action.reason };
     case 'setRoster': {
+      const gravIssue=gravInhibitorDroneIssue(action.roster)??kustomForceFieldIssue(action.roster)??iconOfDespairIssue(action.roster);
+      if(gravIssue) throw new MatchError(gravIssue);
       if (hasKeyword(action.detachments, 'Pantheon of Woe')) {
         const transcendent = action.roster.filter(unit => normalizeKeyword(unit.name).replace(/['’]/g, '') === 'transcendent ctan');
         if (transcendent.length > 1 && transcendent.some(unit => !hasKeyword(unit.enhancements, 'Reletavistic Tether'))) {
@@ -21096,6 +21341,13 @@ function reduceAction(current: Snapshot, events: (Omit<MatchEvent, 'after'> & { 
         const ordinaryMovementIssue = !action.override && !placingArrival && !placingFightMove && !placingCharge && !movementDraft &&
           normalMovementIssue(state, actor, new Set([unit]));
         if (ordinaryMovementIssue) throw new MatchError(ordinaryMovementIssue);
+        if (action.continueMove && (action.override || placingArrival || adjustingDeployment || placingFightMove || placingCharge || movementDraft ||
+            !canContinueManualMove(state, actor, model))) {
+          throw new MatchError('Пошаговое движение сейчас недоступно');
+        }
+        if (state.manualMovementDraft === unit && !action.continueMove && !movementDraft && !placingArrival && !placingCharge && !placingFightMove) {
+          throw new MatchError('Сначала завершите пошаговое движение текущего отряда');
+        }
         if (model.position && !action.override && !placingArrival && ramJetsSource(state, actor, unit)) {
           throw new MatchError('Сначала бросьте Ram Jets для Normal move');
         }
@@ -21251,12 +21503,13 @@ function reduceAction(current: Snapshot, events: (Omit<MatchEvent, 'after'> & { 
         model.position = action.position;
         model.angle = angle;
         if (!movementDraft && !placingArrival && !adjustingDeployment && !placingCharge && !placingFightMove && !action.override) {
-          queueFloatingDeath(current, state, actor, new Set([unit]));
+          if (!action.continueMove) queueFloatingDeath(current, state, actor, new Set([unit]));
           if (state.firstPlayer && !state.preBattle && state.phase === 1 && state.active === actor &&
               !pending && previous && (travelled > 1e-7 || motionAngleChanged(originalAngle, angle))) {
-            if ((state.models ?? []).filter(member => unitKey(member.id) === unit && member.wounds > 0).length > 1) {
+            if (action.continueMove || (state.models ?? []).filter(member => unitKey(member.id) === unit && member.wounds > 0).length > 1) {
               const draft = state.proximityMoveDraft ??= [];
               if (!draft.includes(unit)) draft.push(unit);
+              if (action.continueMove) state.manualMovementDraft = unit;
             } else {
               finishCommandMove(state, actor, new Set([unit]));
               queueProximityMove(state, actor, new Set([unit]));
@@ -21411,10 +21664,15 @@ function reduceAction(current: Snapshot, events: (Omit<MatchEvent, 'after'> & { 
       if (state.phase === 1 && state.proximityMoveDraft?.length) {
         checkMovementPhaseEnd(state);
         const completed = new Set(state.proximityMoveDraft);
+        const manual = state.manualMovementDraft;
+        if (manual) queueFloatingDeath(state, state, actor, new Set([manual]), true);
         finishCommandMove(state, actor, completed);
+        if (manual) (state.normalMoveCompleted ??= {})[manual] = movementPhaseKey(state);
         queueProximityMove(state, actor, completed);
         queueDrakolithe(state, actor, completed);
         delete state.proximityMoveDraft;
+        delete state.manualMovementDraft;
+        if (manual && (state.floatingDeath?.length || state.demolitionCharges?.length)) return { state, label: 'Завершено движение · доступна способность' };
         if (state.floatingDeathDamage) return { state, label: 'Завершено движение · распределите смертельные раны' };
         if (state.proximityMove || state.drakolithe?.length) return { state, label: 'Завершено движение · доступна реакция на приближение' };
         if (state.moveImpacts?.length) return { state, label: 'Завершено движение · доступна способность' };
@@ -22698,9 +22956,9 @@ function reduceAction(current: Snapshot, events: (Omit<MatchEvent, 'after'> & { 
           return profile && hasModelRule(profile, 'Burning Spray');
         });
         if (melee && (!deathFight || state.phase === 4)) {
-          // A destroyed bearer’s immediate Enraged Reserves attack does not
-          // consume the surviving unit’s normal selection to fight.
-          if (deathFightRule !== 'Enraged Reserves') completeFight(state, unitKey(attacker.id));
+          // A model-only immediate fight on death does not consume the
+          // surviving unit's normal selection to fight.
+          if (deathFightRule !== 'Enraged Reserves' && deathFightRule !== 'Death Before Disgrace') completeFight(state, unitKey(attacker.id));
         } else if (pending.overwatch) {
           refund = spendOverwatch(state, attacker.owner, attacker.id, pending.discount, pending.overwatchAbility, pending.overwatchCasualty);
           state.pending = { type: 'transition', reaction: attacker.owner, approvals: [] };
@@ -22823,7 +23081,8 @@ function reduceAction(current: Snapshot, events: (Omit<MatchEvent, 'after'> & { 
               bonuses.rerollSources.hit : undefined);
           const woundPoolChoice = attackRollContext &&
             (bonuses.rerollSources.wound === 'Clear and Secure' || bonuses.rerollSources.wound === 'Hyperferocity' || bonuses.rerollSources.wound === 'Industrialised Destruction' || bonuses.rerollSources.wound === 'Psychic Spoor' ||
-              ['Overseer of Redemption', 'Abbess Sanctorum'].includes(bonuses.rerollSources.wound ?? ''))
+              ['Overseer of Redemption', 'Abbess Sanctorum'].includes(bonuses.rerollSources.wound ?? '') ||
+              bonuses.rerollSources.wound === 'Virulent Aura' && attackRollContext.manualCasualties?.includes(source.owner))
             ? bonuses.rerollSources.wound : undefined;
           const boostRule = state.rosterStratagemEffects?.['Attack boost:' + unitKey(source.id)];
           const doubleCrossAlly = melee && rosterStratagemActive(state, 'Double-cross', target.id) ?
@@ -23576,6 +23835,10 @@ function reduceAction(current: Snapshot, events: (Omit<MatchEvent, 'after'> & { 
         }
         if (deathFightRule === 'Animalistic Rage') {
           finishFightOnDeath(state, [...new Set(pools.map(pool => pool.attacker.id))], true);
+        } else if (deathFightRule === 'Death Before Disgrace') {
+          // Do not remove another destroyed Penitent model before it has
+          // resolved (or declined) its own successful fight-on-death roll.
+          finishFightOnDeath(state, [...new Set(pools.map(pool => pool.attacker.id))]);
         } else if (deathFight && state.phase === 4) {
           finishFightOnDeath(state, activeFightOnDeath(state, pending.player));
           for (const label of releaseRetainedFighters(state, attackerUnit)) painAftermath += ' · ' + label;

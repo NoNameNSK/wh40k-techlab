@@ -3,11 +3,6 @@ import { initial } from '@techlab/protocol';
 
 const code = 'ABCDE12345';
 
-test.beforeEach(async ({ page }) => {
-  await page.route('**/api/commander', route => route.fulfill({ json: { enabled: false } }));
-  await page.route('**/api/local-codex/enabled', route => route.fulfill({ json: { enabled: false } }));
-});
-
 test('an invitation is actionable on a tablet and readable with large text', async ({ page }) => {
   await page.setViewportSize({ width: 768, height: 1024 });
   await page.goto('/#join=' + code);
@@ -46,12 +41,15 @@ test('join submits once, reports network failure inline and permits retry', asyn
   await expect.poll(() => requests).toBe(2);
 });
 
-test('failed Codex check leaves the human game accessible', async ({ page }) => {
-  await page.route('**/api/local-codex/enabled', route => route.abort());
+test('network lobby works without probing the retired Codex service', async ({ page }) => {
+  const probes: string[] = [];
+  page.on('request', request => {
+    if (request.url().includes('/api/local-codex/')) probes.push(request.url());
+  });
   await page.goto('/');
-  await expect(page.getByText(/проверить доступность режима Codex/)).toBeVisible();
-  await expect(page.getByRole('dialog')).toHaveCount(0);
   await page.getByRole('button', { name: 'Играть против человека' }).click({ trial: true });
+  expect(probes).toEqual([]);
+  await expect(page.getByRole('dialog')).toHaveCount(0);
 });
 
 test('Ctrl-wheel belongs to the browser outside the map', async ({ page }) => {

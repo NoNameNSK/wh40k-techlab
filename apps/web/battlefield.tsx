@@ -1,4 +1,6 @@
-import {randomMovementRollOption, randomMovementForUnit, randomMovementRecord, pendingRandomMovementUnit} from '@techlab/protocol';
+import { roomApiPath, practiceMode } from './practice-path';
+import { practiceBlightBombardmentOffer } from './practice-blight-bombardment';
+import {randomMovementRollOption, randomMovementForUnit, randomMovementRecord, pendingRandomMovementUnit, canContinueManualMove} from '@techlab/protocol';
 import { activeProximityShot } from '@techlab/protocol';
 import { StrategyRoster, useStrategyLayout } from './strategy-workspace';
 import { phases } from '@techlab/protocol';
@@ -52,7 +54,7 @@ import { airRaidOptions, beastscentOption, canSelectArchonsWill, canSelectFulgri
   activePostShotChoice, advancedTransportDisembarkIssue, canEmpowerLitheCharge, canEmpowerPain, canEmpowerTalos, fleshcraftOptions, miracleOptions, movementCharacteristic, objectiveControlForState, overwatchBlocked, overwatchBlockOptions, painAdvanceRule, painChargeReroll, postShotImpactRules, raiderDisembarkDistance, raiderModes, raiderPassengerCount,
   adaptiveOptimisationActive, adaptiveOptimisationTargets, epicChallengeActive, epicChallengeTargets, reactiveEmbarkOptions, replenishingSwarmsTargets, reservePlacementDenial, reserveReturnOptions, retreatBelowTargets, shootingPowerOptions, simultaneousGroundMineOpening, stasisMovementOption, stratagemDiscounts, stratagemRefundLoadout, subterraneanArrivalEffect, subterraneanArrivalStratagems, subterraneanArrivalTargets,
   stratagemTargetAvailable, tauObserverSelection, tauObserverTargets, translocationShroud, whirlingAdvance, type CloseDeepStrikeRule, type GuardOrder } from '@techlab/protocol';
-import { chargeDraftIssues, chargeLimit, chargeTargetUnits, consolidationObjectives, counterchargeBaseCost, counterchargeIssue, counterchargeTargets, fightMoveDistance,
+import { chargeDraftIssues, chargeLimit, chargePenaltyTotal, chargeTargetUnits, consolidationObjectives, counterchargeBaseCost, counterchargeIssue, counterchargeTargets, fightMoveDistance,
   declareChargeIssue, eligibleChargeTargets, movementDraftIssues, pileInAssessment, pileInTargets, piousFervourBonus, type CounterchargeMode } from '@techlab/protocol';
 import { ThreatRange } from './threat-range';
 import { LineOfSight } from './line-of-sight';
@@ -1277,6 +1279,8 @@ export function Board({ models = [], templates = noTemplates, onPasteTemplates, 
       const drones = [
         profile?.guardianDrone && 'Guardian Drone', profile?.markerDrone && 'Marker Drone',
         profile?.shieldDrones && ('Shield Drone ×' + profile.shieldDrones),
+        profile?.gravInhibitorDrone && 'Grav-inhibitor Drone',
+        profile?.kustomForceField && 'Kustom Force Field',
         ...profile?.weapons?.filter(weapon => /^(Gun|Missile) Drone \(/.test(weapon.name))
           .map(weapon => weapon.name.split(' (', 1)[0] + ' ×' + weapon.count) ?? [],
       ].filter(Boolean);
@@ -1788,7 +1792,7 @@ export function Battlefield({ room, me, strategy, packDispositions, templates = 
   const [moveTogether, setMoveTogether] = useState(false);
   const [waypoints, setWaypoints] = useState<BoardPoint[]>([]);
   const [destination, setDestination] = useState<BoardPoint>();
-  const [submittedMove, setSubmittedMove] = useState<{ version: number; selected: string; label: string }>();
+  const [submittedMove, setSubmittedMove] = useState<{ version: number; selected: string; label: string; keepSelection?:boolean }>();
   const [reforming, setReforming] = useState(false);
   const [formationHistory, setFormationHistory] = useState<Record<string, FormationMove>[]>([]);
   const [scouting, setScouting] = useState(false);
@@ -1975,7 +1979,7 @@ export function Battlefield({ room, me, strategy, packDispositions, templates = 
     .map(option => [option.key, option] as const))).values()];
   const machineLordChoices = timedMarkNotices.filter(option => option.rule.rule === 'Lord of Machines' && option.source.owner === me);
   const guardEnhancementChoices = timedMarkNotices.filter(option => option.source.owner === me &&
-    (option.rule.rule === 'Integrated Tactics' || option.rule.rule === 'Sacred Unguents' || option.rule.rule === 'Scare Gas Grenades' || option.rule.rule === 'Guerrilla Adepts' || option.rule.rule === 'Spotter' ||
+    ((practiceMode && option.rule.rule === 'Blight Bombardment') || option.rule.rule === 'Integrated Tactics' || option.rule.rule === 'Sacred Unguents' || option.rule.rule === 'Scare Gas Grenades' || option.rule.rule === 'Guerrilla Adepts' || option.rule.rule === 'Spotter' ||
       'friendKnight' in option.rule || 'friendChaosKnight' in option.rule));
   const artillery = artillerySupportOptions(room.snapshot, me);
   const miasmic = miasmicBombardmentOptions(room.snapshot, me);
@@ -3007,12 +3011,12 @@ export function Battlefield({ room, me, strategy, packDispositions, templates = 
     ? error || (openChargeRoll ? 'Чардж · ' + openChargeRoll.dice.join(' + ') + ' = ' + chargeLimit(openChargeRoll) + '″' :
       counterMode ? 'Контрчардж' : 'Чардж') + ' · выберите одну или несколько подсвеченных целей'
     : choosingBeforeRoll ? 'Чардж · ' + current?.unit + ' · бросьте 2D6' : openChargeRoll ? 'Чардж · ' + openCharge!.unit + ' · ' + openChargeRoll.dice.join(' + ') +
-      (openChargeRoll.runesOfFortune ? ' · Runes of Fortune −2' : '') +
-      (openChargeRoll.countercharge || openChargeRoll.runesOfFortune ? ' = ' + chargeLimit(openChargeRoll) + '″' : '') +
+      (openChargeRoll.gravInhibitorTargets?.length ? ' · Grav-inhibitor Drone (−'+chargePenaltyTotal(openChargeRoll)+' total)' : openChargeRoll.runesOfFortune ? ' · Runes of Fortune −2' : '') +
+      (openChargeRoll.countercharge || openChargeRoll.runesOfFortune || openChargeRoll.gravInhibitorTargets?.length ? ' = ' + chargeLimit(openChargeRoll) + '″' : '') +
       (chargeGroup ? ' · перетащите отряд' : ' · расставьте модели по одной') : lastChargeRoll?.failed
-      ? 'Чардж · ' + lastChargeModel?.unit + ' · ' + lastChargeRoll.dice.join(' + ') + ' · провален: недостаточная дальность'
+      ? 'Чардж · ' + lastChargeModel?.unit + ' · ' + lastChargeRoll.dice.join(' + ') + (lastChargeRoll.gravInhibitorTargets?.length ? ' · Grav-inhibitor Drone (−'+chargePenaltyTotal(lastChargeRoll)+' total)' : '') + ' · провален: недостаточная дальность'
       : chargeSelection && charge
-      ? 'Чардж · ' + charge.dice.join(' + ') + (charge.penalty ? ' − ' + charge.penalty : '') + (charge.failed ? ' · провален: недостаточная дальность' :
+      ? 'Чардж · ' + charge.dice.join(' + ') + (charge.gravInhibitorTargets?.length ? ' · Grav-inhibitor Drone (−'+chargePenaltyTotal(charge)+' total)' : charge.penalty ? ' − ' + charge.penalty : '') + (charge.failed ? ' · провален: недостаточная дальность' :
         charge.successful ? ' · отряд перемещён' : ' · без перемещения') : undefined;
   const chargeModels = chargeSelection ? rangeModels.filter(model => model.owner === me) : [];
   const chargeUnits = new Set(chargeModels.map(model => model.id.split('-').slice(0, 2).join('-')));
@@ -3128,7 +3132,12 @@ export function Battlefield({ room, me, strategy, packDispositions, templates = 
     if (!submittedMove || !room.events.some(event => event.version > submittedMove.version && !event.voided &&
         event.actor === me && event.label.startsWith(submittedMove.label))) return;
     setSubmittedMove(undefined);
-    if (selected === submittedMove.selected) clearSelection();
+    if (selected === submittedMove.selected) {
+      if (!submittedMove.keepSelection) clearSelection();
+      else {
+        setDestination(undefined);setWaypoints([]);setAngle(undefined);setRotationPivot(undefined);setMarkRoute(false);
+      }
+    }
   }, [room.events, submittedMove, me, selected]);
 
   useEffect(() => {
@@ -3304,6 +3313,11 @@ export function Battlefield({ room, me, strategy, packDispositions, templates = 
     }
   }
 
+  function manualStepAvailable(id:string) {
+    const model=own.find(entry=>entry.id===id);
+    return !!model && movementOpen && !freeEdit && !waiting && !reforming && !groupMarked && !override.trim() &&
+      canContinueManualMove(room.snapshot,me,model);
+  }
   function confirmMove(id: string, position: BoardPoint, facing = id === selected ? angle : undefined) {
     const path = id === selected ? waypoints : [];
     const sameUnit = !!currentUnit && id.startsWith(currentUnit + '-');
@@ -3316,10 +3330,14 @@ export function Battlefield({ room, me, strategy, packDispositions, templates = 
       if (issue) { setError(issue); return; }
     }
     setError('');
-    const wholeUnit = sameUnit && moveTogether;
+    const continueMove = manualStepAvailable(id);
+    const wholeUnit = sameUnit && moveTogether && !continueMove;
     const movement = { ...cappedPlacement(id, position, path, wholeUnit), override: override.trim() || undefined };
-    if (current?.position) setSubmittedMove({ version: room.version, selected, label: wholeUnit ? 'Перемещён отряд ' : 'Позиция: ' });
-    act(wholeUnit ? { type: 'moveUnit', ...movement } : { type: 'placeModel', ...movement, angle: facing });
+    if (continueMove) {
+      if(id!==selected)selectModel(id);
+      setSubmittedMove({version:room.version,selected:id,label:'Позиция: ',keepSelection:true});
+    } else if (current?.position) setSubmittedMove({ version: room.version, selected, label: wholeUnit ? 'Перемещён отряд ' : 'Позиция: ' });
+    act(wholeUnit ? { type: 'moveUnit', ...movement } : { type: 'placeModel', ...movement, angle: facing, continueMove:continueMove?true:undefined });
     if (!current?.position) {
       setDestination(undefined);
       setWaypoints([]);
@@ -3436,7 +3454,7 @@ export function Battlefield({ room, me, strategy, packDispositions, templates = 
     if (id.startsWith('template-') || freeEdit || waiting || !movementOpen) return;
     if (openCharge) return chargeStep(id, position, degrees, chargeMoves);
     const pivot = rotationGroup?.find(model => model.id === id);
-    if (selectionAvailable && pivot && (marked.includes(id) || degrees !== 0 || Object.keys(selectionMoves).length)) {
+    if (selectionAvailable && pivot && !manualStepAvailable(id) && (marked.includes(id) || degrees !== 0 || Object.keys(selectionMoves).length)) {
       return selectionStep(pivot, position, degrees);
     }
   }
@@ -3453,7 +3471,7 @@ export function Battlefield({ room, me, strategy, packDispositions, templates = 
     if (file && file.size > 8_000_000) { setError('Файл ростера превышает 8 МБ'); return; }
     setLoading(true);
     try {
-      const response = await fetch('/api/rooms/' + room.code + (file ? '/roster-file' : '/roster-preview'), {
+      const response = await fetch(roomApiPath(room.code) + (file ? '/roster-file' : '/roster-preview'), {
         method: 'POST', headers: { 'Content-Type': 'application/json' },
         body: file ?? JSON.stringify({ code }),
       });
@@ -4210,8 +4228,9 @@ export function Battlefield({ room, me, strategy, packDispositions, templates = 
       });
       for (const option of timedEnemyMarkOptions(room.snapshot, me, radialTarget.id)) {
         const rule = option.rule.rule;
-        const visible = 'visible' in option.rule ? true : undefined;
-        for (const [target, name] of option.targets) {
+        const blight = practiceBlightBombardmentOffer(room.snapshot, option, practiceMode);
+        const visible = !blight && 'visible' in option.rule ? true : undefined;
+        for (const [target, name] of blight?.targets ?? option.targets) {
           const sacrifices = option.sacrifices.get(target);
           if (sacrifices) {
             for (const [sacrifice, model] of sacrifices) radialActions.push({
@@ -4219,16 +4238,16 @@ export function Battlefield({ room, me, strategy, packDispositions, templates = 
               run: () => act({ type: 'markForTimedEffect', id: radialTarget.id, rule, target, sacrifice }),
             });
           } else {
-            const command = { type: 'markForTimedEffect', id: radialTarget.id, rule, target, visible } satisfies Command['action'];
+            const command = blight ? blight.command(target) : { type: 'markForTimedEffect', id: radialTarget.id, rule, target, visible } satisfies Command['action'];
             radialActions.push({ label: rule + ' · ' + name, title: visible ? 'Подтвердить видимость цели' : undefined,
               disabled: !connected, run: () => act(command) });
             if (option.rule.effect === 'battleShock') radialActions.push({ label: rule + ' · ' + name + ' · внешние кубы',
               disabled: !connected, run: () => act({ ...command, external: true }) });
           }
         }
-        if (!('required' in option.rule) || visible) radialActions.push({
-          label: rule + ('required' in option.rule ? ' · нет видимых целей' : ' · пропустить'), disabled: !connected,
-          run: () => act({ type: 'markForTimedEffect', id: radialTarget.id, rule }),
+        if (blight ? blight.targetless : !('required' in option.rule) || visible) radialActions.push({
+          label: rule + (blight ? ' · ' + blight.targetlessLabel : 'required' in option.rule ? ' · нет видимых целей' : ' · пропустить'), disabled: !connected,
+          run: () => act(blight ? blight.command() : { type: 'markForTimedEffect', id: radialTarget.id, rule }),
         });
       }
     }
@@ -7244,13 +7263,16 @@ export function Battlefield({ room, me, strategy, packDispositions, templates = 
             onClick={() => act({ type: 'markForTimedEffect', id: option.source.id, rule: 'Lord of Machines' })}>Пропустить</button>
         </div>)}
       </DecisionPrompt>}
-      {guardEnhancementChoices.slice(0, 1).map(option => <DecisionPrompt key={option.key} title={option.rule.rule} detail={option.source.unit}>
-        {[...option.targets].map(([target, name]) => <button type="button" key={target} disabled={!connected}
-          onClick={() => act({ type: 'markForTimedEffect', id: option.source.id, rule: option.rule.rule, target,
-            visible: 'visible' in option.rule ? true : undefined })}>{name}{['Integrated Tactics', 'Spotter'].includes(option.rule.rule) && ' · ' + target}</button>)}
-        <button type="button" disabled={!connected}
-          onClick={() => act({ type: 'markForTimedEffect', id: option.source.id, rule: option.rule.rule })}>Пропустить</button>
-      </DecisionPrompt>)}
+      {guardEnhancementChoices.slice(0, 1).map(option => {
+        const blight = practiceBlightBombardmentOffer(room.snapshot, option, practiceMode);
+        return <DecisionPrompt key={option.key} title={option.rule.rule} detail={option.source.unit}>
+          {[...(blight?.targets ?? option.targets)].map(([target, name]) => <button type="button" key={target} disabled={!connected}
+            onClick={() => act(blight ? blight.command(target) : { type: 'markForTimedEffect', id: option.source.id, rule: option.rule.rule, target,
+              visible: 'visible' in option.rule ? true : undefined })}>{name}{['Integrated Tactics', 'Spotter'].includes(option.rule.rule) && ' · ' + target}</button>)}
+          {(!blight || blight.targetless) && <button type="button" disabled={!connected}
+            onClick={() => act(blight ? blight.command() : { type: 'markForTimedEffect', id: option.source.id, rule: option.rule.rule })}>{blight ? blight.targetlessLabel : 'Пропустить'}</button>}
+        </DecisionPrompt>;
+      })}
       {bondsmanDraft && bondsmanChoice && <DecisionPrompt title={bondsmanChoice.rule}
         detail={'До ' + bondsmanChoice.max + ' Armiger в ' + bondsmanChoice.range + '″'}>
         {bondsmanChoice.targets.map(target => <label key={target.id}>
@@ -8274,6 +8296,18 @@ export function Battlefield({ room, me, strategy, packDispositions, templates = 
       <BoardNotes.Provider value={strategy ? notes : null}>
       <div className="board-column">
       <div className="board-tools">
+        {(() => {
+          const unit=room.snapshot.manualMovementDraft;
+          const model=unit && own.find(entry=>entry.id.startsWith(unit+'-') && entry.position && entry.wounds>0);
+          if(!model)return null;
+          const remaining=Math.max(0,movementCharacteristic(room.snapshot,model,true)+(advanceFor(room.snapshot,model.id)??0)-
+            movementSpent(model,movementPhaseKey(room.snapshot)));
+          return <div className="actions deployment-toolbar" role="group" aria-label="Пошаговое движение">
+            <span>{model.unit} · Осталось движения: {remaining.toFixed(2)}″ · отпускайте модель в промежуточных точках</span>
+            <button type="button" disabled={!connected || !!room.snapshot.pending || room.snapshot.active!==me}
+              onClick={()=>act({type:'checkUnit',id:model.id})}>Завершить движение</button>
+          </div>;
+        })()}
         <TerritoryControls snapshot={room.snapshot} seat={me} selected={territory} onSelect={setTerritory} />
         <MissionObjectiveTokenToolbar snapshot={room.snapshot} seat={me} connected={connected} act={act} />
       <div className="hud-zoom" role="group" aria-label="Масштаб карты">
@@ -8829,7 +8863,7 @@ export function Battlefield({ room, me, strategy, packDispositions, templates = 
           stageChargeMove(current.id, target);
           return;
         }
-        if (selectionAvailable && (groupMarked || rotationPivot && rotationGroup?.length) && guideAnchor?.position) {
+        if (selectionAvailable && (groupMarked || rotationPivot && rotationGroup?.length) && guideAnchor?.position && !manualStepAvailable(current.id)) {
           const pivot = rotationGroup?.find(model => model.id === rotationPivot) ?? guideAnchor;
           if (Object.keys(selectionMoves).length && !rotationPivot) submitFormation(Object.values(selectionMoves));
           else submitSelection(pivot, target);
@@ -8995,11 +9029,11 @@ export function Battlefield({ room, me, strategy, packDispositions, templates = 
           }}>Добавить подъём или спуск</button>}
         {waypoints.length > 0 && <button type="button" onClick={() => setWaypoints([])}>Очистить точки</button>}
         {movementOpen && current.position && !waiting && !reforming && !groupMarked && <>
-          <span>Перетащите модель или нажмите на точку назначения</span>
+          <span>{manualStepAvailable(current.id) ? 'Отпускайте модель в промежуточных точках. Когда закончили путь, нажмите «Завершить движение».' : 'Перетащите модель или нажмите на точку назначения'}</span>
           <button type="button" disabled={!destination}
             onClick={() => { setDestination(undefined); setRotationPivot(undefined); }}>Отменить перемещение</button>
         </>}
-        {current.position && !firstDeployment && <button disabled={!connected || !!proximityReady} onClick={() =>
+        {current.position && !firstDeployment && room.snapshot.manualMovementDraft!==currentUnit && <button disabled={!connected || !!proximityReady} onClick={() =>
           act({ type: 'checkUnit', id: current.id, override: override.trim() || undefined })}>
           {currentUnit && room.snapshot.proximityMoveDraft?.includes(currentUnit) ? 'Завершить движение отряда' : 'Проверить строй отряда'}
         </button>}

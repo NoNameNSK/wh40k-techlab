@@ -1,5 +1,5 @@
 import { punishmentDeparturePoints, secondaryCardMaximum, type RoomEvent, type Seat, type Snapshot } from '@techlab/protocol';
-import { decisionHistory, endOfBattlePrimaryOption, primaryScoringOption, secondaryScoringOptions } from './ai-policy.ts';
+import { decisionHistory, endOfBattlePrimaryOption, primaryScoringOption, secondaryScoringOptions } from './mission-options.ts';
 import { recordMissionVP } from './match.ts';
 import type { MissionScoringTiming } from './mission-scoring-hook.ts';
 

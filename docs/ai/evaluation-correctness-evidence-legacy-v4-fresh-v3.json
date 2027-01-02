@@ -1,0 +1,171 @@
+{
+  "version": "practice-legacy-corrected-v4-fresh-v3-correctness-v1",
+  "scope": "unchanged fitted V4; corrected actual Sensor Sweep and shared strict boundary; all prior closed scenarios excluded; no score tuning from invalid V4 closed; new unopened pool",
+  "frozenRuntimeCommit": "6edd769",
+  "runtime": {
+    "baselineFingerprint": "4eccbbb91874bc94758a4d8c194817886fcf517d53c9eab0bf0600f6e7c71b9b",
+    "executionFingerprint": "74401ac0dec46639c857e54b76eea3da0556de0b8d9405ff31d6bbd87d9de9fa"
+  },
+  "previousCorrectness": {
+    "file": "docs/ai/evaluation-correctness-evidence-legacy-v4-final.json",
+    "sha256": "e1df9d236a7b9301b5afb306bf5d6099ffb00cbb7ee42b3d0ccd8077d7ad6d33"
+  },
+  "candidate": {
+    "file": ".practice-artifacts/paired-intent-v4-fit/legacy-cap-2.0-l2-0.01.json",
+    "sha256": "74aca320f80f455c06863c8f0e9e5098ad83a2bd84d119ff781c096599c899dc"
+  },
+  "fittedTrainingSplit": {
+    "file": ".practice-artifacts/legacy-intent-v4/split.json",
+    "sha256": "96c801aac53bae5bf0ba0e8fb8d0d908ec890f36dc5d614917ffe3a50260b59f"
+  },
+  "fittedSplitCanonicalSha256": "723051cc70e14ece38f2e94cd636452f1d65435cd710de682bbc8bf4f694f355",
+  "additionalSelectionSplit": {
+    "file": ".practice-artifacts/legacy-intent-v4-onpolicy/split.json",
+    "sha256": "dfc3ef404d310a66b5c78c94555d345cf3ccaeacd81e598d4e671f5f90b860c4"
+  },
+  "selectionSplitCanonicalSha256": "1a38b1b92eb475121fb287f5984909073bf09ac67bcea45f0e25d15dd4e2cae9",
+  "selectionReport": {
+    "file": ".practice-artifacts/paired-intent-v4-onpolicy-fit/report.json",
+    "sha256": "31c44381c4ca61ce575ade54abb68671f8b3e188adcac2d95496450b20977655"
+  },
+  "invalidPriorV4": {
+    "validTerminal": 13,
+    "scheduled": 16,
+    "exactPrefixes": 16,
+    "CI": null,
+    "report": {
+      "file": ".practice-artifacts/closed-legacy-v4-v1/report.json",
+      "sha256": "d32363a2272d3225d79e4f40e132cccad1855ab1fb51e129ba391bd9d25762af"
+    },
+    "independent": {
+      "file": ".practice-artifacts/closed-legacy-v4-v1/independent-recheck.log",
+      "sha256": "7e32578dc8a5ccbfa3e579da56858d1dd7dd44b1fd5acea59d40a3bb1edb7de0"
+    },
+    "actualRegistryUnchanged": {
+      "file": ".practice-artifacts/closed-legacy-v4-v1/admission-proof.json",
+      "sha256": "2f1f7c35dd907c3b3c31095d53fdd57abc5cf25a092d29d931d9b41f2bde36c4"
+    },
+    "actualLocalRejected": {
+      "file": "docs/ai/local-practice-v4-admission-results.json",
+      "sha256": "cf5beae32708e31de02090fb243581b4ee46a2eaf8f06eb061b45cf86782b838"
+    },
+    "note": "three illegal due single legitimate Sensor Sweep denylist bug, no fit or selection from closed results"
+  },
+  "sensorSweepCorrectness": {
+    "originalExactPrefixes": 262,
+    "freshAccepted": 642,
+    "all3TerminalExact": 904,
+    "illegal": 0,
+    "proof": {
+      "file": ".practice-artifacts/sensor-sweep-correctness/summary.json",
+      "sha256": "74da1957aaafe03b03e2594e2d4d68eb1925d10f4b0aa44ee0eb88602b48498d"
+    },
+    "patch": {
+      "file": ".practice-artifacts/sensor-sweep-correctness/fix.patch",
+      "sha256": "089d9486104c1480550c2b5c6c20ff0de17e1663e9422b4f83c80bd33ecb6a06"
+    },
+    "sharedHardening": {
+      "file": ".practice-artifacts/sensor-sweep-correctness/shared-boundary-hardening.patch",
+      "sha256": "e036b55b2b1ec2f65090b6bae4cdf60eabc4e6bb916e2465a521aac287c2271a"
+    },
+    "normalAutomatedReplay904": {
+      "file": ".practice-artifacts/sensor-sweep-correctness/hardening-replay-proof.json",
+      "sha256": "4e4336713ca67e601584c97181ac01cfa6c9b31885807843ada5a802df3af991"
+    },
+    "ASTAudit": {
+      "file": ".practice-artifacts/sensor-sweep-correctness/boundary-audit.json",
+      "sha256": "5e1e2d08e654d51a79e9d73f88e3c88256dde8191ebff5ec9eb0115527a7b61c"
+    },
+    "note": "correctness-only continuations; no train labels, no strength inference"
+  },
+  "actualDisclosedR4": {
+    "games": 4,
+    "wins": 3,
+    "losses": 1,
+    "meanVpDiff": 12.75,
+    "exactCommands": 1143,
+    "intentScored": 571,
+    "candidateDecisions": 574,
+    "explicitPublicOnly": 3,
+    "legacyDecisions": 561,
+    "illegal": 0,
+    "fallbacks": 0,
+    "allSameTapesAndDigestsAsR1R2R3": true,
+    "report": {
+      "file": ".practice-artifacts/learned-v4-disclosed-screen-r4/summary.json",
+      "sha256": "b592792fff5c248a5b2595e29be1c5034c37013b378d3cda78a912993cf057fa"
+    },
+    "repeatProof": {
+      "file": ".practice-artifacts/learned-v4-disclosed-screen-r4/repeat-proof.json",
+      "sha256": "da49196658664f7eb8ee6e98f724d69fd6339e46f816081e9b4c73e20fe69f2e"
+    },
+    "note": "same predeclared assignments repeated, not additional strength evidence"
+  },
+  "newPool": {
+    "id": "fresh-v3",
+    "fingerprint": "5d9e1530a4f6aec304a5cb64657e2fad6b285a3dd1cd3a1c6c30572ef8e22d02",
+    "novelClosedKeys": 8,
+    "pilotKeys": 2,
+    "priorManifests": 4,
+    "priorExcludedKeys": 16,
+    "all20SetupTapesExact": true,
+    "sourceOnlyProof": {
+      "file": ".practice-artifacts/fresh-v3-source-preflight/proof.json",
+      "sha256": "9d0648b90d86f84aa781018f1d460f05a32bd411a2d5f44e1c966906c48d9c6f"
+    },
+    "finalCurrentPool": {
+      "file": ".practice-artifacts/fresh-v3-final-source-pool.json",
+      "sha256": "333ff523f3778fefa2e71044f6ddb5d4b4c143b0640ddf6eb7b448a4390cdf88"
+    },
+    "reservedOnly26": {
+      "file": ".practice-artifacts/reserved-scenario-keys-only-v2.json",
+      "sha256": "c0d0776a7bd9be8f4decd14124c6b4752cd07fd34ceedd04f1d50135c757bc6d"
+    },
+    "noNewIndependentOutcomes": true
+  },
+  "prospectiveTrainingOnly": {
+    "sixPriorTerminalOfEight": true,
+    "extra4Terminal": true,
+    "extra4ExactCommands": 1220,
+    "totalValidParents": 10,
+    "split": "5/5",
+    "reservedKeyNoncollision": true,
+    "extraSummary": {
+      "file": ".practice-artifacts/movement-confirmation-extra-v1-run/summary.json",
+      "sha256": "e0d2e1e0002f5461f85c356b2de56983928596776d1f6a093f67355d221bb768"
+    },
+    "notUsedForV4FitOrSelection": true,
+    "movementLabelsNotCollectedYet": true
+  },
+  "latestNative": {
+    "passed": 2327,
+    "total": 2334,
+    "skipped": 7,
+    "failed": 0,
+    "proof": {
+      "file": ".practice-artifacts/legacy-v4-fresh-v3-final-native.log",
+      "sha256": "be9684eb4b8c9c6517193e80f9592558c667fe75daff62ed7974d4e3b8036916"
+    }
+  },
+  "latestBrowser": {
+    "localPassed": 3,
+    "ordinaryPassed": 4,
+    "scriptedHumanActions": 139,
+    "gameEvents": 288,
+    "snapshots": 289,
+    "nonemptyForbiddenFields": 0,
+    "baselineOnly": true,
+    "actualUserDB": false,
+    "proof": {
+      "file": "docs/ai/local-practice-sensorsweep-results.json",
+      "sha256": "aad83ede0612af8a5fef38ac9cff49dbbe934adf94b4fb30bd3c4f9f348a59be"
+    }
+  },
+  "limitations": [
+    "33 of 34; human-v-human actual journal absent, scripted human not genuine",
+    "repeating disclosed screen no extra strength evidence; V4 movement gain unproven",
+    "new pool must first pass full calibration and predeclared strict confidence/correctness; no promotion yet",
+    "global semantic TS pass not claimed",
+    "no GitHub push or user DB/deployment"
+  ]
+}

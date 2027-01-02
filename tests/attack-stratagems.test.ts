@@ -13,10 +13,7 @@ import { hasKeyword, legacyOfTheAngel, lightOfTheEmperorApplies, stratagemDiscou
 import { attackDefenceTargetRange, guardOrderOptions, guardOrderStratagems, hasGuardOrder, missionTacticsActive, modelScreenCover, rangedEngagementIssue, visibleToShooter } from '@techlab/protocol';
 import { bloodTitheActive, daemonicFuryMelee, isHidden, khorneIdolAura, khorneIdolOptions, manualFightTargetUnits, rosterStratagemAttackTargetIssue, unitActionPermissions } from '@techlab/protocol';
 import { applyAction } from '../apps/server/match.ts';
-import { candidates } from '../apps/server/ai-policy.ts';
-import { practiceOpponent } from '../apps/server/ai-room.ts';
-import { activeTacticalPolicy } from '../apps/server/ai-tactical-policy.ts';
-import { simulate, visibleFrame } from '../scripts/training/learning.ts';
+import { legalActions, reanimationActions } from './legal-actions.ts';
 import type { Database } from '../apps/server/database.ts';
 import type { Room, Command, MatchEvent } from '@techlab/protocol';
 import { withEvaluationSeed, withRecordedMatchRandom } from '../apps/server/match-random.ts';
@@ -2247,10 +2244,10 @@ test('Dread Crusaders resolves a penalized Battle-shock roll before the enemy ch
   assert.equal(external.scores?.[1]?.cp, 0);
   assert.equal(external.charges?.['2-0'], undefined);
   assert.equal(external.forcedMoraleWindow?.tests[0].penalty, 1);
-  const choices = candidates({state: external, turnStart: state, actor: 2, layouts: []});
+  const choices = legalActions(external,2,[{type:'resolveForcedMorale'},{type:'request'}]);
   const continued = withRecordedMatchRandom([4,4,6,6], () =>
-    applyAction(external, [], 2, choices[0].action), true).state;
-  assert.deepEqual(choices.map(c=>c.action.type), ['resolveForcedMorale']);
+    applyAction(external, [], 2, choices[0]), true).state;
+  assert.deepEqual(choices.map(c=>c.type), ['resolveForcedMorale']);
   assert.deepEqual(continued.charges?.['2-0']?.dice, [6,6]);
   assert.equal(continued.forcedMoraleWindow, undefined);
   assert.equal(continued.pendingChargeDeclaration, undefined);
@@ -2789,11 +2786,7 @@ for (const [rule, card] of reactiveMovementStratagemEntries) test(rule + ' spend
   })() : applyAction(state, [], 2, move).state;
   assert.equal(offered.proximityMove?.options[0]?.rule, rule);
   assert.equal(offered.scores?.[1]?.cp, cost);
-  const frame = { state: offered, turnStart: state, layouts: [] };
-  assert.deepEqual(candidates({ ...frame, actor: 2 }), []);
-  const reaction = candidates({ ...frame, actor: 1 }).find(d => d.action.type === 'skipProximityMove');
-  assert.ok(reaction);
-  assert.equal(applyAction(offered, [], 1, reaction.action).state.proximityMove, undefined);
+  assert.throws(()=>applyAction(offered,[],2,{type:'skipProximityMove',unit:'1-0'}));
   const accept = { type: 'acceptProximityMove' as const, unit: '1-0', surgeTarget: card.surge ? '2-0' : undefined };
   assert.throws(() => applyAction(offered, [], 2, accept), /реакции/);
   const skipped = applyAction(offered, [], 1, { type: 'skipProximityMove', unit: '1-0' }).state;
@@ -6473,11 +6466,9 @@ test('Suboptimal Facade reanimates a charged Canoptek unit in its Power Matrix b
 });
 
 function recoveryStep(state: Snapshot) {
-  const frame = { state, turnStart: state, layouts: [] };
-  assert.deepEqual(candidates({ ...frame, actor: 2 }), []);
-  const choices = candidates({ ...frame, actor: 1 });
-  assert.equal(choices.length, 1);
-  const { action } = choices[0];
+  assert.deepEqual(reanimationActions(state,2),[]);
+  const [action]=reanimationActions(state,1);
+  assert.ok(action);
   const next = withRecordedMatchRandom([5, 6], () => applyAction(state, [], 1, action), true).state;
   return { action, next };
 }
@@ -6536,59 +6527,6 @@ test('Suboptimal Facade accepts declining the projector without a bonus', () => 
   const { next } = recoveryStep(declined);
   assert.deepEqual(next.models!.slice(0, 3).map(m => m.wounds), [2, 2, 0]);
   resumedCharge(next);
-});
-
-for (const defender of [1, 2] as const) test('Suboptimal Facade in practice, defender ' + defender, { timeout: 10000 }, async () => {
-  const room: Room = { code: 'facade', practice: 'listhammer', seats: 2, version: 1,
-    snapshot: facadeFixture('revive', defender), events: [] };
-  const sent: string[] = [];
-  const applied = await new Promise<Room>((resolve, reject) => {
-    const db = {
-      replayEvents: async () => [], turnStartingState: async () => undefined,
-      dispatch: async (_: string, seat: Seat, command: Command) => {
-        assert.equal(seat, 2);
-        sent.push(command.action.type);
-        const { state } = withRecordedMatchRandom([5, 6], () => applyAction(room.snapshot, [], seat, command.action));
-        return { room: { ...room, practice: undefined, version: room.version + 1, snapshot: state } };
-      },
-    } as unknown as Database;
-    const queue = practiceOpponent(db, [room.snapshot.layout!], undefined, resolve, reject);
-    queue(room);
-    if (defender === 1) setImmediate(() => {
-      try {
-        assert.deepEqual(sent, []);
-        room.snapshot = recoveryStep(room.snapshot).next;
-        ++room.version;
-        queue(room);
-      } catch (error) { reject(error); }
-    });
-  });
-  assert.equal(sent.length, 1);
-  assert.equal(sent[0] === 'resolveReanimation', defender === 2);
-  assert.equal(applied.snapshot.reanimation, undefined);
-  assert.equal(applied.snapshot.pendingChargeDeclaration, undefined);
-  assert.deepEqual(applied.snapshot.charges?.[room.snapshot.active + '-0']?.dice, [5, 6]);
-});
-
-test('Suboptimal Facade advances through the same choices during self-play and training', () => {
-  const state = facadeFixture('projector');
-  const events: MatchEvent[] = [{ version: 1, actor: 1, label: 'Suboptimal Facade', after: state, voided: false }];
-  const decisions = (actor: Seat) => candidates({ ...visibleFrame(events.at(-1)!.after, events, actor),
-    tacticalPolicy: activeTacticalPolicy });
-  const opening = decisions(1)[0];
-  for (const expected of ['useNanoscarabProjector', 'resolveReanimation', 'resolveReanimation']) {
-    assert.deepEqual(decisions(2), []);
-    const { action } = decisions(1)[0];
-    assert.equal(action.type, expected);
-    const before = events.at(-1)!.after;
-    const result = withRecordedMatchRandom([5,6], () => applyAction(before, events, 1, action), true);
-    assert.notDeepEqual(result.state.reanimation, before.reanimation);
-    events.push({ version: events.length + 1, actor: 1, label: result.label, after: result.state, voided: false });
-  }
-  resumedCharge(events.at(-1)!.after);
-  const steps: number[] = [];
-  simulate(events.slice(0, 1), 1, opening, 1717, activeTacticalPolicy, version => steps.push(version));
-  assert.deepEqual(steps.slice(0, 4), [2, 3, 4, 5]);
 });
 
 test('Protocol of the Eternal Revenant restores a destroyed Infantry Character as an independent half-wounds unit', () => {
@@ -8114,14 +8052,6 @@ test('Subdermal Cysts can keep a Tyranid Monster on a point in opponent Shooting
   assert.equal(rosterStratagemTargets(state, 1, rule).length, 0);
   assert.equal(rosterStratagemTargets({ ...pending, active: 1 }, 1, rule).length, 0);
   assert.equal(rosterStratagemPayments({ ...pending, scores: { 1: { cp: 1, primary: 0, secondary: 0 } } }, 1, ['1-0'], rule).length, 0);
-  const decision = (view: Snapshot) => candidates({ state: view, turnStart: state, actor: 1, layouts: [] })[0]?.action;
-  assert.equal(decision(pending)?.type, 'useRosterStratagem');
-  const offPoint = structuredClone(pending);
-  offPoint.layout!.objectives[0].marker = { x: 40, y: 30 };
-  assert.notEqual(decision(offPoint)?.type, 'useRosterStratagem');
-  const damageOne = structuredClone(pending);
-  damageOne.armies![2]![0].models[0].weapons![0].damage = 1;
-  assert.notEqual(decision(damageOne)?.type, 'useRosterStratagem');
   const protectedState = applyAction(pending, [], 1, act).state;
   assert.equal(protectedState.scores?.[1]?.cp, 0);
   const settle = (start: Snapshot) => withRecordedMatchRandom([6, 6, 1], () =>
@@ -9133,7 +9063,7 @@ for (const rule of ['Emissaries of Ynnead', 'Prioritised Victim', 'Crucible of B
   }
 });
 
-for (const count of [2, 4]) test('bot assigns ' + count + ' automatic wounds for Lethal Hits at the roll window', () => {
+for (const count of [2, 4]) test('player assigns ' + count + ' automatic wounds for Lethal Hits at the roll window', () => {
   const state = lethalFixture('Test', ['INFANTRY']);
   const weapon = state.armies![1]![0].models[0].weapons![0];
   weapon.keywords = ['Lethal Hits'];
@@ -9146,7 +9076,7 @@ for (const count of [2, 4]) test('bot assigns ' + count + ' automatic wounds for
   const paused = withEvaluationSeed(1573, () => decide(pending, 2, { type: 'approve' })).state;
   assert.equal(paused.attackRollWindow?.stage, 'lethalHits');
   assert.equal(paused.attackRollWindow.lethalCriticalHits, count);
-  const choices = (actor: Seat) => candidates({ state: paused, turnStart: state, actor, layouts: [] });
+  const choices = (actor:Seat)=>legalActions(paused,actor,[{type:'resolveAttackRoll',choice:{lethalAutoWounds:count}}]).map(action=>({action}));
   assert.deepEqual(choices(2), []);
   assert.throws(() => decide(paused, 1, { type: 'resolveAttackRoll', choice: 'change' }), /Lethal Hits/);
   const [option] = choices(1);
@@ -9611,4 +9541,50 @@ test('Condemnatory Psalms uses independently visible and in-range members of the
   const separate=structuredClone(state);separate.models!.find(m=>m.id===far.id)!.id='1-1-0-0';
   separate.armies![1]!.push(structuredClone(separate.armies![1]![0]));
   assert.throws(()=>applyAction(separate,[],1,mark),/Condemnatory Psalms/);
+});
+
+test('Final Redemption uses confirmed marker ownership rather than interim Levels of Control', () => {
+  const state = lethalFixture('Penitent Host', ['PENITENT', 'ADEPTA SORORITAS']);
+  const [source, foe] = state.models!;
+  state.active = 2;
+  state.layout = { id: 'goal', name: 'Goal', terrain: [], objectives: [{ name: 'West Gate', marker: source.position! }] };
+  state.objectiveState = [{ controller: 1 }];
+  foe.position = { x: source.position!.x + 3, y: source.position!.y };
+  foe.oc = 5;
+  assert.equal(objectiveControlForState(state)[0].controller, 2);
+  const lost = applyAction(state, [], 1, { type: 'setWounds', id: source.id, wounds: 0 }).state;
+  assert.equal(objectiveStratagemTargets(snapshot.parse(lost), 1, 'Final Redemption').length, 1);
+  const paid = applyAction(lost, [], 1, { type: 'useObjectiveStratagem', rule: 'Final Redemption', unit: '1-0', objective: 0 }).state;
+  assert.equal(paid.objectiveState?.[0]?.secured, 1);
+  const boundary = applyAction({ ...paid, pending: { type: 'transition', approvals: [2], reaction: null } }, [], 1, { type: 'approve' }).state;
+  assert.equal(boundary.objectiveState?.[0]?.controller, 2);
+  assert.equal(boundary.objectiveState?.[0]?.secured, undefined);
+  for (const controller of [2, null] as const) {
+    const other = structuredClone(state);
+    other.models![1].position = { x: 35, y: 20 };
+    other.objectiveState = [{ controller }];
+    assert.equal(objectiveControlForState(other)[0].controller, 1);
+    const killed = applyAction(other, [], 1, { type: 'setWounds', id: source.id, wounds: 0 }).state;
+    assert.equal(objectiveStratagemTargets(killed, 1, 'Final Redemption').length, 0);
+  }
+});
+
+test('Final Redemption cannot borrow PENITENT from an already destroyed attached leader', () => {
+  const state = lethalFixture('Penitent Host', ['ADEPTA SORORITAS', 'BATTLELINE']);
+  const [body] = state.models!;
+  state.active = 2;
+  state.layout = { id: 'goal', name: 'Goal', terrain: [], objectives: [{ name: 'West Gate', marker: body.position! }] };
+  state.objectiveState = [{ controller: 1 }];
+  state.armies![1]![0].models.push({ ...shooter, name: 'Priest', sourceUnit: 'Ministorum Priest', keywords: ['ADEPTA SORORITAS', 'CHARACTER', 'PENITENT'] });
+  const priest = { ...body, id: '1-0-1-0', name: 'Priest', keywords: ['ADEPTA SORORITAS', 'CHARACTER', 'PENITENT'], wounds: 0, position: null };
+  state.models!.push(priest);
+  const deadBody = applyAction(state, [], 1, { type: 'setWounds', id: body.id, wounds: 0 }).state;
+  assert.equal(objectiveStratagemTargets(snapshot.parse(deadBody), 1, 'Final Redemption').length, 0);
+  const reversed = structuredClone(state);
+  reversed.models![0].wounds = 0;
+  reversed.models![0].position = null;
+  reversed.models!.find(m => m.id === priest.id)!.wounds = 1;
+  reversed.models!.find(m => m.id === priest.id)!.position = body.position;
+  const deadPriest = applyAction(reversed, [], 1, { type: 'setWounds', id: priest.id, wounds: 0 }).state;
+  assert.equal(objectiveStratagemTargets(snapshot.parse(deadPriest), 1, 'Final Redemption').length, 1);
 });

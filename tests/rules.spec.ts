@@ -1579,7 +1579,6 @@ test('Mephiston can add Assault Doctrine and impose a Leadership test on nearby 
 
 test('Unleash Wrath chooses only a recent arrival and a completed charge grants Fights First', async () => {
   const { fightOrder, unleashWrathOptions } = await import('@techlab/protocol');
-  const { candidates } = await import('../apps/server/ai-policy.ts');
   const [base] = profiles('WORLD EATERS');
   const cannon = { name: 'Test cannon', count: 1, range: 30, attacks: 3, hit: null, strength: 8, ap: -6, damage: 1, keywords: ['Torrent'] };
   const [defiler] = await enrichGdcRoster([{ ...base, name: 'Defiler', models: [{ ...base.models[0], weapons: [cannon] }] }]);
@@ -1609,18 +1608,14 @@ test('Unleash Wrath chooses only a recent arrival and a completed charge grants 
   const offered = close(state);
   expect(offered.unleashWrathOwner).toBe(1);
   const use = { type: 'useUnleashWrath' as const, id: source.id };
-  const ai = (state: Snapshot) => candidates({ state, turnStart: ready, actor: 1, layouts: [board], missions: pack }).map(entry => entry.action);
-  expect(ai(offered)).toContainEqual({ ...use, choice: { target: '2-0', mode: 'shoot' } });
   expect(() => action(offered, 1, { ...use, choice: { target: '2-1', mode: 'shoot' } })).toThrow();
   const shooting = action(offered, 1, { ...use, choice: { target: '2-0', mode: 'shoot' } });
   const volley = { type: 'proposeShot' as const, attacker: source.id, target: arrived.id, weapon: 0 };
-  expect(ai(shooting)).toContainEqual(expect.objectContaining(volley));
   expect(() => action(shooting, 1, { ...volley, target: stale.id })).toThrow();
   const fired = action(action(shooting, 1, volley), 2, { type: 'approve' });
   expect(fired.lastShot?.automaticHits).toBe(3);
   expect(close(fired).phase).toBe(2);
   const charging = withEvaluationSeed(685, () => action(offered, 1, { ...use, choice: { target: '2-0', mode: 'charge' } }));
-  expect(ai(charging)).toContainEqual(expect.objectContaining({ type: 'reformUnit', id: source.id }));
   const moved = action(charging, 1, { type: 'reformUnit', id: source.id, moves: [{ id: source.id, position: { x: 25, y: 25 } }] });
   expect(moved.charges?.['1-0']).toMatchObject({ countercharge: 'unleashWrath', successful: true });
   expect(fightOrder({ ...moved, phase: 4, fighting: { phase: '1:2:4', used: ['2-0'] } }).selectable[0]).toMatchObject({ id: '1-0', first: true });
@@ -4033,13 +4028,10 @@ test('Command phase healing distinguishes turn owner, both-player timing, end ti
   expect(offboard.state.models!.find(token => token.unit === 'Belisarius Cawl')?.wounds).toBeGreaterThan(4);
   expect(offboard.state.models!.find(token => token.unit === 'Old One Eye')?.wounds).toBeGreaterThan(4);
   expect(offboard.state.models!.find(token => token.unit === 'Questoris Knight Magaera')?.wounds).toBe(4);
-  const { candidates } = await import('../apps/server/ai-policy.ts');
   // Keep the synthetic cross-faction fixture focused on the Spawn choice,
   // with the imported Astartes doctrine already declined for this turn.
   const regenerationState: Snapshot = { ...offboard.state, combatDoctrines: { 1: { turn: 2 * offboard.state.round + 1, used: [] } } };
-  const [chosenRegeneration] = candidates({ state: regenerationState, turnStart: regenerationState, actor: 1, layouts: [board] });
-  expect(chosenRegeneration.action.type).toBe('chooseRegeneration');
-  const offboardHealed = action(regenerationState, 1, chosenRegeneration.action);
+  const offboardHealed = action(regenerationState,1,{type:'chooseRegeneration',id:'1-3-0-0'});
   expect(offboardHealed.models!.filter(token => token.unit === spawn.name).map(token => token.wounds).sort()).toEqual([4, 7]);
   const offboardEnd = { ...offboardHealed, pending: leave.pending };
   const offboardAdvanced = applyAction(offboardEnd, [], 2, { type: 'approve' }, [board], pack);
@@ -4575,7 +4567,6 @@ test('Neural Disruption forces a Battle-shock test only on a nearby enemy each c
   const manual = applyAction(legacy, [], 1, disrupt);
   expect(manual.label).toContain('требуется ручной Battle-shock');
   expect(action(manual.state, 2, { type: 'setBattleShock', id: target.id, shocked: true }).models![1].battleShocked).toBe(true);
-  const { candidates } = await import('../apps/server/ai-policy.ts');
   const sisters = { ...opponent, models: [{ ...opponent.models[0], keywords: ['ADEPTA SORORITAS'], rules: ['Acts of Faith'] }] };
   const setup = action(action(initial, 1, { type: 'setRoster', roster: [neurolictor] }), 2, { type: 'setRoster', roster: [sisters] });
   const faithful: Snapshot = { ...setup, firstPlayer: 1,
@@ -4584,9 +4575,7 @@ test('Neural Disruption forces a Battle-shock test only on a nearby enemy each c
   const offered = action(faithful, 1, disrupt);
   expect(offered.forcedMoraleWindow).toMatchObject({ rule: 'Neural Disruption', owner: 2, leadership: 8 });
   const frame = { state: offered, turnStart: faithful, layouts: [] };
-  expect(candidates({ ...frame, actor: 1 })).toEqual([]);
-  const decision = candidates({ ...frame, actor: 2 })[0].action;
-  expect(decision).toEqual({ type: 'resolveForcedMorale', miracle: 1 });
+  const decision={type:'resolveForcedMorale' as const,miracle:1};expect(()=>action(offered,1,decision)).toThrow();
   const resolved = withEvaluationSeed(1, () => action(offered, 2, decision));
   expect(resolved.diceStats?.[2]?.d6?.count).toBe(1);
   expect(resolved.models![1].battleShocked).toBeFalsy();
@@ -5092,7 +5081,7 @@ for (const variant of [
 for (const [name, faction, rule] of [
   ['Overlord', 'NECRONS', 'My Will Be Done'],
   ['Hive Tyrant', 'TYRANIDS', 'Will of the Hive Mind'],
-] as const) test(`${rule} reduces Rapid Ingress from reserves to zero CP for its own unit`, async () => {
+] as const) test(`Tactical Leader (formerly ${rule}) reduces Rapid Ingress from reserves to zero CP for its own unit`, async () => {
   const [base] = profiles(faction);
   const [unit] = await enrichGdcRoster([{ ...base, name }]);
   const ready = action(initial, 1, { type: 'setRoster', roster: [unit, unit] });
@@ -5104,18 +5093,19 @@ for (const [name, faction, rule] of [
       1: { reserves: [0], passengers: [] }, 2: { reserves: [], passengers: [] },
     } } };
   const command = { type: 'arriveUnit' as const, id: source.id, placements: [{ id: source.id, position: { x: 3, y: 24 } }],
-    rapidIngress: { rule: 'normal' as const, discount: source.id },
+    rapidIngress: { rule: 'normal' as const, discount: 'tacticalLeader:1-0' },
   };
   expect(() => action(state, 1, { ...command, rapidIngress: { rule: 'normal' } })).toThrow(/Rapid Ingress/);
   expect(() => action(state, 1, { ...command, rapidIngress: { ...command.rapidIngress, discount: ally.id } })).toThrow(/Rapid Ingress/);
+  expect(() => action(state, 1, { ...command, rapidIngress: { ...command.rapidIngress, discount: source.id } })).toThrow(/Rapid Ingress/);
   const applied = applyAction(state, [], 1, command);
-  expect(applied.label).toContain('0 CP · ' + rule);
+  expect(applied.label).toContain('0 CP · Tactical Leader');
   expect(applied.state.arrivals?.['1-0']?.method).toBe('reserve');
   expect(applied.state.scores?.[1]?.cp).toBe(0);
-  expect(applied.state.stratagemDiscountUses?.['1:' + rule.toLowerCase()]).toBe(2);
+  expect(applied.state.stratagemDiscountUses?.['1:Tactical Leader']).toBe(2);
 });
 
-test('Predatory Imperative accepts a CP discount applicable to just the second selected Synapse unit', async () => {
+test('Predatory Imperative cannot use Tactical Leader for a detachment stratagem', async () => {
   const { rosterStratagemPayments } = await import('@techlab/protocol');
   const [base] = profiles('TYRANIDS');
   const synapse = { ...base, models: [{ ...base.models[0], keywords: ['TYRANIDS', 'SYNAPSE'] }] };
@@ -5130,16 +5120,18 @@ test('Predatory Imperative accepts a CP discount applicable to just the second s
     scores: { 1: { cp: 0, primary: 0, secondary: 0 } },
   };
   expect(rosterStratagemPayments(state, 1, ['1-0'])).toEqual([]);
-  expect(rosterStratagemPayments(state, 1, ['1-0', '1-1'])).toEqual([
-    { label: '0 CP · Will of the Hive Mind', discount: source.id },
-  ]);
+  expect(rosterStratagemPayments(state, 1, ['1-0', '1-1'])).toEqual([]);
   const use = { type: 'useRosterStratagem' as const, rule: 'Predatory Imperative' as const,
     units: ['1-0', '1-1'], mode: 'Hive Predators' as const, discount: source.id };
   expect(() => action(state, 1, { ...use, units: ['1-0'] })).toThrow();
   expect(() => action(state, 1, { ...use, discount: undefined })).toThrow();
-  const applied = applyAction(state, [], 1, use);
-  expect(applied.label).toContain('Will of the Hive Mind');
-  expect(applied.state.stratagemDiscountUses?.['1:will of the hive mind']).toBe(1);
+  expect(() => action(state, 1, use)).toThrow();
+  expect(() => action(state, 1, { ...use, discount: 'tacticalLeader:1-1' })).toThrow();
+  const paid: Snapshot = { ...state, scores: { 1: { cp: 1, primary: 0, secondary: 0 } } };
+  const applied = applyAction(paid, [], 1, { ...use, discount: undefined });
+  expect(applied.state.predatoryImperative?.['1-0']?.mode).toBe('Hive Predators');
+  expect(applied.state.predatoryImperative?.['1-1']?.mode).toBe('Hive Predators');
+  expect(applied.state.stratagemDiscountUses?.['1:Tactical Leader']).toBeUndefined();
   expect(applied.state.scores?.[1]?.cp).toBe(0);
 });
 
@@ -5225,7 +5217,7 @@ for (const name of ['Ironstrider Ballistarii', 'Onager Dunecrawler', 'Skorpius D
 for (const example of [
   { source: 'Overlord', rule: 'My Will Be Done', aura: false, keyword: 'NECRONS' },
   { source: 'Hive Tyrant', rule: 'Will of the Hive Mind', aura: true, keyword: 'TYRANIDS' },
-]) test(example.rule + ' reduces the selected Stratagem by one CP once per battle round', async () => {
+]) test('Tactical Leader (formerly ' + example.rule + ') discounts only its own core stratagem once per battle round', async () => {
   const [base] = profiles(example.keyword);
   const [discountSource] = await enrichGdcRoster([{ ...base, name: example.source }]);
   const ready = action(initial, 1, { type: 'setRoster', roster: [discountSource, base, discountSource] });
@@ -5235,22 +5227,19 @@ for (const example of [
   source.position = { x: 20, y: 25 };
   other.position = { x: 32, y: 25 };
   twin.position = { x: 23, y: 32 };
-  const target = example.aura ? other : source;
-  const spend = { type: 'declareOverwatch' as const, id: target.id, discount: source.id };
-  const wrong = example.aura ? other.id : twin.id;
+  const target = source;
+  const spend = { type: 'declareOverwatch' as const, id: target.id, discount: 'tacticalLeader:1-0' };
+  const wrong = 'tacticalLeader:1-2';
   expect(() => action(state, 1, { ...spend, discount: wrong })).toThrow(/Скидка/);
   expect(() => action(state, 1, { ...spend, discount: undefined })).toThrow(/Недостаточно CP/);
   const applied = applyAction(state, [], 1, spend, [board], pack);
-  expect(applied.label).toContain('0 CP · ' + example.rule);
+  expect(applied.label).toContain('0 CP · Tactical Leader');
   expect(applied.state.scores?.[1]?.cp).toBe(0);
   const restricted: Snapshot = { ...applied.state, overwatchTurn: undefined, round: state.round };
-  expect(() => action(restricted, 1, { ...spend, id: twin.id, discount: twin.id })).toThrow(/недоступно/);
+  expect(() => action(restricted, 1, { ...spend, id: twin.id, discount: 'tacticalLeader:1-2' })).toThrow(/недоступно/);
   expect(action({ ...restricted, round: 2 }, 1, spend).scores?.[1]?.cp).toBe(0);
-  if (example.aura) {
-    const far = structuredClone(state);
-    far.models![0].position = { x: 15, y: 25 };
-    expect(() => action(far, 1, spend)).toThrow(/Скидка/);
-  }
+  expect(stratagemDiscounts(state, 1, other.id, 'fireOverwatch').has('tacticalLeader:1-0')).toBe(false);
+  expect(() => action(state, 1, { ...spend, discount: source.id })).toThrow(/Скидка/);
 });
 
 test('Denuncia oratory offers a replacement quarry only while its bearer lives', async () => {
@@ -5696,10 +5685,6 @@ test('Emergency Disembark requires hazards before placement and lets the passeng
   expect(() => action(assigned, 1, { ...arrive, placements: [
     { id: first.id, position: wreck.position! }, ...arrive.placements.slice(1),
   ] })).toThrow(/корпус транспорта/);
-  const { candidates } = await import('../apps/server/ai-policy.ts');
-  const plans = candidates({ state: assigned, turnStart: assigned, actor: 1, layouts: [board] });
-  expect(plans[0]?.action.type).toBe('arriveUnit');
-  expect(action(assigned, 1, plans[0].action).models!.find(model => model.id === first.id)?.position).toBeTruthy();
   const contested = structuredClone(assigned);
   contested.models!.find(model => model.owner === 2)!.position = { x: 31, y: 25 };
   expect(() => action(contested, 1, far)).toThrow(/доступно место вне Engagement Range/);
@@ -5807,8 +5792,6 @@ test('A single circular emergency passenger prefers a safe landing within three 
   expect(() => action(state, 1, arrive({ x: 20, y: 25 }))).toThrow(/пределах 3″/);
   expect(() => action(state, 1, { type: 'destroyUnplacedPassenger', id: passenger.id })).toThrow(/можно выставить/);
   expect(action(state, 1, arrive(nearest.position)).models?.[1].position).toEqual(nearest.position);
-  const { candidates } = await import('../apps/server/ai-policy.ts');
-  expect(candidates({ state, turnStart: state, actor: 1, layouts: [board] })[0]?.action).toMatchObject(arrive(nearest.position));
   const circle = Array.from({ length: 8 }, (_, index) => {
     const angle = index * Math.PI / 4;
     return { ...enemy, id: `2-${index}-0-0`, width: 45, length: 45, diameter: 45,
@@ -5846,17 +5829,11 @@ test('Combat Disembark detects whether a lone round passenger has a legal Tactic
   const flat = layout.parse({ ...board, terrain: [] });
   const blocked = { ...state, models: [carrier, wide], layout: flat };
   expect(combatDisembarkOption(blocked, 1, passenger.id)?.tactical).toBeNull();
-  const { candidates } = await import('../apps/server/ai-policy.ts');
-  const choices = (input: Snapshot) => candidates({ state: input, turnStart: blocked, actor: 1, layouts: [flat] });
-  expect(choices(blocked).some(entry => entry.action.type === 'rollCombatDisembark')).toBe(true);
   const rolled = withEvaluationSeed(686, () => action(blocked, 1, roll));
   expect(rolled.combatDisembarks?.['1-1']?.transport).toBe(carrier.id);
   const placed = action(rolled, 1, { type: 'arriveUnit', id: passenger.id, mode: 'combat',
     placements: [{ id: passenger.id, position: { x: 28.5, y: 25 } }] });
   expect(placed.arrivals?.['1-1']?.combat).toBe(true);
-  const planned = choices(rolled).find(entry => entry.action.type === 'arriveUnit');
-  expect(planned?.action).toMatchObject({ type: 'arriveUnit', mode: 'combat', id: passenger.id });
-  expect(planned && action(rolled, 1, planned.action).arrivals?.['1-1']?.combat).toBe(true);
 });
 
 test('A legal Tactical formation prevents Combat Disembark for a unit of multiple passengers', async () => {
@@ -8793,12 +8770,8 @@ test('Blitz applies its rolled Movement bonus and three Solitaire attacks until 
   const state: Snapshot = { ...ready, firstPlayer: 1, active: 1, phase: 1, layout: board };
   const activation = { type: 'useSolitaireBlitz' as const, id: source.id };
   const active = withEvaluationSeed(3, () => action(state, 1, activation));
-  const { candidates } = await import('../apps/server/ai-policy.ts');
   const pressure: Snapshot = { ...state, models: [source, { ...target, position: { x: 24, y: 12 } }],
     layout: { ...board, objectives: [{ name: 'Approach', marker: { x: 18, y: 12 } }] } };
-  const choices = (input: Snapshot) => candidates({ state: input, turnStart: input, actor: 1, layouts: [board] });
-  expect(choices(pressure).map(decision => decision.action)).toContainEqual(activation);
-  expect(choices({ ...pressure, solitaireBlitz: active.solitaireBlitz }).map(decision => decision.action)).not.toContainEqual(activation);
   const distance = active.solitaireBlitz!['1-0'].distance;
   expect(movementCharacteristic(active, source)).toBe(source.movement + distance);
   expect(advanceIssue(active, 1, source.id)).toContain('Blitz');
@@ -10256,7 +10229,6 @@ test('Eternity Gate relocates Necrons Infantry through a Monolith and forbids a 
 
 for (const name of ['Drop Pod', 'Terrax-pattern Termite', 'Tyrannocyte']) test(name + ' starts in reserve and forces passengers to disembark after its first-round arrival', async () => {
   const { assaultIngressPassengers, declareChargeIssue, embarkOptions } = await import('@techlab/protocol');
-  const { candidates } = await import('../apps/server/ai-policy.ts');
   const faction = name === 'Tyrannocyte' ? 'TYRANIDS' : 'ADEPTUS ASTARTES';
   const [base] = profiles(faction);
   const [transport] = await enrichGdcRoster([{ ...base, name }]);
@@ -10274,9 +10246,6 @@ for (const name of ['Drop Pod', 'Terrax-pattern Termite', 'Tyrannocyte']) test(n
   expect(() => action(result, 1, { type: 'request' })).toThrow(/высадите/);
   expect(() => action(result, 1, { type: 'moveUnit', id: pod.id, position: { x: 4, y: 24 } })).toThrow(/сначала высадите/);
   expect(() => action(result, 1, { type: 'arriveUnit', id: pod.id, placements: [{ id: pod.id, position: { x: 4, y: 24 } }] })).toThrow(/сначала высадите/);
-  const plan = candidates({ state: result, turnStart: state, actor: 1, layouts: [board] });
-  expect(plan[0]?.action).toMatchObject({ type: 'arriveUnit', id: cargo.id, mode: name === 'Tyrannocyte' ? 'rapid' : 'assault' });
-  expect(assaultIngressPassengers(action(result, 1, plan[0].action), 1)).toEqual([]);
   const disembark = { type: 'arriveUnit' as const, id: cargo.id, mode: name === 'Tyrannocyte' ? 'rapid' as const : 'assault' as const };
   expect(() => action(result, 1, { ...disembark, placements: [{ id: cargo.id, position: { x: 6, y: 24 } }] })).toThrow(/8″/);
   const arrived = action(result, 1, { ...disembark, placements: [{ id: cargo.id, position: { x: 3, y: 27 } }] });
@@ -10290,9 +10259,7 @@ for (const name of ['Drop Pod', 'Terrax-pattern Termite', 'Tyrannocyte']) test(n
     placements: [{ id: pod.id, position: { x: 3, y: 24 } }] });
   expect(assaultIngressPassengers(rapid, 1).map(option => option.unit)).toEqual(['1-1']);
   expect(() => action(rapid, 1, { type: 'finishReaction' })).toThrow(/сначала высадите/);
-  const reactivePlan = candidates({ state: rapid, turnStart: reaction, actor: 1, layouts: [board] });
-  expect(reactivePlan[0]?.action).toMatchObject({ type: 'arriveUnit', id: cargo.id, mode: disembark.mode });
-  const landed = action(rapid, 1, reactivePlan[0].action);
+  const landed=action(rapid,1,{...disembark,placements:[{id:cargo.id,position:{x:3,y:27}}]});
   expect(assaultIngressPassengers(landed, 1)).toEqual([]);
   expect(action(landed, 1, { type: 'finishReaction' }).pending).toMatchObject({ reaction: null });
   if (name === 'Drop Pod' || name === 'Tyrannocyte') {
@@ -10588,7 +10555,6 @@ test('Vox-relay Beacon deploys outside the enemy zone, relays distant orders, an
 
 test('Parasitic Infection creates a separate Ripper Swarms placement for each Infantry casualty', async () => {
   const { parasiticInfectionOption, ripperSwarmProfile, snapshot } = await import('@techlab/protocol');
-  const { candidates } = await import('../apps/server/ai-policy.ts');
   const [base] = profiles('TYRANIDS');
   const ovipositor = { name: 'Barbed ovipositor', count: 1, range: null, attacks: 20, hit: 2, strength: 8, ap: -6, damage: 1, keywords: [] };
   const [parasite] = await enrichGdcRoster([{ ...base, name: 'Parasite of Mortrex', models: [{ ...base.models[0],
@@ -10622,11 +10588,6 @@ test('Parasitic Infection creates a separate Ripper Swarms placement for each In
   expect(() => action(fought, 2, roll)).toThrow('Parasitic Infection');
   const rolled = withEvaluationSeed(2000, () => action(fought, 1, roll));
   expect(snapshot.parse(rolled).parasiticInfection?.[0].count).toBe(1);
-  const ai = (state: Snapshot) => candidates({ state, turnStart: ready, actor: 1, layouts: [board], missions: pack }).map(entry => entry.action);
-  expect(ai(fought)).toContainEqual(roll);
-  const automaticPlacement = ai(rolled).find(command => command.type === 'resolveParasiticInfection' && command.choice === 'place');
-  expect(automaticPlacement).toBeDefined();
-  expect(action(rolled, 1, automaticPlacement!).models?.at(-1)?.unit).toBe('Ripper Swarms');
   const place = { type: 'resolveParasiticInfection' as const, choice: 'place' as const };
   expect(() => action(rolled, 1, { ...place, positions: [{ x: 10, y: 14 }] })).toThrow(/пересекается|Engagement Range/);
   expect(() => action(rolled, 1, { ...place, positions: [{ x: 25, y: 25 }] })).toThrow(/3″/);
@@ -16021,7 +15982,6 @@ for (const variant of [
 });
 
 test('Deff from the Shadows opens a free first-round ingress in enemy Movement with normal edge and distance validation', async () => {
-  const { candidates } = await import('../apps/server/ai-policy.ts');
   const [base] = profiles('ORKS');
   const [snikrot] = await enrichGdcRoster([{ ...base, name: 'Boss Snikrot' }]);
   const ready = action(action(initial, 1, { type: 'setRoster', roster: [snikrot, base] }), 2, { type: 'setRoster', roster: [base] });
@@ -16036,10 +15996,6 @@ test('Deff from the Shadows opens a free first-round ingress in enemy Movement w
   const approve = (snapshot: Snapshot) => action(action(snapshot, 2, { type: 'approve' }), 1, { type: 'approve' });
   const offered = approve(action(state, 2, { type: 'request' }));
   expect(offered.deffFromShadowsIngress).toBe(1);
-  const plan = candidates({ state: offered, turnStart: state, actor: 1, layouts: [board] });
-  expect(plan[0]?.action).toMatchObject({ type: 'arriveUnit', id: source.id, deffFromShadows: true });
-  expect(action(offered, 1, plan[0].action).arrivals?.['1-0']?.method).toBe('reserve');
-  expect(plan.at(-1)?.action.type).toBe('skipDeffFromShadows');
   expect(() => action(offered, 1, ingress(other.id, 4))).toThrow(/Deff/);
   expect(() => action(offered, 1, ingress(source.id, 12))).toThrow(/края/);
   expect(() => action(offered, 1, ingress(source.id, 4))).toThrow(/зоне противника/);
@@ -18101,13 +18057,6 @@ test('Cult Infiltration moves an owned marker up to six inches once per turn in 
       c: { owner: 2, position: { x: 26, y: 26 }, movementTurn: 0 },
     } } };
   const choose = { type: 'resolveCultInfiltration' as const, id: source.id, move: { marker: 'a', position: { x: 20, y: 26 } } };
-  const { candidates } = await import('../apps/server/ai-policy.ts');
-  const pressure: Snapshot = { ...state, models: [source, other, { ...ready.models![2], position: { x: 41, y: 26 } }] };
-  const proposed = candidates({ state: pressure, turnStart: pressure, actor: 1, layouts: [board] })[0]?.action;
-  expect(proposed).toMatchObject({ type: 'resolveCultInfiltration', id: source.id, move: { marker: 'b' } });
-  if (proposed?.type !== 'resolveCultInfiltration' || !proposed.move) throw new Error('AI did not move a threatened marker');
-  expect(proposed.move.position.x).toBeLessThan(34);
-  expect(action(pressure, 1, proposed).cultAmbush?.markers.b.position).toEqual(proposed.move.position);
   expect(() => action(state, 2, { type: 'request' })).toThrow(/Cult Infiltration/);
   expect(() => action(state, 1, { ...choose, move: { ...choose.move, marker: 'c' } })).toThrow();
   expect(() => action(state, 1, { ...choose, move: { ...choose.move, position: { x: 19.9, y: 26 } } })).toThrow(/6″/);
@@ -18881,30 +18830,45 @@ for (const [faction, name, rule, ranged] of [
   ['GREY KNIGHTS', 'Grand Master in Nemesis Dreadknight', 'Warrior Strategist', false],
   ['TYRANIDS', 'Hive Tyrant', 'Will of the Hive Mind', true],
   ['TYRANIDS', 'Winged Hive Tyrant', 'Will of the Hive Mind', true],
-] as const) test(`${name} uses the printed ${rule} CP discount once per round`, async () => {
+] as const) test(`${name} uses the current Tactical Leader (formerly ${rule}) CP discount once per round`, async () => {
   const { stratagemDiscounts } = await import('@techlab/protocol');
   const [base] = profiles(faction);
   const [profile] = await enrichGdcRoster([{ ...base, name, models: [{ ...base.models[0], name }] }]);
-  expect(profile.models[0].rules).toContain(rule);
-  const targetProfile = { ...base, models: [{ ...base.models[0], keywords: [faction, 'REGIMENT'] }] };
-  const ready = action(initial, 1, { type: 'setRoster', roster: [profile, targetProfile, profile] });
+  const tactical = 'Tactical Leader (Once per battle round, per army)';
+  expect(profile.models[0].rules).toContain(tactical);
+  expect(profile.models[0].rules).not.toContain(rule);
+  const ready = action(initial, 1, { type: 'setRoster', roster: [profile, base, profile] });
   const [source, ally, other] = ready.models!;
   source.position = { x: 20, y: 25 };
   ally.position = { x: 30, y: 25 };
   other.position = { x: 25, y: 25 };
-  const state: Snapshot = { ...ready, firstPlayer: 1, active: 1, phase: 2 };
-  const target = ranged ? ally : source;
-  const use = { type: 'recordManualStratagem' as const, name: 'Test GDC stratagem', cost: 1, units: [target.id], discount: source.id };
-  expect(stratagemDiscounts(state, 1, target.id).get(source.id)?.name).toBe(rule);
-  const invalid = ranged
-    ? { ...state, models: state.models?.map(model => model.id === ally.id ? { ...model, position: { x: 55, y: 25 } } : model) }
-    : state;
-  expect(stratagemDiscounts(invalid, 1, ally.id).has(source.id)).toBe(false);
-  const paid = applyAction(state, [], 1, use);
-  expect(paid.label).toContain('0 CP · ' + rule);
-  expect(stratagemDiscounts(paid.state, 1, target.id).has(source.id)).toBe(false);
-  expect(stratagemDiscounts(paid.state, 1, ranged ? ally.id : other.id).has(other.id)).toBe(rule === 'Grim Efficiency');
-  expect(stratagemDiscounts({ ...paid.state, round: 2 }, 1, target.id).has(source.id)).toBe(true);
+  const state: Snapshot = { ...ready, firstPlayer: 1, active: 1, phase: 1, scores: { 1: { primary: 0, secondary: 0, cp: 0 } } };
+  const key = 'tacticalLeader:1-0';
+  expect(stratagemDiscounts(state, 1, source.id, 'commandReroll').get(key)?.name).toBe('Tactical Leader');
+  expect(stratagemDiscounts(state, 1, ally.id, 'commandReroll').has(key)).toBe(false);
+  expect(stratagemDiscounts(state, 1, source.id, 'rosterStratagem').has(key)).toBe(false);
+  // Translocation Shroud has a fixed Advance and cannot legally reroll it;
+  // use an actual charge roll instead of inventing an unavailable Advance die.
+  const paid = name === 'Overlord with Translocation Shroud' ? (() => {
+    const withEnemy = action(ready, 2, { type: 'setRoster', roster: [base] });
+    for (const entry of withEnemy.models!.filter(m => m.owner === 1)) entry.position = state.models!.find(m => m.id === entry.id)!.position;
+    const chargeState: Snapshot = { ...withEnemy, firstPlayer: 1, active: 1, phase: 3, scores: state.scores };
+    chargeState.models!.find(m => m.owner === 2)!.position = { x: 26, y: 25 };
+    const charged = withRecordedMatchRandom([2, 2], () => action(chargeState, 1, {
+      type: 'rollCharge', id: source.id, targets: ['2-0'],
+    }));
+    expect(() => action(charged, 1, { type: 'rerollCharge', id: source.id, discount: source.id })).toThrow();
+    return withRecordedMatchRandom([4, 4], () => applyAction(charged, [], 1, { type: 'rerollCharge', id: source.id, discount: key }));
+  })() : (() => {
+    const advance = withRecordedMatchRandom([2], () => action(state, 1, { type: 'rollAdvance', id: source.id }));
+    expect(() => action(advance, 1, { type: 'rerollAdvance', id: source.id, discount: source.id })).toThrow();
+    return withRecordedMatchRandom([4], () => applyAction(advance, [], 1, { type: 'rerollAdvance', id: source.id, discount: key }));
+  })();
+  expect(paid.label).toContain('0 CP · Tactical Leader');
+  expect(paid.state.scores?.[1]?.cp).toBe(0);
+  expect(paid.state.stratagemDiscountUses?.['1:Tactical Leader']).toBe(1);
+  expect(stratagemDiscounts(paid.state, 1, other.id, 'commandReroll').has('tacticalLeader:1-2')).toBe(false);
+  expect(stratagemDiscounts({ ...paid.state, round: 2 }, 1, other.id, 'commandReroll').has('tacticalLeader:1-2')).toBe(true);
 });
 
 test('Native Reinforcements and Divine Intervention stay out of manual payments', async () => {
@@ -20040,7 +20004,7 @@ test('Assault Vehicle grants Shock Disembark after the Advance and keeps the cha
   const land = { type: 'arriveUnit' as const, id: passengers.id, mode: 'shock' as const,
     placements: [{ id: passengers.id, position: { x: 22, y: 27 } }] };
   const advanced = withEvaluationSeed(686, () => action(state, 1, { type: 'rollAdvance', id: carrier.id }));
-  expect(() => action(advanced, 1, land)).toThrow(/Assault Vehicle/);
+  expect(() => action(advanced, 1, land)).toThrow(/Assault Vehicle|завершите Advance/);
   const parked = action(advanced, 1, { type: 'placeModel', id: carrier.id, position: { x: 20, y: 27 } });
   const result = applyAction(parked, [], 1, land);
   expect(result.label).toContain('Shock Disembark');
@@ -20081,9 +20045,8 @@ test('Assault Ramp enables a charge after a completed Normal move and enforces i
   const rapid = action({ ...chaos, lastMovement: undefined }, 1, { ...land, mode: 'rapid' });
   expect(rapid.arrivals?.['1-1']).toMatchObject({ rapid: true, assault: true });
   const advanced: Snapshot = { ...chaos, advances: { '1-0': { turn: 3, roll: 4 } } };
-  const afterAdvance = action(advanced, 1, { ...land, mode: 'rapid' });
-  expect(afterAdvance.arrivals?.['1-1']?.assault).toBeUndefined();
-  expect(declareChargeIssue({ ...afterAdvance, phase: 3 }, 1, [afterAdvance.models![1]])).toMatch(/высадки/);
+  // Assault Ramp authorizes a charge after Normal Move, not an Advance disembarkation.
+  expect(() => action(advanced, 1, { ...land, mode: 'rapid' })).toThrow(/Advance/);
 });
 
 test('высадка требует стоящего на поле транспорта и размещения всего отряда рядом с ним', () => {

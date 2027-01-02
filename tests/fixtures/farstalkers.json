@@ -1,0 +1,488 @@
+[
+  {
+    "name": "Kroot Farstalkers",
+    "enhancements": [],
+    "models": [
+      {
+        "name": "Kroot Kill-broker",
+        "rules": [
+          "Infiltrators",
+          "Stealth",
+          "Bounty Hunters"
+        ],
+        "count": 1,
+        "movement": 7,
+        "wounds": 1,
+        "oc": 1,
+        "footprint": {
+          "shape": "round",
+          "diameter": 32
+        },
+        "keywords": [
+          "T'AU EMPIRE",
+          "INFANTRY",
+          "FARSTALKERS",
+          "GRENADES",
+          "KROOT"
+        ],
+        "toughness": 3,
+        "save": 6,
+        "leadership": 7,
+        "weapons": [
+          {
+            "attacks": 1,
+            "hit": 4,
+            "ap": 0,
+            "damage": 1,
+            "name": "Kroot pistol",
+            "count": 1,
+            "range": 12,
+            "keywords": [
+              "Pistol"
+            ],
+            "strength": 4
+          },
+          {
+            "attacks": 3,
+            "hit": 3,
+            "ap": 0,
+            "damage": 1,
+            "name": "Ritual blade",
+            "count": 1,
+            "range": null,
+            "keywords": [],
+            "strength": 5
+          },
+          {
+            "attacks": 1,
+            "hit": 4,
+            "ap": 0,
+            "damage": 1,
+            "name": "T’au-tech rifle",
+            "count": 1,
+            "range": 30,
+            "keywords": [
+              "Rapid Fire 1"
+            ],
+            "strength": 5
+          }
+        ]
+      },
+      {
+        "name": "Kroot Farstalker",
+        "rules": [
+          "Infiltrators",
+          "Stealth",
+          "Bounty Hunters"
+        ],
+        "count": 1,
+        "movement": 7,
+        "wounds": 1,
+        "oc": 1,
+        "footprint": {
+          "shape": "round",
+          "diameter": 28.5
+        },
+        "keywords": [
+          "T'AU EMPIRE",
+          "INFANTRY",
+          "FARSTALKERS",
+          "GRENADES",
+          "KROOT"
+        ],
+        "toughness": 3,
+        "save": 6,
+        "leadership": 7,
+        "weapons": [
+          {
+            "attacks": 2,
+            "hit": 3,
+            "ap": 0,
+            "damage": 1,
+            "name": "Close combat weapon",
+            "count": 1,
+            "range": null,
+            "keywords": [],
+            "strength": 4
+          },
+          {
+            "attacks": 1,
+            "hit": 4,
+            "ap": 0,
+            "damage": 1,
+            "name": "Kroot pistol",
+            "count": 1,
+            "range": 12,
+            "keywords": [
+              "Pistol"
+            ],
+            "strength": 4
+          },
+          {
+            "attacks": "D6",
+            "hit": null,
+            "ap": -1,
+            "damage": 1,
+            "name": "Dvorgite skinner",
+            "count": 1,
+            "range": 12,
+            "keywords": [
+              "Torrent",
+              "Ignores Cover"
+            ],
+            "strength": 4
+          }
+        ]
+      },
+      {
+        "name": "Kroot Farstalker",
+        "rules": [
+          "Infiltrators",
+          "Stealth",
+          "Bounty Hunters"
+        ],
+        "count": 1,
+        "movement": 7,
+        "wounds": 1,
+        "oc": 1,
+        "footprint": {
+          "shape": "round",
+          "diameter": 28.5
+        },
+        "keywords": [
+          "T'AU EMPIRE",
+          "INFANTRY",
+          "FARSTALKERS",
+          "GRENADES",
+          "KROOT"
+        ],
+        "toughness": 3,
+        "save": 6,
+        "leadership": 7,
+        "weapons": [
+          {
+            "attacks": 2,
+            "hit": 3,
+            "ap": 0,
+            "damage": 1,
+            "name": "Close combat weapon",
+            "count": 1,
+            "range": null,
+            "keywords": [],
+            "strength": 4
+          },
+          {
+            "attacks": 1,
+            "hit": 4,
+            "ap": 0,
+            "damage": 1,
+            "name": "Kroot pistol",
+            "count": 1,
+            "range": 12,
+            "keywords": [
+              "Pistol"
+            ],
+            "strength": 4
+          },
+          {
+            "attacks": 1,
+            "hit": 4,
+            "ap": 0,
+            "damage": 1,
+            "name": "Farstalker firearm",
+            "count": 1,
+            "range": 24,
+            "keywords": [
+              "Rapid Fire 1"
+            ],
+            "strength": 4
+          }
+        ],
+        "unresolvedWeapons": [
+          "Pech’ra"
+        ]
+      },
+      {
+        "name": "Kroot Farstalker",
+        "rules": [
+          "Infiltrators",
+          "Stealth",
+          "Bounty Hunters"
+        ],
+        "count": 7,
+        "movement": 7,
+        "wounds": 1,
+        "oc": 1,
+        "footprint": {
+          "shape": "round",
+          "diameter": 28.5
+        },
+        "keywords": [
+          "T'AU EMPIRE",
+          "INFANTRY",
+          "FARSTALKERS",
+          "GRENADES",
+          "KROOT"
+        ],
+        "toughness": 3,
+        "save": 6,
+        "leadership": 7,
+        "weapons": [
+          {
+            "attacks": 2,
+            "hit": 3,
+            "ap": 0,
+            "damage": 1,
+            "name": "Close combat weapon",
+            "count": 1,
+            "range": null,
+            "keywords": [],
+            "strength": 4
+          },
+          {
+            "attacks": 1,
+            "hit": 4,
+            "ap": 0,
+            "damage": 1,
+            "name": "Kroot pistol",
+            "count": 1,
+            "range": 12,
+            "keywords": [
+              "Pistol"
+            ],
+            "strength": 4
+          },
+          {
+            "attacks": 1,
+            "hit": 4,
+            "ap": 0,
+            "damage": 1,
+            "name": "Farstalker firearm",
+            "count": 1,
+            "range": 24,
+            "keywords": [
+              "Rapid Fire 1"
+            ],
+            "strength": 4
+          }
+        ]
+      },
+      {
+        "name": "Kroot Hound",
+        "rules": [
+          "Infiltrators",
+          "Stealth",
+          "Bounty Hunters"
+        ],
+        "count": 2,
+        "movement": 12,
+        "wounds": 1,
+        "oc": 0,
+        "footprint": {
+          "shape": "round",
+          "diameter": 28.5
+        },
+        "keywords": [
+          "T'AU EMPIRE",
+          "INFANTRY",
+          "FARSTALKERS",
+          "GRENADES",
+          "KROOT"
+        ],
+        "toughness": 3,
+        "save": 6,
+        "leadership": 7,
+        "weapons": [
+          {
+            "attacks": 3,
+            "hit": 3,
+            "ap": 0,
+            "damage": 1,
+            "name": "Ripping fangs",
+            "count": 1,
+            "range": null,
+            "keywords": [],
+            "strength": 3
+          }
+        ]
+      }
+    ],
+    "points": 75
+  },
+  {
+    "name": "Kroot Farstalkers",
+    "enhancements": [],
+    "models": [
+      {
+        "name": "Kroot Kill-broker",
+        "rules": [
+          "Infiltrators",
+          "Stealth",
+          "Bounty Hunters"
+        ],
+        "count": 1,
+        "movement": 7,
+        "wounds": 1,
+        "oc": 1,
+        "footprint": {
+          "shape": "round",
+          "diameter": 32
+        },
+        "keywords": [
+          "T'AU EMPIRE",
+          "INFANTRY",
+          "FARSTALKERS",
+          "GRENADES",
+          "KROOT"
+        ],
+        "toughness": 3,
+        "save": 6,
+        "leadership": 7,
+        "weapons": [
+          {
+            "attacks": 1,
+            "hit": 4,
+            "ap": 0,
+            "damage": 1,
+            "name": "Kroot pistol",
+            "count": 1,
+            "range": 12,
+            "keywords": [
+              "Pistol"
+            ],
+            "strength": 4
+          },
+          {
+            "attacks": 3,
+            "hit": 3,
+            "ap": 0,
+            "damage": 1,
+            "name": "Ritual blade",
+            "count": 1,
+            "range": null,
+            "keywords": [],
+            "strength": 5
+          },
+          {
+            "attacks": 1,
+            "hit": 4,
+            "ap": 0,
+            "damage": 1,
+            "name": "T’au-tech rifle",
+            "count": 1,
+            "range": 30,
+            "keywords": [
+              "Rapid Fire 1"
+            ],
+            "strength": 5
+          }
+        ]
+      },
+      {
+        "name": "Kroot Farstalker",
+        "rules": [
+          "Infiltrators",
+          "Stealth",
+          "Bounty Hunters"
+        ],
+        "count": 9,
+        "movement": 7,
+        "wounds": 1,
+        "oc": 1,
+        "footprint": {
+          "shape": "round",
+          "diameter": 28.5
+        },
+        "keywords": [
+          "T'AU EMPIRE",
+          "INFANTRY",
+          "FARSTALKERS",
+          "GRENADES",
+          "KROOT"
+        ],
+        "toughness": 3,
+        "save": 6,
+        "leadership": 7,
+        "weapons": [
+          {
+            "attacks": 2,
+            "hit": 3,
+            "ap": 0,
+            "damage": 1,
+            "name": "Close combat weapon",
+            "count": 1,
+            "range": null,
+            "keywords": [],
+            "strength": 4
+          },
+          {
+            "attacks": 1,
+            "hit": 4,
+            "ap": 0,
+            "damage": 1,
+            "name": "Farstalker firearm",
+            "count": 1,
+            "range": 24,
+            "keywords": [
+              "Rapid Fire 1"
+            ],
+            "strength": 4
+          },
+          {
+            "attacks": 1,
+            "hit": 4,
+            "ap": 0,
+            "damage": 1,
+            "name": "Kroot pistol",
+            "count": 1,
+            "range": 12,
+            "keywords": [
+              "Pistol"
+            ],
+            "strength": 4
+          }
+        ]
+      },
+      {
+        "name": "Kroot Hound",
+        "rules": [
+          "Infiltrators",
+          "Stealth",
+          "Bounty Hunters"
+        ],
+        "count": 2,
+        "movement": 12,
+        "wounds": 1,
+        "oc": 0,
+        "footprint": {
+          "shape": "round",
+          "diameter": 28.5
+        },
+        "keywords": [
+          "T'AU EMPIRE",
+          "INFANTRY",
+          "FARSTALKERS",
+          "GRENADES",
+          "KROOT"
+        ],
+        "toughness": 3,
+        "save": 6,
+        "leadership": 7,
+        "weapons": [
+          {
+            "attacks": 3,
+            "hit": 3,
+            "ap": 0,
+            "damage": 1,
+            "name": "Ripping fangs",
+            "count": 1,
+            "range": null,
+            "keywords": [],
+            "strength": 3
+          }
+        ]
+      }
+    ],
+    "points": 75
+  }
+]

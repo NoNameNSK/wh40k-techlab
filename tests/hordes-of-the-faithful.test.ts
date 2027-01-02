@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { initial, layout, snapshot, reanimationTargets, type ModelProfile, type Snapshot } from '@techlab/protocol';
 import { applyAction } from '../apps/server/match.ts';
-import { candidates } from '../apps/server/ai-policy.ts';
+import { reanimationActions } from './legal-actions.ts';
 
 const bodyguard: ModelProfile = {name:'Neophyte Hybrid', count:10, movement:6,wounds:1,oc:2,save:5,toughness:3,leadership:7,
   footprint:{shape:'round',diameter:25},keywords:['GENESTEALER CULTS','NEOPHYTE HYBRIDS','INFANTRY','BATTLELINE']};
@@ -22,16 +22,14 @@ function state(mode:'normal'|'attached'|'leader-only'|'outside'|'other-detachmen
   return {...s,firstPlayer:2,active:2,round:2,phase:4,layout:layout.parse({id:'hordes',name:'Hordes',terrain:[],terrainAreas:[terrainArea],objectives:[]}),
     pending:{type:'transition',approvals:[2],reaction:null,endTurn:true}} as Snapshot;
 }
-test('Hordes of the Faithful returns up to 3 models in Command and bot resolves the queue',()=>{
+test('Hordes of the Faithful returns up to 3 models in Command and player resolves the queue',()=>{
   let s=applyAction(state(),[],1,{type:'approve'}).state;
   assert.equal(s.active,1);assert.equal(s.phase,0);
   assert.deepEqual(s.reanimation?.queue,[{unit:'1-0',remaining:3,rule:'Hordes of the Faithful'}]);
   assert.equal(snapshot.safeParse(s).success,true);
   assert.equal(reanimationTargets(s,'1-0').size,7);
   for(let n=0;n<3;n++){
-    const d=candidates({state:s,actor:1} as Parameters<typeof candidates>[0]).find(d=>d.action.type==='resolveReanimation')!;
-    assert.ok(d);assert.equal(d.action.type,'resolveReanimation');assert.ok(d.action.target);
-    s=applyAction(s,[],1,d.action).state;
+ const d=reanimationActions(s,1).find(a=>a.type==='resolveReanimation');assert.ok(d?.type==='resolveReanimation'&&d.target);s=applyAction(s,[],1,d).state;
   }
   assert.equal(s.models!.filter(m=>m.owner===1&&m.wounds>0).length,6);
   assert.equal(s.reanimation,undefined);

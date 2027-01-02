@@ -1,0 +1,186 @@
+{
+  "description": "Frozen runtime final local practice and ordinary network regression. Chromium human seat used scripted local controller, not an experienced human.",
+  "sourceCommit": "decb3aad4af2dcd51ca2efc541be31e14881a871",
+  "rulesVersion": "f27bc41:ba562bb81036eab954eaecf602011a4b7b213243",
+  "modelVersion": "baseline-v1",
+  "modelFingerprint": "fe9131984f2624b1922e9a684d2b9ab2f0e2ba6fe44894bcd9176cdba0f10292",
+  "admittedTrainedModels": 0,
+  "native": {
+    "pass": 3,
+    "fail": 0,
+    "actualLocalWebsocketReactionDirections": 2
+  },
+  "browser": {
+    "stats": {
+      "startTime": "2026-12-27T09:16:37.100Z",
+      "duration": 44118.494,
+      "expected": 3,
+      "skipped": 0,
+      "unexpected": 0,
+      "flaky": 0
+    },
+    "tests": [
+      {
+        "title": "practice lobby creates isolated tabletop and reload keeps session and model",
+        "status": "passed",
+        "durationMs": 1524
+      },
+      {
+        "title": "the other seat can choose a different valid mission pair and board",
+        "status": "passed",
+        "durationMs": 989
+      },
+      {
+        "title": "complete five rounds through browser transport with a scripted human seat",
+        "status": "passed",
+        "durationMs": 39225
+      }
+    ]
+  },
+  "ordinaryBrowser": {
+    "stats": {
+      "startTime": "2026-12-27T09:18:01.725Z",
+      "duration": 4720.991999999999,
+      "expected": 4,
+      "skipped": 0,
+      "unexpected": 0,
+      "flaky": 0
+    },
+    "tests": [
+      {
+        "title": "создание отклоняет устаревшие режимы без резервирования места",
+        "status": "passed",
+        "durationMs": 116
+      },
+      {
+        "title": "два игрока сохраняют очки после восстановления и подтверждают финал",
+        "status": "passed",
+        "durationMs": 408
+      },
+      {
+        "title": "игрок вручную заменяет несовместимую диспозицию и подтверждает её отдельно",
+        "status": "passed",
+        "durationMs": 1942
+      },
+      {
+        "title": "ordinary two-player service does not expose the separate practice listener",
+        "status": "passed",
+        "durationMs": 874
+      }
+    ]
+  },
+  "ordinaryDefaultConfigAttempt": {
+    "stats": {
+      "startTime": "2026-12-27T09:17:30.185Z",
+      "duration": 9809.98,
+      "expected": 3,
+      "skipped": 0,
+      "unexpected": 1,
+      "flaky": 0
+    },
+    "tests": [
+      {
+        "title": "создание отклоняет устаревшие режимы без резервирования места",
+        "status": "passed",
+        "durationMs": 95
+      },
+      {
+        "title": "два игрока сохраняют очки после восстановления и подтверждают финал",
+        "status": "passed",
+        "durationMs": 293
+      },
+      {
+        "title": "игрок вручную заменяет несовместимую диспозицию и подтверждает её отдельно",
+        "status": "failed",
+        "durationMs": 6443
+      },
+      {
+        "title": "ordinary two-player service does not expose the separate practice listener",
+        "status": "passed",
+        "durationMs": 938
+      }
+    ],
+    "cause": "Incorrect test environment: default fallback lacks stagedSelection and this test explicitly expects a staged Force Disposition dialog. Repeated with repository configured data/armageddon.env; all four tests passed."
+  },
+  "completeGame": {
+    "round": 5,
+    "terminal": "Завершено пять раундов",
+    "scores": {
+      "1": {
+        "primary": 29,
+        "secondary": 15,
+        "cp": 15
+      },
+      "2": {
+        "primary": 21,
+        "secondary": 12,
+        "cp": 14
+      }
+    },
+    "journalEvents": 271,
+    "humanScriptedCommands": 129,
+    "botDecisions": 136
+  },
+  "replayPrivacyScan": {
+    "forbiddenNonemptyKeys": 0,
+    "checkedFrames": 272
+  },
+  "evidenceFiles": {
+    "chromium-output.txt": {
+      "saved": "playtest/tmp-local-practice-frozen-evidence/chromium-output.txt",
+      "savedSha256": "d3c65cd62cf162011f32cd0cb036727763fe488bcc5a43741df70deba070849c",
+      "size": 4841
+    },
+    "chromium-results.json": {
+      "saved": "playtest/tmp-local-practice-frozen-evidence/chromium-results.json",
+      "savedSha256": "b31b240ac7f21cdc466f4394757b3023b260689d82b4daf2c594b40910622539",
+      "size": 35612
+    },
+    "local-analysis.json": {
+      "saved": "playtest/tmp-local-practice-frozen-evidence/local-analysis.json",
+      "savedSha256": "812ab4a7f9f103520f1b7f26a4f29cdbacacea73681604a47c79250731398945",
+      "size": 28768
+    },
+    "local-configuration.json": {
+      "saved": "playtest/tmp-local-practice-frozen-evidence/local-configuration.json",
+      "savedSha256": "d393f711c6f732b826fc1a5f352fdcc885852fff6f590235e0d69965c878af81",
+      "size": 7741
+    },
+    "local-replay.json.gz": {
+      "saved": "playtest/tmp-local-practice-frozen-evidence/local-replay.json.gz",
+      "savedSha256": "8fa48d9f90daa84f4a55be6a521060ee5127f336109a8c1ab2ed8297128a9a50",
+      "size": 2126740,
+      "originalSha256": "e3e646f53a0fa758c4117056a85f84e2d4dc0db53ca2f7c3e0804a1f06f48188"
+    },
+    "native-output.txt": {
+      "saved": "playtest/tmp-local-practice-frozen-evidence/native-output.txt",
+      "savedSha256": "6c18cfc0594fb4d46f1d549b7cf5c3ee1a9ed7d1cd766d4f4c8514c0bc1ac423",
+      "size": 408
+    },
+    "ordinary-chromium-output.txt": {
+      "saved": "playtest/tmp-local-practice-frozen-evidence/ordinary-chromium-output.txt",
+      "savedSha256": "c48a477577a30b4a5c4344c5639e330a1a9d305d10fb02e57000dcb94ff5e0bf",
+      "size": 1203
+    },
+    "ordinary-chromium-results.json": {
+      "saved": "playtest/tmp-local-practice-frozen-evidence/ordinary-chromium-results.json",
+      "savedSha256": "a5d946800ba6a2643c90e83c02bff3a948ac57f9ede8d3828b8e335cb762292e",
+      "size": 7685
+    },
+    "ordinary-default-config-failed-output.txt": {
+      "saved": "playtest/tmp-local-practice-frozen-evidence/ordinary-default-config-failed-output.txt",
+      "savedSha256": "77c396ecb1177020816c52f92692fd04a30117caf0ad079142cfaa38eae051ec",
+      "size": 4710
+    },
+    "ordinary-default-config-failed-results.json": {
+      "saved": "playtest/tmp-local-practice-frozen-evidence/ordinary-default-config-failed-results.json",
+      "savedSha256": "39f98c1e0dc96f524bd70ef11a1cfff477bd53c23a2b91cf0e6cf2c03d4e0cc9",
+      "size": 13941
+    },
+    "web-build-output.txt": {
+      "saved": "playtest/tmp-local-practice-frozen-evidence/web-build-output.txt",
+      "savedSha256": "9040ed7f0e21ae45a6c2fb7d23531dc3cd80217fd8d91f646c6f7cb0245fb917",
+      "size": 3177
+    }
+  }
+}

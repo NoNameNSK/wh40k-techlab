@@ -1,0 +1,22 @@
+/** Synthetic no-label event normalization guards. No source or branch reads. */
+import assert from 'node:assert/strict';
+import {normalizeActualCombatEvents} from './contrast-curriculum-normalize-evidence-v1.ts';
+const seat=1,u='1-0',t='2-0',shot={attacker:'1-0-0-0',target:'2-0-0-0',weapon:0};
+const declaration={type:'matched-attack-declaration',version:4,action:shot},resolved={type:'matched-attack-resolved',version:5,pending:{...shot,player:1},poolAttribution:'exact-all-matched',hits:1,wounds:0,losses:0};
+const roll={type:'matched-charge-state',version:6,action:{type:'rollCharge',id:'1-0-0-0',targets:['2-0']},charge:{targets:['2-0']}};
+const choose={...roll,version:7,action:{type:'chooseChargeTargets',id:'1-0-0-0',targets:['2-0']}};
+const success={type:'actual-successful-matched-charge-movement',version:8,action:{type:'finishCharge',id:'1-0-0-0'},charge:{targets:['2-0'],successful:true},displacement:[{id:'1-0-0-0',from:{x:1,y:2},to:{x:4,y:6},distance:5}]};
+const failed={type:'actual-failed-matched-charge',version:9,charge:{targets:['2-0'],failed:true}};
+const actual=normalizeActualCombatEvents([declaration,resolved,roll,choose,success,failed],seat,u,t);
+assert.deepEqual(actual.map(x=>x.type),['matched-attack-declaration','matched-attack-resolved','matched-charge-declaration','matched-charge-finished']);
+assert.equal(actual[3].rawType,success.type);assert.equal(actual[3].displacement[0].distance,5);
+assert.deepEqual(normalizeActualCombatEvents([],seat,u,null),[]);
+assert.throws(()=>normalizeActualCombatEvents([declaration],seat,u,null));
+assert.throws(()=>normalizeActualCombatEvents([{...declaration,action:{...shot,target:'2-1-0-0'}}],seat,u,t));
+assert.throws(()=>normalizeActualCombatEvents([{...resolved,poolAttribution:'mixed/unresolved'}],seat,u,t));
+assert.throws(()=>normalizeActualCombatEvents([{...resolved,pending:{...resolved.pending,additionalWeapons:[{...shot,attacker:'1-1-0-0'}]}}],seat,u,t));
+assert.throws(()=>normalizeActualCombatEvents([{...success,displacement:[{...success.displacement[0],distance:9}]}],seat,u,t));
+assert.throws(()=>normalizeActualCombatEvents([{...success,charge:{targets:['2-1'],successful:true}}],seat,u,t));
+assert.deepEqual(normalizeActualCombatEvents([{...roll,action:{type:'rollCharge',id:'1-0-0-0'}}],seat,u,t),[]);
+assert.deepEqual(normalizeActualCombatEvents([{...resolved,poolAttribution:'mixed/unresolved',hits:null,wounds:null,losses:null}],seat,u,t).length,1);
+console.log(JSON.stringify({syntheticControls:'12 pass',noLabels:true,noSourceDataRead:true}));

@@ -196,9 +196,9 @@ export function AttackReport({ shot, models, popup }: { popup?: boolean; shot: S
   </div>;
 }
 
-export function LatestAttackReport({ shot, roomCode, models, rollback, review, connected, onContinue, choosingModel }: {
+export function LatestAttackReport({ shot, roomCode, models, rollback, choosingModel }: {
   shot?: Shot; roomCode: string; models?: Snapshot['models']; rollback?: number;
-  review?: number; connected?: boolean; onContinue?: (review: number) => void; choosingModel?: boolean;
+  choosingModel?: boolean;
 }) {
   const report = shot?.dicePools?.length ? shot : undefined;
   const stamp = useMemo(() => {
@@ -211,8 +211,6 @@ export function LatestAttackReport({ shot, roomCode, models, rollback, review, c
   }, [report]);
   const previous = useRef<string>(undefined);
   const previousRollback = useRef(rollback);
-  const offeredReview = useRef<number>(undefined);
-  const acknowledgedReview = useRef<number>(undefined);
   const [history, setHistory] = useState<{ stamp: string; report: Shot }[]>([]);
   const [open, setOpen] = useState<string>();
   const storageKey = 'techlab-dismissed-attack-' + roomCode + ':' + (rollback ?? '');
@@ -224,23 +222,18 @@ export function LatestAttackReport({ shot, roomCode, models, rollback, review, c
       setOpen(undefined);
       return;
     }
-    if (review !== undefined && review !== offeredReview.current && stamp) {
-      offeredReview.current = review;
-      setOpen(stamp);
-    }
     if (stamp === previous.current) return;
     previous.current = stamp;
     if (!stamp || !report) return;
     setHistory(entries => [{ stamp, report }, ...entries.filter(entry => entry.stamp !== stamp)].slice(0, 8));
     if (sessionStorage.getItem(storageKey) !== stamp) setOpen(current => current ?? stamp);
-  }, [stamp, report, storageKey, rollback, review]);
+  }, [stamp, report, storageKey, rollback]);
   const shown = history.find(entry => entry.stamp === open);
-  const waitingForReview = review !== undefined && shown?.stamp === stamp;
   if (!history.length) return null;
   return <>
     <button type="button" disabled={choosingModel} onClick={() => setOpen(history[0].stamp)}>Броски последней атаки</button>
     {shown && !choosingModel && <DecisionPrompt key={shown.stamp} title="Результат атаки" priority={3} collapsedPriority={-1}
-      detail={waitingForReview ? 'Бот продолжит после просмотра результата.' : undefined}>
+      >
       {history.length > 1 && <label>Атака <select value={history.indexOf(shown)} onChange={event =>
         setOpen(history[Number(event.target.value)]?.stamp)}>
         {history.map(({ stamp, report }, index) => <option key={stamp} value={index}>
@@ -248,14 +241,10 @@ export function LatestAttackReport({ shot, roomCode, models, rollback, review, c
         </option>)}
       </select></label>}
       <AttackReport popup shot={shown.report} models={models} />
-      <button className="attack-done" type="button" disabled={waitingForReview && !connected} onClick={() => {
-        if (waitingForReview) {
-          acknowledgedReview.current = review;
-          onContinue?.(review);
-        }
+      <button className="attack-done" type="button" onClick={() => {
         sessionStorage.setItem(storageKey, shown.stamp);
-        setOpen(review !== undefined && review !== acknowledgedReview.current ? stamp : undefined);
-      }}>{waitingForReview ? 'Продолжить' : 'Закрыть'}</button>
+        setOpen(undefined);
+      }}>Закрыть</button>
     </DecisionPrompt>}
   </>;
 }

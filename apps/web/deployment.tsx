@@ -5,7 +5,7 @@ import { ChivalricOath } from './chivalric-oath';
 import { agentsFormationOptions, deathGuardPlagueChoice, deceptorFormationOptions, etherealPathwayOptions, extremisSurcharge, flyblownFormationOptions, informantNetworkOptions, possessedBladeOptions,
   risenRubricaeOptions,
   tauPrototypeOptions, tauStudentOptions } from '@techlab/protocol';
-import { assaultIngressTransports, backroomDealsOptions, canChooseNurglePlague, canSelectChivalricOath, cerebrexScoutsOptions, datasheetRedeployOptions, formationSplitOptions, hasDeepStrike, hasKeyword, invalidTransportFormationSplits, normalizeKeyword, nurglePlagues, reservePointsStatus, rosterEnhancementBudget, rosterUnitLimitViolations, shadowAssassinNames, standardBattleSizes, subterraneanTrygonOptions, thunderhawkInsertionOptions, type Command, type Room, type Seat } from '@techlab/protocol';
+import { assaultIngressTransports, backroomDealsOptions, canChooseNurglePlague, canSelectChivalricOath, cerebrexScoutsOptions, datasheetRedeployOptions, factionWarlordCandidates, factionWarlordOptions, formationSplitOptions, hasDeepStrike, hasKeyword, invalidTransportFormationSplits, normalizeKeyword, nurglePlagues, reservePointsStatus, rosterEnhancementBudget, rosterUnitLimitViolations, shadowAssassinNames, standardBattleSizes, subterraneanTrygonOptions, thunderhawkInsertionOptions, type Command, type Room, type Seat } from '@techlab/protocol';
 
 export function DeploymentSummary({ room, me }: { room: Room; me: Seat }) {
   const { models, setup } = room.snapshot;
@@ -226,6 +226,20 @@ export function Deployment({ room, me, connected, act }: {
       else submitFormation();
     }}>
     <h2>Скрытые формирования</h2>
+    {(() => {
+      const candidates = factionWarlordOptions(room.snapshot, me, true);
+      const selectedWarlord = (room.snapshot.models ?? []).find(model => model.owner === me &&
+        hasKeyword(model.keywords, 'WARLORD') && factionWarlordCandidates(room.snapshot, me).some(candidate => candidate.id === model.id));
+      return candidates.length ? <label>Warlord
+        <select aria-label="Назначить Warlord" value="" disabled={!connected || !!room.snapshot.pending}
+          onChange={event => { if (event.target.value) act({ type: 'selectFactionWarlord', id: event.target.value }); }}>
+          <option value="">Выберите персонажа</option>
+          {candidates.map(model => <option key={model.id} value={model.id}>{model.name} · {model.id.split('-').slice(0, 2).join('-')}</option>)}
+        </select>
+      </label> : selectedWarlord ? <div role="status">Warlord · {selectedWarlord.name}</div> :
+        standardBattleSizes.some(size => size.points === pointLimit) && !override.trim() ?
+          <div role="status">Для этого формата до начала боя нужен допустимый CHARACTER Warlord.</div> : null;
+    })()}
     {own.map((unit, index) => {
       const extra = extremisSurcharge(unit, room.snapshot.rosterDetachments?.[me]);
       return extra > 0 && <p key={index}>Extremis Sanction · {unit.name} +{extra} очков</p>;

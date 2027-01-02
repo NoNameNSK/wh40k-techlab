@@ -69,7 +69,7 @@ const card: ReplayCard = {
   id: randomUUID(),
   revision: randomUUID(),
   status: 'finished',
-  kind: 'bots',
+  kind: 'human',
   count: 12,
   date: null,
   round: 5,

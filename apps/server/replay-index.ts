@@ -28,23 +28,19 @@ type RoomInfo = {
   code: string;
   snapshot: Snapshot;
   version: number;
-  practice_preset?: string | null;
-  codex_opponent?: boolean;
 };
 export async function indexRoom(db: Db, room: RoomInfo) {
-  const kind = room.codex_opponent ? 'codex' : room.practice_preset ? 'bot' : 'human';
   const summary = details(room.snapshot);
-  // An old backfill batch must never overwrite a concurrent action or a worker status.
+  // An old backfill batch must never overwrite a concurrent action.
   await db.query(
     `INSERT INTO replay_index AS r(source,version,played,kind,status,summary)
     SELECT $1,$2,max(replay_time),$3,$4,$5::jsonb || jsonb_build_object('count',count(*))
     FROM match_events WHERE code=$1 AND version<=$2 HAVING count(*)>0
     ON CONFLICT(source) DO UPDATE SET revision=gen_random_uuid(),version=excluded.version,
       played=excluded.played,summary=excluded.summary,
-      status=CASE WHEN r.kind='bots' AND r.status='stopped' AND excluded.status='live'
-        THEN 'stopped' ELSE excluded.status END
+      status=excluded.status
     WHERE r.version<excluded.version`,
-    [room.code, room.version, kind, room.snapshot.finished ? 'finished' : 'live', summary]
+    [room.code, room.version, 'human', room.snapshot.finished ? 'finished' : 'live', summary]
   );
 }
 
@@ -52,7 +48,7 @@ export async function backfillRooms(pool: pg.Pool) {
   let cursor = '';
   for (;;) {
     const { rows } = await pool.query<RoomInfo>(
-      `SELECT r.code,r.version,r.snapshot,r.practice_preset,r.codex_opponent
+      `SELECT r.code,r.version,r.snapshot
       FROM rooms r LEFT JOIN replay_index i ON i.source=r.code
       WHERE r.code>$1 AND (i.version IS NULL OR i.version<r.version)
         AND EXISTS(SELECT 1 FROM match_events e WHERE e.code=r.code)
@@ -65,15 +61,6 @@ export async function backfillRooms(pool: pg.Pool) {
       cursor = row.code;
     }
   }
-}
-
-export async function botStatus(db: Db, code: string, running: boolean) {
-  await db.query(
-    `UPDATE replay_index SET kind='bots',revision=gen_random_uuid(),
-    status=CASE WHEN status='finished' THEN status ELSE $2 END
-    WHERE source=$1 AND (kind<>'bots' OR status NOT IN ('finished',$2))`,
-    [code, running ? 'live' : 'stopped']
-  );
 }
 
 export type IndexRow = {

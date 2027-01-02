@@ -3,7 +3,6 @@ import { test } from 'node:test';
 import { initial, baseDistance, cultAmbushMarkerToken, summonTheCultPlacementIssue, type Snapshot, type Roster } from '@techlab/protocol';
 import { applyAction } from '../apps/server/match.ts';
 import { prepareRoster } from '../apps/server/roster.ts';
-import { candidates } from '../apps/server/ai-policy.ts';
 
 const board={id:'marker-choice',name:'Test board',terrain:[],objectives:[]};
 const card=async(name:string,faction:string,...weapons:string[])=>(await prepareRoster({armyData:{card:{name,factionKeywords:[faction],models:{models:{a:{name,number:1,weapons:weapons.map(name=>({name,number:1}))}}}}}}))[0];
@@ -24,7 +23,11 @@ for(const strat of ['Along Shadowed Trails','In the Shadow of Iron'] as const)fo
  const end={x:hi+(both?.12:0),y:center.y};A.position={x:end.x-2,y:end.y};
  s=applyAction(s,[],2,{type:'reformUnit',id:A.id,moves:[{id:A.id,position:end}]}).state;
  assert.deepEqual(s.summonTheCult?.map(x=>[x.id,x.stratagem]),(both?['M1','M2']:['M1']).map(id=>[id,strat]));
- const decision=()=>candidates({state:s,turnStart:s,actor:1,layouts:[board]})[0].action;
+ const decision=()=>{
+   const {id,stratagem}=s.summonTheCult![0];
+   return {type:'resolveSummonTheCult' as const, relocation: mode==='single' && stratagem ? undefined :
+     {id,position:stratagem?(iron?{x:48,y:35}:{x:30,y:22}):{x:8,y:35}}};
+ };
  let d=decision();assert.equal(d.type,'resolveSummonTheCult');
  if(mode==='single'){
   if(d.type==='resolveSummonTheCult')assert.equal(d.relocation,undefined);

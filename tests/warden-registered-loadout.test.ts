@@ -13,7 +13,6 @@ test('Royal Warden registers both mandatory weapons and a singleton, idempotentl
 });
 import {applyAction} from '../apps/server/match.ts';
 import {canShootAfterRetreat,cpTurn,declareChargeIssue,initial,unitActionPermissions,type Snapshot} from '@techlab/protocol';
-import {retreatShootingForecast} from '../apps/server/ai-aow-retreat.ts';
 test('Royal Warden enables actual attached unit to shoot and charge after retreat, not advance or actions',async()=>{
  const [leader]=await get(row(name,1,gun,melee));
  const [body]=await enrichRegisteredRoster(await prepareRoster({armyData:{unit:{name:'Necron Warriors',factionKeywords:['Necrons'],models:{models:{a:row('Necron Warrior',10,'Gauss flayer','Close combat weapon')}}}}}));
@@ -24,7 +23,6 @@ test('Royal Warden enables actual attached unit to shoot and charge after retrea
  state.fallBacks={[unit]:{turn:cpTurn(state),mode:'ordered',moved:true}};
  assert.ok(group.every(m=>canShootAfterRetreat(state,m)));
  assert.equal(declareChargeIssue(state,1,group),undefined);assert.equal(unitActionPermissions(state,unit).retreated,false);
- assert.equal(retreatShootingForecast({...state,firstPlayer:2,active:2},unit).canShootAfterRetreat,true);
  const dead={...state,models:state.models!.map(m=>m.id===src.id?{...m,wounds:0,position:null}:m)};
  assert.equal(canShootAfterRetreat(dead,war),false);assert.match(declareChargeIssue(dead,1,group.filter(m=>m.id!==src.id))!,/отступ/);
  const advance={...state,fallBacks:undefined,advances:{[unit]:{turn:cpTurn(state),roll:3}}};

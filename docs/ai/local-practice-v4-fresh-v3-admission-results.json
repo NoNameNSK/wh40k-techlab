@@ -1,0 +1,315 @@
+{
+  "startUtc": "2026-12-27T12:37:18.126548+00:00",
+  "sourceHead": "3ca44d26cb47faeaba9bdd69697aea7d7c0dbe9c",
+  "frozenRuntimeCommit": "6edd769b08d62df351e5e7ecb7e8e5051ce705f1",
+  "localServerSha256": "1c0a53b5e0504110b409199d0461ca613b407586d92ab81fd9b75124859425e0",
+  "rulesVersion": "f27bc41:ba562bb81036eab954eaecf602011a4b7b213243",
+  "candidateId": "learned-legacy-v4",
+  "candidateSha256": "74aca320f80f455c06863c8f0e9e5098ad83a2bd84d119ff781c096599c899dc",
+  "baselineFingerprintExpected": "4eccbbb91874bc94758a4d8c194817886fcf517d53c9eab0bf0600f6e7c71b9b",
+  "manifestFingerprint": "a0c356905fbe268193eabf3ffff27b0f508fc6422667ef1484d191b3a538ea47",
+  "executionFingerprint": "74401ac0dec46639c857e54b76eea3da0556de0b8d9405ff31d6bbd87d9de9fa",
+  "poolId": "fresh-v3",
+  "poolFingerprint": "5d9e1530a4f6aec304a5cb64657e2fad6b285a3dd1cd3a1c6c30572ef8e22d02",
+  "scopeFingerprint": "95b932b850f63ddcbc73362c79129ccab1cfbfea81cfb11f7377bc9888064a38",
+  "reportVerdict": "inconclusive",
+  "reportSummary": {
+    "draws": 0,
+    "games": 16,
+    "losses": 11,
+    "matchScore": 0.3125,
+    "meanCandidatePreventedScoring": null,
+    "meanCandidatePrimary": 13.625,
+    "meanCandidateSecondary": 11.4375,
+    "meanIncumbentPreventedScoring": null,
+    "meanIncumbentPrimary": 22.9375,
+    "meanIncumbentSecondary": 17.5625,
+    "meanVpDifference": -15.4375,
+    "wins": 5
+  },
+  "confidence95": [
+    -0.5,
+    0.125
+  ],
+  "scheduledGames": 16,
+  "completedGames": 16,
+  "nonterminalGames": 0,
+  "inputs": {
+    "manifest": {
+      "path": ".practice-artifacts/closed-legacy-v4-fresh-v3/manifest.json",
+      "sha256": "76df9de23f15a28295f456ef39043ea726d54c492323803698817d8f8ac6844a"
+    },
+    "execution": {
+      "path": ".practice-artifacts/closed-legacy-v4-fresh-v3/execution.json",
+      "sha256": "cc9c5cd00e4a5b15c88f04a808ea32be6357eaf39fa687625c4f181d28b12a59"
+    },
+    "report": {
+      "path": ".practice-artifacts/closed-legacy-v4-fresh-v3/report.json",
+      "sha256": "1232ae728d7823ac7b77c67328763fe5665ed122216ecf241ec294ec8412b697"
+    },
+    "rawResults": {
+      "path": ".practice-artifacts/closed-legacy-v4-fresh-v3/raw-results.json",
+      "sha256": "25ff5cddafd26df4bd3273aed0f3976c5d51e5e58574fbd9360cd12ae35748e6"
+    },
+    "candidate": {
+      "path": ".practice-artifacts/closed-legacy-v4-fresh-v3/legacy-corrected-v4-model.json",
+      "sha256": "74aca320f80f455c06863c8f0e9e5098ad83a2bd84d119ff781c096599c899dc"
+    },
+    "scope": {
+      "path": ".practice-artifacts/closed-legacy-v4-fresh-v3/closed-scope.json",
+      "sha256": "f197329ba7554d1a26c7f25c331bc34a65ecd5fa2a59b50830a3a1a3b16ad2f8"
+    },
+    "artifactSplit": {
+      "path": ".practice-artifacts/closed-legacy-v4-fresh-v3/legacy-corrected-v4-artifact-split.json",
+      "sha256": "96c801aac53bae5bf0ba0e8fb8d0d908ec890f36dc5d614917ffe3a50260b59f"
+    },
+    "selectionSplit": {
+      "path": ".practice-artifacts/closed-legacy-v4-fresh-v3/legacy-corrected-v4-selection-split.json",
+      "sha256": "dfc3ef404d310a66b5c78c94555d345cf3ccaeacd81e598d4e671f5f90b860c4"
+    },
+    "prior-3b18f7db8638ec2e819c49976c5e2f6eb7f69f692ecde055d72968799912cb1c.json": {
+      "path": ".practice-artifacts/closed-legacy-v4-fresh-v3/prior-closed-manifests/3b18f7db8638ec2e819c49976c5e2f6eb7f69f692ecde055d72968799912cb1c.json",
+      "sha256": "3b18f7db8638ec2e819c49976c5e2f6eb7f69f692ecde055d72968799912cb1c"
+    },
+    "prior-830192d25362f6f78828a833ec5d02ad8f420a7e30e82b664913fa87a9eca999.json": {
+      "path": ".practice-artifacts/closed-legacy-v4-fresh-v3/prior-closed-manifests/830192d25362f6f78828a833ec5d02ad8f420a7e30e82b664913fa87a9eca999.json",
+      "sha256": "830192d25362f6f78828a833ec5d02ad8f420a7e30e82b664913fa87a9eca999"
+    },
+    "prior-87eb8c7a5a0a9609ddfd20166eaa1146db5f8cf6052cd895e99186febb3b9850.json": {
+      "path": ".practice-artifacts/closed-legacy-v4-fresh-v3/prior-closed-manifests/87eb8c7a5a0a9609ddfd20166eaa1146db5f8cf6052cd895e99186febb3b9850.json",
+      "sha256": "87eb8c7a5a0a9609ddfd20166eaa1146db5f8cf6052cd895e99186febb3b9850"
+    },
+    "prior-e982d34fae2e4597bb6914c18d0897673dfa28e92f8c208a3ac616ea49505f76.json": {
+      "path": ".practice-artifacts/closed-legacy-v4-fresh-v3/prior-closed-manifests/e982d34fae2e4597bb6914c18d0897673dfa28e92f8c208a3ac616ea49505f76.json",
+      "sha256": "e982d34fae2e4597bb6914c18d0897673dfa28e92f8c208a3ac616ea49505f76"
+    },
+    "game-073c7809c947b830a9f68492.attempt.json": {
+      "path": ".practice-artifacts/closed-legacy-v4-fresh-v3/games/073c7809c947b830a9f68492.attempt.json",
+      "sha256": "64207fc22c22925063b4a3b7dfd2602f1efa999336a57b3c5007665117ce41c1"
+    },
+    "game-073c7809c947b830a9f68492.replay.json": {
+      "path": ".practice-artifacts/closed-legacy-v4-fresh-v3/games/073c7809c947b830a9f68492.replay.json",
+      "sha256": "4b20912bafad9cb7a302b3f0332bac9eebcc0f45455b92201cdd436c1ee35c70"
+    },
+    "game-073c7809c947b830a9f68492.result.json": {
+      "path": ".practice-artifacts/closed-legacy-v4-fresh-v3/games/073c7809c947b830a9f68492.result.json",
+      "sha256": "1aab24d6684251e13119c41d8c338e6e2d90ce0418043e249e1595145723200b"
+    },
+    "game-1afe92934a08cdb6ff6a86ea.attempt.json": {
+      "path": ".practice-artifacts/closed-legacy-v4-fresh-v3/games/1afe92934a08cdb6ff6a86ea.attempt.json",
+      "sha256": "3ee1eea1291754a2bb316484b672b51f2981652e84fd7677e26c142c9d8633eb"
+    },
+    "game-1afe92934a08cdb6ff6a86ea.replay.json": {
+      "path": ".practice-artifacts/closed-legacy-v4-fresh-v3/games/1afe92934a08cdb6ff6a86ea.replay.json",
+      "sha256": "4b3c01584889e74b11295558e53909d4f8a46c8f55d2edf28e7ff9c98dbcf406"
+    },
+    "game-1afe92934a08cdb6ff6a86ea.result.json": {
+      "path": ".practice-artifacts/closed-legacy-v4-fresh-v3/games/1afe92934a08cdb6ff6a86ea.result.json",
+      "sha256": "cd5f66ae4016bdb837ee55eb3ac954b9509c1d8833af91ef0e831acc10397071"
+    },
+    "game-2da4112cd8e6f62cafd8c42b.attempt.json": {
+      "path": ".practice-artifacts/closed-legacy-v4-fresh-v3/games/2da4112cd8e6f62cafd8c42b.attempt.json",
+      "sha256": "fa127394e62145bce0abc2653a3e4580da3a2e8bd3d6e2e5d51defc7c1df91a4"
+    },
+    "game-2da4112cd8e6f62cafd8c42b.replay.json": {
+      "path": ".practice-artifacts/closed-legacy-v4-fresh-v3/games/2da4112cd8e6f62cafd8c42b.replay.json",
+      "sha256": "ce976609f94a380045d3a5f90ffdd62af32f4e1b5fb7bb1ee8cd5bac1c285a6f"
+    },
+    "game-2da4112cd8e6f62cafd8c42b.result.json": {
+      "path": ".practice-artifacts/closed-legacy-v4-fresh-v3/games/2da4112cd8e6f62cafd8c42b.result.json",
+      "sha256": "de9c4ff96e62e8b69d7f40957367de30ab339373811ceee6f4b1d53dc8131054"
+    },
+    "game-2f96afc93e6b480813aa9af4.attempt.json": {
+      "path": ".practice-artifacts/closed-legacy-v4-fresh-v3/games/2f96afc93e6b480813aa9af4.attempt.json",
+      "sha256": "1f455e375839467f89da9923159be0c85319cb467e7c730832853c1076f3c159"
+    },
+    "game-2f96afc93e6b480813aa9af4.replay.json": {
+      "path": ".practice-artifacts/closed-legacy-v4-fresh-v3/games/2f96afc93e6b480813aa9af4.replay.json",
+      "sha256": "151de1a58e979ef639ee6b332d1bbfd2cfae33e4c2087987548ca9c3629e5cac"
+    },
+    "game-2f96afc93e6b480813aa9af4.result.json": {
+      "path": ".practice-artifacts/closed-legacy-v4-fresh-v3/games/2f96afc93e6b480813aa9af4.result.json",
+      "sha256": "3ba06ad2d775a6c607464ff84a745c078c458afd08264662c17b70fd99c2b87d"
+    },
+    "game-36d94b38e22211afdfe6c564.attempt.json": {
+      "path": ".practice-artifacts/closed-legacy-v4-fresh-v3/games/36d94b38e22211afdfe6c564.attempt.json",
+      "sha256": "5d27910bae7fa90da9c9e503cdce26f8e996da8b561ebd543bb5238617c649d5"
+    },
+    "game-36d94b38e22211afdfe6c564.replay.json": {
+      "path": ".practice-artifacts/closed-legacy-v4-fresh-v3/games/36d94b38e22211afdfe6c564.replay.json",
+      "sha256": "4920955b45fcb0b8fbf17a6e24edf41a6c76a13543c7d14cad0d5e58f505e978"
+    },
+    "game-36d94b38e22211afdfe6c564.result.json": {
+      "path": ".practice-artifacts/closed-legacy-v4-fresh-v3/games/36d94b38e22211afdfe6c564.result.json",
+      "sha256": "dff8e4e738e637ff438976e47bd974a469d9d40301b18a856e4465210d7b04af"
+    },
+    "game-42e9a4770a43bdd500236f19.attempt.json": {
+      "path": ".practice-artifacts/closed-legacy-v4-fresh-v3/games/42e9a4770a43bdd500236f19.attempt.json",
+      "sha256": "d9870bd674b38825157bc5aab4bfa032b07472ab7a5210a2a2565db8be0d1321"
+    },
+    "game-42e9a4770a43bdd500236f19.replay.json": {
+      "path": ".practice-artifacts/closed-legacy-v4-fresh-v3/games/42e9a4770a43bdd500236f19.replay.json",
+      "sha256": "405f3dd196f73211e6c0c16d0b8b3a2d110b26185721add454962bcaf570a1c7"
+    },
+    "game-42e9a4770a43bdd500236f19.result.json": {
+      "path": ".practice-artifacts/closed-legacy-v4-fresh-v3/games/42e9a4770a43bdd500236f19.result.json",
+      "sha256": "79005ec65cacdbf7515adae3c39270b44db95b3e0f2a4dcbb067e32bdc5705c1"
+    },
+    "game-5c71d5d732ad5783b9fa12ff.attempt.json": {
+      "path": ".practice-artifacts/closed-legacy-v4-fresh-v3/games/5c71d5d732ad5783b9fa12ff.attempt.json",
+      "sha256": "4c6042e15f8a2c36246e819ed02938c6e8d21449418d862738a98f113f2292b5"
+    },
+    "game-5c71d5d732ad5783b9fa12ff.replay.json": {
+      "path": ".practice-artifacts/closed-legacy-v4-fresh-v3/games/5c71d5d732ad5783b9fa12ff.replay.json",
+      "sha256": "3b25c62876439e2f4cb4b40ad46663db774d98d8aeec033be55f95e1960fdd5e"
+    },
+    "game-5c71d5d732ad5783b9fa12ff.result.json": {
+      "path": ".practice-artifacts/closed-legacy-v4-fresh-v3/games/5c71d5d732ad5783b9fa12ff.result.json",
+      "sha256": "743d111db5ff957b80b176fe2cd31774b64d7a2a5d0ec184f41765d05ca7e583"
+    },
+    "game-6a4c1cc74caa55855401a0a0.attempt.json": {
+      "path": ".practice-artifacts/closed-legacy-v4-fresh-v3/games/6a4c1cc74caa55855401a0a0.attempt.json",
+      "sha256": "9aa6a642003197dcffcb7a0f74cfde023d0472dec0bff08194e304db7031ddec"
+    },
+    "game-6a4c1cc74caa55855401a0a0.replay.json": {
+      "path": ".practice-artifacts/closed-legacy-v4-fresh-v3/games/6a4c1cc74caa55855401a0a0.replay.json",
+      "sha256": "9ce2ad3e484adeb80eded57111e317cec8cbd878d771c6947d062dbf64f89e7b"
+    },
+    "game-6a4c1cc74caa55855401a0a0.result.json": {
+      "path": ".practice-artifacts/closed-legacy-v4-fresh-v3/games/6a4c1cc74caa55855401a0a0.result.json",
+      "sha256": "0982b4776a4f34f9c96d1d92ed680cf5bfc30f6f7c9ffbe1a9aca61a364aeb96"
+    },
+    "game-7475ae29cdf5fd8b74298b16.attempt.json": {
+      "path": ".practice-artifacts/closed-legacy-v4-fresh-v3/games/7475ae29cdf5fd8b74298b16.attempt.json",
+      "sha256": "e47a442fa69000e4aa3c77de3b96be077699b5d7862e9c26743f0b4b07cde6e2"
+    },
+    "game-7475ae29cdf5fd8b74298b16.replay.json": {
+      "path": ".practice-artifacts/closed-legacy-v4-fresh-v3/games/7475ae29cdf5fd8b74298b16.replay.json",
+      "sha256": "bda643cc1ed81bdb219bd4b79e65bc26ef305e96a5390edf280c42f2f08dc9a3"
+    },
+    "game-7475ae29cdf5fd8b74298b16.result.json": {
+      "path": ".practice-artifacts/closed-legacy-v4-fresh-v3/games/7475ae29cdf5fd8b74298b16.result.json",
+      "sha256": "3750df908be569b9c489fa6b75270598484dab1968ee2ea0248257490d033cee"
+    },
+    "game-9a20410431d5ffdb9cc1f37b.attempt.json": {
+      "path": ".practice-artifacts/closed-legacy-v4-fresh-v3/games/9a20410431d5ffdb9cc1f37b.attempt.json",
+      "sha256": "7dacdce6bccd5dd43adadb46863f8038a93cb00c874c5be621b5ed2828e86049"
+    },
+    "game-9a20410431d5ffdb9cc1f37b.replay.json": {
+      "path": ".practice-artifacts/closed-legacy-v4-fresh-v3/games/9a20410431d5ffdb9cc1f37b.replay.json",
+      "sha256": "f21c1ae5712f4ba5da357d2b6e63d61d5a87fec59de9d0d249d771ffd104a22c"
+    },
+    "game-9a20410431d5ffdb9cc1f37b.result.json": {
+      "path": ".practice-artifacts/closed-legacy-v4-fresh-v3/games/9a20410431d5ffdb9cc1f37b.result.json",
+      "sha256": "c5b952c71a0f920b5d040351879b0841115388f8da7032de7d9b95232721d5ff"
+    },
+    "game-aa45dd5ef40d1ccd941bea40.attempt.json": {
+      "path": ".practice-artifacts/closed-legacy-v4-fresh-v3/games/aa45dd5ef40d1ccd941bea40.attempt.json",
+      "sha256": "7a62bc4b1825eb5006d1870be4b580f3cac8a79e2ec41b4a8be19120c32d1593"
+    },
+    "game-aa45dd5ef40d1ccd941bea40.replay.json": {
+      "path": ".practice-artifacts/closed-legacy-v4-fresh-v3/games/aa45dd5ef40d1ccd941bea40.replay.json",
+      "sha256": "d4a16a8d56f8b7ab987c03801fee9b33dc5f6a6993895205e6890ee10992bbf2"
+    },
+    "game-aa45dd5ef40d1ccd941bea40.result.json": {
+      "path": ".practice-artifacts/closed-legacy-v4-fresh-v3/games/aa45dd5ef40d1ccd941bea40.result.json",
+      "sha256": "55c6deb80a0c8e7eb8742d17251c8b43ed95c84979bd139493bb7885114e6000"
+    },
+    "game-b845f73ae22252d3a3bc63c6.attempt.json": {
+      "path": ".practice-artifacts/closed-legacy-v4-fresh-v3/games/b845f73ae22252d3a3bc63c6.attempt.json",
+      "sha256": "cbf703e62170038da80fb4730fd4110faeeb33bd236b6fddb84c13643398c1d8"
+    },
+    "game-b845f73ae22252d3a3bc63c6.replay.json": {
+      "path": ".practice-artifacts/closed-legacy-v4-fresh-v3/games/b845f73ae22252d3a3bc63c6.replay.json",
+      "sha256": "599bada3416cc20d53b0b66f0f1d23d560a8fc1472c6886aaf7a6b2b631ca65b"
+    },
+    "game-b845f73ae22252d3a3bc63c6.result.json": {
+      "path": ".practice-artifacts/closed-legacy-v4-fresh-v3/games/b845f73ae22252d3a3bc63c6.result.json",
+      "sha256": "247e4ce84418ee8b76224938acd3fa29e83eade1e0cb63cfb3c58c50c7519b92"
+    },
+    "game-bfc7e22f1910a72b9744dd3f.attempt.json": {
+      "path": ".practice-artifacts/closed-legacy-v4-fresh-v3/games/bfc7e22f1910a72b9744dd3f.attempt.json",
+      "sha256": "7e69aa0e7a4c7de34762a597e908bb875d20d90b927e2066c14df2b42310a486"
+    },
+    "game-bfc7e22f1910a72b9744dd3f.replay.json": {
+      "path": ".practice-artifacts/closed-legacy-v4-fresh-v3/games/bfc7e22f1910a72b9744dd3f.replay.json",
+      "sha256": "cf5ab12c721ff213600fec203c15d610cbf6205cac51650d6cef76ef6d05e1d6"
+    },
+    "game-bfc7e22f1910a72b9744dd3f.result.json": {
+      "path": ".practice-artifacts/closed-legacy-v4-fresh-v3/games/bfc7e22f1910a72b9744dd3f.result.json",
+      "sha256": "6b4aa4c838a495ea65757ce3f37b3ad52d977c94e2f244766a760a818570ba22"
+    },
+    "game-db7270c7f53bbbe5bbc93434.attempt.json": {
+      "path": ".practice-artifacts/closed-legacy-v4-fresh-v3/games/db7270c7f53bbbe5bbc93434.attempt.json",
+      "sha256": "7a4b552e6f9c61b012597d811173ec5d03cc169e833bdcc199cadf0bf5e7d29a"
+    },
+    "game-db7270c7f53bbbe5bbc93434.replay.json": {
+      "path": ".practice-artifacts/closed-legacy-v4-fresh-v3/games/db7270c7f53bbbe5bbc93434.replay.json",
+      "sha256": "603445031fe92d9b8c77c8bd9c3cf85f98ececa64abdc9bc3f752e4152fc1716"
+    },
+    "game-db7270c7f53bbbe5bbc93434.result.json": {
+      "path": ".practice-artifacts/closed-legacy-v4-fresh-v3/games/db7270c7f53bbbe5bbc93434.result.json",
+      "sha256": "cd306c3a437d9612843485bfe54c52bc17574acb4c60f2ff92b03508ef522633"
+    },
+    "game-e0099fb881913e4bec66fd0a.attempt.json": {
+      "path": ".practice-artifacts/closed-legacy-v4-fresh-v3/games/e0099fb881913e4bec66fd0a.attempt.json",
+      "sha256": "e6649b78a6d0589607ffacd6a6fa06f1923c1af36131e792e2933f4427140711"
+    },
+    "game-e0099fb881913e4bec66fd0a.replay.json": {
+      "path": ".practice-artifacts/closed-legacy-v4-fresh-v3/games/e0099fb881913e4bec66fd0a.replay.json",
+      "sha256": "aaf30c92b62dad4435b69be9b9a88943f513f770d9c40f8218b595c1965a47dd"
+    },
+    "game-e0099fb881913e4bec66fd0a.result.json": {
+      "path": ".practice-artifacts/closed-legacy-v4-fresh-v3/games/e0099fb881913e4bec66fd0a.result.json",
+      "sha256": "6f5a269d295ac38750dba6bfe1c32b44fffb19de1ff9852c440ecd4a4ef3f762"
+    },
+    "game-f578fa6c3a7b36c186b23868.attempt.json": {
+      "path": ".practice-artifacts/closed-legacy-v4-fresh-v3/games/f578fa6c3a7b36c186b23868.attempt.json",
+      "sha256": "eceebcbeff7ae2b630150833eb6efee2ccd32b292a1cb31d7dd1746834e9b5cf"
+    },
+    "game-f578fa6c3a7b36c186b23868.replay.json": {
+      "path": ".practice-artifacts/closed-legacy-v4-fresh-v3/games/f578fa6c3a7b36c186b23868.replay.json",
+      "sha256": "46e07c4be05567fc3a55e8f4d4d9a11325e0d1c96b2d61dfbd6eeb4fa2f7aed6"
+    },
+    "game-f578fa6c3a7b36c186b23868.result.json": {
+      "path": ".practice-artifacts/closed-legacy-v4-fresh-v3/games/f578fa6c3a7b36c186b23868.result.json",
+      "sha256": "610e2e8529776f2dd61b6ab1573e88d4288521bb7e0ee77581ae8f0db5647958"
+    }
+  },
+  "listener": "127.0.0.1:4395",
+  "cpuAffinity": [
+    7
+  ],
+  "nice": 10,
+  "isolatedIndexSha256": "61a6656dd98a3ec08d1a86e55b478656697d05a1f3b96b4d363a85d4be385337",
+  "negative": {
+    "exitCode": 1,
+    "seconds": 79.13,
+    "portObservations": 524,
+    "listenerEverObserved": false,
+    "portClosedAfterExit": true,
+    "explicitIndependentRejection": true
+  },
+  "positive": {
+    "status": 200,
+    "activeVersion": "baseline-v1",
+    "versions": [
+      {
+        "id": "baseline-v1",
+        "admission": "baseline",
+        "rulesVersion": "f27bc41:ba562bb81036eab954eaecf602011a4b7b213243",
+        "fingerprint": "4eccbbb91874bc94758a4d8c194817886fcf517d53c9eab0bf0600f6e7c71b9b"
+      }
+    ],
+    "seconds": 3.343,
+    "portClosedAfterStop": true
+  },
+  "endUtc": "2026-12-27T12:38:40.653272+00:00",
+  "inputsUnchanged": true,
+  "outputSha256": {
+    "baseline-config.json": "19e8553afcda514cdcb4e213feaef8d26691951a422891cd9192f746d1b859fa",
+    "baseline-startup.log": "2e755dde47c439d2a5f55d3d44608006ea3348fade1c815442c98e3aa7f9aad4",
+    "candidate-rejected.log": "d75627196a3a3f6c39e727ccd3aac518b70a3d35c0fcdcdd4de35177c77161e6",
+    "index-reference.json": "6d5dae5b09f1093b302a08bb3c301df869092174be855e2a24f6c859d21387c4"
+  }
+}

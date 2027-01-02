@@ -1,3 +1,4 @@
+import { roomApiPath } from './practice-path';
 import { BoardNote } from './board-note';
 import { useEffect, useState } from 'react';
 import { attackBoostWeaponRangeBonus, boardModelProfile, burningLanceActive, outline, type ArmyReference, type Seat, type Snapshot } from '@techlab/protocol';
@@ -44,7 +45,7 @@ function useRangeProfiles(snapshot: Snapshot, models: Model[], roomCode?: string
     const controller = new AbortController();
     Promise.all(owners.split(',').map(async owner => {
       try {
-        const response = await fetch('/api/rooms/' + roomCode + '/army-reference/' + owner, { signal: controller.signal });
+        const response = await fetch(roomApiPath(roomCode) + '/army-reference/' + owner, { signal: controller.signal });
         if (response.ok) {
           const data: ArmyReference = await response.json();
           return [owner, data.profiles] as const;

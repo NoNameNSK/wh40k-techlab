@@ -2,8 +2,7 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { boardModelProfile, command, initial, movementPhaseKey, snapshot, supportsAutomaticMelee,
   supportsAutomaticShooting, type Command, type Snapshot } from '@techlab/protocol';
-import { candidates } from '../apps/server/ai-policy.ts';
-import { practiceRoster } from '../apps/server/ai-presets.ts';
+import { rosterFixture } from './fixture-roster.ts';
 import { detachmentAttackOptions } from '../apps/server/detachment-attacks.ts';
 import { applyAction, MatchError } from '../apps/server/match.ts';
 import { withEvaluationSeed } from '../apps/server/match-random.ts';
@@ -12,7 +11,7 @@ type Shot = Extract<Command['action'], { type: 'proposeShot' }>;
 type Model = NonNullable<Snapshot['models']>[number];
 
 async function fixture(detachment: string, setup: 'tyranids' | 'knights' | 'emperors-children', attackerName: string, melee: boolean) {
-  let player = await practiceRoster(setup);
+  let player = await rosterFixture(setup);
   if (setup === 'emperors-children') {
     const template = player.roster.find(unit => unit.name === 'Lord Exultant')!;
     player = { ...player, roster: [{ ...template, name: 'Chaos Terminators', models: template.models.slice(0, 1).map(model =>
@@ -22,7 +21,7 @@ async function fixture(detachment: string, setup: 'tyranids' | 'knights' | 'empe
         rules: [],
       })) }] };
   }
-  const rival = await practiceRoster('knights');
+  const rival = await rosterFixture('knights');
   const imported = applyAction(applyAction(initial, [], 1, player).state, [], 2, rival).state;
   const source = imported.models!.find(model => model.owner === 1 && model.name === attackerName)!;
   const target = imported.models!.find(model => model.owner === 2 &&
@@ -89,22 +88,3 @@ for (const [detachment, preset, name, melee, stratagem, title] of rules) {
     }), 'the stratagem changes combat, rather than only charging CP');
   });
 }
-
-test('the AI generates different attack choices when the selected detachment changes', async () => {
-  const { state } = await fixture('Crusher Stampede', 'tyranids', 'Norn Emissary', true);
-  const bankedCp = { ...state, scores: { 1: { primary: 0, secondary: 0, cp: 6 } } };
-  const choices = (frame: Snapshot) => candidates({ state: frame, turnStart: frame, actor: 1, layouts: [] })
-    .map(decision => decision.action).filter((action): action is Shot =>
-      action.type === 'proposeShot' && action.detachmentStratagem !== undefined);
-  const crusher = choices(state)[0];
-  assert.equal(crusher.detachmentStratagem, 'rampagingMonstrosities');
-  assert.equal(resolve(state, crusher).state.scores?.[1]?.cp, 1);
-  const priority = candidates({ state: bankedCp, turnStart: bankedCp, actor: 1, layouts: [] })
-    .map(decision => decision.action).find(action => action.type === 'proposeShot');
-  assert.equal(priority?.detachmentStratagem, 'rampagingMonstrosities');
-  const talonsState = { ...state, rosterDetachments: { 1: ['Talons of the Norn Queen'] } };
-  const talons = choices(talonsState)[0];
-  assert.equal(talons.detachmentStratagem, 'lesserPrey');
-  assert.equal(resolve(talonsState, talons).state.scores?.[1]?.cp, 1);
-  assert.deepEqual(choices({ ...state, rosterDetachments: {} }), []);
-});

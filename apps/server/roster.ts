@@ -1,7 +1,7 @@
 import { z } from 'zod';
 import { airRaidRules, chargeImpactRules, closeDeepStrikeRules, datasheetRedeployRules, drakolitheCapacity, equippedWeapon, forcedEscapeRules, groundMineRules, guardOrders, hasKeyword, isTorrent, moveImpactRules, normalizeKeyword, officerOrders, postShotImpactRules, proximityMoveRuleKey, proximityMoveRules, rangedWeaponDistance, repairRuleNames, randomMovementExpression, randomMovementMinimum, reserveDenialRules, reserveReturnRules, rileByMovementRules, roster, securedObjectiveRules, shootingPowerRules, stratagemDiscountRules, transportProfile, type Footprint, type RangedWeaponDistance, type Roster } from '@techlab/protocol';
 import { MatchError } from './match.ts';
-import { canEquipRatlingBattlemutt, plasmacyteCapacity, shadowAssassinNames, shrineTokenCapacity, shrineTokenName, type Command } from '@techlab/protocol';
+import { iconOfDespairIssue, isIconOfDespair, iconOfDespairHost, iconOfDespairBoltgun, iconOfDespairForeignFaction, gravInhibitorDroneIssue, isGravInhibitorDrone, isGravInhibitorConflict, kustomForceFieldIssue, isKustomForceField, isTellyportBlasta, kustomForceFieldForeignFaction, canEquipRatlingBattlemutt, plasmacyteCapacity, shadowAssassinNames, shrineTokenCapacity, shrineTokenName, type Command } from '@techlab/protocol';
 import { hulls } from './hulls.ts';
 import { gdcFaction, gdcManifest } from './gdc-files.ts';
 import { readGdcTransport, transportKeyword } from './gdc-transport.ts';
@@ -21,6 +21,37 @@ const profile = z.object({
   insv: z.unknown().optional(),
 });
 const weaponReference = z.object({ name: text, number: z.number().int().min(1).max(100).default(1) });
+const modelWeapons = z.array(z.union([equippedWeapon, weaponReference])).max(100);
+// Before the historical optional weapons array can catch an invalid entry
+// and erase every item, validate this exact explicit physical selection.
+function validateRawSingleGear(payload: unknown, isGear:(name:string)=>boolean, label:string) {
+  const obj=(value:unknown):Record<string,unknown>|undefined=>value && typeof value==='object' && !Array.isArray(value)?value as Record<string,unknown>:undefined;
+  const envelope=obj(payload);
+  const units=obj(envelope?.armyData??envelope?.units);
+  for(const unit of Object.values(units??{})){
+    const groups=obj(obj(obj(unit)?.models)?.models);
+    for(const rawModel of Object.values(groups??{})){
+      const value=obj(rawModel)?.weapons;
+      const entries=Array.isArray(value)?value:obj(value)?[value,...Object.values(obj(value)!)]:[value];
+      const explicit=entries.filter(item=>{
+        const name=typeof item==='string'?item:obj(item)?.name;
+        return typeof name==='string'?isGear(name):typeof obj(name)?.en==='string' && isGear(obj(name)!.en as string);
+      });
+      if(!explicit.length)continue;
+      const selected=explicit.map(obj).filter((item):item is Record<string,unknown>=>typeof item?.name==='string' && isGear(item.name));
+      if(selected.length!==explicit.length)throw new MatchError(label+': некорректное явное снаряжение');
+      if(!selected.length)continue;
+      if(!Array.isArray(value) || selected.length!==1 || selected.some(item=>
+          Object.keys(item).some(k=>!['name','number','count'].includes(k)) ||
+          ['number','count'].some(k=>Object.hasOwn(item,k)&&item[k]!==1)))
+        throw new MatchError(label+': допустим один явно указанный экземпляр, не профиль оружия');
+      // Reject instead of silently losing this drone or unrelated equipment
+      // when another raw item makes the model weapons array invalid.
+      if(!modelWeapons.safeParse(value).success)throw new MatchError(label+': недопустимое снаряжение в группе');
+    }
+  }
+}
+
 const tauDroneWeapons: Record<string, Omit<z.infer<typeof equippedWeapon>, 'count'>> = {
   'gun drone': {
     name: 'Gun Drone (Twin pulse carbine)', range: 20, attacks: 2, hit: 5, strength: 5, ap: 0, damage: 1,
@@ -52,7 +83,7 @@ const unit = z.object({
     models: z.record(z.string(), z.object({ name: text, number: z.number().int().min(1).max(100), profileID: z.string().optional(),
       keywords: keywords.optional(),
       transport: transportProfile.optional().catch(undefined),
-      weapons: z.array(z.union([equippedWeapon, weaponReference])).max(100).optional().catch(undefined),
+      weapons: modelWeapons.optional().catch(undefined),
       base: z.object({ shape: z.enum(['round', 'oval', 'hull']), w: z.number().min(0).max(1000), h: z.number().min(0).max(1000) }).optional() })),
     totalNumberOfModels: z.number().int().positive().optional(),
   }),
@@ -344,6 +375,9 @@ function catalogueDistance(name: string, cards: Card[]) {
 }
 
 export function normalizeRoster(payload: unknown, catalogue: Catalogue = new Map()): Roster {
+  validateRawSingleGear(payload,isGravInhibitorDrone,'Grav-inhibitor Drone');
+  validateRawSingleGear(payload,isKustomForceField,'Kustom Force Field');
+  validateRawSingleGear(payload,isIconOfDespair,'Icon of Despair');
   const { order = [], armyData: stored, units } = yellowScribe.parse(payload);
   const armyData = stored ?? units ?? {};
   const ids = [...new Set([...order, ...Object.keys(armyData)])].filter(id => Object.hasOwn(armyData, id));
@@ -352,8 +386,55 @@ export function normalizeRoster(payload: unknown, catalogue: Catalogue = new Map
     const entry = armyData[id];
     const cards = catalogue.get(key(entry.name)) ?? [];
     const exportedModels = Object.values(entry.models.models);
-    const declaredWarlord = entry.warlord || hasKeyword(entry.keywords, 'WARLORD')
-      ? exportedModels.find(model => key(model.name) === key(entry.name)) ?? exportedModels[0] : undefined;
+    const gravName = isGravInhibitorDrone;
+    const gravSelections = exportedModels.filter(model=>model.weapons?.some(w=>gravName(w.name)));
+    if (gravSelections.length) {
+      const holder=gravSelections[0];
+      const copies=holder.weapons?.filter(w=>gravName(w.name)).reduce((n,w)=>n+('number' in w?w.number:w.count),0);
+      if (!cards.some(card=>card.id==='2eda711d-e384-5f6a-b1ef-ee8936bae847' && card.factionId==='tau') ||
+          gravSelections.length!==1 || copies!==1 || holder.number!==1 || normalizeKeyword(holder.name)!=="pathfinder shas'ui" ||
+          exportedModels.filter(m=>normalizeKeyword(m.name)==="pathfinder shas'ui").reduce((n,m)=>n+m.number,0)!==1 ||
+          exportedModels.some(m=>m.weapons?.some(w=>isGravInhibitorConflict(w.name))))
+        throw new MatchError('Grav-inhibitor Drone: недопустимый носитель, число или другой специальный дрон');
+    }
+    const fieldSelections=exportedModels.filter(model=>model.weapons?.some(w=>isKustomForceField(w.name)));
+    if(fieldSelections.length){
+      const bearer=fieldSelections[0];
+      const copies=bearer.weapons?.filter(w=>isKustomForceField(w.name)).reduce((n,w)=>n+('number' in w?w.number:w.count),0);
+      if(!cards.some(card=>card.id==='2b660da7-5b42-5386-a510-b6f835cf5be2' && card.factionId==='orks') ||
+          fieldSelections.length!==1 || exportedModels.length!==1 || copies!==1 || bearer.number!==1 || normalizeKeyword(bearer.name)!=='big mek in mega armour' ||
+          kustomForceFieldForeignFaction([...entry.keywords,...entry.factionKeywords??[],...bearer.keywords??[]]) ||
+          bearer.weapons?.some(w=>isTellyportBlasta(w.name)))
+        throw new MatchError('Kustom Force Field: один Big Mek in Mega Armour без Tellyport Blasta');
+    }
+    const iconSelections = exportedModels.filter(model=>model.weapons?.some(w=>isIconOfDespair(w.name)));
+    if(iconSelections.length){
+      const bearer=iconSelections[0];
+      const exactCard=normalizeKeyword(entry.name)==='deathshroud terminators'?'eb5e8c1b-7044-5a1c-9fa7-6acc0917b4c8':'27c961bb-dde0-57b3-abca-1e9823dfa9c9';
+      const copies=bearer.weapons?.filter(w=>isIconOfDespair(w.name)).reduce((n,w)=>n+('number' in w?w.number:w.count),0);
+      if(!cards.some(card=>card.id===exactCard && card.factionId==='deathguard') || iconSelections.length!==1 ||
+          copies!==1 || bearer.number!==1 || !iconOfDespairHost(entry.name,bearer.name) ||
+          iconOfDespairForeignFaction([...entry.keywords,...entry.factionKeywords??[],...bearer.keywords??[]]) ||
+          normalizeKeyword(entry.name)==='plague marines' && !iconOfDespairBoltgun((bearer.weapons??[])
+            .filter(w=>!isIconOfDespair(w.name)).map(w=>({name:w.name,count:'number' in w?w.number:w.count}))))
+        throw new MatchError('Icon of Despair: один Deathshroud Champion или Plague Marine с boltgun');
+    }
+    const explicitWarlords = exportedModels.filter(model => hasKeyword(model.keywords, 'WARLORD'));
+    const matchingCards = explicitFactionCards(cards, [...entry.factionKeywords ?? [], ...entry.keywords]);
+    const scopedCharacters = (matchingCards.length ? matchingCards : cards).filter(card =>
+      card.modelKeywords?.some(item => item.keywords.some(word => transportKeyword(word.en) === 'CHARACTER')));
+    const characterModels = scopedCharacters.length ? exportedModels.filter(model => scopedCharacters.every(card =>
+      card.modelKeywords?.some(item => compositionModelKey(item.name.en) === compositionModelKey(model.name) &&
+        item.keywords.some(word => transportKeyword(word.en) === 'CHARACTER')))) :
+      exportedModels.filter(model => hasKeyword(model.keywords, 'CHARACTER'));
+    // A unit-level export has not specified the model. For a command
+    // squad the catalogue identifies the only CHARACTER, irrespective of the
+    // order of the exported rows. Leave an ambiguous multi-CHARACTER choice
+    // open instead of silently nominating a non-character.
+    const declaredWarlord = entry.warlord || hasKeyword(entry.keywords, 'WARLORD') ?
+      explicitWarlords.length === 1 ? explicitWarlords[0] : explicitWarlords.length > 1 ? undefined :
+      characterModels.length === 1 ? characterModels[0] : scopedCharacters.length || characterModels.length > 1 ? undefined :
+      exportedModels.find(model => key(model.name) === key(entry.name)) ?? (exportedModels.length === 1 ? exportedModels[0] : undefined) : undefined;
     const singleModelName = new Set(exportedModels.map(model => key(model.name))).size === 1;
     const unitHull = singleModelName ? hulls.get(key(entry.name)) : undefined;
     const models = exportedModels.map(model => {
@@ -507,6 +588,9 @@ export function normalizeRoster(payload: unknown, catalogue: Catalogue = new Map
         if (markerDrone && normalizeKeyword(item.name) === 'marker drone') continue;
         if (guardianDrone && normalizeKeyword(item.name) === 'guardian drone') continue;
         if (shieldDrones && normalizeKeyword(item.name) === 'shield drone') continue;
+        if (gravSelections.includes(model) && gravName(item.name)) continue;
+        if (fieldSelections.includes(model) && isKustomForceField(item.name)) continue;
+        if (iconSelections.includes(model) && isIconOfDespair(item.name)) continue;
         const droneWeapon = tauDroneWeapons[key(item.name)];
         if (droneWeapon && candidates.some(card => card.factionId === 'tau' &&
             card.abilities?.wargear?.some(ability => key(ability.name.en) === key(item.name)))) {
@@ -533,6 +617,23 @@ export function normalizeRoster(payload: unknown, catalogue: Catalogue = new Map
           continue;
         }
         const exported = entry.weapons && Object.hasOwn(entry.weapons, originalItem.name) ? entry.weapons[originalItem.name] : undefined;
+        // The Void Dragon's printed physical spear spans separate ranged
+        // and melee catalogue groups. The singleton ranged profile must
+        // accompany the two melee alternatives, not replace them.
+        const voidSpear = candidates.length === 1 && candidates[0].id === '02c9bae8-99ee-5435-bf83-438502bf958b' &&
+          key(item.name) === 'spear of the void dragon' && !model.weapons?.some(profile =>
+            key(profile.name) !== key(item.name) && weaponProfileGroup({ name: profile.name }) === weaponProfileGroup({ name: item.name }));
+        if (voidSpear) {
+          const names = ['Spear of the Void Dragon – Ranged', 'Spear of the Void Dragon – Sweep', 'Spear of the Void Dragon – Strike'];
+          const profiles = [...(candidates[0].rangedWeapons ?? []), ...(candidates[0].meleeWeapons ?? [])].flatMap(group =>
+            group.profiles.flatMap(raw => {
+              const parsed = weaponStats.safeParse(raw), label = parsed.success && parsed.data.name;
+              const name = label && names.find(name => key(name) === key(typeof label === 'string' ? label : label.en));
+              const profile = name && weaponFromStats(raw, name, item.number);
+              return profile ? [{ ...profile, ...(name !== names[0] ? { modeGroup: names.slice(1).map(key).sort().join(' | ') } : {}) }] : [];
+            }));
+          if (profiles.length === names.length) { weapons.push(...profiles); continue; }
+        }
         const modes = consensus(candidates.map(card => catalogueWeaponModes(card, item.name)));
         const catalogueProfiles = consensus(candidates.map(card => [card.rangedWeapons, card.meleeWeapons].flatMap(groups => {
           const matching = (groups ?? []).flatMap(weapon => weapon.profiles).filter(raw => {
@@ -587,6 +688,7 @@ export function normalizeRoster(payload: unknown, catalogue: Catalogue = new Map
       return {
         name: model.name,
         count: model.number,
+        ...(model.number > 1 && (model === declaredWarlord || hasKeyword(model.keywords, 'WARLORD')) ? { warlordModel: 0 } : {}),
         narthecium: narthecium ? true as const : undefined,
         helixGauntlet: helixGauntlet ? true as const : undefined,
         nuncioAcquila: nuncioAcquila ? true as const : undefined,
@@ -601,6 +703,9 @@ export function normalizeRoster(payload: unknown, catalogue: Catalogue = new Map
         servoScribes: servoScribes ? true as const : undefined,
         markerDrone: markerDrone ? true as const : undefined,
         guardianDrone: guardianDrone ? true as const : undefined,
+        gravInhibitorDrone: gravSelections.includes(model) ? true as const : undefined,
+        kustomForceField: fieldSelections.includes(model) ? true as const : undefined,
+        iconOfDespair: iconSelections.includes(model) ? true as const : undefined,
         shieldDrones: shieldDrones || undefined,
         keywords: smokeReplacedByWargear(entry.name, equippedRadial) ?
           modelKeywords.filter(word => !hasKeyword([word], 'SMOKE')) : modelKeywords,
@@ -1004,12 +1109,18 @@ export async function enrichGdcRoster(units: Roster, preferGdc = false): Promise
         const specific = card.modelKeywords?.find(entry => compositionModelKey(entry.name.en) === compositionModelKey(model.name));
         const specificWords = specific?.keywords.map(word => transportKeyword(word.en)) ?? [];
         const common = card.keywords.flatMap(word => word.en ? [transportKeyword(word.en)] : []);
-        const words = specificWords.some(word => modelTypes.includes(word)) ? common.filter(word => !modelTypes.includes(word)) : common;
+        const scopedCharacterKeywords = ['CHARACTER','OFFICER'].filter(keyword =>
+          card.modelKeywords?.some(entry => entry.keywords.some(word => transportKeyword(word.en) === keyword)));
+        const words = (specificWords.some(word => modelTypes.includes(word)) ? common.filter(word => !modelTypes.includes(word)) : common)
+          .filter(word => !scopedCharacterKeywords.includes(word));
         return [...new Set([...words, ...specificWords])].sort();
       }) : [];
       const allKeywordsKnown = keywordLists.length > 0 && keywordLists.every(words => words !== null);
       const catalogueKeywords = allKeywordsKnown ? keywordLists[0]!.filter(word => keywordLists.every(words => words!.includes(word))) : [];
-      const controlledKeywords = [...modelTypes, 'AIRCRAFT', 'FORTIFICATION', 'TRANSPORT', 'DEDICATED TRANSPORT', 'FLY', 'WALKER', 'TITANIC'];
+      const scopedCharacterKeywords = ['CHARACTER','OFFICER'].filter(keyword =>
+        preferGdc && candidates.length > 0 && candidates.every(card =>
+          card.modelKeywords?.some(entry => entry.keywords.some(word => transportKeyword(word.en) === keyword))));
+      const controlledKeywords = [...modelTypes, 'AIRCRAFT', 'FORTIFICATION', 'TRANSPORT', 'DEDICATED TRANSPORT', 'FLY', 'WALKER', 'TITANIC', ...scopedCharacterKeywords];
       const importedKeywords = model.keywords.filter(word => {
         const normalized = transportKeyword(word);
         return (!tigerShark || normalized !== 'TRANSPORT') && (!allKeywordsKnown || !controlledKeywords.includes(normalized) || keywordLists.some(words => words!.includes(normalized)));
@@ -1128,7 +1239,13 @@ export async function enrichGdcRoster(units: Roster, preferGdc = false): Promise
           candidates.some(card => card.id === tesseractVaultDatasheet) ? vaultWeaponName(weapon.name) :
           deathwingChainfistName(deathwing, weapon.name, weapon.attacks, weapon.strength);
         const groups = candidates.map(card => catalogueWeaponModes(card, name)?.modeGroup);
-        const modeGroup = preferGdc ? consensus(groups) ?? weapon.modeGroup : weapon.modeGroup ?? consensus(groups) ?? undefined;
+        // This exact physical spear has a separate ranged profile and an
+        // alternate-melee group. Generic base-name matching must not rejoin
+        // them during import or the later formation re-enrichment.
+        const voidDragonRanged = candidates.length === 1 && candidates[0].id === '02c9bae8-99ee-5435-bf83-438502bf958b' &&
+          key(name) === 'spear of the void dragon – ranged';
+        const modeGroup = voidDragonRanged ? undefined :
+          preferGdc ? consensus(groups) ?? weapon.modeGroup : weapon.modeGroup ?? consensus(groups) ?? undefined;
         const canonical = preferGdc ? consensus(candidates.map(card => {
           const entries = (weapon.range === null ? card.meleeWeapons : card.rangedWeapons) ?? [];
           return consensus(entries.flatMap(group => group.profiles.flatMap(raw => {
@@ -1139,7 +1256,7 @@ export async function enrichGdcRoster(units: Roster, preferGdc = false): Promise
             return profile ? [profile] : [];
           })));
         })) : null;
-        return canonical || modeGroup || name !== weapon.name ? { ...(canonical ?? weapon), name, modeGroup } : weapon;
+        return canonical || modeGroup || name !== weapon.name || voidDragonRanged ? { ...(canonical ?? weapon), name, modeGroup } : weapon;
       });
       if (modifiers.some(effect => effect.fly) && !hasKeyword(words, 'FLY')) words.push('FLY');
       const activeDrones = [guardianDrone && 'guardian drone', markerDrone && 'marker drone', shieldDrones && 'shield drone'];
@@ -1519,7 +1636,7 @@ function registeredAberrantsLoadout(unit: Roster[number], catalogue: Catalogue):
   const card = catalogue.get('aberrants')?.find(candidate => candidate.id === 'f4c5f27a-5cb4-5868-a895-d8d6c1236708');
   if (!card) return unit;
   const name = 'Aberrant weapons';
-  const raw = card.meleeWeapons?.flatMap(group => group.profiles).find(raw => {
+  const raw = card.meleeWeapons?.flatMap(group => group.profiles).find((raw): raw is object => {
     const parsed = weaponStats.safeParse(raw);
     const label = parsed.success && parsed.data.name;
     return !!label && key(typeof label === 'string' ? label : label.en) === key(name);
@@ -1557,7 +1674,7 @@ function registeredAbominantLoadout(unit: Roster[number], catalogue: Catalogue):
   const card = catalogue.get('abominant')?.find(candidate => candidate.id === '7513b7ed-5c02-570f-b1a3-974cd2526952');
   if (!card) return unit;
   const name = 'Power sledgehammer';
-  const raw = card.meleeWeapons?.flatMap(group => group.profiles).find(raw => {
+  const raw = card.meleeWeapons?.flatMap(group => group.profiles).find((raw): raw is object => {
     const parsed = weaponStats.safeParse(raw);
     const label = parsed.success && parsed.data.name;
     return !!label && key(typeof label === 'string' ? label : label.en) === key(name);
@@ -1878,7 +1995,7 @@ function registeredPurestrainLoadout(unit: Roster[number], catalogue: Catalogue)
   const card = catalogue.get('purestrain genestealers')?.find(candidate => candidate.id === 'a070396e-3f03-567d-984c-8f65dc57e5ea');
   if (!card) return unit;
   const claw = 'Cult claws and talons';
-  const raw = card.meleeWeapons?.flatMap(group => group.profiles).find(raw => {
+  const raw = card.meleeWeapons?.flatMap(group => group.profiles).find((raw): raw is object => {
     const result = weaponStats.safeParse(raw);
     return result.success && !!result.data.name &&
       key(typeof result.data.name === 'string' ? result.data.name : result.data.name.en) === key(claw);
@@ -1909,7 +2026,7 @@ function registeredScarabsLoadout(unit: Roster[number], catalogue: Catalogue): R
   const card = catalogue.get('canoptek scarab swarms')?.find(candidate => candidate.id === '44f4d714-cd8c-5925-a5aa-e201ca586e96');
   if (!card) return unit;
   const claw = 'Feeder mandibles';
-  const raw = card.meleeWeapons?.flatMap(group => group.profiles).find(raw => {
+  const raw = card.meleeWeapons?.flatMap(group => group.profiles).find((raw): raw is object => {
     const result = weaponStats.safeParse(raw);
     return result.success && !!result.data.name &&
       key(typeof result.data.name === 'string' ? result.data.name : result.data.name.en) === key(claw);
@@ -2632,6 +2749,42 @@ function registeredAnnihilationBargeLoadout(unit: Roster[number], catalogue: Cat
     unresolvedWeapons: undefined, wargear: undefined }] };
 }
 
+// The exact Void Dragon card has one compulsory physical spear with
+// one ranged and two alternate melee profiles, plus two fixed weapons.
+function registeredVoidDragonLoadout(unit: Roster[number], catalogue: Catalogue): Roster[number] {
+  const named = "c'tan shard of the void dragon";
+  const alias = (name: string) => key(name.replace(/[‘’]/g, "'").replace(/\s*[‐‑–—-]\s*/g, ' – '));
+  if (alias(unit.name) !== named || !unit.models.length ||
+      !unit.models.every(model => !model.sourceUnit && hasKeyword(model.keywords, 'NECRONS'))) return unit;
+  const card = catalogue.get(key(unit.name))?.find(candidate => candidate.id === '02c9bae8-99ee-5435-bf83-438502bf958b') ??
+    catalogue.get("c’tan shard of the void dragon")?.find(candidate => candidate.id === '02c9bae8-99ee-5435-bf83-438502bf958b');
+  if (!card) return unit;
+  const spear = 'Spear of the Void Dragon', ranged = spear + ' – Ranged', sweep = spear + ' – Sweep', strike = spear + ' – Strike';
+  const fixed = ['Canoptek tail blades', ranged, sweep, strike, 'Voltaic storm'];
+  const canonical = (name: string) => [...fixed, spear].find(entry => alias(entry) === alias(name));
+  const profiles = new Map([...card.rangedWeapons ?? [], ...card.meleeWeapons ?? []].flatMap(group =>
+    group.profiles.flatMap(raw => {
+      const parsed = weaponStats.safeParse(raw), label = parsed.success && parsed.data.name;
+      const name = label && canonical(typeof label === 'string' ? label : label.en);
+      const profile = name && weaponFromStats(raw, name, 1);
+      return name && profile ? [[name, { ...profile, ...(name === sweep || name === strike ?
+        { modeGroup: [sweep, strike].map(key).sort().join(' | ') } : {}) }] as const] : [];
+    })));
+  if (!fixed.every(name => profiles.has(name))) return unit;
+  const fail = (reason: string): never => { throw new MatchError('C’tan Shard of the Void Dragon · ' + reason); };
+  if (unit.models.length !== 1 || unit.models[0].count !== 1 || alias(unit.models[0].name) !== named) return fail('допустима ровно одна модель Void Dragon');
+  const model = unit.models[0], slots = new Set<string>();
+  for (const item of [...model.weapons ?? [], ...(model.unresolvedWeapons ?? []).map(name => ({ name, count: 1 })),
+      ...(model.wargear ?? []).map(name => ({ name, count: 1 }))]) {
+    const name = canonical(item.name);
+    if (!name) return fail('недопустимое оружие: ' + item.name);
+    if (item.count !== 1 || slots.has(name)) return fail('только один экземпляр каждого штатного профиля');
+    slots.add(name);
+  }
+  if (slots.has(spear) && [ranged, sweep, strike].some(name => slots.has(name))) return fail('Spear of the Void Dragon и его профили обозначают одно оружие');
+  return { ...unit, models: [{ ...model, weapons: fixed.map(name => profiles.get(name)!), unresolvedWeapons: undefined, wargear: undefined }] };
+}
+
 // One normal Canoptek Doomstalker, three compulsory physical profiles.
 function registeredDoomstalkerLoadout(unit: Roster[number], catalogue: Catalogue): Roster[number] {
   const named='canoptek doomstalker';
@@ -2866,7 +3019,7 @@ function registeredConvergenceLoadout(unit: Roster[number], catalogue: Catalogue
       !model.sourceUnit && hasKeyword(model.keywords, 'NECRONS') && hasKeyword(model.keywords, 'CONVERGENCE OF DOMINION'))) return unit;
   const card = catalogue.get(named)?.find(candidate => candidate.id === 'dca6f6bb-b1c6-53fb-8cb2-e75d238522f6');
   const gun = 'Transdimensional abductor';
-  const raw = card?.rangedWeapons?.flatMap(group => group.profiles).find(profile => {
+  const raw = card?.rangedWeapons?.flatMap(group => group.profiles).find((profile): profile is object => {
     const parsed = weaponStats.safeParse(profile);
     const label = parsed.success && parsed.data.name;
     return !!label && key(typeof label === 'string' ? label : label.en) === key(gun);
@@ -3225,6 +3378,41 @@ function registeredSacresantsLoadout(unit: Roster[number], catalogue: Catalogue)
   return {...unit,models};
 }
 
+// The Arco-flagellants datasheet has 3–10 identical models and no wargear
+// alternatives. Recover the mandatory melee profile when import omits it.
+function registeredArcoFlagellantsLoadout(unit: Roster[number], catalogue: Catalogue): Roster[number] {
+  if (key(unit.name) !== 'arco-flagellants' || !unit.models.length ||
+      !unit.models.every(model => !model.sourceUnit && hasKeyword(model.keywords, 'ADEPTA SORORITAS') &&
+        hasKeyword(model.keywords, 'ARCO-FLAGELLANTS'))) return unit;
+  const card = catalogue.get('arco-flagellants')?.find(candidate => candidate.id === '88b82e4e-c012-50aa-976a-9b63482f25b2');
+  if (!card) return unit;
+  const name = 'Arco-flails';
+  const alias = (value: string) => key(value.replace(/\s*[‐‑–—-]\s*/g, '-'));
+  const raw = card.meleeWeapons?.flatMap(group => group.profiles).find(raw => {
+    const parsed = weaponStats.safeParse(raw);
+    const label = parsed.success && parsed.data.name;
+    return !!label && alias(typeof label === 'string' ? label : label.en) === alias(name);
+  });
+  if (!raw) return unit;
+  const profile = weaponFromStats(raw, name, 1);
+  if (!profile) return unit;
+  const error = (reason: string): never => { throw new MatchError('Arco-flagellants · ' + reason); };
+  const count = unit.models.reduce((n, model) => n + model.count, 0);
+  if (count < 3 || count > 10) error('допустимо от трёх до десяти моделей Arco-flagellants');
+  if (unit.models.some(model => !['arco-flagellant','arco-flagellants'].includes(compositionModelKey(model.name))))
+    error('допустимы только модели Arco-flagellants');
+  return {...unit, models: unit.models.map(model => {
+    let equipped = false;
+    for (const item of [...model.weapons ?? [], ...(model.unresolvedWeapons ?? []).map(name => ({name, count: 1})),
+        ...(model.wargear ?? []).map(name => ({name, count: 1}))]) {
+      if (alias(item.name) !== alias(name)) return error('недопустимое оружие: ' + item.name);
+      if (item.count !== 1 || equipped) error('допустим один экземпляр Arco-flails на модель');
+      equipped = true;
+    }
+    return {...model, weapons:[profile], unresolvedWeapons:undefined, wargear:undefined};
+  })};
+}
+
 // Penitent Engines each carry flamers and exactly one of the three
 // physical melee loadouts. The printed replacement uses plural "flails",
 // but the actual GDC weapon profile is singular.
@@ -3331,11 +3519,11 @@ export async function enrichRegisteredRoster(units: Roster): Promise<Roster> {
   const enriched = await enrichGdcRoster(units, true);
   const catalogue = await getCatalogue();
   return enriched.map(original => {
-    const normalized = registeredNeophyteLoadout(registeredAlphusLoadout(registeredAtalanLoadout(registeredAcolyteLoadout(registeredAchillesLoadout(registeredSacresantsLoadout(registeredPenitentEnginesLoadout(registeredSammaelLoadout(registeredAzraelWeaponAlias(original, catalogue), catalogue), catalogue), catalogue), catalogue), catalogue), catalogue), catalogue), catalogue);
+    const normalized = registeredNeophyteLoadout(registeredAlphusLoadout(registeredAtalanLoadout(registeredAcolyteLoadout(registeredAchillesLoadout(registeredSacresantsLoadout(registeredPenitentEnginesLoadout(registeredSammaelLoadout(registeredArcoFlagellantsLoadout(registeredAzraelWeaponAlias(original, catalogue), catalogue), catalogue), catalogue), catalogue), catalogue), catalogue), catalogue), catalogue), catalogue);
     const sanctus = registeredSanctusLoadout(registeredShroudOverlordLoadout(registeredKelermorphLoadout(registeredWarriorLoadout(registeredMagusLoadout(registeredNexosLoadout(registeredReanimatorLoadout(registeredLocusLoadout(registeredClamavusLoadout(registeredNekrosorLoadout(registeredBiophagusLoadout(registeredBenefictusLoadout(registeredMetamorphLoadout(registeredIconwardLoadout(registeredAbominantLoadout(registeredAberrantsLoadout(normalized, catalogue), catalogue), catalogue), catalogue), catalogue), catalogue), catalogue), catalogue), catalogue), catalogue), catalogue), catalogue), catalogue), catalogue), catalogue), catalogue);
     const wraiths = registeredPurestrainLoadout(registeredMacrocytesLoadout(registeredPatriarchLoadout(registeredGeomancerLoadout(registeredPrimusLoadout(registeredPsychomancerLoadout(registeredGoliathTruckLoadout(registeredPlasmancerLoadout(registeredRockgrinderLoadout(registeredChronomancerLoadout(registeredReductusSaboteurLoadout(registeredRoyalWardenLoadout(sanctus, catalogue), catalogue), catalogue), catalogue), catalogue), catalogue), catalogue), catalogue), catalogue), catalogue), catalogue), catalogue);
     const packed = registeredArkLoadout(registeredDoomstalkerLoadout(registeredConvergenceLoadout(registeredCommandBargeLoadout(registeredAnnihilationBargeLoadout(registeredTriarchStalkerLoadout(registeredSpydersLoadout(registeredScarabsLoadout(registeredWraithsLoadout(wraiths, catalogue), catalogue), catalogue), catalogue), catalogue), catalogue), catalogue), catalogue), catalogue);
-    const unit = registeredPriestLoadout(registeredSeraptekLoadout(registeredObeliskLoadout(registeredMonolithLoadout(registeredTesseractVaultLoadout(packed, catalogue), catalogue), catalogue), catalogue), catalogue);
+    const unit = registeredVoidDragonLoadout(registeredPriestLoadout(registeredSeraptekLoadout(registeredObeliskLoadout(registeredMonolithLoadout(registeredTesseractVaultLoadout(packed, catalogue), catalogue), catalogue), catalogue), catalogue), catalogue);
     // Register genuine Sisters wargear per model, not per datasheet. Preserve
     // explicit duplicate information from the import before its rule is deduplicated.
     const sisterCards = catalogue.get(key(unit.name)) ?? [];
@@ -3616,7 +3804,14 @@ export async function referenceProfiles(units: Roster, factions: string[], prefe
 export async function prepareRoster(payload: unknown) {
   try {
     const parsed = Array.isArray(payload) ? roster.parse(payload) : normalizeRoster(payload, await getCatalogue());
-    return enrichGdcRoster(parsed, true);
+    if(Array.isArray(payload)){
+      const issue=gravInhibitorDroneIssue(parsed)??kustomForceFieldIssue(parsed)??iconOfDespairIssue(parsed);
+      if(issue)throw new MatchError(issue);
+    }
+    const prepared = await enrichGdcRoster(parsed, true);
+    const gravIssue = gravInhibitorDroneIssue(prepared)??kustomForceFieldIssue(prepared)??iconOfDespairIssue(prepared);
+    if (gravIssue) throw new MatchError(gravIssue);
+    return prepared;
   }
   catch (error) {
     if (error instanceof MatchError) throw error;

@@ -1,3 +1,4 @@
+import { practiceMode } from './practice-path';
 import { MissionName } from './mission-name';
 import { ArmySubtitle, playerLabel } from './player-label';
 import { deploymentEdges, deploymentOrder } from './deployment-edges';
@@ -230,7 +231,7 @@ export function Scoreboard({ snapshot, controls, events, compact = false }: {
   snapshot: Snapshot; controls?: Pick<Props, 'me' | 'connected' | 'act'>; events?: RoomEvent[]; compact?: boolean;
 }) {
   const idle = !!controls?.connected && !snapshot.finished && snapshot.pending?.type !== 'finish';
-  const canChangeCp = idle;
+  const canChangeCp = idle && !practiceMode;
   const pair = primaryPair(snapshot.missions);
   const players = controls ? deploymentOrder(deploymentEdges(snapshot)) : [1, 2] as const;
   return <div className={compact ? "scoreboard table-scoreboard compact-scoreboard" : "scoreboard table-scoreboard"} aria-label="Счёт на столе">{players.map(player => {
@@ -251,7 +252,7 @@ export function Scoreboard({ snapshot, controls, events, compact = false }: {
     return <div className={'score-card side-' + player} key={player}>
       <span>{playerLabel(player, controls?.me)}{(primary || own) && <small className="primary-name"> · <MissionName
         name={primary ?? 'Основная миссия'} kind="primary" version={snapshot.missions?.pack.source?.version}
-        onAdjust={idle && own ? delta => own.act({ type: 'adjustMissionVP', delta }) : undefined} /></small>}</span>
+        onAdjust={idle && own && !practiceMode ? delta => own.act({ type: 'adjustMissionVP', delta }) : undefined} /></small>}</span>
       <strong><small>Всего</small> {totalPoints(score)} <small>VP</small></strong>
       <span className="score-cp">
         {own && canChangeCp ? <button type="button" className="cp-counter" title="ЛКМ +1 CP · ПКМ −1 CP"
@@ -278,7 +279,7 @@ export function MatchFinishControls({ room, me, connected, act }: Props) {
   const ready = scores?.[me]?.battleReady;
   return <details className="finish-match-controls" open={finalScoring || undefined}>
     <summary>{finalScoring ? 'Итоговый счёт' : 'Завершение партии'}</summary>
-    {battleReady && <button type="button" disabled={!idle}
+    {!practiceMode && battleReady && <button type="button" disabled={!idle}
       onClick={() => act({ type: 'proposeScore', category: 'battleReady', value: ready ? 0 : battleReady })}>
       {ready ? 'Снять Battle Ready' : 'Начислить Battle Ready (+' + battleReady + ' VP)'}
     </button>}

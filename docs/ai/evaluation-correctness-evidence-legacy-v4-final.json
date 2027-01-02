@@ -1,0 +1,173 @@
+{
+  "version": "practice-legacy-corrected-v4-correctness-v2-final",
+  "scope": "same fitted V4 model; corrected deadline and reactive windows, complete repeated disclosed screen; prior calibration invalid by true timing; unopened independent scope",
+  "frozenRuntimeCommit": "2530aec",
+  "runtime": {
+    "baselineFingerprint": "5bf7a888e60c180278a265974b479c152ef86d027c6106624902c352e2130906",
+    "executionFingerprint": "dbe89da184aa7f3202bb3240ffef51f658de834c22bf71de61085857bb691d9a"
+  },
+  "priorCorrectnessEvidence": {
+    "file": "docs/ai/evaluation-correctness-evidence-legacy-v4.json",
+    "sha256": "45c8f07ae30cf327fe17827af521c1332e5cd08cf4d30641474e6d3c5b6a8d52"
+  },
+  "candidate": {
+    "file": ".practice-artifacts/paired-intent-v4-fit/legacy-cap-2.0-l2-0.01.json",
+    "sha256": "74aca320f80f455c06863c8f0e9e5098ad83a2bd84d119ff781c096599c899dc"
+  },
+  "fittedTrainingSplit": {
+    "file": ".practice-artifacts/legacy-intent-v4/split.json",
+    "sha256": "96c801aac53bae5bf0ba0e8fb8d0d908ec890f36dc5d614917ffe3a50260b59f"
+  },
+  "fittedSplitCanonicalSha256": "723051cc70e14ece38f2e94cd636452f1d65435cd710de682bbc8bf4f694f355",
+  "additionalSelectionSplit": {
+    "file": ".practice-artifacts/legacy-intent-v4-onpolicy/split.json",
+    "sha256": "dfc3ef404d310a66b5c78c94555d345cf3ccaeacd81e598d4e671f5f90b860c4"
+  },
+  "selectionSplitCanonicalSha256": "1a38b1b92eb475121fb287f5984909073bf09ac67bcea45f0e25d15dd4e2cae9",
+  "selectionLineageProof": {
+    "file": ".practice-artifacts/legacy-v4-onpolicy-lineage-proof.json",
+    "sha256": "80353fa4eeb7286a4d4638b83e8bac4b7c37eae26d61b839ee4fa5f46686ad55"
+  },
+  "selectionReport": {
+    "file": ".practice-artifacts/paired-intent-v4-onpolicy-fit/report.json",
+    "sha256": "31c44381c4ca61ce575ade54abb68671f8b3e188adcac2d95496450b20977655"
+  },
+  "actualDisclosedR3": {
+    "games": 4,
+    "wins": 3,
+    "losses": 1,
+    "meanVpDiff": 12.75,
+    "allTerminal": true,
+    "exactCommands": 1143,
+    "intentScored": 571,
+    "candidateDecisions": 574,
+    "explicitPublicOnly": 3,
+    "legacyDecisions": 561,
+    "illegal": 0,
+    "fallbacks": 0,
+    "sameAllTapesAsR1R2": true,
+    "report": {
+      "file": ".practice-artifacts/learned-v4-disclosed-screen-r3/summary.json",
+      "sha256": "0e16dbe93d0fdca4d318475ddb1ac4c4743f420d3171c0edd80a2282ac278c94"
+    },
+    "repeatProof": {
+      "file": ".practice-artifacts/learned-v4-disclosed-screen-r3/repeat-proof.json",
+      "sha256": "33df324817cd316d8ea727a3a60d34662b616ee3bfefdbee597b39167a8ff0e9"
+    },
+    "r2RepeatProof": {
+      "file": ".practice-artifacts/learned-v4-disclosed-screen-r2/repeat-proof.json",
+      "sha256": "06248033a5cf720770da7e6466d89f7b3876d418932d2f4549cb3fb3d56b1766"
+    },
+    "note": "repetition of same four disclosed assignments, not new strength evidence"
+  },
+  "invalidPriorPilot": {
+    "all8TerminalExact": true,
+    "actualDecisionMs": 3013.90362,
+    "hardCapMs": 3000,
+    "noSizingAndNoClosedScope": true,
+    "proof": {
+      "file": ".practice-artifacts/evaluation-pilot-legacy-v4/invalid-pilot.json",
+      "sha256": "d60ff762176e3f80f972d41ad993804bfb3b85c3744cefb107177ffd3ae2ab4b"
+    }
+  },
+  "deadlineFix": {
+    "actualSameStateRepeats": 5,
+    "allWithin3000Ms": true,
+    "illegal": 0,
+    "fallback": 0,
+    "provedSourcePatch": {
+      "file": ".practice-artifacts/legacy-v4-deadline-headroom-fix.patch",
+      "sha256": "a0b23fb9de3ebfced541cde97ff999b5fb3408e752e8223e4a884395d97ccb0c"
+    },
+    "proof": {
+      "file": ".practice-artifacts/legacy-v4-deadline-headroom-proof.json",
+      "sha256": "d36866ec72b53ff9dcb48965c36f75c30835ea3c34ba9a7659c674b1fa48e06e"
+    },
+    "focusedRegression": 29
+  },
+  "newWindowCorrectness": {
+    "combinedCandidatesSha256": "f1054aa72c8eeb6baedffdb675c15ba74cb4cf160a4f6cb0f68ad84c333438e3",
+    "combinedPatch": {
+      "file": ".practice-artifacts/movement-parent2-parent6-combined-fix.patch",
+      "sha256": "b4a5048b5f568d172b79f886ef1132a64e64d6b145e8e7a4015d134333af39ec"
+    },
+    "parent2": {
+      "original": 138,
+      "terminalCommandsExact": 313,
+      "illegal": 0,
+      "proof": {
+        "file": ".practice-artifacts/annihilation-parent2-combined/resume.json",
+        "sha256": "935cd724ed04f44848c518fd3aafc53cee518aaca0d92d0d257d891234d5b3fe"
+      }
+    },
+    "parent6": {
+      "original": 135,
+      "intermediate": 145,
+      "terminalCommandsExact": 326,
+      "illegal": 0,
+      "proof": {
+        "file": ".practice-artifacts/movement-parent6-combined-resume-proof.json",
+        "sha256": "569163d4199ac088dd9ae7ed154f38b604b87cdae0182f61a27080c6e3a53def"
+      }
+    },
+    "combinedRegression33": {
+      "file": ".practice-artifacts/movement-parent2-parent6-combined-regression.log",
+      "sha256": "57dabcc6f5777276f937d41f7c8a81399f0cfabbc0597656271db5652434392b"
+    },
+    "note": "both original incomplete training parents remain excluded; corrective-only terminal continuations"
+  },
+  "prospectiveTrainingSide": {
+    "attempted": 8,
+    "terminal": 6,
+    "exactCommands": 2063,
+    "sourcePreflight": {
+      "file": ".practice-artifacts/movement-confirmation-v1-run/preflight.json",
+      "sha256": "77257b0d33c1b3dd627c5978dc7d37d8ec0ce5537ea180af7c127bd6ae08a968"
+    },
+    "sourceSummary": {
+      "file": ".practice-artifacts/movement-confirmation-v1-run/summary.json",
+      "sha256": "6fd2e59b125c5ab445cc1eeee325b7f317ae1129a27097ee7c8766354f442363"
+    },
+    "scenarioKeysReservedDisjoint": true,
+    "note": "metadata-only exclusion verified, no current candidate fitting/selection by these outcomes"
+  },
+  "latestNative": {
+    "passed": 2322,
+    "total": 2329,
+    "skipped": 7,
+    "failed": 0,
+    "log": {
+      "file": ".practice-artifacts/legacy-v4-combined-window-final-native.log",
+      "sha256": "257a7a6abaa4607e5ee1d26c02f17cfe1a464dd00154f4ccc4957c3f7bcaad08"
+    }
+  },
+  "latestBrowser": {
+    "localPassed": 3,
+    "ordinaryPassed": 4,
+    "scriptedHumanActions": 142,
+    "terminalEvents": 291,
+    "replaySnapshots": 292,
+    "forbiddenFieldsNonempty": 0,
+    "baselineOnly": true,
+    "actualUserDB": false,
+    "proof": {
+      "file": "docs/ai/local-practice-final-combined-results.json",
+      "sha256": "e43cc2efc436f98915d3f69fbd1d0e6834cf1dd149be4a2f4a0287406e304f4f"
+    }
+  },
+  "independentScope": {
+    "freshV2": true,
+    "allPriorThreeManifestsExact": true,
+    "remainingFourUnopened": true,
+    "pilotRepeatAll8SamePlanIdSeedsAndBudget": true,
+    "noCandidateTuningFromIndependentResults": true,
+    "requirePositiveLowerCIAndStrictCorrectness": true
+  },
+  "limitations": [
+    "33 of 34 tasks; real journal absent, scripted browser participant not genuine human",
+    "fixed repeated disclosed screen no new strength evidence; actual movement choice no improvement established",
+    "true wall elapsed not artificially clamped; synchronous operation still may overrun and then gate blocks",
+    "no full semantic global TypeScript pass claimed; previously existing diagnostics",
+    "no user DB or deployment"
+  ]
+}
