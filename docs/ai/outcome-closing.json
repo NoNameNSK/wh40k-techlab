@@ -1,0 +1,141 @@
+[
+  {
+    "name": "closing-8233-11-1",
+    "previous": [
+      62,
+      23
+    ],
+    "points": [
+      62,
+      23
+    ]
+  },
+  {
+    "name": "closing-8233-11-2",
+    "previous": [
+      53,
+      22
+    ],
+    "points": [
+      53,
+      22
+    ]
+  },
+  {
+    "name": "closing-8255-9-1-1",
+    "previous": [
+      54,
+      51
+    ],
+    "points": [
+      59,
+      51
+    ],
+    "veto": {
+      "base": {
+        "secondary": 4.373441776154424,
+        "control": 0,
+        "future": 0,
+        "survival": [],
+        "cards": [
+          {
+            "name": "Secure No Man's Land",
+            "vp": 5,
+            "p": 0.8746883552308847,
+            "cheaper": false
+          }
+        ],
+        "score": 4.373441776154424
+      },
+      "best": {
+        "secondary": 6.205496225378056,
+        "control": 0,
+        "future": 0,
+        "survival": [],
+        "cards": [
+          {
+            "name": "Display of Might",
+            "vp": 2,
+            "p": 0.8524766156840933,
+            "cheaper": false
+          },
+          {
+            "name": "Secure No Man's Land",
+            "vp": 5,
+            "p": 0.9001085988019739,
+            "cheaper": false
+          }
+        ],
+        "score": 6.205496225378056
+      },
+      "gain": 1.832054449223632,
+      "protectedAttack": false,
+      "primaryDelta": -7,
+      "changed": false,
+      "round": 5,
+      "unit": "1-1",
+      "version": 262,
+      "original": {
+        "type": "reformUnit",
+        "id": "1-1-0-0",
+        "moves": [
+          {
+            "id": "1-1-0-0",
+            "position": {
+              "x": 15.058,
+              "y": 21.919
+            },
+            "angle": 0
+          }
+        ]
+      },
+      "selected": {
+        "type": "reformUnit",
+        "id": "1-1-0-0",
+        "moves": [
+          {
+            "id": "1-1-0-0",
+            "position": {
+              "x": 15.058,
+              "y": 21.919
+            },
+            "angle": 0
+          }
+        ]
+      }
+    }
+  },
+  {
+    "name": "closing-8255-9-2-1",
+    "previous": [
+      44,
+      56
+    ],
+    "points": [
+      44,
+      56
+    ]
+  },
+  {
+    "name": "closing-8277-10-1-2",
+    "previous": [
+      55,
+      19
+    ],
+    "points": [
+      55,
+      19
+    ]
+  },
+  {
+    "name": "closing-8277-10-2-2",
+    "previous": [
+      54,
+      17
+    ],
+    "points": [
+      54,
+      17
+    ]
+  }
+]

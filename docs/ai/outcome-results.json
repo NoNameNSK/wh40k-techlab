@@ -1,0 +1,2483 @@
+{
+  "summary": [
+    {
+      "stage": "pilot",
+      "variant": "exchange",
+      "wins": 4,
+      "draws": 0,
+      "losses": 2,
+      "margin": 49,
+      "delta": 0,
+      "primary": 177,
+      "secondary": 89,
+      "count": 0,
+      "changed": 0,
+      "fallback": 0
+    },
+    {
+      "stage": "pilot",
+      "variant": "forecast",
+      "wins": 4,
+      "draws": 0,
+      "losses": 2,
+      "margin": 61,
+      "delta": 12,
+      "primary": 182,
+      "secondary": 88,
+      "count": 55,
+      "changed": 4,
+      "fallback": 0
+    },
+    {
+      "stage": "pilot",
+      "variant": "verified",
+      "wins": 4,
+      "draws": 0,
+      "losses": 2,
+      "margin": 78,
+      "delta": 29,
+      "primary": 182,
+      "secondary": 99,
+      "count": 62,
+      "changed": 2,
+      "fallback": 0
+    },
+    {
+      "stage": "final",
+      "variant": "exchange",
+      "wins": 6,
+      "draws": 0,
+      "losses": 6,
+      "margin": -5,
+      "delta": 0,
+      "primary": 333,
+      "secondary": 129,
+      "count": 0,
+      "changed": 0,
+      "fallback": 0
+    },
+    {
+      "stage": "final",
+      "variant": "forecast",
+      "wins": 7,
+      "draws": 0,
+      "losses": 5,
+      "margin": 32,
+      "delta": 37,
+      "primary": 341,
+      "secondary": 147,
+      "count": 102,
+      "changed": 8,
+      "fallback": 0
+    },
+    {
+      "stage": "final",
+      "variant": "verified",
+      "wins": 7,
+      "draws": 0,
+      "losses": 5,
+      "margin": 48,
+      "delta": 53,
+      "primary": 344,
+      "secondary": 157,
+      "count": 118,
+      "changed": 7,
+      "fallback": 0
+    }
+  ],
+  "rows": [
+    {
+      "name": "exchange-8101-9-1",
+      "variant": "exchange",
+      "stage": "pilot",
+      "lineup": 0,
+      "seat": 1,
+      "first": false,
+      "points": [
+        39,
+        46
+      ],
+      "margin": -7,
+      "delta": 0,
+      "primary": 27,
+      "secondary": 12,
+      "fallback": 0,
+      "corrections": [],
+      "count": 0,
+      "changed": []
+    },
+    {
+      "name": "forecast-8101-9-1",
+      "variant": "forecast",
+      "stage": "pilot",
+      "lineup": 0,
+      "seat": 1,
+      "first": false,
+      "points": [
+        35,
+        43
+      ],
+      "margin": -8,
+      "delta": -1,
+      "primary": 27,
+      "secondary": 8,
+      "fallback": 0,
+      "corrections": [],
+      "count": 7,
+      "changed": [
+        {
+          "base": {
+            "secondary": 0,
+            "control": 1.3371414088039224,
+            "future": -0.33442141286141946,
+            "survival": [
+              0.9720104792329884,
+              0.937878161458344
+            ],
+            "cards": [],
+            "score": 2.3398614047464252
+          },
+          "best": {
+            "secondary": 0,
+            "control": 2.730809949344722,
+            "future": -0.297748138125947,
+            "survival": [
+              0.975109731241927,
+              0.9445412126626465
+            ],
+            "cards": [],
+            "score": 5.163871760563497
+          },
+          "gain": 2.8240103558170717,
+          "changed": true,
+          "round": 3,
+          "unit": "1-2",
+          "version": 148,
+          "original": {
+            "type": "reformUnit",
+            "id": "1-2-0-0",
+            "moves": [
+              {
+                "id": "1-2-0-0",
+                "position": {
+                  "x": 15.304,
+                  "y": 28.15
+                },
+                "angle": 0
+              }
+            ]
+          },
+          "selected": {
+            "type": "reformUnit",
+            "id": "1-2-0-0",
+            "moves": [
+              {
+                "id": "1-2-0-0",
+                "position": {
+                  "x": 7.317,
+                  "y": 22.901
+                },
+                "angle": 0
+              }
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "verified-8101-9-1",
+      "variant": "verified",
+      "stage": "pilot",
+      "lineup": 0,
+      "seat": 1,
+      "first": false,
+      "points": [
+        39,
+        46
+      ],
+      "margin": -7,
+      "delta": 0,
+      "primary": 27,
+      "secondary": 12,
+      "fallback": 0,
+      "corrections": [],
+      "count": 12,
+      "changed": []
+    },
+    {
+      "name": "exchange-8101-9-2",
+      "variant": "exchange",
+      "stage": "pilot",
+      "lineup": 0,
+      "seat": 2,
+      "first": true,
+      "points": [
+        47,
+        68
+      ],
+      "margin": 21,
+      "delta": 0,
+      "primary": 45,
+      "secondary": 23,
+      "fallback": 0,
+      "corrections": [],
+      "count": 0,
+      "changed": []
+    },
+    {
+      "name": "forecast-8101-9-2",
+      "variant": "forecast",
+      "stage": "pilot",
+      "lineup": 0,
+      "seat": 2,
+      "first": true,
+      "points": [
+        47,
+        68
+      ],
+      "margin": 21,
+      "delta": 0,
+      "primary": 45,
+      "secondary": 23,
+      "fallback": 0,
+      "corrections": [],
+      "count": 15,
+      "changed": []
+    },
+    {
+      "name": "verified-8101-9-2",
+      "variant": "verified",
+      "stage": "pilot",
+      "lineup": 0,
+      "seat": 2,
+      "first": true,
+      "points": [
+        47,
+        68
+      ],
+      "margin": 21,
+      "delta": 0,
+      "primary": 45,
+      "secondary": 23,
+      "fallback": 0,
+      "corrections": [],
+      "count": 15,
+      "changed": []
+    },
+    {
+      "name": "exchange-8123-10-1-1",
+      "variant": "exchange",
+      "stage": "pilot",
+      "lineup": 1,
+      "seat": 1,
+      "first": true,
+      "points": [
+        52,
+        19
+      ],
+      "margin": 33,
+      "delta": 0,
+      "primary": 31,
+      "secondary": 21,
+      "fallback": 0,
+      "corrections": [],
+      "count": 0,
+      "changed": []
+    },
+    {
+      "name": "forecast-8123-10-1-1",
+      "variant": "forecast",
+      "stage": "pilot",
+      "lineup": 1,
+      "seat": 1,
+      "first": true,
+      "points": [
+        60,
+        14
+      ],
+      "margin": 46,
+      "delta": 13,
+      "primary": 36,
+      "secondary": 24,
+      "fallback": 0,
+      "corrections": [],
+      "count": 2,
+      "changed": [
+        {
+          "base": {
+            "secondary": 2.3803917251478905,
+            "control": 1.74617317001206,
+            "future": -0.7989223128617913,
+            "survival": [
+              0.9751104092163712,
+              0.9445426759239883
+            ],
+            "cards": [
+              {
+                "name": "A Tempting Target",
+                "vp": 5,
+                "p": 0.9521566900591563,
+                "cheaper": true
+              }
+            ],
+            "score": 5.073815752310219
+          },
+          "best": {
+            "secondary": 2.380087748263367,
+            "control": 2.3638590967619493,
+            "future": -0.8314537922470968,
+            "survival": [
+              0.974083513201666,
+              0.942329203682313
+            ],
+            "cards": [
+              {
+                "name": "A Tempting Target",
+                "vp": 5,
+                "p": 0.9520350993053468,
+                "cheaper": true
+              }
+            ],
+            "score": 6.276352149540169
+          },
+          "gain": 1.2025363972299496,
+          "changed": true,
+          "round": 1,
+          "unit": "1-0",
+          "version": 32,
+          "original": {
+            "type": "reformUnit",
+            "id": "1-0-0-0",
+            "moves": [
+              {
+                "id": "1-0-0-0",
+                "position": {
+                  "x": 30.301,
+                  "y": 12.499
+                },
+                "angle": 0
+              }
+            ]
+          },
+          "selected": {
+            "type": "reformUnit",
+            "id": "1-0-0-0",
+            "moves": [
+              {
+                "id": "1-0-0-0",
+                "position": {
+                  "x": 28.34,
+                  "y": 13.841
+                },
+                "angle": 0
+              }
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "verified-8123-10-1-1",
+      "variant": "verified",
+      "stage": "pilot",
+      "lineup": 1,
+      "seat": 1,
+      "first": true,
+      "points": [
+        60,
+        14
+      ],
+      "margin": 46,
+      "delta": 13,
+      "primary": 36,
+      "secondary": 24,
+      "fallback": 0,
+      "corrections": [],
+      "count": 2,
+      "changed": [
+        {
+          "base": {
+            "secondary": 2.3803917251478905,
+            "control": 1.74617317001206,
+            "future": -0.7989223128617913,
+            "survival": [
+              0.9751104092163712,
+              0.9445426759239883
+            ],
+            "cards": [
+              {
+                "name": "A Tempting Target",
+                "vp": 5,
+                "p": 0.9521566900591563,
+                "cheaper": true
+              }
+            ],
+            "score": 5.073815752310219
+          },
+          "best": {
+            "secondary": 2.380087748263367,
+            "control": 2.3638590967619493,
+            "future": -0.8314537922470968,
+            "survival": [
+              0.974083513201666,
+              0.942329203682313
+            ],
+            "cards": [
+              {
+                "name": "A Tempting Target",
+                "vp": 5,
+                "p": 0.9520350993053468,
+                "cheaper": true
+              }
+            ],
+            "score": 6.276352149540169
+          },
+          "gain": 1.2025363972299496,
+          "protectedAttack": false,
+          "changed": true,
+          "round": 1,
+          "unit": "1-0",
+          "version": 32,
+          "original": {
+            "type": "reformUnit",
+            "id": "1-0-0-0",
+            "moves": [
+              {
+                "id": "1-0-0-0",
+                "position": {
+                  "x": 30.301,
+                  "y": 12.499
+                },
+                "angle": 0
+              }
+            ]
+          },
+          "selected": {
+            "type": "reformUnit",
+            "id": "1-0-0-0",
+            "moves": [
+              {
+                "id": "1-0-0-0",
+                "position": {
+                  "x": 28.34,
+                  "y": 13.841
+                },
+                "angle": 0
+              }
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "exchange-8123-10-2-1",
+      "variant": "exchange",
+      "stage": "pilot",
+      "lineup": 1,
+      "seat": 2,
+      "first": false,
+      "points": [
+        59,
+        12
+      ],
+      "margin": -47,
+      "delta": 0,
+      "primary": 12,
+      "secondary": 0,
+      "fallback": 0,
+      "corrections": [],
+      "count": 0,
+      "changed": []
+    },
+    {
+      "name": "forecast-8123-10-2-1",
+      "variant": "forecast",
+      "stage": "pilot",
+      "lineup": 1,
+      "seat": 2,
+      "first": false,
+      "points": [
+        50,
+        19
+      ],
+      "margin": -31,
+      "delta": 16,
+      "primary": 12,
+      "secondary": 7,
+      "fallback": 0,
+      "corrections": [],
+      "count": 2,
+      "changed": [
+        {
+          "base": {
+            "secondary": 0,
+            "control": 1.389253902651133,
+            "future": -4.243677407243766,
+            "survival": [
+              0.7771378861631363,
+              0.6025378051479208
+            ],
+            "cards": [],
+            "score": -1.4651696019414997
+          },
+          "best": {
+            "secondary": 0,
+            "control": 1.389409714263108,
+            "future": -2.6400461738136096,
+            "survival": [
+              0.8659492028107607,
+              0.7374183886489207
+            ],
+            "cards": [],
+            "score": 0.1387732547126066
+          },
+          "gain": 1.6039428566541063,
+          "changed": true,
+          "round": 1,
+          "unit": "2-0",
+          "version": 56,
+          "original": {
+            "type": "reformUnit",
+            "id": "2-0-0-0",
+            "moves": [
+              {
+                "id": "2-0-0-0",
+                "position": {
+                  "x": 34.392,
+                  "y": 29.38
+                },
+                "angle": 0
+              }
+            ]
+          },
+          "selected": {
+            "type": "reformUnit",
+            "id": "2-0-0-0",
+            "moves": [
+              {
+                "id": "2-0-0-0",
+                "position": {
+                  "x": 41.701,
+                  "y": 32.966
+                },
+                "angle": 0
+              }
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "verified-8123-10-2-1",
+      "variant": "verified",
+      "stage": "pilot",
+      "lineup": 1,
+      "seat": 2,
+      "first": false,
+      "points": [
+        50,
+        19
+      ],
+      "margin": -31,
+      "delta": 16,
+      "primary": 12,
+      "secondary": 7,
+      "fallback": 0,
+      "corrections": [],
+      "count": 2,
+      "changed": [
+        {
+          "base": {
+            "secondary": 0,
+            "control": 1.389253902651133,
+            "future": -4.243677407243766,
+            "survival": [
+              0.7771378861631363,
+              0.6025378051479208
+            ],
+            "cards": [],
+            "score": -1.4651696019414997
+          },
+          "best": {
+            "secondary": 0,
+            "control": 1.389409714263108,
+            "future": -2.6400461738136096,
+            "survival": [
+              0.8659492028107607,
+              0.7374183886489207
+            ],
+            "cards": [],
+            "score": 0.1387732547126066
+          },
+          "gain": 1.6039428566541063,
+          "protectedAttack": false,
+          "changed": true,
+          "round": 1,
+          "unit": "2-0",
+          "version": 56,
+          "original": {
+            "type": "reformUnit",
+            "id": "2-0-0-0",
+            "moves": [
+              {
+                "id": "2-0-0-0",
+                "position": {
+                  "x": 34.392,
+                  "y": 29.38
+                },
+                "angle": 0
+              }
+            ]
+          },
+          "selected": {
+            "type": "reformUnit",
+            "id": "2-0-0-0",
+            "moves": [
+              {
+                "id": "2-0-0-0",
+                "position": {
+                  "x": 41.701,
+                  "y": 32.966
+                },
+                "angle": 0
+              }
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "exchange-8145-11-1-2",
+      "variant": "exchange",
+      "stage": "pilot",
+      "lineup": 2,
+      "seat": 1,
+      "first": true,
+      "points": [
+        65,
+        32
+      ],
+      "margin": 33,
+      "delta": 0,
+      "primary": 41,
+      "secondary": 24,
+      "fallback": 0,
+      "corrections": [],
+      "count": 0,
+      "changed": []
+    },
+    {
+      "name": "forecast-8145-11-1-2",
+      "variant": "forecast",
+      "stage": "pilot",
+      "lineup": 2,
+      "seat": 1,
+      "first": true,
+      "points": [
+        58,
+        41
+      ],
+      "margin": 17,
+      "delta": -16,
+      "primary": 41,
+      "secondary": 17,
+      "fallback": 0,
+      "corrections": [],
+      "count": 11,
+      "changed": [
+        {
+          "base": {
+            "secondary": 0,
+            "control": 0.9886870293164903,
+            "future": -0.09658687464269583,
+            "survival": [
+              0.9748845054592316
+            ],
+            "cards": [],
+            "score": 1.8807871839902848
+          },
+          "best": {
+            "secondary": 0,
+            "control": 1.7896074911146331,
+            "future": -0.10189365538220721,
+            "survival": [
+              0.9735045827400701
+            ],
+            "cards": [],
+            "score": 3.477321326847059
+          },
+          "gain": 1.5965341428567743,
+          "changed": true,
+          "round": 4,
+          "unit": "1-1",
+          "version": 164,
+          "original": {
+            "type": "reformUnit",
+            "id": "1-1-0-0",
+            "moves": [
+              {
+                "id": "1-1-0-0",
+                "position": {
+                  "x": 56.963,
+                  "y": 28.103
+                },
+                "angle": 0
+              }
+            ]
+          },
+          "selected": {
+            "type": "reformUnit",
+            "id": "1-1-0-0",
+            "moves": [
+              {
+                "id": "1-1-0-0",
+                "position": {
+                  "x": 54.563,
+                  "y": 19.146
+                },
+                "angle": 0
+              }
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "verified-8145-11-1-2",
+      "variant": "verified",
+      "stage": "pilot",
+      "lineup": 2,
+      "seat": 1,
+      "first": true,
+      "points": [
+        65,
+        32
+      ],
+      "margin": 33,
+      "delta": 0,
+      "primary": 41,
+      "secondary": 24,
+      "fallback": 0,
+      "corrections": [],
+      "count": 13,
+      "changed": []
+    },
+    {
+      "name": "exchange-8145-11-2-2",
+      "variant": "exchange",
+      "stage": "pilot",
+      "lineup": 2,
+      "seat": 2,
+      "first": false,
+      "points": [
+        14,
+        30
+      ],
+      "margin": 16,
+      "delta": 0,
+      "primary": 21,
+      "secondary": 9,
+      "fallback": 0,
+      "corrections": [],
+      "count": 0,
+      "changed": []
+    },
+    {
+      "name": "forecast-8145-11-2-2",
+      "variant": "forecast",
+      "stage": "pilot",
+      "lineup": 2,
+      "seat": 2,
+      "first": false,
+      "points": [
+        14,
+        30
+      ],
+      "margin": 16,
+      "delta": 0,
+      "primary": 21,
+      "secondary": 9,
+      "fallback": 0,
+      "corrections": [],
+      "count": 18,
+      "changed": []
+    },
+    {
+      "name": "verified-8145-11-2-2",
+      "variant": "verified",
+      "stage": "pilot",
+      "lineup": 2,
+      "seat": 2,
+      "first": false,
+      "points": [
+        14,
+        30
+      ],
+      "margin": 16,
+      "delta": 0,
+      "primary": 21,
+      "secondary": 9,
+      "fallback": 0,
+      "corrections": [],
+      "count": 18,
+      "changed": []
+    },
+    {
+      "name": "exchange-8167-10-1",
+      "variant": "exchange",
+      "stage": "final",
+      "lineup": 0,
+      "seat": 1,
+      "first": false,
+      "points": [
+        31,
+        48
+      ],
+      "margin": -17,
+      "delta": 0,
+      "primary": 19,
+      "secondary": 12,
+      "fallback": 0,
+      "corrections": [],
+      "count": 0,
+      "changed": []
+    },
+    {
+      "name": "forecast-8167-10-1",
+      "variant": "forecast",
+      "stage": "final",
+      "lineup": 0,
+      "seat": 1,
+      "first": false,
+      "points": [
+        31,
+        48
+      ],
+      "margin": -17,
+      "delta": 0,
+      "primary": 19,
+      "secondary": 12,
+      "fallback": 0,
+      "corrections": [],
+      "count": 10,
+      "changed": []
+    },
+    {
+      "name": "verified-8167-10-1",
+      "variant": "verified",
+      "stage": "final",
+      "lineup": 0,
+      "seat": 1,
+      "first": false,
+      "points": [
+        31,
+        48
+      ],
+      "margin": -17,
+      "delta": 0,
+      "primary": 19,
+      "secondary": 12,
+      "fallback": 0,
+      "corrections": [],
+      "count": 10,
+      "changed": []
+    },
+    {
+      "name": "exchange-8167-10-2",
+      "variant": "exchange",
+      "stage": "final",
+      "lineup": 0,
+      "seat": 2,
+      "first": true,
+      "points": [
+        43,
+        21
+      ],
+      "margin": -22,
+      "delta": 0,
+      "primary": 14,
+      "secondary": 7,
+      "fallback": 0,
+      "corrections": [],
+      "count": 0,
+      "changed": []
+    },
+    {
+      "name": "forecast-8167-10-2",
+      "variant": "forecast",
+      "stage": "final",
+      "lineup": 0,
+      "seat": 2,
+      "first": true,
+      "points": [
+        43,
+        19
+      ],
+      "margin": -24,
+      "delta": -2,
+      "primary": 14,
+      "secondary": 5,
+      "fallback": 0,
+      "corrections": [],
+      "count": 8,
+      "changed": [
+        {
+          "base": {
+            "secondary": 0,
+            "control": 1.3709966391744226,
+            "future": -1.5012037300753986,
+            "survival": [
+              0.7172838915586419,
+              0.5244840301074947
+            ],
+            "cards": [],
+            "score": 1.2407895482734466
+          },
+          "best": {
+            "secondary": 0,
+            "control": 1.3720822930781653,
+            "future": -0.4087014229743814,
+            "survival": [
+              0.9275861298960503,
+              0.847764451615624
+            ],
+            "cards": [],
+            "score": 2.335463163181949
+          },
+          "gain": 1.0946736149085026,
+          "changed": true,
+          "round": 3,
+          "unit": "2-1",
+          "version": 128,
+          "original": {
+            "type": "reformUnit",
+            "id": "2-1-0-0",
+            "moves": [
+              {
+                "id": "2-1-0-0",
+                "position": {
+                  "x": 26.086,
+                  "y": 26.321
+                },
+                "angle": 0
+              }
+            ]
+          },
+          "selected": {
+            "type": "reformUnit",
+            "id": "2-1-0-0",
+            "moves": [
+              {
+                "id": "2-1-0-0",
+                "position": {
+                  "x": 37.695,
+                  "y": 36.855
+                },
+                "angle": 0
+              }
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "verified-8167-10-2",
+      "variant": "verified",
+      "stage": "final",
+      "lineup": 0,
+      "seat": 2,
+      "first": true,
+      "points": [
+        43,
+        19
+      ],
+      "margin": -24,
+      "delta": -2,
+      "primary": 14,
+      "secondary": 5,
+      "fallback": 0,
+      "corrections": [],
+      "count": 8,
+      "changed": [
+        {
+          "base": {
+            "secondary": 0,
+            "control": 1.3709966391744226,
+            "future": -1.5012037300753986,
+            "survival": [
+              0.7172838915586419,
+              0.5244840301074947
+            ],
+            "cards": [],
+            "score": 1.2407895482734466
+          },
+          "best": {
+            "secondary": 0,
+            "control": 1.3720822930781653,
+            "future": -0.4087014229743814,
+            "survival": [
+              0.9275861298960503,
+              0.847764451615624
+            ],
+            "cards": [],
+            "score": 2.335463163181949
+          },
+          "gain": 1.0946736149085026,
+          "protectedAttack": false,
+          "changed": true,
+          "round": 3,
+          "unit": "2-1",
+          "version": 128,
+          "original": {
+            "type": "reformUnit",
+            "id": "2-1-0-0",
+            "moves": [
+              {
+                "id": "2-1-0-0",
+                "position": {
+                  "x": 26.086,
+                  "y": 26.321
+                },
+                "angle": 0
+              }
+            ]
+          },
+          "selected": {
+            "type": "reformUnit",
+            "id": "2-1-0-0",
+            "moves": [
+              {
+                "id": "2-1-0-0",
+                "position": {
+                  "x": 37.695,
+                  "y": 36.855
+                },
+                "angle": 0
+              }
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "exchange-8189-11-1-1",
+      "variant": "exchange",
+      "stage": "final",
+      "lineup": 1,
+      "seat": 1,
+      "first": true,
+      "points": [
+        46,
+        23
+      ],
+      "margin": 23,
+      "delta": 0,
+      "primary": 31,
+      "secondary": 15,
+      "fallback": 0,
+      "corrections": [],
+      "count": 0,
+      "changed": []
+    },
+    {
+      "name": "forecast-8189-11-1-1",
+      "variant": "forecast",
+      "stage": "final",
+      "lineup": 1,
+      "seat": 1,
+      "first": true,
+      "points": [
+        46,
+        23
+      ],
+      "margin": 23,
+      "delta": 0,
+      "primary": 31,
+      "secondary": 15,
+      "fallback": 0,
+      "corrections": [],
+      "count": 10,
+      "changed": []
+    },
+    {
+      "name": "verified-8189-11-1-1",
+      "variant": "verified",
+      "stage": "final",
+      "lineup": 1,
+      "seat": 1,
+      "first": true,
+      "points": [
+        46,
+        23
+      ],
+      "margin": 23,
+      "delta": 0,
+      "primary": 31,
+      "secondary": 15,
+      "fallback": 0,
+      "corrections": [],
+      "count": 10,
+      "changed": []
+    },
+    {
+      "name": "exchange-8189-11-2-1",
+      "variant": "exchange",
+      "stage": "final",
+      "lineup": 1,
+      "seat": 2,
+      "first": false,
+      "points": [
+        24,
+        36
+      ],
+      "margin": 12,
+      "delta": 0,
+      "primary": 31,
+      "secondary": 5,
+      "fallback": 0,
+      "corrections": [],
+      "count": 0,
+      "changed": []
+    },
+    {
+      "name": "forecast-8189-11-2-1",
+      "variant": "forecast",
+      "stage": "final",
+      "lineup": 1,
+      "seat": 2,
+      "first": false,
+      "points": [
+        26,
+        42
+      ],
+      "margin": 16,
+      "delta": 4,
+      "primary": 26,
+      "secondary": 16,
+      "fallback": 0,
+      "corrections": [],
+      "count": 5,
+      "changed": [
+        {
+          "base": {
+            "secondary": 0,
+            "control": 1.98187536007727,
+            "future": -1.0708244355130465,
+            "survival": [
+              0.9090734871323247,
+              0.8129601438334563
+            ],
+            "cards": [],
+            "score": 2.8929262846414936
+          },
+          "best": {
+            "secondary": 4.461806353113854,
+            "control": 1.339209489386052,
+            "future": -2.131375692547872,
+            "survival": [
+              0.8122936563849257,
+              0.6529358452842543
+            ],
+            "cards": [
+              {
+                "name": "Centre Ground",
+                "vp": 5,
+                "p": 0.8923612706227707,
+                "cheaper": false
+              }
+            ],
+            "score": 5.008849639338086
+          },
+          "gain": 2.1159233546965925,
+          "changed": true,
+          "round": 2,
+          "unit": "2-1",
+          "version": 93,
+          "original": {
+            "type": "reformUnit",
+            "id": "2-1-0-0",
+            "moves": [
+              {
+                "id": "2-1-0-0",
+                "position": {
+                  "x": 44.075,
+                  "y": 27.002
+                },
+                "angle": 0
+              }
+            ]
+          },
+          "selected": {
+            "type": "reformUnit",
+            "id": "2-1-0-0",
+            "moves": [
+              {
+                "id": "2-1-0-0",
+                "position": {
+                  "x": 30.1,
+                  "y": 22.685
+                },
+                "angle": 0
+              }
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "verified-8189-11-2-1",
+      "variant": "verified",
+      "stage": "final",
+      "lineup": 1,
+      "seat": 2,
+      "first": false,
+      "points": [
+        26,
+        42
+      ],
+      "margin": 16,
+      "delta": 4,
+      "primary": 26,
+      "secondary": 16,
+      "fallback": 0,
+      "corrections": [],
+      "count": 5,
+      "changed": [
+        {
+          "base": {
+            "secondary": 0,
+            "control": 1.98187536007727,
+            "future": -1.0708244355130465,
+            "survival": [
+              0.9090734871323247,
+              0.8129601438334563
+            ],
+            "cards": [],
+            "score": 2.8929262846414936
+          },
+          "best": {
+            "secondary": 4.461806353113854,
+            "control": 1.339209489386052,
+            "future": -2.131375692547872,
+            "survival": [
+              0.8122936563849257,
+              0.6529358452842543
+            ],
+            "cards": [
+              {
+                "name": "Centre Ground",
+                "vp": 5,
+                "p": 0.8923612706227707,
+                "cheaper": false
+              }
+            ],
+            "score": 5.008849639338086
+          },
+          "gain": 2.1159233546965925,
+          "protectedAttack": false,
+          "changed": true,
+          "round": 2,
+          "unit": "2-1",
+          "version": 93,
+          "original": {
+            "type": "reformUnit",
+            "id": "2-1-0-0",
+            "moves": [
+              {
+                "id": "2-1-0-0",
+                "position": {
+                  "x": 44.075,
+                  "y": 27.002
+                },
+                "angle": 0
+              }
+            ]
+          },
+          "selected": {
+            "type": "reformUnit",
+            "id": "2-1-0-0",
+            "moves": [
+              {
+                "id": "2-1-0-0",
+                "position": {
+                  "x": 30.1,
+                  "y": 22.685
+                },
+                "angle": 0
+              }
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "exchange-8211-9-1-2",
+      "variant": "exchange",
+      "stage": "final",
+      "lineup": 2,
+      "seat": 1,
+      "first": true,
+      "points": [
+        39,
+        42
+      ],
+      "margin": -3,
+      "delta": 0,
+      "primary": 29,
+      "secondary": 10,
+      "fallback": 0,
+      "corrections": [],
+      "count": 0,
+      "changed": []
+    },
+    {
+      "name": "forecast-8211-9-1-2",
+      "variant": "forecast",
+      "stage": "final",
+      "lineup": 2,
+      "seat": 1,
+      "first": true,
+      "points": [
+        39,
+        42
+      ],
+      "margin": -3,
+      "delta": 0,
+      "primary": 29,
+      "secondary": 10,
+      "fallback": 0,
+      "corrections": [],
+      "count": 13,
+      "changed": []
+    },
+    {
+      "name": "verified-8211-9-1-2",
+      "variant": "verified",
+      "stage": "final",
+      "lineup": 2,
+      "seat": 1,
+      "first": true,
+      "points": [
+        39,
+        42
+      ],
+      "margin": -3,
+      "delta": 0,
+      "primary": 29,
+      "secondary": 10,
+      "fallback": 0,
+      "corrections": [],
+      "count": 13,
+      "changed": []
+    },
+    {
+      "name": "exchange-8211-9-2-2",
+      "variant": "exchange",
+      "stage": "final",
+      "lineup": 2,
+      "seat": 2,
+      "first": false,
+      "points": [
+        51,
+        32
+      ],
+      "margin": -19,
+      "delta": 0,
+      "primary": 26,
+      "secondary": 6,
+      "fallback": 0,
+      "corrections": [],
+      "count": 0,
+      "changed": []
+    },
+    {
+      "name": "forecast-8211-9-2-2",
+      "variant": "forecast",
+      "stage": "final",
+      "lineup": 2,
+      "seat": 2,
+      "first": false,
+      "points": [
+        27,
+        58
+      ],
+      "margin": 31,
+      "delta": 50,
+      "primary": 44,
+      "secondary": 14,
+      "fallback": 0,
+      "corrections": [],
+      "count": 5,
+      "changed": [
+        {
+          "base": {
+            "secondary": 0,
+            "control": 1.5828189959009942,
+            "future": -1.7343311368378376,
+            "survival": [
+              0.8462960336655454,
+              0.7053335586965154
+            ],
+            "cards": [],
+            "score": 1.4313068549641508
+          },
+          "best": {
+            "secondary": 0,
+            "control": 1.7778126310598203,
+            "future": -0.9670179365458439,
+            "survival": [
+              0.9166255768182243,
+              0.8269757395209636
+            ],
+            "cards": [],
+            "score": 2.588607325573797
+          },
+          "gain": 1.1573004706096461,
+          "changed": true,
+          "round": 2,
+          "unit": "2-0",
+          "version": 93,
+          "original": {
+            "type": "reformUnit",
+            "id": "2-0-0-0",
+            "moves": [
+              {
+                "id": "2-0-0-0",
+                "position": {
+                  "x": 30.181,
+                  "y": 22.046
+                },
+                "angle": 0
+              }
+            ]
+          },
+          "selected": {
+            "type": "reformUnit",
+            "id": "2-0-0-0",
+            "moves": [
+              {
+                "id": "2-0-0-0",
+                "position": {
+                  "x": 40.632,
+                  "y": 16.808
+                },
+                "angle": 0
+              }
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "verified-8211-9-2-2",
+      "variant": "verified",
+      "stage": "final",
+      "lineup": 2,
+      "seat": 2,
+      "first": false,
+      "points": [
+        27,
+        58
+      ],
+      "margin": 31,
+      "delta": 50,
+      "primary": 44,
+      "secondary": 14,
+      "fallback": 0,
+      "corrections": [],
+      "count": 5,
+      "changed": [
+        {
+          "base": {
+            "secondary": 0,
+            "control": 1.5828189959009942,
+            "future": -1.7343311368378376,
+            "survival": [
+              0.8462960336655454,
+              0.7053335586965154
+            ],
+            "cards": [],
+            "score": 1.4313068549641508
+          },
+          "best": {
+            "secondary": 0,
+            "control": 1.7778126310598203,
+            "future": -0.9670179365458439,
+            "survival": [
+              0.9166255768182243,
+              0.8269757395209636
+            ],
+            "cards": [],
+            "score": 2.588607325573797
+          },
+          "gain": 1.1573004706096461,
+          "protectedAttack": false,
+          "changed": true,
+          "round": 2,
+          "unit": "2-0",
+          "version": 93,
+          "original": {
+            "type": "reformUnit",
+            "id": "2-0-0-0",
+            "moves": [
+              {
+                "id": "2-0-0-0",
+                "position": {
+                  "x": 30.181,
+                  "y": 22.046
+                },
+                "angle": 0
+              }
+            ]
+          },
+          "selected": {
+            "type": "reformUnit",
+            "id": "2-0-0-0",
+            "moves": [
+              {
+                "id": "2-0-0-0",
+                "position": {
+                  "x": 40.632,
+                  "y": 16.808
+                },
+                "angle": 0
+              }
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "exchange-8233-11-1",
+      "variant": "exchange",
+      "stage": "final",
+      "lineup": 0,
+      "seat": 1,
+      "first": false,
+      "points": [
+        62,
+        23
+      ],
+      "margin": 39,
+      "delta": 0,
+      "primary": 41,
+      "secondary": 21,
+      "fallback": 0,
+      "corrections": [],
+      "count": 0,
+      "changed": []
+    },
+    {
+      "name": "forecast-8233-11-1",
+      "variant": "forecast",
+      "stage": "final",
+      "lineup": 0,
+      "seat": 1,
+      "first": false,
+      "points": [
+        50,
+        33
+      ],
+      "margin": 17,
+      "delta": -22,
+      "primary": 36,
+      "secondary": 14,
+      "fallback": 0,
+      "corrections": [],
+      "count": 5,
+      "changed": [
+        {
+          "base": {
+            "secondary": 0,
+            "control": 2.0185878697955055,
+            "future": -1.6457334151901002,
+            "survival": [
+              0.9211757616118593,
+              0.8355407585486918
+            ],
+            "cards": [],
+            "score": 2.391442324400911
+          },
+          "best": {
+            "secondary": 0,
+            "control": 2.4792891440568203,
+            "future": -1.212581038515368,
+            "survival": [
+              0.9424515683869698,
+              0.8768403766218141
+            ],
+            "cards": [],
+            "score": 3.7459972495982727
+          },
+          "gain": 1.3545549251973616,
+          "protectedAttack": false,
+          "changed": true,
+          "round": 2,
+          "unit": "1-0",
+          "version": 102,
+          "original": {
+            "type": "reformUnit",
+            "id": "1-0-0-0",
+            "moves": [
+              {
+                "id": "1-0-0-0",
+                "position": {
+                  "x": 26.686,
+                  "y": 19.768
+                },
+                "angle": 0
+              }
+            ]
+          },
+          "selected": {
+            "type": "reformUnit",
+            "id": "1-0-0-0",
+            "moves": [
+              {
+                "id": "1-0-0-0",
+                "position": {
+                  "x": 18.064,
+                  "y": 16.988
+                },
+                "angle": 0
+              }
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "verified-8233-11-1",
+      "variant": "verified",
+      "stage": "final",
+      "lineup": 0,
+      "seat": 1,
+      "first": false,
+      "points": [
+        62,
+        23
+      ],
+      "margin": 39,
+      "delta": 0,
+      "primary": 41,
+      "secondary": 21,
+      "fallback": 0,
+      "corrections": [],
+      "count": 13,
+      "changed": []
+    },
+    {
+      "name": "exchange-8233-11-2",
+      "variant": "exchange",
+      "stage": "final",
+      "lineup": 0,
+      "seat": 2,
+      "first": true,
+      "points": [
+        48,
+        20
+      ],
+      "margin": -28,
+      "delta": 0,
+      "primary": 16,
+      "secondary": 4,
+      "fallback": 0,
+      "corrections": [],
+      "count": 0,
+      "changed": []
+    },
+    {
+      "name": "forecast-8233-11-2",
+      "variant": "forecast",
+      "stage": "final",
+      "lineup": 0,
+      "seat": 2,
+      "first": true,
+      "points": [
+        53,
+        22
+      ],
+      "margin": -31,
+      "delta": -3,
+      "primary": 16,
+      "secondary": 6,
+      "fallback": 0,
+      "corrections": [],
+      "count": 9,
+      "changed": [
+        {
+          "base": {
+            "secondary": 0,
+            "control": 1.2852351729199487,
+            "future": -1.8826634754704226,
+            "survival": [
+              0.5007249102515907,
+              0.3036209012338913
+            ],
+            "cards": [],
+            "score": 0.6878068703694749
+          },
+          "best": {
+            "secondary": 0,
+            "control": 1.289698521758572,
+            "future": -0.5934061164010085,
+            "survival": [
+              0.8548923825204848,
+              0.7191978139798488
+            ],
+            "cards": [],
+            "score": 1.9859909271161353
+          },
+          "gain": 1.2981840567466605,
+          "protectedAttack": false,
+          "changed": true,
+          "round": 3,
+          "unit": "2-3",
+          "version": 135,
+          "original": {
+            "type": "reformUnit",
+            "id": "2-3-0-0",
+            "moves": [
+              {
+                "id": "2-3-0-0",
+                "position": {
+                  "x": 31.391,
+                  "y": 25.627
+                },
+                "angle": 0
+              }
+            ]
+          },
+          "selected": {
+            "type": "reformUnit",
+            "id": "2-3-0-0",
+            "moves": [
+              {
+                "id": "2-3-0-0",
+                "position": {
+                  "x": 41.205,
+                  "y": 32.036
+                },
+                "angle": 0
+              }
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "verified-8233-11-2",
+      "variant": "verified",
+      "stage": "final",
+      "lineup": 0,
+      "seat": 2,
+      "first": true,
+      "points": [
+        53,
+        22
+      ],
+      "margin": -31,
+      "delta": -3,
+      "primary": 16,
+      "secondary": 6,
+      "fallback": 0,
+      "corrections": [],
+      "count": 9,
+      "changed": [
+        {
+          "base": {
+            "secondary": 0,
+            "control": 1.2852351729199487,
+            "future": -1.8826634754704226,
+            "survival": [
+              0.5007249102515907,
+              0.3036209012338913
+            ],
+            "cards": [],
+            "score": 0.6878068703694749
+          },
+          "best": {
+            "secondary": 0,
+            "control": 1.289698521758572,
+            "future": -0.5934061164010085,
+            "survival": [
+              0.8548923825204848,
+              0.7191978139798488
+            ],
+            "cards": [],
+            "score": 1.9859909271161353
+          },
+          "gain": 1.2981840567466605,
+          "protectedAttack": false,
+          "changed": true,
+          "round": 3,
+          "unit": "2-3",
+          "version": 135,
+          "original": {
+            "type": "reformUnit",
+            "id": "2-3-0-0",
+            "moves": [
+              {
+                "id": "2-3-0-0",
+                "position": {
+                  "x": 31.391,
+                  "y": 25.627
+                },
+                "angle": 0
+              }
+            ]
+          },
+          "selected": {
+            "type": "reformUnit",
+            "id": "2-3-0-0",
+            "moves": [
+              {
+                "id": "2-3-0-0",
+                "position": {
+                  "x": 41.205,
+                  "y": 32.036
+                },
+                "angle": 0
+              }
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "exchange-8255-9-1-1",
+      "variant": "exchange",
+      "stage": "final",
+      "lineup": 1,
+      "seat": 1,
+      "first": false,
+      "points": [
+        59,
+        51
+      ],
+      "margin": 8,
+      "delta": 0,
+      "primary": 44,
+      "secondary": 15,
+      "fallback": 0,
+      "corrections": [],
+      "count": 0,
+      "changed": []
+    },
+    {
+      "name": "forecast-8255-9-1-1",
+      "variant": "forecast",
+      "stage": "final",
+      "lineup": 1,
+      "seat": 1,
+      "first": false,
+      "points": [
+        54,
+        51
+      ],
+      "margin": 3,
+      "delta": -5,
+      "primary": 37,
+      "secondary": 17,
+      "fallback": 0,
+      "corrections": [],
+      "count": 12,
+      "changed": [
+        {
+          "base": {
+            "secondary": 4.373441776154424,
+            "control": 0,
+            "future": 0,
+            "survival": [],
+            "cards": [
+              {
+                "name": "Secure No Man's Land",
+                "vp": 5,
+                "p": 0.8746883552308847,
+                "cheaper": false
+              }
+            ],
+            "score": 4.373441776154424
+          },
+          "best": {
+            "secondary": 6.205496225378056,
+            "control": 0,
+            "future": 0,
+            "survival": [],
+            "cards": [
+              {
+                "name": "Display of Might",
+                "vp": 2,
+                "p": 0.8524766156840933,
+                "cheaper": false
+              },
+              {
+                "name": "Secure No Man's Land",
+                "vp": 5,
+                "p": 0.9001085988019739,
+                "cheaper": false
+              }
+            ],
+            "score": 6.205496225378056
+          },
+          "gain": 1.832054449223632,
+          "protectedAttack": false,
+          "changed": true,
+          "round": 5,
+          "unit": "1-1",
+          "version": 262,
+          "original": {
+            "type": "reformUnit",
+            "id": "1-1-0-0",
+            "moves": [
+              {
+                "id": "1-1-0-0",
+                "position": {
+                  "x": 15.058,
+                  "y": 21.919
+                },
+                "angle": 0
+              }
+            ]
+          },
+          "selected": {
+            "type": "reformUnit",
+            "id": "1-1-0-0",
+            "moves": [
+              {
+                "id": "1-1-0-0",
+                "position": {
+                  "x": 14.99,
+                  "y": 30.761
+                },
+                "angle": 0,
+                "waypoints": [
+                  {
+                    "x": 10.302,
+                    "y": 23.791
+                  }
+                ]
+              }
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "verified-8255-9-1-1",
+      "variant": "verified",
+      "stage": "final",
+      "lineup": 1,
+      "seat": 1,
+      "first": false,
+      "points": [
+        54,
+        51
+      ],
+      "margin": 3,
+      "delta": -5,
+      "primary": 37,
+      "secondary": 17,
+      "fallback": 0,
+      "corrections": [],
+      "count": 12,
+      "changed": [
+        {
+          "base": {
+            "secondary": 4.373441776154424,
+            "control": 0,
+            "future": 0,
+            "survival": [],
+            "cards": [
+              {
+                "name": "Secure No Man's Land",
+                "vp": 5,
+                "p": 0.8746883552308847,
+                "cheaper": false
+              }
+            ],
+            "score": 4.373441776154424
+          },
+          "best": {
+            "secondary": 6.205496225378056,
+            "control": 0,
+            "future": 0,
+            "survival": [],
+            "cards": [
+              {
+                "name": "Display of Might",
+                "vp": 2,
+                "p": 0.8524766156840933,
+                "cheaper": false
+              },
+              {
+                "name": "Secure No Man's Land",
+                "vp": 5,
+                "p": 0.9001085988019739,
+                "cheaper": false
+              }
+            ],
+            "score": 6.205496225378056
+          },
+          "gain": 1.832054449223632,
+          "protectedAttack": false,
+          "changed": true,
+          "round": 5,
+          "unit": "1-1",
+          "version": 262,
+          "original": {
+            "type": "reformUnit",
+            "id": "1-1-0-0",
+            "moves": [
+              {
+                "id": "1-1-0-0",
+                "position": {
+                  "x": 15.058,
+                  "y": 21.919
+                },
+                "angle": 0
+              }
+            ]
+          },
+          "selected": {
+            "type": "reformUnit",
+            "id": "1-1-0-0",
+            "moves": [
+              {
+                "id": "1-1-0-0",
+                "position": {
+                  "x": 14.99,
+                  "y": 30.761
+                },
+                "angle": 0,
+                "waypoints": [
+                  {
+                    "x": 10.302,
+                    "y": 23.791
+                  }
+                ]
+              }
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "exchange-8255-9-2-1",
+      "variant": "exchange",
+      "stage": "final",
+      "lineup": 1,
+      "seat": 2,
+      "first": true,
+      "points": [
+        44,
+        56
+      ],
+      "margin": 12,
+      "delta": 0,
+      "primary": 41,
+      "secondary": 15,
+      "fallback": 0,
+      "corrections": [],
+      "count": 0,
+      "changed": []
+    },
+    {
+      "name": "forecast-8255-9-2-1",
+      "variant": "forecast",
+      "stage": "final",
+      "lineup": 1,
+      "seat": 2,
+      "first": true,
+      "points": [
+        44,
+        56
+      ],
+      "margin": 12,
+      "delta": 0,
+      "primary": 41,
+      "secondary": 15,
+      "fallback": 0,
+      "corrections": [],
+      "count": 15,
+      "changed": []
+    },
+    {
+      "name": "verified-8255-9-2-1",
+      "variant": "verified",
+      "stage": "final",
+      "lineup": 1,
+      "seat": 2,
+      "first": true,
+      "points": [
+        44,
+        56
+      ],
+      "margin": 12,
+      "delta": 0,
+      "primary": 41,
+      "secondary": 15,
+      "fallback": 0,
+      "corrections": [],
+      "count": 15,
+      "changed": []
+    },
+    {
+      "name": "exchange-8277-10-1-2",
+      "variant": "exchange",
+      "stage": "final",
+      "lineup": 2,
+      "seat": 1,
+      "first": true,
+      "points": [
+        43,
+        16
+      ],
+      "margin": 27,
+      "delta": 0,
+      "primary": 29,
+      "secondary": 14,
+      "fallback": 0,
+      "corrections": [],
+      "count": 0,
+      "changed": []
+    },
+    {
+      "name": "forecast-8277-10-1-2",
+      "variant": "forecast",
+      "stage": "final",
+      "lineup": 2,
+      "seat": 1,
+      "first": true,
+      "points": [
+        54,
+        12
+      ],
+      "margin": 42,
+      "delta": 15,
+      "primary": 36,
+      "secondary": 18,
+      "fallback": 0,
+      "corrections": [],
+      "count": 1,
+      "changed": [
+        {
+          "base": {
+            "secondary": 0,
+            "control": 1.3880987687145407,
+            "future": -0.3392635374203512,
+            "survival": [
+              0.9868603295888254,
+              0.9702832921199847
+            ],
+            "cards": [],
+            "score": 2.4369340000087303
+          },
+          "best": {
+            "secondary": 0,
+            "control": 1.96774225966367,
+            "future": -0.42166118020372667,
+            "survival": [
+              0.9836419766810006,
+              0.9631562458287765
+            ],
+            "cards": [],
+            "score": 3.513823339123613
+          },
+          "gain": 1.0768893391148828,
+          "protectedAttack": false,
+          "changed": true,
+          "round": 1,
+          "unit": "1-2",
+          "version": 30,
+          "original": {
+            "type": "reformUnit",
+            "id": "1-2-0-0",
+            "moves": [
+              {
+                "id": "1-2-0-0",
+                "position": {
+                  "x": 15.383,
+                  "y": 26.135
+                },
+                "angle": 0
+              }
+            ]
+          },
+          "selected": {
+            "type": "reformUnit",
+            "id": "1-2-0-0",
+            "moves": [
+              {
+                "id": "1-2-0-0",
+                "position": {
+                  "x": 23.8,
+                  "y": 19
+                },
+                "angle": 0
+              }
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "verified-8277-10-1-2",
+      "variant": "verified",
+      "stage": "final",
+      "lineup": 2,
+      "seat": 1,
+      "first": true,
+      "points": [
+        55,
+        19
+      ],
+      "margin": 36,
+      "delta": 9,
+      "primary": 34,
+      "secondary": 21,
+      "fallback": 0,
+      "corrections": [],
+      "count": 9,
+      "changed": [
+        {
+          "base": {
+            "secondary": 0,
+            "control": 1.8166397045448768,
+            "future": -0.05572076222938146,
+            "survival": [
+              0.9855109247011409
+            ],
+            "cards": [],
+            "score": 3.577558646860372
+          },
+          "best": {
+            "secondary": 4.701954280217435,
+            "control": 1.9694080458665906,
+            "future": -0.05019182158848568,
+            "survival": [
+              0.9869486156813734
+            ],
+            "cards": [
+              {
+                "name": "A Tempting Target",
+                "vp": 5,
+                "p": 0.9403908560434869,
+                "cheaper": false
+              }
+            ],
+            "score": 8.59057855036213
+          },
+          "gain": 5.013019903501758,
+          "protectedAttack": false,
+          "changed": true,
+          "round": 4,
+          "unit": "1-2",
+          "version": 166,
+          "original": {
+            "type": "reformUnit",
+            "id": "1-2-0-0",
+            "moves": [
+              {
+                "id": "1-2-0-0",
+                "position": {
+                  "x": 28.103,
+                  "y": 22
+                },
+                "angle": 0
+              }
+            ]
+          },
+          "selected": {
+            "type": "reformUnit",
+            "id": "1-2-0-0",
+            "moves": [
+              {
+                "id": "1-2-0-0",
+                "position": {
+                  "x": 15.601,
+                  "y": 29.938
+                },
+                "angle": 0
+              }
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "exchange-8277-10-2-2",
+      "variant": "exchange",
+      "stage": "final",
+      "lineup": 2,
+      "seat": 2,
+      "first": false,
+      "points": [
+        54,
+        17
+      ],
+      "margin": -37,
+      "delta": 0,
+      "primary": 12,
+      "secondary": 5,
+      "fallback": 0,
+      "corrections": [],
+      "count": 0,
+      "changed": []
+    },
+    {
+      "name": "forecast-8277-10-2-2",
+      "variant": "forecast",
+      "stage": "final",
+      "lineup": 2,
+      "seat": 2,
+      "first": false,
+      "points": [
+        54,
+        17
+      ],
+      "margin": -37,
+      "delta": 0,
+      "primary": 12,
+      "secondary": 5,
+      "fallback": 0,
+      "corrections": [],
+      "count": 9,
+      "changed": [
+        {
+          "base": {
+            "secondary": 0,
+            "control": 0.9758414991377895,
+            "future": -1.337582222122664,
+            "survival": [
+              0.5784420279543756
+            ],
+            "cards": [],
+            "score": 0.6141007761529149
+          },
+          "best": {
+            "secondary": 0,
+            "control": 0.9768796086037713,
+            "future": -0.29011128676341846,
+            "survival": [
+              0.9085673211763742
+            ],
+            "cards": [],
+            "score": 1.663647930444124
+          },
+          "gain": 1.0495471542912092,
+          "protectedAttack": false,
+          "changed": true,
+          "round": 4,
+          "unit": "2-3",
+          "version": 185,
+          "original": {
+            "type": "reformUnit",
+            "id": "2-3-0-0",
+            "moves": [
+              {
+                "id": "2-3-0-0",
+                "position": {
+                  "x": 26.482,
+                  "y": 29.614
+                },
+                "angle": 0
+              }
+            ]
+          },
+          "selected": {
+            "type": "reformUnit",
+            "id": "2-3-0-0",
+            "moves": [
+              {
+                "id": "2-3-0-0",
+                "position": {
+                  "x": 38.837,
+                  "y": 33.144
+                },
+                "angle": 0
+              }
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "verified-8277-10-2-2",
+      "variant": "verified",
+      "stage": "final",
+      "lineup": 2,
+      "seat": 2,
+      "first": false,
+      "points": [
+        54,
+        17
+      ],
+      "margin": -37,
+      "delta": 0,
+      "primary": 12,
+      "secondary": 5,
+      "fallback": 0,
+      "corrections": [],
+      "count": 9,
+      "changed": [
+        {
+          "base": {
+            "secondary": 0,
+            "control": 0.9758414991377895,
+            "future": -1.337582222122664,
+            "survival": [
+              0.5784420279543756
+            ],
+            "cards": [],
+            "score": 0.6141007761529149
+          },
+          "best": {
+            "secondary": 0,
+            "control": 0.9768796086037713,
+            "future": -0.29011128676341846,
+            "survival": [
+              0.9085673211763742
+            ],
+            "cards": [],
+            "score": 1.663647930444124
+          },
+          "gain": 1.0495471542912092,
+          "protectedAttack": false,
+          "changed": true,
+          "round": 4,
+          "unit": "2-3",
+          "version": 185,
+          "original": {
+            "type": "reformUnit",
+            "id": "2-3-0-0",
+            "moves": [
+              {
+                "id": "2-3-0-0",
+                "position": {
+                  "x": 26.482,
+                  "y": 29.614
+                },
+                "angle": 0
+              }
+            ]
+          },
+          "selected": {
+            "type": "reformUnit",
+            "id": "2-3-0-0",
+            "moves": [
+              {
+                "id": "2-3-0-0",
+                "position": {
+                  "x": 38.837,
+                  "y": 33.144
+                },
+                "angle": 0
+              }
+            ]
+          }
+        }
+      ]
+    }
+  ]
+}

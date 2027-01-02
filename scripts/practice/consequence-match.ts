@@ -10,6 +10,8 @@ import {tacticalPair} from './tactical.ts';
 import {acceptTactic,predict,type Specialists,type Tactic} from '../../apps/server/practice/specialists.ts';
 import type {Action} from '../../apps/server/practice/simulator.ts';
 import {invalidMovementPositions} from '@techlab/protocol';
+import {selectOutcome,type OutcomeModel} from '../../apps/server/practice/mission-outcome.ts';
+import type {Snapshot} from '@techlab/protocol';
 import {selectTrade,type TradeModel} from '../../apps/server/practice/strategic-trade.ts';
 import {protectMover} from '../../apps/server/practice/foresight.ts';
 import type {ResponseModel} from '../../apps/server/practice/preservation.ts';
@@ -18,17 +20,19 @@ import {pairedDecision,type EffectSession} from './counterfactual.ts';
 
 const [variant,seedArg,page,side]=process.argv.slice(2);
 const seed=Number(seedArg),seat=Number(side);
-assert.ok(['control','pilot','revised','adaptive','tuned','confirmed','modeled','calibrated','paired','stable','guarded','streams','risk','specialists','adjusted','evidence','explore','mission','prepared','anticipate','steward','sentinel','exchange','bargain'].includes(variant)&&Number.isSafeInteger(seed)&&seed>=0&&seed<=0xffffffff&&
+assert.ok(['control','pilot','revised','adaptive','tuned','confirmed','modeled','calibrated','paired','stable','guarded','streams','risk','specialists','adjusted','evidence','explore','mission','prepared','anticipate','steward','sentinel','exchange','bargain','forecast','verified','closing'].includes(variant)&&Number.isSafeInteger(seed)&&seed>=0&&seed<=0xffffffff&&
   (seat===1||seat===2)&&['9','10','11'].includes(page));
 const ordinal=Number(process.argv[6]);
 if(variant==='explore')assert.ok(Number.isSafeInteger(ordinal)&&ordinal>=0,'explore needs an opening ordinal');
-const scenario=await loadPracticeScenario();
+const lineup=variant==='explore'?0:Number(process.argv[6]??0);
+assert.ok(lineup===0||lineup===1||lineup===2);
+const scenario=await loadPracticeScenario(lineup);
 const board=scenario.layouts.find(l=>l.id.endsWith('-p'+page));
 assert.ok(board);
 scenario.config.layouts=scenario.layouts=[board];
 const dir='.practice-artifacts/consequences/';
 await mkdir(dir,{recursive:true});
-const name=[variant,seed,page,seat].join('-');
+const name=[variant,seed,page,seat].join('-')+(lineup?'-'+lineup:'');
 type Trace=NonNullable<Awaited<ReturnType<typeof planConsequences>>['trace']>;
 const trace:(Trace&{version:number;changed:boolean})[]=[];
 const session:SearchSession|undefined=variant==='modeled'||variant==='calibrated'
@@ -56,7 +60,11 @@ const tactical:{version:number;kind:Tactic;round:number;x:number[];gain:number;c
 const used=new Set<string>();
 const prepared=variant==='prepared';
 const trade=variant==='sentinel';
-const exchange:TradeModel|undefined=variant==='exchange'||variant==='bargain'?JSON.parse(await readFile('scripts/practice/trade-model.json','utf8')):undefined;
+const outcome:OutcomeModel|undefined=['forecast','verified','closing'].includes(variant)?JSON.parse(await readFile('scripts/practice/outcome-model.json','utf8')):undefined;
+if(outcome)assert.ok(!outcome.seeds.includes(seed));
+let start:Snapshot|undefined;
+const forecasts:(NonNullable<ReturnType<typeof selectOutcome>>['trace']&{version:number;original:Action;selected:Action})[]=[];
+const exchange:TradeModel|undefined=outcome||variant==='exchange'||variant==='bargain'?JSON.parse(await readFile('scripts/practice/trade-model.json','utf8')):undefined;
 const trades:(NonNullable<ReturnType<typeof selectTrade>>['trace']&{version:number;original:Action;selected:Action})[]=[];
 const correctedMoves:number[]=[];
 const balanced=variant==='steward'||trade||!!exchange;
@@ -74,6 +82,7 @@ const game=await runPracticeGame(scenario,{seed,policies:{1:labPolicy(),2:labPol
   [seat]:{...labPolicy(),collectAlternatives:!!session||!!paired||!!specialists||prepared||!!response}},maxGameMs:1200000,maxCommands:2000,
   async onDecision(sim,actor,d){
     const view=sim.observe(actor);
+    if(outcome&&view.active===seat&&!view.preBattle&&view.phase===0&&start?.round!==view.round)start=sim.observe(seat);
     if(variant==='control'||actor!==seat){d.action=refineDecision(view,actor,d,'control').action;return;}
     if(opening){
       const a=refineDecision(view,actor,d,'control').action;
@@ -107,8 +116,18 @@ const game=await runPracticeGame(scenario,{seed,policies:{1:labPolicy(),2:labPol
           trades.push({...decision.trace,version:sim.version,original,selected:d.action});
         }
       }
+      if(outcome&&response&&start&&start.round===view.round&&d.action.type==='reformUnit'&&!forecasts.some(f=>f.changed)){
+        const original=d.action;
+        const pick=trades.at(-1);
+        const protect=variant!=='forecast'&&pick?.version===sim.version&&pick.changed&&pick.best.enemyMaterial>pick.base.enemyMaterial;
+        const choice=selectOutcome(view,actor,start,original,[a,...d.alternatives??[]],outcome,response.weights,protect,variant==='closing');
+        if(choice){
+          d.action=choice.action;
+          forecasts.push({...choice.trace,version:sim.version,original,selected:d.action});
+        }
+      }
       // A reform can be accepted provisionally yet make phase completion impossible.
-      if(variant==='bargain'&&d.action.type==='reformUnit'&&view.phase===1){
+      if((variant==='bargain'||outcome)&&d.action.type==='reformUnit'&&view.phase===1){
         const valid=async(action:Extract<Action,{type:'reformUnit'}>)=>{
           const step=await sim.fork().dispatch(actor,action);
           return !invalidMovementPositions(step.after,new Set(action.moves.map(m=>m.id))).length;
@@ -124,6 +143,7 @@ const game=await runPracticeGame(scenario,{seed,policies:{1:labPolicy(),2:labPol
           if(d.action===rejected)throw Error('No phase-safe reform for '+rejected.id);
           correctedMoves.push(sim.version);
           if(trades.at(-1)?.version===sim.version)trades.pop();
+          if(forecasts.at(-1)?.version===sim.version)forecasts.pop();
         }
       }
       return;
@@ -168,7 +188,7 @@ const replay=await replayTape(scenario.config,game.tape);
 const points=([1,2] as const).map(i=>{
   const p=game.state.scores?.[i];return (p?.primary??0)+(p?.secondary??0)+(p?.battleReady??0);
 });
-const report={name,variant,seed,page,seat,...(exchange?{trades,correctedMoves,tradeHash:contentHash(exchange)}:{}),...(response?{preservation,responseHash:contentHash(response)}:{}),...(opening?{openings,assignments,modelHash:contentHash(opening)}:{}),...(specialists?{tactical,modelHash:contentHash(specialists)}:{}),...(paired?{effects,modelHash:contentHash(paired.model)}:{}),...(session&&'model' in session?{modelHash:contentHash(session.model)}:{}),first:game.state.firstPlayer,layout:game.state.layout?.id,points,
+const report={name,lineup,...(outcome?{forecasts,outcomeHash:contentHash(outcome)}:{}),variant,seed,page,seat,...(exchange?{trades,correctedMoves,tradeHash:contentHash(exchange)}:{}),...(response?{preservation,responseHash:contentHash(response)}:{}),...(opening?{openings,assignments,modelHash:contentHash(opening)}:{}),...(specialists?{tactical,modelHash:contentHash(specialists)}:{}),...(paired?{effects,modelHash:contentHash(paired.model)}:{}),...(session&&'model' in session?{modelHash:contentHash(session.model)}:{}),first:game.state.firstPlayer,layout:game.state.layout?.id,points,
   digest:game.digest,commands:game.metrics.commands,finished:game.finished,round:game.state.round,illegal:game.illegal,
   failure:game.failure,fallback:game.decisions.filter(d=>d.fallback).length,replay:replay.ok,trace};
 export type MatchReport=typeof report;

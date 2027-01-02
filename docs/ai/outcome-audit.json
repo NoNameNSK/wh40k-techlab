@@ -1,0 +1,122 @@
+[
+  {
+    "name": "exchange-8189-11-2-1",
+    "unit": "2-1",
+    "version": 93,
+    "awards": [
+      {
+        "player": 2,
+        "category": "primary",
+        "round": 2,
+        "delta": 2,
+        "source": "Battlefield Dominance",
+        "reason": "Battlefield Dominance · контролирует целей: 2, соперник: 1"
+      }
+    ],
+    "windows": [
+      {
+        "round": 3,
+        "wounds": 6,
+        "held": [
+          1,
+          4
+        ]
+      },
+      {
+        "round": 4,
+        "wounds": 6,
+        "held": [
+          4
+        ]
+      }
+    ]
+  },
+  {
+    "name": "verified-8189-11-2-1",
+    "unit": "2-1",
+    "version": 93,
+    "awards": [
+      {
+        "player": 2,
+        "category": "secondary",
+        "round": 2,
+        "delta": 5,
+        "source": "Centre Ground",
+        "reason": "Центр прикрыт, вражеских моделей в центре нет"
+      }
+    ],
+    "windows": [
+      {
+        "round": 3,
+        "wounds": 6,
+        "held": []
+      },
+      {
+        "round": 4,
+        "wounds": 6,
+        "held": [
+          1,
+          4
+        ]
+      }
+    ]
+  },
+  {
+    "name": "exchange-8211-9-2-2",
+    "unit": "2-0",
+    "version": 93,
+    "awards": [
+      {
+        "player": 2,
+        "category": "primary",
+        "round": 2,
+        "delta": 2,
+        "source": "Battlefield Dominance",
+        "reason": "Battlefield Dominance · контролирует целей: 3, соперник: 2"
+      }
+    ],
+    "windows": [
+      {
+        "round": 3,
+        "wounds": 0,
+        "held": [
+          2,
+          4
+        ]
+      },
+      {
+        "round": 4,
+        "wounds": 0,
+        "held": [
+          2,
+          4
+        ]
+      }
+    ]
+  },
+  {
+    "name": "verified-8211-9-2-2",
+    "unit": "2-0",
+    "version": 93,
+    "awards": [],
+    "windows": [
+      {
+        "round": 3,
+        "wounds": 5,
+        "held": [
+          2,
+          4
+        ]
+      },
+      {
+        "round": 4,
+        "wounds": 5,
+        "held": [
+          0,
+          2,
+          4
+        ]
+      }
+    ]
+  }
+]

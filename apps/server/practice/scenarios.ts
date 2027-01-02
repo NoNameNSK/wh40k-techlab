@@ -23,11 +23,12 @@ const selections = [
     ['Lord Exultant',95,'Bolt Pistol','Plasma pistol – Standard','Plasma pistol – Supercharge','Phoenix power spear','Close combat weapon'],
   ]},
 ] as const;
-async function importArmy(which:0|1):Promise<ScenarioArmy>{
+async function importArmy(which:0|1,lineup:number):Promise<ScenarioArmy>{
   const selected=selections[which];
   const manifest=JSON.parse(await readFile('data/gdc-11th/manifest.json','utf8')) as {commit:string};
   const catalogue=JSON.parse(await readFile('data/gdc-11th/'+manifest.commit+'/'+(which===0?'tyranids':'emperors_children')+'.json','utf8'));
-  const entries:readonly (readonly [string,number,...string[]])[]=selected.units;
+  const entries:readonly (readonly [string,number,...string[]])[]=lineup===0?selected.units:
+    (which===0?(lineup===1?[0,1,1]:[0,2,2]):(lineup===1?[0,1,2,2]:[0,2,2,3])).map(i=>selected.units[i]);
   const cards=await Promise.all(entries.map(async ([name,points,...weapons])=>{
     const [parsed]=await prepareRoster({armyData:{card:{name,factionKeywords:[selected.faction],points,
       models:{models:{0:{name,number:1,weapons:weapons.map(name=>({name,number:1}))}}}}}});
@@ -59,13 +60,13 @@ async function importArmy(which:0|1):Promise<ScenarioArmy>{
   if(!check.ready)throw Error('Detached roster rejected: '+selected.faction+' '+JSON.stringify(check));
   return {roster,faction:selected.faction,detachment:selected.detachment,disposition:selected.disposition};
 }
-export async function loadPracticeScenario():Promise<PracticeScenario>{
+export async function loadPracticeScenario(lineup:0|1|2=0):Promise<PracticeScenario>{
   const {layouts,missions}=await loadConfiguration('data/armageddon-layout-v1.4.json','data/armageddon-mission-pack-2026-27.json');
   if(!missions)throw Error('Armageddon mission pack missing');
   const movementTraits=await loadMovementTraits();
   const manifest=JSON.parse(await readFile('data/gdc-11th/manifest.json','utf8')) as {commit:string};
-  const [one,two]=await Promise.all([importArmy(0),importArmy(1)]);
-  return {id:'armageddon-small-catalogue-v1',config:{rulesVersion:'f27bc41:'+manifest.commit,layouts,missionPack:missions,withMovementTraits:movementTraits},seats:{1:one,2:two},layouts,missionPack:missions};
+  const [one,two]=await Promise.all([importArmy(0,lineup),importArmy(1,lineup)]);
+  return {id:'armageddon-small-catalogue-v1'+(lineup?'-'+lineup:''),config:{rulesVersion:'f27bc41:'+manifest.commit,layouts,missionPack:missions,withMovementTraits:movementTraits},seats:{1:one,2:two},layouts,missionPack:missions};
 }
 export async function bootstrapPractice(scenario:PracticeScenario,seed:number,swap=false, initialState:Snapshot=initial){
   const sim=new PracticeSimulator(scenario.config,initialState,seed);
