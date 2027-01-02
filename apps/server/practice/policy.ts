@@ -15,6 +15,7 @@ import {rankValidatedHyperAdaptation,type HyperAdaptationRanking} from './hyper-
 import {isPracticeIntentModel,isPracticeRolePolicy,isTargetAwareGenerationPolicy,assertLoadedTargetAwareGenerationPolicy,isLegacyCorrectedIntentModel,PRACTICE_LEGACY_CORRECTED_INTENT_FEATURE_VERSION,scoreIntentResidual,type AnyPracticeModel} from './intent-model.ts';
 
 export type PracticePolicyOptions={layouts?:Layout[];missionPack?:MissionPack;formationPointLimit?:1000|2000|3000;style?:StrategyStyle;roleAllocation?:RoleAllocationMode;
+  collectAlternatives?:boolean;
   /** Generation-only heuristic experiment; default and pinned models unchanged. */
   deploymentReview?:true|'v3';
   combatGeneration?:'target-aware-v1';chargeTargetRanking?:'target-specific-v1';hyperAdaptationRanking?:'matchup-v1';
@@ -30,6 +31,7 @@ export type ChargeChoiceAudit={baseline:Command['action'];legalTargets:{action:C
 type HyperMode=Extract<Command['action'],{type:'selectHyperAdaptation'}>['mode'];
 export type HyperAdaptationRankingTrace={version:'matchup-v1';incumbent:HyperMode;legalModes:HyperMode[];scoredModes:HyperMode[];status:'applied'|'incumbent'|'incomplete'|'deadline'|'no-evidence';changed:boolean;elapsedMs:number;reason:string;recommendation?:HyperMode;scores?:HyperAdaptationRanking['scores'];coverage?:HyperAdaptationRanking['coverage']};
 export type PracticeDecision={action:Command['action']; explanation:string[]; elapsedMs:number;fallback:boolean;simulations:number;plan:TurnPlan;heuristic:number;features:number[];completedReplyComparisons?:number;searchChanged?:boolean;
+  alternatives?:Command['action'][];
   intentScored?:boolean;intentFallback?:boolean;intentFeatures?:number[];intentResidual?:number;roleAllocationUsed?:RoleAllocationMode;combatGenerationUsed?:'legacy'|'target-aware-v1';combatIntents?:SoftCombatIntent[];chargeTargetRankingUsed?:'target-specific-v1';chargeRankingTrace?:ChargeRankingTrace;chargeChoiceAudit?:ChargeChoiceAudit;hyperAdaptationRankingUsed?:'matchup-v1';hyperAdaptationRankingTrace?:HyperAdaptationRankingTrace;assignedShootingProposalUsed?:'assigned-target-v1';hierarchyTrace?:HierarchyTrace};
 const other=(s:Seat):Seat=>s===1?2:1;
 const isPass=(a:Command['action'])=>/^(?:pass|decline|skip|finishReaction|request)/.test(a.type);
@@ -303,6 +305,10 @@ export async function choosePracticeAction(input:Snapshot,seat:Seat,opts:Practic
     features:selected.detail?.features??practiceFeatureVector({scoreDiff:plan.score.margin,primaryDiff:scorePart(observation,seat,'primary'),secondaryDiff:scorePart(observation,seat,'secondary'),
       projectedVpDiff:plan.score.estimate-plan.score.margin,controlDiff:0,cpDiff:(observation.scores?.[seat]?.cp??0)-(observation.scores?.[other(seat)]?.cp??0),
       materialDiff:0,mobilityDiff:0,synergyDiff:0,lossRisk:0,roleFit:0,taskFeasibility:0,enemyReplyRisk:0,roundsRemaining:Math.max(0,5-observation.round)})};
+  if(opts.collectAlternatives&&!fallback){
+    decision.alternatives=ranked.filter(r=>r!==selected&&r.detail&&r.candidate.action.type===result.action.type)
+      .sort((a,b)=>b.score-a.score).map(r=>r.candidate.action);
+  }
   decision.elapsedMs=now()-started;
   return decision;
 }

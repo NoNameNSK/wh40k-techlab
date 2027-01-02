@@ -3,16 +3,26 @@ import {execFile} from 'node:child_process';
 import {readFile} from 'node:fs/promises';
 import {parseArgs,promisify} from 'node:util';
 import type {MatchReport} from './consequence-match.ts';
+import {needsMorePairs,gainThreshold} from '../../apps/server/practice/consequences.ts';
 import type {Tape} from '../../apps/server/practice/simulator.ts';
 
-const dev=[[701,11],[797,10],[887,9],[997,11]];
-const final=[[1103,9],[1151,10],[1201,11],[1259,9],[1301,10],[1361,11]];
-const {values}=parseArgs({options:{run:{type:'boolean'},json:{type:'boolean'}}});
+const {values}=parseArgs({options:{run:{type:'boolean'},json:{type:'boolean'},adaptive:{type:'boolean'}}});
+const dev=values.adaptive?[[1423,9],[1481,10],[1531,11]]:[[701,11],[797,10],[887,9],[997,11]];
+const final=values.adaptive?[[1601,9],[1663,10],[1723,11],[1789,9],[1823,10],[1877,11]]:
+  [[1103,9],[1151,10],[1201,11],[1259,9],[1301,10],[1361,11]];
+const [pilot,revised]=values.adaptive?['adaptive','tuned']:['pilot','revised'];
 const jobs=[...dev,...final].flatMap(([seed,page])=>[
   ['control',seed,page,1],
-  ...(dev.some(([n])=>n===seed)?[['pilot',seed,page,1],['pilot',seed,page,2]]:[]),
-  ['revised',seed,page,1],['revised',seed,page,2]
+  ...(dev.some(([n])=>n===seed)?[[pilot,seed,page,1],[pilot,seed,page,2]]:[]),
+  [revised,seed,page,1],[revised,seed,page,2]
 ]);
+const fresh=[[1931,9],[1993,11]];
+if(values.adaptive){
+  // Only three previous games stopped early on a favourable mean. Keep
+  // targeted retests separate from the two new paired fixtures.
+  for(const [seed,page] of [[1663,10],[1723,11],[1823,10]])jobs.push(['confirmed',seed,page,2]);
+  for(const [seed,page] of fresh)jobs.push(['control',seed,page,1],['confirmed',seed,page,1],['confirmed',seed,page,2]);
+}
 if(values.run){
   const queue=jobs.slice();
   await Promise.all(Array.from({length:6},async()=>{
@@ -41,10 +51,19 @@ for(const job of jobs){
     const entry=tape.entries[t.version-1];
     assert.equal(entry.actor,r.seat);
     assert.deepEqual(entry.action,t.action);
+    if(!t.failure){
+      assert.ok(t.samples.length>=2&&t.samples.length<=(values.adaptive?5:2));
+      assert.equal(new Set(t.samples.map(x=>x.seed)).size,t.samples.length);
+      if(values.adaptive){
+        const gains=t.samples.map(x=>x.gain);
+        for(let n=2;n<=gains.length;n++)
+          assert.equal(needsMorePairs(gains.slice(0,n),r.variant==='confirmed'),n<gains.length,name+' decision '+t.version);
+      }
+    }
     if(t.changed){
       assert.notDeepEqual(t.action,t.original);
       assert.deepEqual(t.action,t.alternative);
-      assert.equal(t.samples.length,2);
+      assert.ok(!t.failure);
     }else assert.deepEqual(t.action,t.original);
   }
   if(!changes.length)assert.deepEqual(tape.entries,base.tape.entries,name);
@@ -54,18 +73,29 @@ for(const job of jobs){
     assert.deepEqual(changes[0].original,base.tape.entries[i].action);
   }
   const margin=(p:number[])=>p[r.seat-1]-p[2-r.seat];
-  rows.push({name,phase:dev.some(([n])=>n===r.seed)?'development':'final',variant:r.variant,
+  const phase=r.variant==='confirmed'?(fresh.some(([n])=>n===r.seed)?'fresh':'retest'):
+    dev.some(([n])=>n===r.seed)?'development':'final';
+  rows.push({name,phase,variant:r.variant,
     seed:r.seed,seat:r.seat,points:r.points,margin:margin(r.points),delta:margin(r.points)-margin(base.report.points),
     commands:r.commands,fallback:r.fallback,comparisons:r.trace.length,incomplete:r.trace.filter(t=>t.failure).length,
+    ...(values.adaptive?{decisions:r.trace.map(t=>({version:t.version,source:t.source,kind:t.kind,reason:t.reason,
+      pairs:t.samples.length,
+      crossed:!t.failure&&((t.samples[0].gain+t.samples[1].gain)/2>gainThreshold)!==((t.gain??0)>gainThreshold),
+      gains:t.samples.map(x=>Number(x.gain.toFixed(3))),changed:t.changed}))}:{}),
     changes:changes.map(t=>[t.version,t.kind])});
 }
 const summary=[];
-for(const [variant,phase] of [['pilot','development'],['revised','development'],['revised','final']]){
+const groups=[[pilot,'development'],[revised,'development'],[revised,'final']];
+if(values.adaptive)groups.push(['confirmed','retest'],['confirmed','fresh']);
+for(const [variant,phase] of groups){
   const games=rows.filter(x=>x.phase===phase&&x.variant===variant);
+  const decisions=games.flatMap(x=>x.decisions??[]);
   summary.push({variant,phase,games:games.length,wins:games.filter(r=>r.margin>0).length,draws:games.filter(r=>!r.margin).length,
     losses:games.filter(r=>r.margin<0).length,changed:games.filter(r=>r.changes.length).length,
     better:games.filter(r=>r.delta>0).length,worse:games.filter(r=>r.delta<0).length,delta:games.reduce((a,r)=>a+r.delta,0),
-    comparisons:games.reduce((n,r)=>n+r.comparisons,0),incomplete:games.reduce((n,r)=>n+r.incomplete,0)});
+    comparisons:games.reduce((n,r)=>n+r.comparisons,0),incomplete:games.reduce((n,r)=>n+r.incomplete,0),
+    ...(values.adaptive?{ranked:decisions.filter(t=>t.source==='ranked').length,
+      crossed:decisions.filter(t=>t.crossed).length,extended:decisions.filter(t=>t.pairs>2).length,pairs:decisions.reduce((n,t)=>n+t.pairs,0)}:{})});
 }
 if(values.json)console.log(JSON.stringify({summary,controls:[...controls.values()].map(({report})=>report),rows},null,2));
 else{console.table(summary);console.log('Verified '+rows.length+' matches and '+controls.size+' V5 controls');}

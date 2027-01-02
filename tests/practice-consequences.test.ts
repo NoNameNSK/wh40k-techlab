@@ -1,7 +1,8 @@
 import assert from 'node:assert/strict';
 import {test} from 'node:test';
 import {buildExercises} from '../apps/server/practice/exercises.ts';
-import {compareConsequences,selectBranch} from '../apps/server/practice/consequences.ts';
+import {challenger} from '../scripts/practice/consequence-bot.ts';
+import {compareConsequences,selectBranch,needsMorePairs} from '../apps/server/practice/consequences.ts';
 import {PracticeSimulator,contentHash} from '../apps/server/practice/simulator.ts';
 
 const cases=await buildExercises();
@@ -76,5 +77,41 @@ test('a good mean cannot hide a losing branch or a wasted reroll when protecting
   assert.equal(selectBranch([sample(.47,0,-.4),sample(9.27,8,.6)],move,trailing).change,true);
   assert.equal(selectBranch([sample(-.47,0,-.4),sample(9.27,8,.6)],move,trailing).reason,'exposed-move');
   assert.equal(selectBranch([sample(7,7),sample(6,5)],retry,paid).change,true);
+  const robust={...trailing,robust:true};
+  const lucky=[sample(4.7,5),sample(0,0),sample(-.7,0),sample(-1.4,0),sample(.9,0)];
+  assert.equal(selectBranch(lucky,retry,trailing).change,true);
+  assert.equal(selectBranch(lucky,retry,robust).reason,'single-outlier');
+  const leading={...robust,protect:true};
+  const route=[sample(10,5,1),sample(-.1,0,.2),sample(-1,0),sample(2.7,0,1),sample(-.2,0,1)];
+  assert.equal(selectBranch(route,move,leading).reason,'protect-lead');
+  assert.equal(selectBranch(route,retry,leading).reason,'protect-lead');
+  assert.equal(selectBranch([...route,sample(1,-1)],move,leading).reason,'protect-lead');
+  assert.equal(selectBranch([...route,sample(1,0,-.1)],move,leading).reason,'protect-lead');
   assert.throws(()=>selectBranch([],retry));
+});
+
+test('adaptive sampling stops on clear gains, losses and ties, extends noisy decisions and caps work',()=>{
+  assert.ok(needsMorePairs([1]));
+  assert.ok(!needsMorePairs([3,4]));
+  assert.ok(needsMorePairs([3,4],true));
+  assert.ok(needsMorePairs([3,4,5],true));
+  assert.ok(!needsMorePairs([3,4,5,4],true));
+  assert.ok(!needsMorePairs([-2,-2],true));
+  assert.ok(!needsMorePairs([-2,-2]));
+  assert.ok(!needsMorePairs([0,0]));
+  assert.ok(needsMorePairs([.12,.24]));
+  assert.ok(needsMorePairs([-1,4,0,1]));
+  assert.ok(!needsMorePairs([-1,4,0,1,-3]));
+});
+
+test('ranked challengers preserve acting unit and require distinct targets or routes',()=>{
+  const shot={type:'proposeShot' as const,attacker:'1-1-0-0',target:'2-1-0-0',weapon:0};
+  const other={...shot,target:'2-2-0-0'};
+  assert.equal(challenger(shot,[{...shot,target:'2-1-0-1'},{...other,attacker:'1-2-0-0'},other]),other);
+  const charge={type:'rollCharge' as const,id:shot.attacker,targets:['2-1']};
+  const next={...charge,targets:['2-2']};
+  assert.equal(challenger(charge,[charge,{...next,id:'1-2-0-0'},next]),next);
+  const route=(x:number)=>({type:'reformUnit' as const,id:shot.attacker,moves:[{id:shot.attacker,position:{x,y:3},angle:0}]});
+  assert.deepEqual(challenger(route(0),[route(1),route(2)]),route(2));
+  assert.equal(challenger(route(0),[route(1)]),undefined);
 });

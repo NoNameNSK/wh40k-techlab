@@ -1,0 +1,3084 @@
+{
+  "summary": [
+    {
+      "variant": "adaptive",
+      "phase": "development",
+      "games": 6,
+      "wins": 4,
+      "draws": 0,
+      "losses": 2,
+      "changed": 3,
+      "better": 2,
+      "worse": 1,
+      "delta": 21,
+      "comparisons": 26,
+      "incomplete": 0,
+      "ranked": 18,
+      "crossed": 2,
+      "extended": 20,
+      "pairs": 101
+    },
+    {
+      "variant": "tuned",
+      "phase": "development",
+      "games": 6,
+      "wins": 4,
+      "draws": 0,
+      "losses": 2,
+      "changed": 1,
+      "better": 1,
+      "worse": 0,
+      "delta": 17,
+      "comparisons": 27,
+      "incomplete": 0,
+      "ranked": 18,
+      "crossed": 2,
+      "extended": 20,
+      "pairs": 104
+    },
+    {
+      "variant": "tuned",
+      "phase": "final",
+      "games": 12,
+      "wins": 6,
+      "draws": 0,
+      "losses": 6,
+      "changed": 6,
+      "better": 1,
+      "worse": 5,
+      "delta": -14,
+      "comparisons": 53,
+      "incomplete": 0,
+      "ranked": 37,
+      "crossed": 13,
+      "extended": 38,
+      "pairs": 199
+    },
+    {
+      "variant": "confirmed",
+      "phase": "retest",
+      "games": 3,
+      "wins": 0,
+      "draws": 0,
+      "losses": 3,
+      "changed": 3,
+      "better": 0,
+      "worse": 3,
+      "delta": -12,
+      "comparisons": 17,
+      "incomplete": 0,
+      "ranked": 10,
+      "crossed": 5,
+      "extended": 14,
+      "pairs": 66
+    },
+    {
+      "variant": "confirmed",
+      "phase": "fresh",
+      "games": 4,
+      "wins": 2,
+      "draws": 0,
+      "losses": 2,
+      "changed": 1,
+      "better": 0,
+      "worse": 1,
+      "delta": -8,
+      "comparisons": 16,
+      "incomplete": 0,
+      "ranked": 12,
+      "crossed": 0,
+      "extended": 9,
+      "pairs": 54
+    }
+  ],
+  "controls": [
+    {
+      "name": "control-1423-9-1",
+      "variant": "control",
+      "seed": 1423,
+      "page": "9",
+      "seat": 1,
+      "first": 2,
+      "layout": "armageddon-v1.3-p9",
+      "points": [
+        36,
+        40
+      ],
+      "digest": "521f84194a5a113677e61598d564d51f7c5594606988a33b1558d8e538b6f478",
+      "commands": 257,
+      "finished": true,
+      "round": 5,
+      "illegal": 0,
+      "fallback": 0,
+      "replay": true,
+      "trace": []
+    },
+    {
+      "name": "control-1481-10-1",
+      "variant": "control",
+      "seed": 1481,
+      "page": "10",
+      "seat": 1,
+      "first": 1,
+      "layout": "armageddon-v1.4-p10",
+      "points": [
+        29,
+        33
+      ],
+      "digest": "830fb4d5b5ac1cffdfd8559d47fed7ca40363f77c90fe2d8b03b619bddb1230d",
+      "commands": 348,
+      "finished": true,
+      "round": 5,
+      "illegal": 0,
+      "fallback": 0,
+      "replay": true,
+      "trace": []
+    },
+    {
+      "name": "control-1531-11-1",
+      "variant": "control",
+      "seed": 1531,
+      "page": "11",
+      "seat": 1,
+      "first": 2,
+      "layout": "armageddon-v1.4-p11",
+      "points": [
+        47,
+        20
+      ],
+      "digest": "a8b7b129c3394405affd366c39c9f3276e0938683a76c623e906f57fd45633e8",
+      "commands": 282,
+      "finished": true,
+      "round": 5,
+      "illegal": 0,
+      "fallback": 0,
+      "replay": true,
+      "trace": []
+    },
+    {
+      "name": "control-1601-9-1",
+      "variant": "control",
+      "seed": 1601,
+      "page": "9",
+      "seat": 1,
+      "first": 2,
+      "layout": "armageddon-v1.3-p9",
+      "points": [
+        51,
+        31
+      ],
+      "digest": "21483130f4abae956747587d15d3ea1b3c94879189fb3cb8e87bdec1173e4113",
+      "commands": 265,
+      "finished": true,
+      "round": 5,
+      "illegal": 0,
+      "fallback": 0,
+      "replay": true,
+      "trace": []
+    },
+    {
+      "name": "control-1663-10-1",
+      "variant": "control",
+      "seed": 1663,
+      "page": "10",
+      "seat": 1,
+      "first": 1,
+      "layout": "armageddon-v1.4-p10",
+      "points": [
+        57,
+        31
+      ],
+      "digest": "3b89296db14a85c2866183fa843b1046222487ebe09cafc6f74111dd74e8408b",
+      "commands": 296,
+      "finished": true,
+      "round": 5,
+      "illegal": 0,
+      "fallback": 0,
+      "replay": true,
+      "trace": []
+    },
+    {
+      "name": "control-1723-11-1",
+      "variant": "control",
+      "seed": 1723,
+      "page": "11",
+      "seat": 1,
+      "first": 1,
+      "layout": "armageddon-v1.4-p11",
+      "points": [
+        57,
+        20
+      ],
+      "digest": "377cc222b9ffe8fc0fdaa7956221a8b27951c0969cf58097bb26fe0ed7380775",
+      "commands": 296,
+      "finished": true,
+      "round": 5,
+      "illegal": 0,
+      "fallback": 0,
+      "replay": true,
+      "trace": []
+    },
+    {
+      "name": "control-1789-9-1",
+      "variant": "control",
+      "seed": 1789,
+      "page": "9",
+      "seat": 1,
+      "first": 2,
+      "layout": "armageddon-v1.3-p9",
+      "points": [
+        50,
+        43
+      ],
+      "digest": "2f8b987a688b2a419db012cac14a67db201a4d4f4ad1df4f4a5f3324462596df",
+      "commands": 307,
+      "finished": true,
+      "round": 5,
+      "illegal": 0,
+      "fallback": 0,
+      "replay": true,
+      "trace": []
+    },
+    {
+      "name": "control-1823-10-1",
+      "variant": "control",
+      "seed": 1823,
+      "page": "10",
+      "seat": 1,
+      "first": 2,
+      "layout": "armageddon-v1.4-p10",
+      "points": [
+        50,
+        19
+      ],
+      "digest": "9c2ffbfe5c9e62cbb917f0b9545285f8b6bd7df545a0d6db74b375a5c19a13f8",
+      "commands": 317,
+      "finished": true,
+      "round": 5,
+      "illegal": 0,
+      "fallback": 0,
+      "replay": true,
+      "trace": []
+    },
+    {
+      "name": "control-1877-11-1",
+      "variant": "control",
+      "seed": 1877,
+      "page": "11",
+      "seat": 1,
+      "first": 1,
+      "layout": "armageddon-v1.4-p11",
+      "points": [
+        61,
+        19
+      ],
+      "digest": "f7a2510584fd48c18aa2d3b2e870c8c72d5d71add2ea938cbd2d99e730c1990e",
+      "commands": 309,
+      "finished": true,
+      "round": 5,
+      "illegal": 0,
+      "fallback": 0,
+      "replay": true,
+      "trace": []
+    },
+    {
+      "name": "control-1931-9-1",
+      "variant": "control",
+      "seed": 1931,
+      "page": "9",
+      "seat": 1,
+      "first": 1,
+      "layout": "armageddon-v1.3-p9",
+      "points": [
+        47,
+        29
+      ],
+      "digest": "341e9f1ced620bed0167a7c3ab95805b728aa3c425577d953cffe91a18b3d3f7",
+      "commands": 301,
+      "finished": true,
+      "round": 5,
+      "illegal": 0,
+      "fallback": 0,
+      "replay": true,
+      "trace": []
+    },
+    {
+      "name": "control-1993-11-1",
+      "variant": "control",
+      "seed": 1993,
+      "page": "11",
+      "seat": 1,
+      "first": 2,
+      "layout": "armageddon-v1.4-p11",
+      "points": [
+        37,
+        43
+      ],
+      "digest": "16fb2b6ec2641b0a3daa5011abe7195e204a995d1b0d3a923e156d95a56a1036",
+      "commands": 287,
+      "finished": true,
+      "round": 5,
+      "illegal": 0,
+      "fallback": 0,
+      "replay": true,
+      "trace": []
+    }
+  ],
+  "rows": [
+    {
+      "name": "adaptive-1423-9-1",
+      "phase": "development",
+      "variant": "adaptive",
+      "seed": 1423,
+      "seat": 1,
+      "points": [
+        36,
+        45
+      ],
+      "margin": -9,
+      "delta": -5,
+      "commands": 252,
+      "fallback": 0,
+      "comparisons": 3,
+      "incomplete": 0,
+      "decisions": [
+        {
+          "version": 96,
+          "source": "ranked",
+          "kind": "reformUnit",
+          "reason": "retain",
+          "pairs": 5,
+          "crossed": false,
+          "gains": [
+            -0.051,
+            0.219,
+            0.62,
+            0.53,
+            -0.805
+          ],
+          "changed": false
+        },
+        {
+          "version": 154,
+          "source": "ranked",
+          "kind": "proposeShot",
+          "reason": "higher-mean",
+          "pairs": 5,
+          "crossed": false,
+          "gains": [
+            4.717,
+            0,
+            -0.667,
+            -1.404,
+            0.899
+          ],
+          "changed": true
+        },
+        {
+          "version": 193,
+          "source": "ranked",
+          "kind": "reformUnit",
+          "reason": "retain",
+          "pairs": 3,
+          "crossed": false,
+          "gains": [
+            0.006,
+            -0.052,
+            0.033
+          ],
+          "changed": false
+        }
+      ],
+      "changes": [
+        [
+          154,
+          "proposeShot"
+        ]
+      ]
+    },
+    {
+      "name": "adaptive-1423-9-2",
+      "phase": "development",
+      "variant": "adaptive",
+      "seed": 1423,
+      "seat": 2,
+      "points": [
+        36,
+        40
+      ],
+      "margin": 4,
+      "delta": 0,
+      "commands": 257,
+      "fallback": 0,
+      "comparisons": 3,
+      "incomplete": 0,
+      "decisions": [
+        {
+          "version": 73,
+          "source": "ranked",
+          "kind": "reformUnit",
+          "reason": "retain",
+          "pairs": 2,
+          "crossed": false,
+          "gains": [
+            -0.053,
+            -0.472
+          ],
+          "changed": false
+        },
+        {
+          "version": 171,
+          "source": "ranked",
+          "kind": "reformUnit",
+          "reason": "protect-lead",
+          "pairs": 5,
+          "crossed": false,
+          "gains": [
+            9.968,
+            -0.126,
+            -0.96,
+            2.746,
+            -0.246
+          ],
+          "changed": false
+        },
+        {
+          "version": 221,
+          "source": "ranked",
+          "kind": "rollCharge",
+          "reason": "retain",
+          "pairs": 2,
+          "crossed": false,
+          "gains": [
+            0,
+            0
+          ],
+          "changed": false
+        }
+      ],
+      "changes": []
+    },
+    {
+      "name": "tuned-1423-9-1",
+      "phase": "development",
+      "variant": "tuned",
+      "seed": 1423,
+      "seat": 1,
+      "points": [
+        36,
+        40
+      ],
+      "margin": -4,
+      "delta": 0,
+      "commands": 257,
+      "fallback": 0,
+      "comparisons": 3,
+      "incomplete": 0,
+      "decisions": [
+        {
+          "version": 96,
+          "source": "ranked",
+          "kind": "reformUnit",
+          "reason": "retain",
+          "pairs": 5,
+          "crossed": false,
+          "gains": [
+            -0.051,
+            0.219,
+            0.62,
+            0.53,
+            -0.805
+          ],
+          "changed": false
+        },
+        {
+          "version": 154,
+          "source": "ranked",
+          "kind": "proposeShot",
+          "reason": "single-outlier",
+          "pairs": 5,
+          "crossed": false,
+          "gains": [
+            4.717,
+            0,
+            -0.667,
+            -1.404,
+            0.899
+          ],
+          "changed": false
+        },
+        {
+          "version": 191,
+          "source": "ranked",
+          "kind": "reformUnit",
+          "reason": "retain",
+          "pairs": 4,
+          "crossed": false,
+          "gains": [
+            -7.534,
+            -0.002,
+            0.006,
+            -8.18
+          ],
+          "changed": false
+        }
+      ],
+      "changes": []
+    },
+    {
+      "name": "tuned-1423-9-2",
+      "phase": "development",
+      "variant": "tuned",
+      "seed": 1423,
+      "seat": 2,
+      "points": [
+        36,
+        40
+      ],
+      "margin": 4,
+      "delta": 0,
+      "commands": 257,
+      "fallback": 0,
+      "comparisons": 3,
+      "incomplete": 0,
+      "decisions": [
+        {
+          "version": 73,
+          "source": "ranked",
+          "kind": "reformUnit",
+          "reason": "retain",
+          "pairs": 2,
+          "crossed": false,
+          "gains": [
+            -0.053,
+            -0.472
+          ],
+          "changed": false
+        },
+        {
+          "version": 171,
+          "source": "ranked",
+          "kind": "reformUnit",
+          "reason": "protect-lead",
+          "pairs": 5,
+          "crossed": false,
+          "gains": [
+            9.968,
+            -0.126,
+            -0.96,
+            2.746,
+            -0.246
+          ],
+          "changed": false
+        },
+        {
+          "version": 221,
+          "source": "ranked",
+          "kind": "rollCharge",
+          "reason": "retain",
+          "pairs": 2,
+          "crossed": false,
+          "gains": [
+            0,
+            0
+          ],
+          "changed": false
+        }
+      ],
+      "changes": []
+    },
+    {
+      "name": "adaptive-1481-10-1",
+      "phase": "development",
+      "variant": "adaptive",
+      "seed": 1481,
+      "seat": 1,
+      "points": [
+        39,
+        26
+      ],
+      "margin": 13,
+      "delta": 17,
+      "commands": 358,
+      "fallback": 0,
+      "comparisons": 5,
+      "incomplete": 0,
+      "decisions": [
+        {
+          "version": 92,
+          "source": "ranked",
+          "kind": "reformUnit",
+          "reason": "retain",
+          "pairs": 5,
+          "crossed": false,
+          "gains": [
+            0.05,
+            0.059,
+            -6.147,
+            0.014,
+            2.032
+          ],
+          "changed": false
+        },
+        {
+          "version": 170,
+          "source": "ranked",
+          "kind": "rollCharge",
+          "reason": "retain",
+          "pairs": 2,
+          "crossed": false,
+          "gains": [
+            0,
+            0
+          ],
+          "changed": false
+        },
+        {
+          "version": 226,
+          "source": "ranked",
+          "kind": "reformUnit",
+          "reason": "retain",
+          "pairs": 3,
+          "crossed": false,
+          "gains": [
+            0.01,
+            -0.758,
+            0.013
+          ],
+          "changed": false
+        },
+        {
+          "version": 230,
+          "source": "ranked",
+          "kind": "proposeShot",
+          "reason": "retain",
+          "pairs": 3,
+          "crossed": false,
+          "gains": [
+            0,
+            -2.458,
+            -2.32
+          ],
+          "changed": false
+        },
+        {
+          "version": 235,
+          "source": "probability",
+          "kind": "charge",
+          "reason": "higher-mean",
+          "pairs": 5,
+          "crossed": false,
+          "gains": [
+            0.463,
+            8.624,
+            0,
+            0.462,
+            0
+          ],
+          "changed": true
+        }
+      ],
+      "changes": [
+        [
+          235,
+          "charge"
+        ]
+      ]
+    },
+    {
+      "name": "adaptive-1481-10-2",
+      "phase": "development",
+      "variant": "adaptive",
+      "seed": 1481,
+      "seat": 2,
+      "points": [
+        29,
+        33
+      ],
+      "margin": 4,
+      "delta": 0,
+      "commands": 348,
+      "fallback": 0,
+      "comparisons": 4,
+      "incomplete": 0,
+      "decisions": [
+        {
+          "version": 115,
+          "source": "ranked",
+          "kind": "reformUnit",
+          "reason": "retain",
+          "pairs": 5,
+          "crossed": true,
+          "gains": [
+            3.079,
+            -0.006,
+            -2.008,
+            -2.011,
+            -5.01
+          ],
+          "changed": false
+        },
+        {
+          "version": 131,
+          "source": "probability",
+          "kind": "charge",
+          "reason": "retain",
+          "pairs": 5,
+          "crossed": false,
+          "gains": [
+            -10.021,
+            0,
+            0,
+            0,
+            0
+          ],
+          "changed": false
+        },
+        {
+          "version": 197,
+          "source": "ranked",
+          "kind": "rollCharge",
+          "reason": "protect-lead",
+          "pairs": 5,
+          "crossed": true,
+          "gains": [
+            -0.765,
+            -0.008,
+            4.299,
+            1.444,
+            1.527
+          ],
+          "changed": false
+        },
+        {
+          "version": 250,
+          "source": "ranked",
+          "kind": "reformUnit",
+          "reason": "retain",
+          "pairs": 2,
+          "crossed": false,
+          "gains": [
+            -1.865,
+            -6.438
+          ],
+          "changed": false
+        }
+      ],
+      "changes": []
+    },
+    {
+      "name": "tuned-1481-10-1",
+      "phase": "development",
+      "variant": "tuned",
+      "seed": 1481,
+      "seat": 1,
+      "points": [
+        39,
+        26
+      ],
+      "margin": 13,
+      "delta": 17,
+      "commands": 358,
+      "fallback": 0,
+      "comparisons": 5,
+      "incomplete": 0,
+      "decisions": [
+        {
+          "version": 92,
+          "source": "ranked",
+          "kind": "reformUnit",
+          "reason": "retain",
+          "pairs": 5,
+          "crossed": false,
+          "gains": [
+            0.05,
+            0.059,
+            -6.147,
+            0.014,
+            2.032
+          ],
+          "changed": false
+        },
+        {
+          "version": 170,
+          "source": "ranked",
+          "kind": "rollCharge",
+          "reason": "retain",
+          "pairs": 2,
+          "crossed": false,
+          "gains": [
+            0,
+            0
+          ],
+          "changed": false
+        },
+        {
+          "version": 226,
+          "source": "ranked",
+          "kind": "reformUnit",
+          "reason": "retain",
+          "pairs": 3,
+          "crossed": false,
+          "gains": [
+            0.01,
+            -0.758,
+            0.013
+          ],
+          "changed": false
+        },
+        {
+          "version": 230,
+          "source": "ranked",
+          "kind": "proposeShot",
+          "reason": "retain",
+          "pairs": 3,
+          "crossed": false,
+          "gains": [
+            0,
+            -2.458,
+            -2.32
+          ],
+          "changed": false
+        },
+        {
+          "version": 235,
+          "source": "probability",
+          "kind": "charge",
+          "reason": "higher-mean",
+          "pairs": 5,
+          "crossed": false,
+          "gains": [
+            0.463,
+            8.624,
+            0,
+            0.462,
+            0
+          ],
+          "changed": true
+        }
+      ],
+      "changes": [
+        [
+          235,
+          "charge"
+        ]
+      ]
+    },
+    {
+      "name": "tuned-1481-10-2",
+      "phase": "development",
+      "variant": "tuned",
+      "seed": 1481,
+      "seat": 2,
+      "points": [
+        29,
+        33
+      ],
+      "margin": 4,
+      "delta": 0,
+      "commands": 348,
+      "fallback": 0,
+      "comparisons": 4,
+      "incomplete": 0,
+      "decisions": [
+        {
+          "version": 115,
+          "source": "ranked",
+          "kind": "reformUnit",
+          "reason": "retain",
+          "pairs": 5,
+          "crossed": true,
+          "gains": [
+            3.079,
+            -0.006,
+            -2.008,
+            -2.011,
+            -5.01
+          ],
+          "changed": false
+        },
+        {
+          "version": 131,
+          "source": "probability",
+          "kind": "charge",
+          "reason": "retain",
+          "pairs": 5,
+          "crossed": false,
+          "gains": [
+            -10.021,
+            0,
+            0,
+            0,
+            0
+          ],
+          "changed": false
+        },
+        {
+          "version": 197,
+          "source": "ranked",
+          "kind": "rollCharge",
+          "reason": "protect-lead",
+          "pairs": 5,
+          "crossed": true,
+          "gains": [
+            -0.765,
+            -0.008,
+            4.299,
+            1.444,
+            1.527
+          ],
+          "changed": false
+        },
+        {
+          "version": 250,
+          "source": "ranked",
+          "kind": "reformUnit",
+          "reason": "retain",
+          "pairs": 2,
+          "crossed": false,
+          "gains": [
+            -1.865,
+            -6.438
+          ],
+          "changed": false
+        }
+      ],
+      "changes": []
+    },
+    {
+      "name": "adaptive-1531-11-1",
+      "phase": "development",
+      "variant": "adaptive",
+      "seed": 1531,
+      "seat": 1,
+      "points": [
+        47,
+        20
+      ],
+      "margin": 27,
+      "delta": 0,
+      "commands": 282,
+      "fallback": 0,
+      "comparisons": 4,
+      "incomplete": 0,
+      "decisions": [
+        {
+          "version": 99,
+          "source": "ranked",
+          "kind": "reformUnit",
+          "reason": "retain",
+          "pairs": 5,
+          "crossed": false,
+          "gains": [
+            -4.08,
+            0.707,
+            0.34,
+            -4.781,
+            0.302
+          ],
+          "changed": false
+        },
+        {
+          "version": 105,
+          "source": "probability",
+          "kind": "shooting",
+          "reason": "retain",
+          "pairs": 4,
+          "crossed": false,
+          "gains": [
+            -9.228,
+            0,
+            0.192,
+            -4.929
+          ],
+          "changed": false
+        },
+        {
+          "version": 171,
+          "source": "probability",
+          "kind": "shooting",
+          "reason": "retain",
+          "pairs": 5,
+          "crossed": false,
+          "gains": [
+            -2.086,
+            1.134,
+            -0.586,
+            -5.777,
+            -0.148
+          ],
+          "changed": false
+        },
+        {
+          "version": 219,
+          "source": "ranked",
+          "kind": "reformUnit",
+          "reason": "retain",
+          "pairs": 3,
+          "crossed": false,
+          "gains": [
+            0.003,
+            0.038,
+            0.003
+          ],
+          "changed": false
+        }
+      ],
+      "changes": []
+    },
+    {
+      "name": "adaptive-1531-11-2",
+      "phase": "development",
+      "variant": "adaptive",
+      "seed": 1531,
+      "seat": 2,
+      "points": [
+        48,
+        30
+      ],
+      "margin": -18,
+      "delta": 9,
+      "commands": 287,
+      "fallback": 0,
+      "comparisons": 7,
+      "incomplete": 0,
+      "decisions": [
+        {
+          "version": 75,
+          "source": "ranked",
+          "kind": "reformUnit",
+          "reason": "retain",
+          "pairs": 2,
+          "crossed": false,
+          "gains": [
+            -7.572,
+            -14.494
+          ],
+          "changed": false
+        },
+        {
+          "version": 140,
+          "source": "probability",
+          "kind": "charge",
+          "reason": "retain",
+          "pairs": 5,
+          "crossed": false,
+          "gains": [
+            -5.624,
+            0,
+            0,
+            0,
+            0
+          ],
+          "changed": false
+        },
+        {
+          "version": 142,
+          "source": "ranked",
+          "kind": "rollCharge",
+          "reason": "retain",
+          "pairs": 2,
+          "crossed": false,
+          "gains": [
+            0,
+            0
+          ],
+          "changed": false
+        },
+        {
+          "version": 193,
+          "source": "ranked",
+          "kind": "reformUnit",
+          "reason": "exposed-move",
+          "pairs": 5,
+          "crossed": false,
+          "gains": [
+            -0.922,
+            2.137,
+            -0.466,
+            3.316,
+            1.765
+          ],
+          "changed": false
+        },
+        {
+          "version": 200,
+          "source": "probability",
+          "kind": "shooting",
+          "reason": "retain",
+          "pairs": 5,
+          "crossed": false,
+          "gains": [
+            -9.032,
+            0,
+            -0.984,
+            0,
+            0
+          ],
+          "changed": false
+        },
+        {
+          "version": 208,
+          "source": "probability",
+          "kind": "charge-retry",
+          "reason": "higher-mean",
+          "pairs": 5,
+          "crossed": false,
+          "gains": [
+            6.228,
+            -1.028,
+            -0.04,
+            -0.026,
+            -0.897
+          ],
+          "changed": true
+        },
+        {
+          "version": 258,
+          "source": "probability",
+          "kind": "charge-retry",
+          "reason": "retain",
+          "pairs": 3,
+          "crossed": false,
+          "gains": [
+            0.05,
+            -0.02,
+            0
+          ],
+          "changed": false
+        }
+      ],
+      "changes": [
+        [
+          208,
+          "charge-retry"
+        ]
+      ]
+    },
+    {
+      "name": "tuned-1531-11-1",
+      "phase": "development",
+      "variant": "tuned",
+      "seed": 1531,
+      "seat": 1,
+      "points": [
+        47,
+        20
+      ],
+      "margin": 27,
+      "delta": 0,
+      "commands": 282,
+      "fallback": 0,
+      "comparisons": 4,
+      "incomplete": 0,
+      "decisions": [
+        {
+          "version": 99,
+          "source": "ranked",
+          "kind": "reformUnit",
+          "reason": "retain",
+          "pairs": 5,
+          "crossed": false,
+          "gains": [
+            -4.08,
+            0.707,
+            0.34,
+            -4.781,
+            0.302
+          ],
+          "changed": false
+        },
+        {
+          "version": 105,
+          "source": "probability",
+          "kind": "shooting",
+          "reason": "retain",
+          "pairs": 4,
+          "crossed": false,
+          "gains": [
+            -9.228,
+            0,
+            0.192,
+            -4.929
+          ],
+          "changed": false
+        },
+        {
+          "version": 171,
+          "source": "probability",
+          "kind": "shooting",
+          "reason": "retain",
+          "pairs": 5,
+          "crossed": false,
+          "gains": [
+            -2.086,
+            1.134,
+            -0.586,
+            -5.777,
+            -0.148
+          ],
+          "changed": false
+        },
+        {
+          "version": 219,
+          "source": "ranked",
+          "kind": "reformUnit",
+          "reason": "retain",
+          "pairs": 3,
+          "crossed": false,
+          "gains": [
+            0.003,
+            0.038,
+            0.003
+          ],
+          "changed": false
+        }
+      ],
+      "changes": []
+    },
+    {
+      "name": "tuned-1531-11-2",
+      "phase": "development",
+      "variant": "tuned",
+      "seed": 1531,
+      "seat": 2,
+      "points": [
+        47,
+        20
+      ],
+      "margin": -27,
+      "delta": 0,
+      "commands": 282,
+      "fallback": 0,
+      "comparisons": 8,
+      "incomplete": 0,
+      "decisions": [
+        {
+          "version": 75,
+          "source": "ranked",
+          "kind": "reformUnit",
+          "reason": "retain",
+          "pairs": 2,
+          "crossed": false,
+          "gains": [
+            -7.572,
+            -14.494
+          ],
+          "changed": false
+        },
+        {
+          "version": 140,
+          "source": "probability",
+          "kind": "charge",
+          "reason": "retain",
+          "pairs": 5,
+          "crossed": false,
+          "gains": [
+            -5.624,
+            0,
+            0,
+            0,
+            0
+          ],
+          "changed": false
+        },
+        {
+          "version": 142,
+          "source": "ranked",
+          "kind": "rollCharge",
+          "reason": "retain",
+          "pairs": 2,
+          "crossed": false,
+          "gains": [
+            0,
+            0
+          ],
+          "changed": false
+        },
+        {
+          "version": 193,
+          "source": "ranked",
+          "kind": "reformUnit",
+          "reason": "exposed-move",
+          "pairs": 5,
+          "crossed": false,
+          "gains": [
+            -0.922,
+            2.137,
+            -0.466,
+            3.316,
+            1.765
+          ],
+          "changed": false
+        },
+        {
+          "version": 200,
+          "source": "probability",
+          "kind": "shooting",
+          "reason": "retain",
+          "pairs": 5,
+          "crossed": false,
+          "gains": [
+            -9.032,
+            0,
+            -0.984,
+            0,
+            0
+          ],
+          "changed": false
+        },
+        {
+          "version": 208,
+          "source": "probability",
+          "kind": "charge-retry",
+          "reason": "single-outlier",
+          "pairs": 5,
+          "crossed": false,
+          "gains": [
+            6.228,
+            -1.028,
+            -0.04,
+            -0.026,
+            -0.897
+          ],
+          "changed": false
+        },
+        {
+          "version": 251,
+          "source": "probability",
+          "kind": "charge",
+          "reason": "retain",
+          "pairs": 2,
+          "crossed": false,
+          "gains": [
+            0.05,
+            0.05
+          ],
+          "changed": false
+        },
+        {
+          "version": 253,
+          "source": "probability",
+          "kind": "charge-retry",
+          "reason": "retain",
+          "pairs": 3,
+          "crossed": false,
+          "gains": [
+            0.08,
+            0.05,
+            0.07
+          ],
+          "changed": false
+        }
+      ],
+      "changes": []
+    },
+    {
+      "name": "tuned-1601-9-1",
+      "phase": "final",
+      "variant": "tuned",
+      "seed": 1601,
+      "seat": 1,
+      "points": [
+        51,
+        31
+      ],
+      "margin": 20,
+      "delta": 0,
+      "commands": 265,
+      "fallback": 0,
+      "comparisons": 4,
+      "incomplete": 0,
+      "decisions": [
+        {
+          "version": 99,
+          "source": "ranked",
+          "kind": "reformUnit",
+          "reason": "retain",
+          "pairs": 3,
+          "crossed": false,
+          "gains": [
+            -0.057,
+            -0.007,
+            -0.057
+          ],
+          "changed": false
+        },
+        {
+          "version": 187,
+          "source": "ranked",
+          "kind": "reformUnit",
+          "reason": "retain",
+          "pairs": 5,
+          "crossed": false,
+          "gains": [
+            0.041,
+            -20.338,
+            0.055,
+            0.041,
+            -19.954
+          ],
+          "changed": false
+        },
+        {
+          "version": 196,
+          "source": "ranked",
+          "kind": "proposeShot",
+          "reason": "single-outlier",
+          "pairs": 5,
+          "crossed": false,
+          "gains": [
+            -2,
+            18.356,
+            0.094,
+            -15.496,
+            0
+          ],
+          "changed": false
+        },
+        {
+          "version": 254,
+          "source": "ranked",
+          "kind": "rollCharge",
+          "reason": "retain",
+          "pairs": 2,
+          "crossed": false,
+          "gains": [
+            0,
+            0
+          ],
+          "changed": false
+        }
+      ],
+      "changes": []
+    },
+    {
+      "name": "tuned-1601-9-2",
+      "phase": "final",
+      "variant": "tuned",
+      "seed": 1601,
+      "seat": 2,
+      "points": [
+        46,
+        34
+      ],
+      "margin": -12,
+      "delta": 8,
+      "commands": 264,
+      "fallback": 0,
+      "comparisons": 3,
+      "incomplete": 0,
+      "decisions": [
+        {
+          "version": 75,
+          "source": "ranked",
+          "kind": "reformUnit",
+          "reason": "higher-mean",
+          "pairs": 4,
+          "crossed": false,
+          "gains": [
+            1.937,
+            0.084,
+            0.04,
+            2.616
+          ],
+          "changed": true
+        },
+        {
+          "version": 170,
+          "source": "ranked",
+          "kind": "reformUnit",
+          "reason": "retain",
+          "pairs": 5,
+          "crossed": false,
+          "gains": [
+            0.926,
+            -8.741,
+            5.296,
+            -2.384,
+            0.824
+          ],
+          "changed": false
+        },
+        {
+          "version": 229,
+          "source": "probability",
+          "kind": "charge",
+          "reason": "retain",
+          "pairs": 3,
+          "crossed": false,
+          "gains": [
+            0,
+            0.1,
+            0.01
+          ],
+          "changed": false
+        }
+      ],
+      "changes": [
+        [
+          75,
+          "reformUnit"
+        ]
+      ]
+    },
+    {
+      "name": "tuned-1663-10-1",
+      "phase": "final",
+      "variant": "tuned",
+      "seed": 1663,
+      "seat": 1,
+      "points": [
+        57,
+        31
+      ],
+      "margin": 26,
+      "delta": 0,
+      "commands": 296,
+      "fallback": 0,
+      "comparisons": 3,
+      "incomplete": 0,
+      "decisions": [
+        {
+          "version": 94,
+          "source": "ranked",
+          "kind": "reformUnit",
+          "reason": "retain",
+          "pairs": 5,
+          "crossed": false,
+          "gains": [
+            -4.668,
+            0.018,
+            0.016,
+            -0.079,
+            0.008
+          ],
+          "changed": false
+        },
+        {
+          "version": 173,
+          "source": "probability",
+          "kind": "charge",
+          "reason": "retain",
+          "pairs": 2,
+          "crossed": false,
+          "gains": [
+            -3.92,
+            -1.94
+          ],
+          "changed": false
+        },
+        {
+          "version": 212,
+          "source": "ranked",
+          "kind": "reformUnit",
+          "reason": "retain",
+          "pairs": 4,
+          "crossed": false,
+          "gains": [
+            0.838,
+            -2.114,
+            -1.51,
+            -3.134
+          ],
+          "changed": false
+        }
+      ],
+      "changes": []
+    },
+    {
+      "name": "tuned-1663-10-2",
+      "phase": "final",
+      "variant": "tuned",
+      "seed": 1663,
+      "seat": 2,
+      "points": [
+        43,
+        15
+      ],
+      "margin": -28,
+      "delta": -2,
+      "commands": 308,
+      "fallback": 0,
+      "comparisons": 5,
+      "incomplete": 0,
+      "decisions": [
+        {
+          "version": 127,
+          "source": "ranked",
+          "kind": "reformUnit",
+          "reason": "higher-mean",
+          "pairs": 2,
+          "crossed": false,
+          "gains": [
+            11.154,
+            2.512
+          ],
+          "changed": true
+        },
+        {
+          "version": 138,
+          "source": "probability",
+          "kind": "charge-retry",
+          "reason": "retain",
+          "pairs": 5,
+          "crossed": true,
+          "gains": [
+            5.926,
+            -0.92,
+            -4.993,
+            -0.299,
+            -1.211
+          ],
+          "changed": false
+        },
+        {
+          "version": 188,
+          "source": "ranked",
+          "kind": "rollCharge",
+          "reason": "retain",
+          "pairs": 5,
+          "crossed": true,
+          "gains": [
+            4.918,
+            -0.959,
+            0.75,
+            -5.097,
+            -2.418
+          ],
+          "changed": false
+        },
+        {
+          "version": 191,
+          "source": "probability",
+          "kind": "charge-retry",
+          "reason": "retain",
+          "pairs": 3,
+          "crossed": false,
+          "gains": [
+            -9.225,
+            -1.137,
+            -4.4
+          ],
+          "changed": false
+        },
+        {
+          "version": 238,
+          "source": "ranked",
+          "kind": "reformUnit",
+          "reason": "single-outlier",
+          "pairs": 5,
+          "crossed": false,
+          "gains": [
+            9.499,
+            -4.449,
+            -13.061,
+            2.694,
+            10.423
+          ],
+          "changed": false
+        }
+      ],
+      "changes": [
+        [
+          127,
+          "reformUnit"
+        ]
+      ]
+    },
+    {
+      "name": "tuned-1723-11-1",
+      "phase": "final",
+      "variant": "tuned",
+      "seed": 1723,
+      "seat": 1,
+      "points": [
+        57,
+        20
+      ],
+      "margin": 37,
+      "delta": 0,
+      "commands": 296,
+      "fallback": 0,
+      "comparisons": 4,
+      "incomplete": 0,
+      "decisions": [
+        {
+          "version": 73,
+          "source": "ranked",
+          "kind": "reformUnit",
+          "reason": "retain",
+          "pairs": 3,
+          "crossed": false,
+          "gains": [
+            0.022,
+            -0.012,
+            0.022
+          ],
+          "changed": false
+        },
+        {
+          "version": 134,
+          "source": "ranked",
+          "kind": "proposeShot",
+          "reason": "retain",
+          "pairs": 4,
+          "crossed": false,
+          "gains": [
+            0,
+            0.003,
+            -2.849,
+            -6.7
+          ],
+          "changed": false
+        },
+        {
+          "version": 184,
+          "source": "ranked",
+          "kind": "reformUnit",
+          "reason": "retain",
+          "pairs": 3,
+          "crossed": false,
+          "gains": [
+            -0.001,
+            -0.037,
+            -0.192
+          ],
+          "changed": false
+        },
+        {
+          "version": 243,
+          "source": "ranked",
+          "kind": "proposeShot",
+          "reason": "retain",
+          "pairs": 2,
+          "crossed": false,
+          "gains": [
+            0,
+            0
+          ],
+          "changed": false
+        }
+      ],
+      "changes": []
+    },
+    {
+      "name": "tuned-1723-11-2",
+      "phase": "final",
+      "variant": "tuned",
+      "seed": 1723,
+      "seat": 2,
+      "points": [
+        62,
+        20
+      ],
+      "margin": -42,
+      "delta": -5,
+      "commands": 306,
+      "fallback": 0,
+      "comparisons": 5,
+      "incomplete": 0,
+      "decisions": [
+        {
+          "version": 99,
+          "source": "ranked",
+          "kind": "reformUnit",
+          "reason": "retain",
+          "pairs": 2,
+          "crossed": false,
+          "gains": [
+            -1.613,
+            -1.087
+          ],
+          "changed": false
+        },
+        {
+          "version": 161,
+          "source": "ranked",
+          "kind": "rollCharge",
+          "reason": "retain",
+          "pairs": 2,
+          "crossed": false,
+          "gains": [
+            -4.714,
+            -2.026
+          ],
+          "changed": false
+        },
+        {
+          "version": 208,
+          "source": "route",
+          "kind": "movement",
+          "reason": "single-outlier",
+          "pairs": 5,
+          "crossed": false,
+          "gains": [
+            0.019,
+            5.95,
+            -0.019,
+            0.158,
+            0.414
+          ],
+          "changed": false
+        },
+        {
+          "version": 209,
+          "source": "ranked",
+          "kind": "reformUnit",
+          "reason": "retain",
+          "pairs": 5,
+          "crossed": true,
+          "gains": [
+            0.478,
+            0.012,
+            -1.56,
+            0.012,
+            1.592
+          ],
+          "changed": false
+        },
+        {
+          "version": 222,
+          "source": "ranked",
+          "kind": "rollCharge",
+          "reason": "higher-mean",
+          "pairs": 2,
+          "crossed": false,
+          "gains": [
+            11.946,
+            10.041
+          ],
+          "changed": true
+        }
+      ],
+      "changes": [
+        [
+          222,
+          "rollCharge"
+        ]
+      ]
+    },
+    {
+      "name": "tuned-1789-9-1",
+      "phase": "final",
+      "variant": "tuned",
+      "seed": 1789,
+      "seat": 1,
+      "points": [
+        50,
+        43
+      ],
+      "margin": 7,
+      "delta": 0,
+      "commands": 307,
+      "fallback": 0,
+      "comparisons": 3,
+      "incomplete": 0,
+      "decisions": [
+        {
+          "version": 95,
+          "source": "ranked",
+          "kind": "reformUnit",
+          "reason": "single-outlier",
+          "pairs": 5,
+          "crossed": true,
+          "gains": [
+            0.033,
+            0.056,
+            4.954,
+            0.019,
+            0.039
+          ],
+          "changed": false
+        },
+        {
+          "version": 171,
+          "source": "ranked",
+          "kind": "proposeShot",
+          "reason": "retain",
+          "pairs": 5,
+          "crossed": true,
+          "gains": [
+            0.049,
+            0.466,
+            0,
+            0.198,
+            0
+          ],
+          "changed": false
+        },
+        {
+          "version": 231,
+          "source": "ranked",
+          "kind": "reformUnit",
+          "reason": "retain",
+          "pairs": 5,
+          "crossed": false,
+          "gains": [
+            -0.011,
+            0.076,
+            0.279,
+            -0.011,
+            0.041
+          ],
+          "changed": false
+        }
+      ],
+      "changes": []
+    },
+    {
+      "name": "tuned-1789-9-2",
+      "phase": "final",
+      "variant": "tuned",
+      "seed": 1789,
+      "seat": 2,
+      "points": [
+        50,
+        43
+      ],
+      "margin": -7,
+      "delta": 0,
+      "commands": 307,
+      "fallback": 0,
+      "comparisons": 4,
+      "incomplete": 0,
+      "decisions": [
+        {
+          "version": 73,
+          "source": "ranked",
+          "kind": "reformUnit",
+          "reason": "retain",
+          "pairs": 2,
+          "crossed": false,
+          "gains": [
+            -0.053,
+            -0.053
+          ],
+          "changed": false
+        },
+        {
+          "version": 127,
+          "source": "ranked",
+          "kind": "proposeShot",
+          "reason": "retain",
+          "pairs": 5,
+          "crossed": false,
+          "gains": [
+            -0.213,
+            0,
+            -6.651,
+            0,
+            -0.014
+          ],
+          "changed": false
+        },
+        {
+          "version": 193,
+          "source": "ranked",
+          "kind": "reformUnit",
+          "reason": "retain",
+          "pairs": 3,
+          "crossed": false,
+          "gains": [
+            0.169,
+            -5.08,
+            -2.192
+          ],
+          "changed": false
+        },
+        {
+          "version": 205,
+          "source": "ranked",
+          "kind": "rollCharge",
+          "reason": "retain",
+          "pairs": 2,
+          "crossed": false,
+          "gains": [
+            -2.154,
+            -2.448
+          ],
+          "changed": false
+        }
+      ],
+      "changes": []
+    },
+    {
+      "name": "tuned-1823-10-1",
+      "phase": "final",
+      "variant": "tuned",
+      "seed": 1823,
+      "seat": 1,
+      "points": [
+        50,
+        19
+      ],
+      "margin": 31,
+      "delta": 0,
+      "commands": 317,
+      "fallback": 0,
+      "comparisons": 4,
+      "incomplete": 0,
+      "decisions": [
+        {
+          "version": 59,
+          "source": "probability",
+          "kind": "shooting",
+          "reason": "retain",
+          "pairs": 5,
+          "crossed": true,
+          "gains": [
+            0.302,
+            0.297,
+            -0.31,
+            -2.549,
+            0.623
+          ],
+          "changed": false
+        },
+        {
+          "version": 114,
+          "source": "ranked",
+          "kind": "reformUnit",
+          "reason": "retain",
+          "pairs": 5,
+          "crossed": false,
+          "gains": [
+            14.614,
+            -14.818,
+            -5.353,
+            -0.532,
+            -13.688
+          ],
+          "changed": false
+        },
+        {
+          "version": 126,
+          "source": "probability",
+          "kind": "charge",
+          "reason": "retain",
+          "pairs": 5,
+          "crossed": true,
+          "gains": [
+            1.668,
+            -0.283,
+            -6.111,
+            -0.293,
+            3.195
+          ],
+          "changed": false
+        },
+        {
+          "version": 238,
+          "source": "ranked",
+          "kind": "reformUnit",
+          "reason": "retain",
+          "pairs": 2,
+          "crossed": false,
+          "gains": [
+            -14.301,
+            -15.445
+          ],
+          "changed": false
+        }
+      ],
+      "changes": []
+    },
+    {
+      "name": "tuned-1823-10-2",
+      "phase": "final",
+      "variant": "tuned",
+      "seed": 1823,
+      "seat": 2,
+      "points": [
+        55,
+        19
+      ],
+      "margin": -36,
+      "delta": -5,
+      "commands": 293,
+      "fallback": 0,
+      "comparisons": 7,
+      "incomplete": 0,
+      "decisions": [
+        {
+          "version": 78,
+          "source": "ranked",
+          "kind": "reformUnit",
+          "reason": "protect-lead",
+          "pairs": 5,
+          "crossed": true,
+          "gains": [
+            -0.002,
+            -10.091,
+            10.879,
+            0.773,
+            11.326
+          ],
+          "changed": false
+        },
+        {
+          "version": 156,
+          "source": "ranked",
+          "kind": "rollCharge",
+          "reason": "higher-mean",
+          "pairs": 2,
+          "crossed": false,
+          "gains": [
+            7.362,
+            10.285
+          ],
+          "changed": true
+        },
+        {
+          "version": 198,
+          "source": "ranked",
+          "kind": "reformUnit",
+          "reason": "retain",
+          "pairs": 2,
+          "crossed": false,
+          "gains": [
+            -18.062,
+            -4.402
+          ],
+          "changed": false
+        },
+        {
+          "version": 207,
+          "source": "probability",
+          "kind": "charge",
+          "reason": "retain",
+          "pairs": 5,
+          "crossed": true,
+          "gains": [
+            -1.533,
+            4.221,
+            -10.352,
+            6.249,
+            0
+          ],
+          "changed": false
+        },
+        {
+          "version": 208,
+          "source": "probability",
+          "kind": "charge-retry",
+          "reason": "higher-mean",
+          "pairs": 2,
+          "crossed": false,
+          "gains": [
+            18.016,
+            4.351
+          ],
+          "changed": true
+        },
+        {
+          "version": 258,
+          "source": "probability",
+          "kind": "charge",
+          "reason": "retain",
+          "pairs": 3,
+          "crossed": false,
+          "gains": [
+            0.03,
+            0.14,
+            -0.05
+          ],
+          "changed": false
+        },
+        {
+          "version": 259,
+          "source": "probability",
+          "kind": "charge-retry",
+          "reason": "retain",
+          "pairs": 3,
+          "crossed": false,
+          "gains": [
+            0.08,
+            -0.14,
+            0.05
+          ],
+          "changed": false
+        }
+      ],
+      "changes": [
+        [
+          156,
+          "rollCharge"
+        ],
+        [
+          208,
+          "charge-retry"
+        ]
+      ]
+    },
+    {
+      "name": "tuned-1877-11-1",
+      "phase": "final",
+      "variant": "tuned",
+      "seed": 1877,
+      "seat": 1,
+      "points": [
+        61,
+        24
+      ],
+      "margin": 37,
+      "delta": -5,
+      "commands": 281,
+      "fallback": 0,
+      "comparisons": 5,
+      "incomplete": 0,
+      "decisions": [
+        {
+          "version": 78,
+          "source": "ranked",
+          "kind": "reformUnit",
+          "reason": "retain",
+          "pairs": 3,
+          "crossed": false,
+          "gains": [
+            -0.027,
+            -0.027,
+            -0.027
+          ],
+          "changed": false
+        },
+        {
+          "version": 140,
+          "source": "ranked",
+          "kind": "proposeShot",
+          "reason": "retain",
+          "pairs": 5,
+          "crossed": true,
+          "gains": [
+            0,
+            0.352,
+            -0.963,
+            -0.321,
+            0
+          ],
+          "changed": false
+        },
+        {
+          "version": 188,
+          "source": "ranked",
+          "kind": "reformUnit",
+          "reason": "single-outlier",
+          "pairs": 5,
+          "crossed": true,
+          "gains": [
+            0.207,
+            -0.026,
+            0.384,
+            6.18,
+            -0.026
+          ],
+          "changed": false
+        },
+        {
+          "version": 194,
+          "source": "probability",
+          "kind": "shooting",
+          "reason": "retain",
+          "pairs": 2,
+          "crossed": false,
+          "gains": [
+            -0.146,
+            -0.596
+          ],
+          "changed": false
+        },
+        {
+          "version": 197,
+          "source": "probability",
+          "kind": "shooting",
+          "reason": "higher-mean",
+          "pairs": 5,
+          "crossed": true,
+          "gains": [
+            0,
+            0.299,
+            0.484,
+            1.272,
+            0
+          ],
+          "changed": true
+        }
+      ],
+      "changes": [
+        [
+          197,
+          "shooting"
+        ]
+      ]
+    },
+    {
+      "name": "tuned-1877-11-2",
+      "phase": "final",
+      "variant": "tuned",
+      "seed": 1877,
+      "seat": 2,
+      "points": [
+        61,
+        14
+      ],
+      "margin": -47,
+      "delta": -5,
+      "commands": 311,
+      "fallback": 0,
+      "comparisons": 6,
+      "incomplete": 0,
+      "decisions": [
+        {
+          "version": 102,
+          "source": "ranked",
+          "kind": "reformUnit",
+          "reason": "single-outlier",
+          "pairs": 5,
+          "crossed": true,
+          "gains": [
+            -9.638,
+            5.427,
+            3.83,
+            3.653,
+            1.7
+          ],
+          "changed": false
+        },
+        {
+          "version": 118,
+          "source": "probability",
+          "kind": "charge",
+          "reason": "retain",
+          "pairs": 5,
+          "crossed": false,
+          "gains": [
+            5.988,
+            -11.14,
+            0,
+            -2.096,
+            0
+          ],
+          "changed": false
+        },
+        {
+          "version": 224,
+          "source": "ranked",
+          "kind": "reformUnit",
+          "reason": "retain",
+          "pairs": 2,
+          "crossed": false,
+          "gains": [
+            -0.268,
+            -1.147
+          ],
+          "changed": false
+        },
+        {
+          "version": 234,
+          "source": "ranked",
+          "kind": "proposeShot",
+          "reason": "retain",
+          "pairs": 5,
+          "crossed": false,
+          "gains": [
+            -4.015,
+            0,
+            -0.743,
+            0,
+            0
+          ],
+          "changed": false
+        },
+        {
+          "version": 241,
+          "source": "probability",
+          "kind": "charge",
+          "reason": "higher-mean",
+          "pairs": 5,
+          "crossed": false,
+          "gains": [
+            6.713,
+            -3.177,
+            -1.457,
+            7.044,
+            0.859
+          ],
+          "changed": true
+        },
+        {
+          "version": 242,
+          "source": "probability",
+          "kind": "charge-retry",
+          "reason": "higher-mean",
+          "pairs": 5,
+          "crossed": false,
+          "gains": [
+            5.683,
+            -2.333,
+            1.765,
+            4.998,
+            0.34
+          ],
+          "changed": true
+        }
+      ],
+      "changes": [
+        [
+          241,
+          "charge"
+        ],
+        [
+          242,
+          "charge-retry"
+        ]
+      ]
+    },
+    {
+      "name": "confirmed-1663-10-2",
+      "phase": "retest",
+      "variant": "confirmed",
+      "seed": 1663,
+      "seat": 2,
+      "points": [
+        43,
+        15
+      ],
+      "margin": -28,
+      "delta": -2,
+      "commands": 308,
+      "fallback": 0,
+      "comparisons": 5,
+      "incomplete": 0,
+      "decisions": [
+        {
+          "version": 127,
+          "source": "ranked",
+          "kind": "reformUnit",
+          "reason": "higher-mean",
+          "pairs": 4,
+          "crossed": false,
+          "gains": [
+            11.154,
+            2.512,
+            3.67,
+            5.394
+          ],
+          "changed": true
+        },
+        {
+          "version": 138,
+          "source": "probability",
+          "kind": "charge-retry",
+          "reason": "retain",
+          "pairs": 5,
+          "crossed": true,
+          "gains": [
+            5.926,
+            -0.92,
+            -4.993,
+            -0.299,
+            -1.211
+          ],
+          "changed": false
+        },
+        {
+          "version": 188,
+          "source": "ranked",
+          "kind": "rollCharge",
+          "reason": "retain",
+          "pairs": 5,
+          "crossed": true,
+          "gains": [
+            4.918,
+            -0.959,
+            0.75,
+            -5.097,
+            -2.418
+          ],
+          "changed": false
+        },
+        {
+          "version": 191,
+          "source": "probability",
+          "kind": "charge-retry",
+          "reason": "retain",
+          "pairs": 3,
+          "crossed": false,
+          "gains": [
+            -9.225,
+            -1.137,
+            -4.4
+          ],
+          "changed": false
+        },
+        {
+          "version": 238,
+          "source": "ranked",
+          "kind": "reformUnit",
+          "reason": "single-outlier",
+          "pairs": 5,
+          "crossed": false,
+          "gains": [
+            9.499,
+            -4.449,
+            -13.061,
+            2.694,
+            10.423
+          ],
+          "changed": false
+        }
+      ],
+      "changes": [
+        [
+          127,
+          "reformUnit"
+        ]
+      ]
+    },
+    {
+      "name": "confirmed-1723-11-2",
+      "phase": "retest",
+      "variant": "confirmed",
+      "seed": 1723,
+      "seat": 2,
+      "points": [
+        62,
+        20
+      ],
+      "margin": -42,
+      "delta": -5,
+      "commands": 306,
+      "fallback": 0,
+      "comparisons": 5,
+      "incomplete": 0,
+      "decisions": [
+        {
+          "version": 99,
+          "source": "ranked",
+          "kind": "reformUnit",
+          "reason": "retain",
+          "pairs": 2,
+          "crossed": false,
+          "gains": [
+            -1.613,
+            -1.087
+          ],
+          "changed": false
+        },
+        {
+          "version": 161,
+          "source": "ranked",
+          "kind": "rollCharge",
+          "reason": "retain",
+          "pairs": 2,
+          "crossed": false,
+          "gains": [
+            -4.714,
+            -2.026
+          ],
+          "changed": false
+        },
+        {
+          "version": 208,
+          "source": "route",
+          "kind": "movement",
+          "reason": "single-outlier",
+          "pairs": 5,
+          "crossed": false,
+          "gains": [
+            0.019,
+            5.95,
+            -0.019,
+            0.158,
+            0.414
+          ],
+          "changed": false
+        },
+        {
+          "version": 209,
+          "source": "ranked",
+          "kind": "reformUnit",
+          "reason": "retain",
+          "pairs": 5,
+          "crossed": true,
+          "gains": [
+            0.478,
+            0.012,
+            -1.56,
+            0.012,
+            1.592
+          ],
+          "changed": false
+        },
+        {
+          "version": 222,
+          "source": "ranked",
+          "kind": "rollCharge",
+          "reason": "higher-mean",
+          "pairs": 4,
+          "crossed": false,
+          "gains": [
+            11.946,
+            10.041,
+            15.052,
+            -3.229
+          ],
+          "changed": true
+        }
+      ],
+      "changes": [
+        [
+          222,
+          "rollCharge"
+        ]
+      ]
+    },
+    {
+      "name": "confirmed-1823-10-2",
+      "phase": "retest",
+      "variant": "confirmed",
+      "seed": 1823,
+      "seat": 2,
+      "points": [
+        55,
+        19
+      ],
+      "margin": -36,
+      "delta": -5,
+      "commands": 293,
+      "fallback": 0,
+      "comparisons": 7,
+      "incomplete": 0,
+      "decisions": [
+        {
+          "version": 78,
+          "source": "ranked",
+          "kind": "reformUnit",
+          "reason": "protect-lead",
+          "pairs": 5,
+          "crossed": true,
+          "gains": [
+            -0.002,
+            -10.091,
+            10.879,
+            0.773,
+            11.326
+          ],
+          "changed": false
+        },
+        {
+          "version": 156,
+          "source": "ranked",
+          "kind": "rollCharge",
+          "reason": "higher-mean",
+          "pairs": 4,
+          "crossed": false,
+          "gains": [
+            7.362,
+            10.285,
+            0,
+            10.38
+          ],
+          "changed": true
+        },
+        {
+          "version": 198,
+          "source": "ranked",
+          "kind": "reformUnit",
+          "reason": "retain",
+          "pairs": 2,
+          "crossed": false,
+          "gains": [
+            -18.062,
+            -4.402
+          ],
+          "changed": false
+        },
+        {
+          "version": 207,
+          "source": "probability",
+          "kind": "charge",
+          "reason": "retain",
+          "pairs": 5,
+          "crossed": true,
+          "gains": [
+            -1.533,
+            4.221,
+            -10.352,
+            6.249,
+            0
+          ],
+          "changed": false
+        },
+        {
+          "version": 208,
+          "source": "probability",
+          "kind": "charge-retry",
+          "reason": "higher-mean",
+          "pairs": 4,
+          "crossed": false,
+          "gains": [
+            18.016,
+            4.351,
+            -1.503,
+            6.889
+          ],
+          "changed": true
+        },
+        {
+          "version": 258,
+          "source": "probability",
+          "kind": "charge",
+          "reason": "retain",
+          "pairs": 3,
+          "crossed": false,
+          "gains": [
+            0.03,
+            0.14,
+            -0.05
+          ],
+          "changed": false
+        },
+        {
+          "version": 259,
+          "source": "probability",
+          "kind": "charge-retry",
+          "reason": "retain",
+          "pairs": 3,
+          "crossed": false,
+          "gains": [
+            0.08,
+            -0.14,
+            0.05
+          ],
+          "changed": false
+        }
+      ],
+      "changes": [
+        [
+          156,
+          "rollCharge"
+        ],
+        [
+          208,
+          "charge-retry"
+        ]
+      ]
+    },
+    {
+      "name": "confirmed-1931-9-1",
+      "phase": "fresh",
+      "variant": "confirmed",
+      "seed": 1931,
+      "seat": 1,
+      "points": [
+        47,
+        29
+      ],
+      "margin": 18,
+      "delta": 0,
+      "commands": 301,
+      "fallback": 0,
+      "comparisons": 5,
+      "incomplete": 0,
+      "decisions": [
+        {
+          "version": 72,
+          "source": "ranked",
+          "kind": "reformUnit",
+          "reason": "retain",
+          "pairs": 5,
+          "crossed": false,
+          "gains": [
+            -0.807,
+            0.687,
+            -0.807,
+            -0.333,
+            1.171
+          ],
+          "changed": false
+        },
+        {
+          "version": 127,
+          "source": "probability",
+          "kind": "shooting",
+          "reason": "single-outlier",
+          "pairs": 5,
+          "crossed": false,
+          "gains": [
+            4.638,
+            0.007,
+            -1.099,
+            -4.432,
+            4.417
+          ],
+          "changed": false
+        },
+        {
+          "version": 172,
+          "source": "ranked",
+          "kind": "reformUnit",
+          "reason": "retain",
+          "pairs": 2,
+          "crossed": false,
+          "gains": [
+            -19.941,
+            -14.897
+          ],
+          "changed": false
+        },
+        {
+          "version": 178,
+          "source": "probability",
+          "kind": "shooting",
+          "reason": "single-outlier",
+          "pairs": 5,
+          "crossed": false,
+          "gains": [
+            1.489,
+            0.302,
+            -1.926,
+            -1.51,
+            4.066
+          ],
+          "changed": false
+        },
+        {
+          "version": 250,
+          "source": "ranked",
+          "kind": "rollCharge",
+          "reason": "retain",
+          "pairs": 2,
+          "crossed": false,
+          "gains": [
+            0,
+            0
+          ],
+          "changed": false
+        }
+      ],
+      "changes": []
+    },
+    {
+      "name": "confirmed-1931-9-2",
+      "phase": "fresh",
+      "variant": "confirmed",
+      "seed": 1931,
+      "seat": 2,
+      "points": [
+        47,
+        29
+      ],
+      "margin": -18,
+      "delta": 0,
+      "commands": 301,
+      "fallback": 0,
+      "comparisons": 3,
+      "incomplete": 0,
+      "decisions": [
+        {
+          "version": 95,
+          "source": "ranked",
+          "kind": "reformUnit",
+          "reason": "single-outlier",
+          "pairs": 5,
+          "crossed": false,
+          "gains": [
+            -2.246,
+            4.573,
+            -0.082,
+            -0.214,
+            -0.132
+          ],
+          "changed": false
+        },
+        {
+          "version": 195,
+          "source": "ranked",
+          "kind": "reformUnit",
+          "reason": "retain",
+          "pairs": 4,
+          "crossed": false,
+          "gains": [
+            -0.081,
+            -4.858,
+            0.242,
+            -4.518
+          ],
+          "changed": false
+        },
+        {
+          "version": 279,
+          "source": "ranked",
+          "kind": "rollCharge",
+          "reason": "retain",
+          "pairs": 2,
+          "crossed": false,
+          "gains": [
+            0,
+            0
+          ],
+          "changed": false
+        }
+      ],
+      "changes": []
+    },
+    {
+      "name": "confirmed-1993-11-1",
+      "phase": "fresh",
+      "variant": "confirmed",
+      "seed": 1993,
+      "seat": 1,
+      "points": [
+        31,
+        45
+      ],
+      "margin": -14,
+      "delta": -8,
+      "commands": 319,
+      "fallback": 0,
+      "comparisons": 3,
+      "incomplete": 0,
+      "decisions": [
+        {
+          "version": 99,
+          "source": "ranked",
+          "kind": "reformUnit",
+          "reason": "exposed-move",
+          "pairs": 4,
+          "crossed": false,
+          "gains": [
+            2.21,
+            -0.065,
+            1.359,
+            1.952
+          ],
+          "changed": false
+        },
+        {
+          "version": 104,
+          "source": "probability",
+          "kind": "shooting",
+          "reason": "higher-mean",
+          "pairs": 4,
+          "crossed": false,
+          "gains": [
+            1.406,
+            -0.193,
+            1.44,
+            1.211
+          ],
+          "changed": true
+        },
+        {
+          "version": 216,
+          "source": "ranked",
+          "kind": "reformUnit",
+          "reason": "retain",
+          "pairs": 4,
+          "crossed": false,
+          "gains": [
+            -2.132,
+            -11.354,
+            -0.11,
+            -2.109
+          ],
+          "changed": false
+        }
+      ],
+      "changes": [
+        [
+          104,
+          "shooting"
+        ]
+      ]
+    },
+    {
+      "name": "confirmed-1993-11-2",
+      "phase": "fresh",
+      "variant": "confirmed",
+      "seed": 1993,
+      "seat": 2,
+      "points": [
+        37,
+        43
+      ],
+      "margin": 6,
+      "delta": 0,
+      "commands": 287,
+      "fallback": 0,
+      "comparisons": 5,
+      "incomplete": 0,
+      "decisions": [
+        {
+          "version": 76,
+          "source": "ranked",
+          "kind": "reformUnit",
+          "reason": "retain",
+          "pairs": 2,
+          "crossed": false,
+          "gains": [
+            -0.395,
+            -0.204
+          ],
+          "changed": false
+        },
+        {
+          "version": 122,
+          "source": "route",
+          "kind": "movement",
+          "reason": "protect-lead",
+          "pairs": 4,
+          "crossed": false,
+          "gains": [
+            5.251,
+            4.995,
+            0.673,
+            -0.678
+          ],
+          "changed": false
+        },
+        {
+          "version": 171,
+          "source": "ranked",
+          "kind": "reformUnit",
+          "reason": "retain",
+          "pairs": 2,
+          "crossed": false,
+          "gains": [
+            -0.452,
+            -0.1
+          ],
+          "changed": false
+        },
+        {
+          "version": 184,
+          "source": "ranked",
+          "kind": "rollCharge",
+          "reason": "retain",
+          "pairs": 2,
+          "crossed": false,
+          "gains": [
+            0,
+            0
+          ],
+          "changed": false
+        },
+        {
+          "version": 243,
+          "source": "ranked",
+          "kind": "proposeShot",
+          "reason": "retain",
+          "pairs": 2,
+          "crossed": false,
+          "gains": [
+            0,
+            0
+          ],
+          "changed": false
+        }
+      ],
+      "changes": []
+    }
+  ]
+}
