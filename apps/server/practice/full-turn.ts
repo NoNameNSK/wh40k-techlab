@@ -7,7 +7,7 @@ import {comparable,tradeEvaluator,type Trade} from './strategic-trade.ts';
 import {contentHash,type Action} from './simulator.ts';
 
 export const styles=['aggressive','missions','control','defensive'] as const;
-type Style=typeof styles[number];
+export type Style=typeof styles[number];
 export type TurnModel={seeds:number[];fields:string[];phases:{phase:number;weights:number[]}[]};
 type Move=Extract<Action,{type:'reformUnit'}>;
 type Frame=ReturnType<typeof formation>;
@@ -72,7 +72,7 @@ export function cleanseOpportunity(s:Snapshot,seat:Seat){
 }
 // Each style builds a compatible sequence. Projection only touches masked copies.
 // Share the single-move evaluations across styles, then recheck routes in sequence.
-function search(s:Snapshot,seat:Seat,start:Snapshot,original:Move,choices:Action[],model:TurnModel,adaptive:boolean){
+function search(s:Snapshot,seat:Seat,start:Snapshot,original:Move,choices:Action[],model:TurnModel,adaptive:boolean,forced?:Style){
   const w=model.phases[1].weights;
   const groups=optionsFor(original,choices).map(group=>group.flatMap(move=>{
     const end=project(s,seat,move);
@@ -85,7 +85,7 @@ function search(s:Snapshot,seat:Seat,start:Snapshot,original:Move,choices:Action
     let state=s;
     const moves:Move[]=[],marks:string[]=[];
     for(const g of groups){
-      const rank=(c:typeof g[number])=>c.value+(style?1.4*preference(style,c.x):0);
+      const rank=(c:typeof g[number])=>(forced ? .25:1)*c.value+(style?1.4*preference(style,c.x):0);
       const candidates=style?[...g].sort((a,b)=>rank(b)-rank(a)):g;
       for(const c of candidates){
         const end=project(state,seat,c.move);
@@ -101,7 +101,7 @@ function search(s:Snapshot,seat:Seat,start:Snapshot,original:Move,choices:Action
     return {x,focus,value:utility(w,x)+cleanse,cleanse,moves,marks};
   }
   const baseline=path();
-  const scenarios=styles.map(style=>({style,...path(style)}));
+  const scenarios=(forced?[forced]:styles).map(style=>({style,...path(style)}));
   return {baseline,scenarios};
 }
 
@@ -122,6 +122,8 @@ export class FullTurn {
   objectiveCount=0;
   health=0;
   adaptive:boolean;
+  // Fixed intent, recomputed legal execution at every decision in a training arm.
+  forced?:Style;
   general?:TurnModel;
   constructor(model:TurnModel,adaptive=false,general?:TurnModel){
     this.model=model;this.adaptive=adaptive;this.general=general;
@@ -129,6 +131,7 @@ export class FullTurn {
   interrupted(){this.reaction=true;this.queue=[];}
   revise(s:Snapshot,seat:Seat,version:number,reason:string,frame:Frame,style:Style,scenarios?:Scenario[]){
     const previous=this.current?.round===s.round?this.current:undefined;
+    style=this.forced??style;
     this.current=stylePlan(s,seat,style,previous);
     this.style=style;
     this.revisions.push({round:s.round,phase:s.phase,version,reason,style,
@@ -172,16 +175,17 @@ export class FullTurn {
         return use(next.move,next.gain);
       }
       this.queue=[];
-      const paths=search(s,seat,start,a,choices,this.model,this.adaptive);
+      const paths=search(s,seat,start,a,choices,this.model,this.adaptive,this.forced);
       if(!paths)return a;
       const {baseline,scenarios}=paths;
       const best=scenarios.reduce((b,t)=>t.value>b.value?t:b,scenarios.find(t=>t.style===this.style)!);
-      const gain=best.value-baseline.value;
+      const gain=this.forced ? .25*(best.value-baseline.value)+
+        1.4*(preference(this.forced,best.x)-preference(this.forced,baseline.x)):best.value-baseline.value;
       this.revise(s,seat,version,'formation',frame,best.style,scenarios.map(({marks,...t})=>t));
       const preserves=!this.adaptive||(best.cleanse>=baseline.cleanse&&
         (s.round!==5||best.x[3]+best.x[4]>=baseline.x[3]+baseline.x[4]));
       const agreed=!this.general||consensus(this.model.phases[1].weights,this.general.phases[1].weights,baseline.x,best.x);
-      if(agreed&&preserves&&gain>(this.adaptive ? .65 : .45)&&best.moves.length>=baseline.moves.length){
+      if(agreed&&preserves&&gain>(this.forced ? .05 : this.adaptive ? .65 : .45)&&best.moves.length>=baseline.moves.length){
         this.queue=best.moves.slice(1).map((move,i)=>({move,before:best.marks[i+1],gain}));
         return use(best.moves[0],gain);
       }
@@ -209,7 +213,7 @@ export class FullTurn {
         const delta=score(alt)-score(base)+support(c)-support(a);
         if(delta>gain){gain=delta;action=c;}
       }
-      if(gain>.55)return use(action,gain);
+      if(gain>(this.forced ? .15 : .55))return use(action,gain);
     }
     return a;
   }

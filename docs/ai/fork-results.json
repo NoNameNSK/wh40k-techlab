@@ -1,0 +1,7110 @@
+{
+  "summary": [
+    {
+      "stage": "pilot",
+      "variant": "control",
+      "wins": 3,
+      "losses": 3,
+      "draws": 0,
+      "margin": 0,
+      "primary": 149,
+      "secondary": 76,
+      "active": 0,
+      "changes": 0,
+      "changed": 0,
+      "fallback": 0
+    },
+    {
+      "stage": "pilot",
+      "variant": "counterTurn",
+      "wins": 3,
+      "losses": 3,
+      "draws": 0,
+      "margin": 1,
+      "primary": 152,
+      "secondary": 83,
+      "active": 14,
+      "changes": 11,
+      "changed": 5,
+      "fallback": 0
+    },
+    {
+      "stage": "pilot",
+      "variant": "robustTurn",
+      "wins": 3,
+      "losses": 3,
+      "draws": 0,
+      "margin": 6,
+      "primary": 159,
+      "secondary": 74,
+      "active": 8,
+      "changes": 3,
+      "changed": 3,
+      "fallback": 0
+    },
+    {
+      "stage": "final",
+      "variant": "control",
+      "wins": 6,
+      "losses": 6,
+      "draws": 0,
+      "margin": 0,
+      "primary": 315,
+      "secondary": 134,
+      "active": 0,
+      "changes": 0,
+      "changed": 0,
+      "fallback": 0
+    },
+    {
+      "stage": "final",
+      "variant": "counterTurn",
+      "wins": 5,
+      "losses": 7,
+      "draws": 0,
+      "margin": 8,
+      "primary": 337,
+      "secondary": 134,
+      "active": 31,
+      "changes": 34,
+      "changed": 10,
+      "fallback": 0
+    },
+    {
+      "stage": "final",
+      "variant": "robustTurn",
+      "wins": 6,
+      "losses": 6,
+      "draws": 0,
+      "margin": 3,
+      "primary": 322,
+      "secondary": 149,
+      "active": 16,
+      "changes": 21,
+      "changed": 5,
+      "fallback": 0
+    }
+  ],
+  "rows": [
+    {
+      "name": "control-9403-9-1",
+      "variant": "control",
+      "seat": 1,
+      "lineup": 0,
+      "stage": "pilot",
+      "points": [
+        39,
+        38
+      ],
+      "margin": 1,
+      "delta": 0,
+      "primary": 27,
+      "secondary": 12,
+      "fallback": 0,
+      "changes": [],
+      "plans": []
+    },
+    {
+      "name": "counterTurn-9403-9-1",
+      "variant": "counterTurn",
+      "seat": 1,
+      "lineup": 0,
+      "stage": "pilot",
+      "points": [
+        55,
+        33
+      ],
+      "margin": 22,
+      "delta": 21,
+      "primary": 32,
+      "secondary": 23,
+      "fallback": 0,
+      "changes": [
+        {
+          "round": 3,
+          "phase": 1,
+          "version": 166,
+          "style": "aggressive",
+          "original": {
+            "type": "reformUnit",
+            "id": "1-2-0-0",
+            "moves": [
+              {
+                "id": "1-2-0-0",
+                "position": {
+                  "x": 18.08,
+                  "y": 36.72
+                },
+                "angle": 0
+              }
+            ]
+          },
+          "selected": {
+            "type": "reformUnit",
+            "id": "1-2-0-0",
+            "moves": [
+              {
+                "id": "1-2-0-0",
+                "position": {
+                  "x": 20.01,
+                  "y": 30.874
+                },
+                "angle": 0
+              }
+            ]
+          },
+          "gain": 1.874833867895427
+        },
+        {
+          "round": 4,
+          "phase": 1,
+          "version": 220,
+          "style": "aggressive",
+          "original": {
+            "type": "reformUnit",
+            "id": "1-0-0-0",
+            "moves": [
+              {
+                "id": "1-0-0-0",
+                "position": {
+                  "x": 17.652,
+                  "y": 32.14
+                },
+                "angle": 0
+              }
+            ]
+          },
+          "selected": {
+            "type": "reformUnit",
+            "id": "1-0-0-0",
+            "moves": [
+              {
+                "id": "1-0-0-0",
+                "position": {
+                  "x": 16.342,
+                  "y": 29.048
+                },
+                "angle": 0
+              }
+            ]
+          },
+          "gain": 0.1641302990427014
+        },
+        {
+          "round": 4,
+          "phase": 2,
+          "version": 225,
+          "style": "aggressive",
+          "original": {
+            "attacker": "1-2-0-0",
+            "target": "2-1-0-0",
+            "weapon": 0,
+            "weaponCount": 1,
+            "type": "proposeShot"
+          },
+          "selected": {
+            "attacker": "1-2-0-0",
+            "target": "2-0-0-0",
+            "weapon": 0,
+            "weaponCount": 1,
+            "type": "proposeShot"
+          },
+          "gain": 7.968041897856892
+        }
+      ],
+      "plans": [
+        {
+          "round": 2,
+          "version": 96,
+          "arm": "aggressive",
+          "x": [
+            1,
+            -1,
+            -1,
+            -0.3333333333333333,
+            -0.5,
+            0.05000000000000012,
+            0.12049021587232514,
+            0.37456632697766123,
+            0
+          ],
+          "rank": [
+            {
+              "style": "aggressive",
+              "gain": 0.5752444859888088
+            },
+            {
+              "style": "missions",
+              "gain": 0.5398673800401819
+            },
+            {
+              "style": "control",
+              "gain": 0.2246521749309705
+            },
+            {
+              "style": "defensive",
+              "gain": 0.033857511487166814
+            }
+          ]
+        },
+        {
+          "round": 3,
+          "version": 162,
+          "arm": "aggressive",
+          "x": [
+            1,
+            0,
+            -1,
+            -0.6666666666666666,
+            0,
+            0.2933333333333333,
+            0.17760584569761872,
+            0.7195266842695963,
+            0
+          ],
+          "rank": [
+            {
+              "style": "aggressive",
+              "gain": 0.5449931161730901
+            },
+            {
+              "style": "missions",
+              "gain": 0.1549056276263427
+            },
+            {
+              "style": "control",
+              "gain": 0.12673502355122773
+            },
+            {
+              "style": "defensive",
+              "gain": -0.9131688013024382
+            }
+          ]
+        },
+        {
+          "round": 4,
+          "version": 216,
+          "arm": "aggressive",
+          "x": [
+            1,
+            1,
+            -1,
+            -1,
+            0,
+            0.4833333333333334,
+            0.17964376125925471,
+            0.6950238781819685,
+            0
+          ],
+          "rank": [
+            {
+              "style": "aggressive",
+              "gain": 0.6007946340778366
+            },
+            {
+              "style": "control",
+              "gain": 0.12157381350863325
+            },
+            {
+              "style": "missions",
+              "gain": -0.15458940388814557
+            },
+            {
+              "style": "defensive",
+              "gain": -1.406965958702464
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "robustTurn-9403-9-1",
+      "variant": "robustTurn",
+      "seat": 1,
+      "lineup": 0,
+      "stage": "pilot",
+      "points": [
+        47,
+        33
+      ],
+      "margin": 14,
+      "delta": 13,
+      "primary": 32,
+      "secondary": 15,
+      "fallback": 0,
+      "changes": [
+        {
+          "round": 3,
+          "phase": 1,
+          "version": 166,
+          "style": "aggressive",
+          "original": {
+            "type": "reformUnit",
+            "id": "1-2-0-0",
+            "moves": [
+              {
+                "id": "1-2-0-0",
+                "position": {
+                  "x": 18.08,
+                  "y": 36.72
+                },
+                "angle": 0
+              }
+            ]
+          },
+          "selected": {
+            "type": "reformUnit",
+            "id": "1-2-0-0",
+            "moves": [
+              {
+                "id": "1-2-0-0",
+                "position": {
+                  "x": 20.01,
+                  "y": 30.874
+                },
+                "angle": 0
+              }
+            ]
+          },
+          "gain": 1.874833867895427
+        }
+      ],
+      "plans": [
+        {
+          "round": 2,
+          "version": 96,
+          "arm": "aggressive",
+          "x": [
+            1,
+            -1,
+            -1,
+            -0.3333333333333333,
+            -0.5,
+            0.05000000000000012,
+            0.12049021587232514,
+            0.37456632697766123,
+            0
+          ],
+          "rank": [
+            {
+              "style": "aggressive",
+              "gain": 0.40988101940291904
+            },
+            {
+              "style": "missions",
+              "gain": 0.2627225809892034
+            },
+            {
+              "style": "control",
+              "gain": 0.10045295991625
+            },
+            {
+              "style": "defensive",
+              "gain": -0.20868908968084274
+            }
+          ]
+        },
+        {
+          "round": 3,
+          "version": 162,
+          "arm": "aggressive",
+          "x": [
+            1,
+            0,
+            -1,
+            -0.6666666666666666,
+            0,
+            0.2933333333333333,
+            0.17760584569761872,
+            0.7195266842695963,
+            0
+          ],
+          "rank": [
+            {
+              "style": "aggressive",
+              "gain": 0.42710316798738324
+            },
+            {
+              "style": "control",
+              "gain": 0.09504527753558056
+            },
+            {
+              "style": "missions",
+              "gain": -0.00014402729710621953
+            },
+            {
+              "style": "defensive",
+              "gain": -1.0903838112696793
+            }
+          ]
+        },
+        {
+          "round": 4,
+          "version": 216,
+          "arm": "v5",
+          "x": [
+            1,
+            1,
+            -1,
+            -1,
+            0,
+            0.4833333333333334,
+            0.17964376125925471,
+            0.6950238781819685,
+            0
+          ],
+          "rank": [
+            {
+              "style": "aggressive",
+              "gain": 0.23451824929785997
+            },
+            {
+              "style": "control",
+              "gain": -0.02763994456666019
+            },
+            {
+              "style": "missions",
+              "gain": -0.21216735870432762
+            },
+            {
+              "style": "defensive",
+              "gain": -1.5132503436113045
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "control-9403-9-1",
+      "variant": "control",
+      "seat": 2,
+      "lineup": 0,
+      "stage": "pilot",
+      "points": [
+        39,
+        38
+      ],
+      "margin": -1,
+      "delta": 0,
+      "primary": 29,
+      "secondary": 9,
+      "fallback": 0,
+      "changes": [],
+      "plans": []
+    },
+    {
+      "name": "counterTurn-9403-9-2",
+      "variant": "counterTurn",
+      "seat": 2,
+      "lineup": 0,
+      "stage": "pilot",
+      "points": [
+        39,
+        31
+      ],
+      "margin": -8,
+      "delta": -7,
+      "primary": 29,
+      "secondary": 2,
+      "fallback": 0,
+      "changes": [
+        {
+          "round": 2,
+          "phase": 1,
+          "version": 77,
+          "style": "missions",
+          "original": {
+            "type": "reformUnit",
+            "id": "2-0-0-0",
+            "moves": [
+              {
+                "id": "2-0-0-0",
+                "position": {
+                  "x": 31.086,
+                  "y": 28.313
+                },
+                "angle": 0
+              }
+            ]
+          },
+          "selected": {
+            "type": "reformUnit",
+            "id": "2-0-0-0",
+            "moves": [
+              {
+                "id": "2-0-0-0",
+                "position": {
+                  "x": 44.08,
+                  "y": 31.928
+                },
+                "angle": 0
+              }
+            ]
+          },
+          "gain": 0.2815244934877314
+        },
+        {
+          "round": 2,
+          "phase": 1,
+          "version": 78,
+          "style": "missions",
+          "original": {
+            "type": "reformUnit",
+            "id": "2-3-0-0",
+            "moves": [
+              {
+                "id": "2-3-0-0",
+                "position": {
+                  "x": 29.702,
+                  "y": 20.932
+                },
+                "angle": 0
+              }
+            ]
+          },
+          "selected": {
+            "type": "reformUnit",
+            "id": "2-3-0-0",
+            "moves": [
+              {
+                "id": "2-3-0-0",
+                "position": {
+                  "x": 43.523,
+                  "y": 21.187
+                },
+                "angle": 0
+              }
+            ]
+          },
+          "gain": 0.2815244934877314
+        },
+        {
+          "round": 3,
+          "phase": 1,
+          "version": 119,
+          "style": "missions",
+          "original": {
+            "type": "reformUnit",
+            "id": "2-0-0-0",
+            "moves": [
+              {
+                "id": "2-0-0-0",
+                "position": {
+                  "x": 37.962,
+                  "y": 33.63
+                },
+                "angle": 0
+              }
+            ]
+          },
+          "selected": {
+            "type": "reformUnit",
+            "id": "2-0-0-0",
+            "moves": [
+              {
+                "id": "2-0-0-0",
+                "position": {
+                  "x": 42.164,
+                  "y": 31.478
+                },
+                "angle": 0
+              }
+            ]
+          },
+          "gain": 0.12170041400073486
+        },
+        {
+          "round": 3,
+          "phase": 1,
+          "version": 120,
+          "style": "missions",
+          "original": {
+            "type": "reformUnit",
+            "id": "2-3-0-0",
+            "moves": [
+              {
+                "id": "2-3-0-0",
+                "position": {
+                  "x": 42.167,
+                  "y": 14.32
+                },
+                "angle": 0
+              }
+            ]
+          },
+          "selected": {
+            "type": "reformUnit",
+            "id": "2-3-0-0",
+            "moves": [
+              {
+                "id": "2-3-0-0",
+                "position": {
+                  "x": 50.523,
+                  "y": 21.187
+                },
+                "angle": 0
+              }
+            ]
+          },
+          "gain": 0.12170041400073486
+        }
+      ],
+      "plans": [
+        {
+          "round": 2,
+          "version": 72,
+          "arm": "missions",
+          "x": [
+            1,
+            -1,
+            1,
+            0,
+            0,
+            -0.05000000000000012,
+            0.0619148975696137,
+            0.0024279325161430942,
+            0
+          ],
+          "rank": [
+            {
+              "style": "missions",
+              "gain": 0.20009299748529277
+            },
+            {
+              "style": "aggressive",
+              "gain": -0.19546691227817972
+            },
+            {
+              "style": "defensive",
+              "gain": -0.37700746977040717
+            },
+            {
+              "style": "control",
+              "gain": -0.6714910462112124
+            }
+          ]
+        },
+        {
+          "round": 3,
+          "version": 116,
+          "arm": "missions",
+          "x": [
+            1,
+            0,
+            1,
+            0.26666666666666666,
+            0,
+            -0.05000000000000012,
+            0.11355676540638272,
+            0.06043666129642572,
+            0
+          ],
+          "rank": [
+            {
+              "style": "missions",
+              "gain": 0.034002833638151875
+            },
+            {
+              "style": "aggressive",
+              "gain": -0.12433906888382468
+            },
+            {
+              "style": "control",
+              "gain": -0.5306894090075596
+            },
+            {
+              "style": "defensive",
+              "gain": -0.788335473992858
+            }
+          ]
+        },
+        {
+          "round": 4,
+          "version": 162,
+          "arm": "v5",
+          "x": [
+            1,
+            1,
+            1,
+            0.13333333333333333,
+            0,
+            -0.05000000000000012,
+            0.4381597260030805,
+            0.058193684944169044,
+            0
+          ],
+          "rank": [
+            {
+              "style": "aggressive",
+              "gain": -0.031093730924986483
+            },
+            {
+              "style": "missions",
+              "gain": -0.13257923943192979
+            },
+            {
+              "style": "control",
+              "gain": -0.38072920242931896
+            },
+            {
+              "style": "defensive",
+              "gain": -1.157181027002271
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "robustTurn-9403-9-2",
+      "variant": "robustTurn",
+      "seat": 2,
+      "lineup": 0,
+      "stage": "pilot",
+      "points": [
+        39,
+        38
+      ],
+      "margin": -1,
+      "delta": 0,
+      "primary": 29,
+      "secondary": 9,
+      "fallback": 0,
+      "changes": [],
+      "plans": [
+        {
+          "round": 2,
+          "version": 72,
+          "arm": "v5",
+          "x": [
+            1,
+            -1,
+            1,
+            0,
+            0,
+            -0.05000000000000012,
+            0.0619148975696137,
+            0.0024279325161430942,
+            0
+          ],
+          "rank": [
+            {
+              "style": "missions",
+              "gain": -0.2103406839722113
+            },
+            {
+              "style": "aggressive",
+              "gain": -0.2389174175179419
+            },
+            {
+              "style": "defensive",
+              "gain": -0.6664595716202789
+            },
+            {
+              "style": "control",
+              "gain": -1.0947454027121928
+            }
+          ]
+        },
+        {
+          "round": 3,
+          "version": 121,
+          "arm": "v5",
+          "x": [
+            1,
+            0,
+            1,
+            0.4,
+            0,
+            -0.2400000000000002,
+            0.7977655218004696,
+            0.12474330730322353,
+            0
+          ],
+          "rank": [
+            {
+              "style": "missions",
+              "gain": -0.1156785148530608
+            },
+            {
+              "style": "aggressive",
+              "gain": -0.6296456812552681
+            },
+            {
+              "style": "control",
+              "gain": -0.6806975718692497
+            },
+            {
+              "style": "defensive",
+              "gain": -0.8647855429673115
+            }
+          ]
+        },
+        {
+          "round": 4,
+          "version": 187,
+          "arm": "v5",
+          "x": [
+            1,
+            1,
+            1,
+            0.4666666666666667,
+            0,
+            -0.4833333333333334,
+            0.4472750649015522,
+            0.1227161853786849,
+            0
+          ],
+          "rank": [
+            {
+              "style": "missions",
+              "gain": -0.029226373658864695
+            },
+            {
+              "style": "control",
+              "gain": -0.3165702647488229
+            },
+            {
+              "style": "aggressive",
+              "gain": -0.7301064281244609
+            },
+            {
+              "style": "defensive",
+              "gain": -0.9449851595251892
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "control-9427-10-1-1",
+      "variant": "control",
+      "seat": 1,
+      "lineup": 1,
+      "stage": "pilot",
+      "points": [
+        36,
+        40
+      ],
+      "margin": -4,
+      "delta": 0,
+      "primary": 19,
+      "secondary": 17,
+      "fallback": 0,
+      "changes": [],
+      "plans": []
+    },
+    {
+      "name": "counterTurn-9427-10-1-1",
+      "variant": "counterTurn",
+      "seat": 1,
+      "lineup": 1,
+      "stage": "pilot",
+      "points": [
+        36,
+        40
+      ],
+      "margin": -4,
+      "delta": 0,
+      "primary": 19,
+      "secondary": 17,
+      "fallback": 0,
+      "changes": [
+        {
+          "round": 4,
+          "phase": 2,
+          "version": 252,
+          "style": "aggressive",
+          "original": {
+            "attacker": "1-0-0-0",
+            "target": "2-2-0-0",
+            "weapon": 0,
+            "weaponCount": 1,
+            "type": "proposeShot"
+          },
+          "selected": {
+            "attacker": "1-0-0-0",
+            "target": "2-3-0-0",
+            "weapon": 0,
+            "weaponCount": 1,
+            "type": "proposeShot"
+          },
+          "gain": 0.3500278820774109
+        }
+      ],
+      "plans": [
+        {
+          "round": 2,
+          "version": 130,
+          "arm": "aggressive",
+          "x": [
+            1,
+            -1,
+            -1,
+            -0.8,
+            -0.5,
+            -0.3211111111111111,
+            0.28991616886306965,
+            0.6181403349334942,
+            0
+          ],
+          "rank": [
+            {
+              "style": "aggressive",
+              "gain": 0.8429496321971458
+            },
+            {
+              "style": "missions",
+              "gain": 0.5671428600411764
+            },
+            {
+              "style": "control",
+              "gain": 0.23357758886142313
+            },
+            {
+              "style": "defensive",
+              "gain": 0.06220607770291742
+            }
+          ]
+        },
+        {
+          "round": 3,
+          "version": 187,
+          "arm": "aggressive",
+          "x": [
+            1,
+            0,
+            -1,
+            -0.9333333333333333,
+            -0.5,
+            0.15777777777777788,
+            0.36933377922645616,
+            0.6280139475748276,
+            0
+          ],
+          "rank": [
+            {
+              "style": "aggressive",
+              "gain": 0.7268714038178211
+            },
+            {
+              "style": "missions",
+              "gain": 0.1688427879274499
+            },
+            {
+              "style": "control",
+              "gain": 0.15416414916792123
+            },
+            {
+              "style": "defensive",
+              "gain": -0.6677931166555325
+            }
+          ]
+        },
+        {
+          "round": 4,
+          "version": 245,
+          "arm": "aggressive",
+          "x": [
+            1,
+            1,
+            -1,
+            -1,
+            0,
+            0.23000000000000012,
+            0.3065533592105389,
+            0.12860338092906964,
+            0
+          ],
+          "rank": [
+            {
+              "style": "aggressive",
+              "gain": 0.6290941627998476
+            },
+            {
+              "style": "control",
+              "gain": 0.4436294823779657
+            },
+            {
+              "style": "missions",
+              "gain": 0.14969209448039256
+            },
+            {
+              "style": "defensive",
+              "gain": -0.6944025625362646
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "robustTurn-9427-10-1-1",
+      "variant": "robustTurn",
+      "seat": 1,
+      "lineup": 1,
+      "stage": "pilot",
+      "points": [
+        36,
+        40
+      ],
+      "margin": -4,
+      "delta": 0,
+      "primary": 19,
+      "secondary": 17,
+      "fallback": 0,
+      "changes": [
+        {
+          "round": 4,
+          "phase": 2,
+          "version": 252,
+          "style": "control",
+          "original": {
+            "attacker": "1-0-0-0",
+            "target": "2-2-0-0",
+            "weapon": 0,
+            "weaponCount": 1,
+            "type": "proposeShot"
+          },
+          "selected": {
+            "attacker": "1-0-0-0",
+            "target": "2-3-0-0",
+            "weapon": 0,
+            "weaponCount": 1,
+            "type": "proposeShot"
+          },
+          "gain": 0.3500391190974176
+        }
+      ],
+      "plans": [
+        {
+          "round": 2,
+          "version": 130,
+          "arm": "aggressive",
+          "x": [
+            1,
+            -1,
+            -1,
+            -0.8,
+            -0.5,
+            -0.3211111111111111,
+            0.28991616886306965,
+            0.6181403349334942,
+            0
+          ],
+          "rank": [
+            {
+              "style": "aggressive",
+              "gain": 0.7578159395311697
+            },
+            {
+              "style": "missions",
+              "gain": 0.25738813114008463
+            },
+            {
+              "style": "control",
+              "gain": 0.10822358591414807
+            },
+            {
+              "style": "defensive",
+              "gain": -0.2033997608569708
+            }
+          ]
+        },
+        {
+          "round": 3,
+          "version": 187,
+          "arm": "aggressive",
+          "x": [
+            1,
+            0,
+            -1,
+            -0.9333333333333333,
+            -0.5,
+            0.15777777777777788,
+            0.36933377922645616,
+            0.6280139475748276,
+            0
+          ],
+          "rank": [
+            {
+              "style": "aggressive",
+              "gain": 0.6013701893223977
+            },
+            {
+              "style": "control",
+              "gain": 0.1127880159445934
+            },
+            {
+              "style": "missions",
+              "gain": -0.07290095390280388
+            },
+            {
+              "style": "defensive",
+              "gain": -0.8878158491661965
+            }
+          ]
+        },
+        {
+          "round": 4,
+          "version": 245,
+          "arm": "control",
+          "x": [
+            1,
+            1,
+            -1,
+            -1,
+            0,
+            0.23000000000000012,
+            0.3065533592105389,
+            0.12860338092906964,
+            0
+          ],
+          "rank": [
+            {
+              "style": "control",
+              "gain": 0.28063079826945514
+            },
+            {
+              "style": "aggressive",
+              "gain": 0.23933863862441582
+            },
+            {
+              "style": "missions",
+              "gain": 0.14532589422730083
+            },
+            {
+              "style": "defensive",
+              "gain": -0.7748604665541023
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "control-9427-10-1-1",
+      "variant": "control",
+      "seat": 2,
+      "lineup": 1,
+      "stage": "pilot",
+      "points": [
+        36,
+        40
+      ],
+      "margin": 4,
+      "delta": 0,
+      "primary": 26,
+      "secondary": 14,
+      "fallback": 0,
+      "changes": [],
+      "plans": []
+    },
+    {
+      "name": "counterTurn-9427-10-2-1",
+      "variant": "counterTurn",
+      "seat": 2,
+      "lineup": 1,
+      "stage": "pilot",
+      "points": [
+        36,
+        40
+      ],
+      "margin": 4,
+      "delta": 0,
+      "primary": 26,
+      "secondary": 14,
+      "fallback": 0,
+      "changes": [],
+      "plans": [
+        {
+          "round": 2,
+          "version": 89,
+          "arm": "missions",
+          "x": [
+            1,
+            -1,
+            1,
+            0.3333333333333333,
+            -0.5,
+            0.08999999999999986,
+            0.5550437150262282,
+            0.2884518983722938,
+            0
+          ],
+          "rank": [
+            {
+              "style": "missions",
+              "gain": 0.10746123134176434
+            },
+            {
+              "style": "aggressive",
+              "gain": -0.20612638599411534
+            },
+            {
+              "style": "defensive",
+              "gain": -0.6639591665662989
+            },
+            {
+              "style": "control",
+              "gain": -0.7312834706534732
+            }
+          ]
+        },
+        {
+          "round": 3,
+          "version": 152,
+          "arm": "missions",
+          "x": [
+            1,
+            0,
+            1,
+            0.4,
+            0.5,
+            0.13111111111111104,
+            0.3904246760358417,
+            0.1854391274339986,
+            0
+          ],
+          "rank": [
+            {
+              "style": "missions",
+              "gain": 0.03593689634711455
+            },
+            {
+              "style": "aggressive",
+              "gain": -0.3488027053678953
+            },
+            {
+              "style": "control",
+              "gain": -0.5208076161245294
+            },
+            {
+              "style": "defensive",
+              "gain": -1.1026612497838109
+            }
+          ]
+        },
+        {
+          "round": 4,
+          "version": 206,
+          "arm": "v5",
+          "x": [
+            1,
+            1,
+            1,
+            0.7333333333333333,
+            0.5,
+            -0.15777777777777788,
+            0.21892999242068462,
+            0.24602720921817162,
+            0
+          ],
+          "rank": [
+            {
+              "style": "missions",
+              "gain": -0.03499655152617455
+            },
+            {
+              "style": "aggressive",
+              "gain": -0.124427763888378
+            },
+            {
+              "style": "control",
+              "gain": -0.3039379586129998
+            },
+            {
+              "style": "defensive",
+              "gain": -1.303112022800939
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "robustTurn-9427-10-2-1",
+      "variant": "robustTurn",
+      "seat": 2,
+      "lineup": 1,
+      "stage": "pilot",
+      "points": [
+        36,
+        40
+      ],
+      "margin": 4,
+      "delta": 0,
+      "primary": 26,
+      "secondary": 14,
+      "fallback": 0,
+      "changes": [],
+      "plans": [
+        {
+          "round": 2,
+          "version": 89,
+          "arm": "v5",
+          "x": [
+            1,
+            -1,
+            1,
+            0.3333333333333333,
+            -0.5,
+            0.08999999999999986,
+            0.5550437150262282,
+            0.2884518983722938,
+            0
+          ],
+          "rank": [
+            {
+              "style": "aggressive",
+              "gain": -0.30664553116233856
+            },
+            {
+              "style": "missions",
+              "gain": -0.4408474915850379
+            },
+            {
+              "style": "defensive",
+              "gain": -0.9996338865499528
+            },
+            {
+              "style": "control",
+              "gain": -1.2820284023569908
+            }
+          ]
+        },
+        {
+          "round": 3,
+          "version": 152,
+          "arm": "v5",
+          "x": [
+            1,
+            0,
+            1,
+            0.4,
+            0.5,
+            0.13111111111111104,
+            0.3904246760358417,
+            0.1854391274339986,
+            0
+          ],
+          "rank": [
+            {
+              "style": "missions",
+              "gain": -0.2131418885953675
+            },
+            {
+              "style": "aggressive",
+              "gain": -0.7658240569904267
+            },
+            {
+              "style": "control",
+              "gain": -0.7963353627529783
+            },
+            {
+              "style": "defensive",
+              "gain": -1.2603635739945318
+            }
+          ]
+        },
+        {
+          "round": 4,
+          "version": 206,
+          "arm": "v5",
+          "x": [
+            1,
+            1,
+            1,
+            0.7333333333333333,
+            0.5,
+            -0.15777777777777788,
+            0.21892999242068462,
+            0.24602720921817162,
+            0
+          ],
+          "rank": [
+            {
+              "style": "missions",
+              "gain": -0.06767675917389816
+            },
+            {
+              "style": "control",
+              "gain": -0.37445873128129226
+            },
+            {
+              "style": "aggressive",
+              "gain": -0.9452326906291773
+            },
+            {
+              "style": "defensive",
+              "gain": -1.3788773973957404
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "control-9451-11-1-2",
+      "variant": "control",
+      "seat": 1,
+      "lineup": 2,
+      "stage": "pilot",
+      "points": [
+        55,
+        17
+      ],
+      "margin": 38,
+      "delta": 0,
+      "primary": 36,
+      "secondary": 19,
+      "fallback": 0,
+      "changes": [],
+      "plans": []
+    },
+    {
+      "name": "counterTurn-9451-11-1-2",
+      "variant": "counterTurn",
+      "seat": 1,
+      "lineup": 2,
+      "stage": "pilot",
+      "points": [
+        56,
+        24
+      ],
+      "margin": 32,
+      "delta": -6,
+      "primary": 29,
+      "secondary": 27,
+      "fallback": 0,
+      "changes": [
+        {
+          "round": 2,
+          "phase": 1,
+          "version": 73,
+          "style": "missions",
+          "original": {
+            "type": "reformUnit",
+            "id": "1-2-0-0",
+            "moves": [
+              {
+                "id": "1-2-0-0",
+                "position": {
+                  "x": 39.084,
+                  "y": 14.546
+                },
+                "angle": 0
+              }
+            ]
+          },
+          "selected": {
+            "type": "reformUnit",
+            "id": "1-2-0-0",
+            "moves": [
+              {
+                "id": "1-2-0-0",
+                "position": {
+                  "x": 37.947,
+                  "y": 13.391
+                },
+                "angle": 0
+              }
+            ]
+          },
+          "gain": 4.922640403872853
+        },
+        {
+          "round": 2,
+          "phase": 1,
+          "version": 76,
+          "style": "missions",
+          "original": {
+            "type": "reformUnit",
+            "id": "1-0-0-0",
+            "moves": [
+              {
+                "id": "1-0-0-0",
+                "position": {
+                  "x": 22.084,
+                  "y": 16.202
+                },
+                "angle": 0
+              }
+            ]
+          },
+          "selected": {
+            "type": "reformUnit",
+            "id": "1-0-0-0",
+            "moves": [
+              {
+                "id": "1-0-0-0",
+                "position": {
+                  "x": 27.223,
+                  "y": 19.985
+                },
+                "angle": 0
+              }
+            ]
+          },
+          "gain": 4.922640403872853
+        }
+      ],
+      "plans": [
+        {
+          "round": 2,
+          "version": 70,
+          "arm": "missions",
+          "x": [
+            1,
+            -1,
+            1,
+            0.13333333333333333,
+            0.5,
+            0.16666666666666696,
+            0.09316547974760914,
+            0.16817436413337933,
+            0
+          ],
+          "rank": [
+            {
+              "style": "missions",
+              "gain": 0.1406015367990251
+            },
+            {
+              "style": "aggressive",
+              "gain": -0.4081553469111138
+            },
+            {
+              "style": "control",
+              "gain": -0.7354499879396912
+            },
+            {
+              "style": "defensive",
+              "gain": -0.755287902118033
+            }
+          ]
+        },
+        {
+          "round": 3,
+          "version": 133,
+          "arm": "v5",
+          "x": [
+            1,
+            0,
+            1,
+            0.6666666666666666,
+            0,
+            0.3538095238095238,
+            0.5164952128004181,
+            0.6908490989970375,
+            0
+          ],
+          "rank": [
+            {
+              "style": "missions",
+              "gain": -0.22160823254363543
+            },
+            {
+              "style": "aggressive",
+              "gain": -0.3234621258601248
+            },
+            {
+              "style": "control",
+              "gain": -0.7695510168234483
+            },
+            {
+              "style": "defensive",
+              "gain": -1.6566641321993423
+            }
+          ]
+        },
+        {
+          "round": 4,
+          "version": 182,
+          "arm": "v5",
+          "x": [
+            1,
+            1,
+            1,
+            1,
+            0,
+            0.5773809523809524,
+            0.5575990113937211,
+            0.2762372496733211,
+            0
+          ],
+          "rank": [
+            {
+              "style": "missions",
+              "gain": -0.3164757738630069
+            },
+            {
+              "style": "aggressive",
+              "gain": -0.43993636510038864
+            },
+            {
+              "style": "control",
+              "gain": -0.5339638598333908
+            },
+            {
+              "style": "defensive",
+              "gain": -1.7889060157654535
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "robustTurn-9451-11-1-2",
+      "variant": "robustTurn",
+      "seat": 1,
+      "lineup": 2,
+      "stage": "pilot",
+      "points": [
+        55,
+        17
+      ],
+      "margin": 38,
+      "delta": 0,
+      "primary": 36,
+      "secondary": 19,
+      "fallback": 0,
+      "changes": [],
+      "plans": [
+        {
+          "round": 2,
+          "version": 70,
+          "arm": "v5",
+          "x": [
+            1,
+            -1,
+            1,
+            0.13333333333333333,
+            0.5,
+            0.16666666666666696,
+            0.09316547974760914,
+            0.16817436413337933,
+            0
+          ],
+          "rank": [
+            {
+              "style": "missions",
+              "gain": -0.2356602189407922
+            },
+            {
+              "style": "aggressive",
+              "gain": -0.4420711454496961
+            },
+            {
+              "style": "defensive",
+              "gain": -1.053346905234599
+            },
+            {
+              "style": "control",
+              "gain": -1.1275576050282268
+            }
+          ]
+        },
+        {
+          "round": 3,
+          "version": 115,
+          "arm": "v5",
+          "x": [
+            1,
+            0,
+            1,
+            0.9333333333333333,
+            0.5,
+            0.48333333333333367,
+            0.6289467199975244,
+            0.3444177207604287,
+            0
+          ],
+          "rank": [
+            {
+              "style": "missions",
+              "gain": -0.33890261609483985
+            },
+            {
+              "style": "control",
+              "gain": -0.9093038173538669
+            },
+            {
+              "style": "aggressive",
+              "gain": -1.0152003615524945
+            },
+            {
+              "style": "defensive",
+              "gain": -1.6609018509086597
+            }
+          ]
+        },
+        {
+          "round": 4,
+          "version": 167,
+          "arm": "v5",
+          "x": [
+            1,
+            1,
+            1,
+            1,
+            0.5,
+            0.8500000000000002,
+            0.7436404164039289,
+            1.1568611875033734,
+            0
+          ],
+          "rank": [
+            {
+              "style": "missions",
+              "gain": -0.8861332435538005
+            },
+            {
+              "style": "control",
+              "gain": -1.109025082709177
+            },
+            {
+              "style": "aggressive",
+              "gain": -1.3115976960116749
+            },
+            {
+              "style": "defensive",
+              "gain": -2.9747644293185465
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "control-9451-11-1-2",
+      "variant": "control",
+      "seat": 2,
+      "lineup": 2,
+      "stage": "pilot",
+      "points": [
+        55,
+        17
+      ],
+      "margin": -38,
+      "delta": 0,
+      "primary": 12,
+      "secondary": 5,
+      "fallback": 0,
+      "changes": [],
+      "plans": []
+    },
+    {
+      "name": "counterTurn-9451-11-2-2",
+      "variant": "counterTurn",
+      "seat": 2,
+      "lineup": 2,
+      "stage": "pilot",
+      "points": [
+        62,
+        17
+      ],
+      "margin": -45,
+      "delta": -7,
+      "primary": 17,
+      "secondary": 0,
+      "fallback": 0,
+      "changes": [
+        {
+          "round": 2,
+          "phase": 1,
+          "version": 98,
+          "style": "aggressive",
+          "original": {
+            "type": "reformUnit",
+            "id": "2-1-0-0",
+            "moves": [
+              {
+                "id": "2-1-0-0",
+                "position": {
+                  "x": 32.308,
+                  "y": 25.009
+                },
+                "angle": 90,
+                "waypoints": [
+                  {
+                    "x": 34.819,
+                    "y": 35.923
+                  }
+                ]
+              }
+            ]
+          },
+          "selected": {
+            "type": "reformUnit",
+            "id": "2-1-0-0",
+            "moves": [
+              {
+                "id": "2-1-0-0",
+                "position": {
+                  "x": 30.1,
+                  "y": 36.118
+                },
+                "angle": 90
+              }
+            ]
+          },
+          "gain": 0.13335336239145967
+        }
+      ],
+      "plans": [
+        {
+          "round": 2,
+          "version": 92,
+          "arm": "aggressive",
+          "x": [
+            1,
+            -1,
+            -1,
+            -1,
+            -0.5,
+            -0.48333333333333367,
+            0.34966705559288574,
+            0.14177055159008084,
+            0
+          ],
+          "rank": [
+            {
+              "style": "aggressive",
+              "gain": 0.8746848377268652
+            },
+            {
+              "style": "missions",
+              "gain": 0.7671831491045228
+            },
+            {
+              "style": "defensive",
+              "gain": 0.6175067928021425
+            },
+            {
+              "style": "control",
+              "gain": 0.44488201519635134
+            }
+          ]
+        },
+        {
+          "round": 3,
+          "version": 136,
+          "arm": "aggressive",
+          "x": [
+            1,
+            0,
+            -1,
+            -1,
+            -0.5,
+            -0.48333333333333367,
+            0.20203759105443558,
+            0.18162892550216325,
+            0
+          ],
+          "rank": [
+            {
+              "style": "aggressive",
+              "gain": 0.9997399009408101
+            },
+            {
+              "style": "missions",
+              "gain": 0.5411902988353663
+            },
+            {
+              "style": "control",
+              "gain": 0.5126408736605027
+            },
+            {
+              "style": "defensive",
+              "gain": 0.21393752931173785
+            }
+          ]
+        },
+        {
+          "round": 4,
+          "version": 179,
+          "arm": "aggressive",
+          "x": [
+            1,
+            1,
+            -1,
+            -1,
+            -0.5,
+            -1.0666666666666669,
+            0.17965961357660806,
+            0.23131683755138227,
+            0
+          ],
+          "rank": [
+            {
+              "style": "aggressive",
+              "gain": 1.399745523969742
+            },
+            {
+              "style": "control",
+              "gain": 0.8185615739084766
+            },
+            {
+              "style": "missions",
+              "gain": 0.5656164250382386
+            },
+            {
+              "style": "defensive",
+              "gain": 0.2273633741824278
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "robustTurn-9451-11-2-2",
+      "variant": "robustTurn",
+      "seat": 2,
+      "lineup": 2,
+      "stage": "pilot",
+      "points": [
+        62,
+        17
+      ],
+      "margin": -45,
+      "delta": -7,
+      "primary": 17,
+      "secondary": 0,
+      "fallback": 0,
+      "changes": [
+        {
+          "round": 2,
+          "phase": 1,
+          "version": 98,
+          "style": "aggressive",
+          "original": {
+            "type": "reformUnit",
+            "id": "2-1-0-0",
+            "moves": [
+              {
+                "id": "2-1-0-0",
+                "position": {
+                  "x": 32.308,
+                  "y": 25.009
+                },
+                "angle": 90,
+                "waypoints": [
+                  {
+                    "x": 34.819,
+                    "y": 35.923
+                  }
+                ]
+              }
+            ]
+          },
+          "selected": {
+            "type": "reformUnit",
+            "id": "2-1-0-0",
+            "moves": [
+              {
+                "id": "2-1-0-0",
+                "position": {
+                  "x": 30.1,
+                  "y": 36.118
+                },
+                "angle": 90
+              }
+            ]
+          },
+          "gain": 0.13335336239145967
+        }
+      ],
+      "plans": [
+        {
+          "round": 2,
+          "version": 92,
+          "arm": "aggressive",
+          "x": [
+            1,
+            -1,
+            -1,
+            -1,
+            -0.5,
+            -0.48333333333333367,
+            0.34966705559288574,
+            0.14177055159008084,
+            0
+          ],
+          "rank": [
+            {
+              "style": "aggressive",
+              "gain": 0.7760550134750318
+            },
+            {
+              "style": "missions",
+              "gain": 0.4874894124264546
+            },
+            {
+              "style": "defensive",
+              "gain": 0.3482254165796683
+            },
+            {
+              "style": "control",
+              "gain": 0.326876816362502
+            }
+          ]
+        },
+        {
+          "round": 3,
+          "version": 136,
+          "arm": "aggressive",
+          "x": [
+            1,
+            0,
+            -1,
+            -1,
+            -0.5,
+            -0.48333333333333367,
+            0.20203759105443558,
+            0.18162892550216325,
+            0
+          ],
+          "rank": [
+            {
+              "style": "aggressive",
+              "gain": 0.7878278681058098
+            },
+            {
+              "style": "control",
+              "gain": 0.46612755506381687
+            },
+            {
+              "style": "missions",
+              "gain": 0.4192849809660437
+            },
+            {
+              "style": "defensive",
+              "gain": 0.0965868989837031
+            }
+          ]
+        },
+        {
+          "round": 4,
+          "version": 179,
+          "arm": "aggressive",
+          "x": [
+            1,
+            1,
+            -1,
+            -1,
+            -0.5,
+            -1.0666666666666669,
+            0.17965961357660806,
+            0.23131683755138227,
+            0
+          ],
+          "rank": [
+            {
+              "style": "aggressive",
+              "gain": 0.7324313950184147
+            },
+            {
+              "style": "control",
+              "gain": 0.5668460704406202
+            },
+            {
+              "style": "missions",
+              "gain": 0.4813029101790446
+            },
+            {
+              "style": "defensive",
+              "gain": 0.12526432117225064
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "control-9475-10-1",
+      "variant": "control",
+      "seat": 1,
+      "lineup": 0,
+      "stage": "final",
+      "points": [
+        55,
+        27
+      ],
+      "margin": 28,
+      "delta": 0,
+      "primary": 36,
+      "secondary": 19,
+      "fallback": 0,
+      "changes": [],
+      "plans": []
+    },
+    {
+      "name": "counterTurn-9475-10-1",
+      "variant": "counterTurn",
+      "seat": 1,
+      "lineup": 0,
+      "stage": "final",
+      "points": [
+        67,
+        22
+      ],
+      "margin": 45,
+      "delta": 17,
+      "primary": 41,
+      "secondary": 26,
+      "fallback": 0,
+      "changes": [
+        {
+          "round": 2,
+          "phase": 1,
+          "version": 125,
+          "style": "aggressive",
+          "original": {
+            "type": "reformUnit",
+            "id": "1-1-0-0",
+            "moves": [
+              {
+                "id": "1-1-0-0",
+                "position": {
+                  "x": 9.851,
+                  "y": 9.389
+                },
+                "angle": 0
+              }
+            ]
+          },
+          "selected": {
+            "type": "reformUnit",
+            "id": "1-1-0-0",
+            "moves": [
+              {
+                "id": "1-1-0-0",
+                "position": {
+                  "x": 11.375,
+                  "y": 15.422
+                },
+                "angle": 0,
+                "waypoints": [
+                  {
+                    "x": 5.181,
+                    "y": 9.748
+                  }
+                ]
+              }
+            ]
+          },
+          "gain": 0.05692435399173419
+        }
+      ],
+      "plans": [
+        {
+          "round": 2,
+          "version": 121,
+          "arm": "aggressive",
+          "x": [
+            1,
+            -1,
+            -1,
+            -0.4666666666666667,
+            0.5,
+            0.14357142857142868,
+            0.18590912537039006,
+            1.0220153470368016,
+            0
+          ],
+          "rank": [
+            {
+              "style": "aggressive",
+              "gain": 0.4191647867722542
+            },
+            {
+              "style": "missions",
+              "gain": 0.39863013883972154
+            },
+            {
+              "style": "control",
+              "gain": 0.047388343099032726
+            },
+            {
+              "style": "defensive",
+              "gain": -0.7824093796824615
+            }
+          ]
+        },
+        {
+          "round": 3,
+          "version": 187,
+          "arm": "missions",
+          "x": [
+            1,
+            0,
+            -1,
+            0.6666666666666666,
+            0.5,
+            0.1804761904761906,
+            0.204554972531432,
+            1,
+            0
+          ],
+          "rank": [
+            {
+              "style": "missions",
+              "gain": 0.3638911501186803
+            },
+            {
+              "style": "aggressive",
+              "gain": 0.34059799950347786
+            },
+            {
+              "style": "control",
+              "gain": 0.3345458166483562
+            },
+            {
+              "style": "defensive",
+              "gain": -1.1165616426488576
+            }
+          ]
+        },
+        {
+          "round": 4,
+          "version": 240,
+          "arm": "control",
+          "x": [
+            1,
+            1,
+            -1,
+            1,
+            0.5,
+            0.7138095238095238,
+            0,
+            0,
+            0
+          ],
+          "rank": [
+            {
+              "style": "control",
+              "gain": 0.6186721807998262
+            },
+            {
+              "style": "missions",
+              "gain": 0.30005626313982087
+            },
+            {
+              "style": "aggressive",
+              "gain": 0.009330264689998868
+            },
+            {
+              "style": "defensive",
+              "gain": -0.929979539387086
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "robustTurn-9475-10-1",
+      "variant": "robustTurn",
+      "seat": 1,
+      "lineup": 0,
+      "stage": "final",
+      "points": [
+        67,
+        22
+      ],
+      "margin": 45,
+      "delta": 17,
+      "primary": 41,
+      "secondary": 26,
+      "fallback": 0,
+      "changes": [
+        {
+          "round": 2,
+          "phase": 1,
+          "version": 125,
+          "style": "aggressive",
+          "original": {
+            "type": "reformUnit",
+            "id": "1-1-0-0",
+            "moves": [
+              {
+                "id": "1-1-0-0",
+                "position": {
+                  "x": 9.851,
+                  "y": 9.389
+                },
+                "angle": 0
+              }
+            ]
+          },
+          "selected": {
+            "type": "reformUnit",
+            "id": "1-1-0-0",
+            "moves": [
+              {
+                "id": "1-1-0-0",
+                "position": {
+                  "x": 11.375,
+                  "y": 15.422
+                },
+                "angle": 0,
+                "waypoints": [
+                  {
+                    "x": 5.181,
+                    "y": 9.748
+                  }
+                ]
+              }
+            ]
+          },
+          "gain": 0.05692435399173419
+        }
+      ],
+      "plans": [
+        {
+          "round": 2,
+          "version": 121,
+          "arm": "aggressive",
+          "x": [
+            1,
+            -1,
+            -1,
+            -0.4666666666666667,
+            0.5,
+            0.14357142857142868,
+            0.18590912537039006,
+            1.0220153470368016,
+            0
+          ],
+          "rank": [
+            {
+              "style": "aggressive",
+              "gain": 0.30322287560474803
+            },
+            {
+              "style": "missions",
+              "gain": 0.1744877925405035
+            },
+            {
+              "style": "control",
+              "gain": 0.004406738947358491
+            },
+            {
+              "style": "defensive",
+              "gain": -1.0444212598823883
+            }
+          ]
+        },
+        {
+          "round": 3,
+          "version": 187,
+          "arm": "missions",
+          "x": [
+            1,
+            0,
+            -1,
+            0.6666666666666666,
+            0.5,
+            0.1804761904761906,
+            0.204554972531432,
+            1,
+            0
+          ],
+          "rank": [
+            {
+              "style": "missions",
+              "gain": 0.3616995141695782
+            },
+            {
+              "style": "control",
+              "gain": 0.2070557108980854
+            },
+            {
+              "style": "aggressive",
+              "gain": 0.045872491216807414
+            },
+            {
+              "style": "defensive",
+              "gain": -1.1166735012845392
+            }
+          ]
+        },
+        {
+          "round": 4,
+          "version": 240,
+          "arm": "control",
+          "x": [
+            1,
+            1,
+            -1,
+            1,
+            0.5,
+            0.7138095238095238,
+            0,
+            0,
+            0
+          ],
+          "rank": [
+            {
+              "style": "control",
+              "gain": 0.3520314732266092
+            },
+            {
+              "style": "missions",
+              "gain": 0.0964144559280048
+            },
+            {
+              "style": "aggressive",
+              "gain": -0.4136957300761223
+            },
+            {
+              "style": "defensive",
+              "gain": -1.06062582162144
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "control-9475-10-1",
+      "variant": "control",
+      "seat": 2,
+      "lineup": 0,
+      "stage": "final",
+      "points": [
+        55,
+        27
+      ],
+      "margin": -28,
+      "delta": 0,
+      "primary": 14,
+      "secondary": 13,
+      "fallback": 0,
+      "changes": [],
+      "plans": []
+    },
+    {
+      "name": "counterTurn-9475-10-2",
+      "variant": "counterTurn",
+      "seat": 2,
+      "lineup": 0,
+      "stage": "final",
+      "points": [
+        47,
+        27
+      ],
+      "margin": -20,
+      "delta": 8,
+      "primary": 14,
+      "secondary": 13,
+      "fallback": 0,
+      "changes": [
+        {
+          "round": 2,
+          "phase": 1,
+          "version": 81,
+          "style": "missions",
+          "original": {
+            "type": "reformUnit",
+            "id": "2-1-0-0",
+            "moves": [
+              {
+                "id": "2-1-0-0",
+                "position": {
+                  "x": 29.016,
+                  "y": 19.416
+                },
+                "angle": 0
+              }
+            ]
+          },
+          "selected": {
+            "type": "reformUnit",
+            "id": "2-1-0-0",
+            "moves": [
+              {
+                "id": "2-1-0-0",
+                "position": {
+                  "x": 38.759,
+                  "y": 26.885
+                },
+                "angle": 0
+              }
+            ]
+          },
+          "gain": 0.31679624323408007
+        },
+        {
+          "round": 2,
+          "phase": 1,
+          "version": 82,
+          "style": "missions",
+          "original": {
+            "type": "reformUnit",
+            "id": "2-0-0-0",
+            "moves": [
+              {
+                "id": "2-0-0-0",
+                "position": {
+                  "x": 30.103,
+                  "y": 22
+                },
+                "angle": 0
+              }
+            ]
+          },
+          "selected": {
+            "type": "reformUnit",
+            "id": "2-0-0-0",
+            "moves": [
+              {
+                "id": "2-0-0-0",
+                "position": {
+                  "x": 34.727,
+                  "y": 31.152
+                },
+                "angle": 0
+              }
+            ]
+          },
+          "gain": 0.31679624323408007
+        },
+        {
+          "round": 2,
+          "phase": 1,
+          "version": 83,
+          "style": "missions",
+          "original": {
+            "type": "reformUnit",
+            "id": "2-3-0-0",
+            "moves": [
+              {
+                "id": "2-3-0-0",
+                "position": {
+                  "x": 34.752,
+                  "y": 25.293
+                },
+                "angle": 0
+              }
+            ]
+          },
+          "selected": {
+            "type": "reformUnit",
+            "id": "2-3-0-0",
+            "moves": [
+              {
+                "id": "2-3-0-0",
+                "position": {
+                  "x": 47.59,
+                  "y": 30.877
+                },
+                "angle": 0
+              }
+            ]
+          },
+          "gain": 0.31679624323408007
+        },
+        {
+          "round": 3,
+          "phase": 1,
+          "version": 126,
+          "style": "aggressive",
+          "original": {
+            "type": "reformUnit",
+            "id": "2-1-0-0",
+            "moves": [
+              {
+                "id": "2-1-0-0",
+                "position": {
+                  "x": 37.238,
+                  "y": 26.183
+                },
+                "angle": 0
+              }
+            ]
+          },
+          "selected": {
+            "type": "reformUnit",
+            "id": "2-1-0-0",
+            "moves": [
+              {
+                "id": "2-1-0-0",
+                "position": {
+                  "x": 42.179,
+                  "y": 34.117
+                },
+                "angle": 0
+              }
+            ]
+          },
+          "gain": 0.0781070265837796
+        }
+      ],
+      "plans": [
+        {
+          "round": 2,
+          "version": 76,
+          "arm": "missions",
+          "x": [
+            1,
+            -1,
+            1,
+            0.5333333333333333,
+            -0.5,
+            -0.2400000000000002,
+            0.5628644154225791,
+            0.09556059477737949,
+            0
+          ],
+          "rank": [
+            {
+              "style": "missions",
+              "gain": 0.33379196965850605
+            },
+            {
+              "style": "aggressive",
+              "gain": -0.1023175078803858
+            },
+            {
+              "style": "defensive",
+              "gain": -0.23642470364102658
+            },
+            {
+              "style": "control",
+              "gain": -0.505268977858025
+            }
+          ]
+        },
+        {
+          "round": 3,
+          "version": 123,
+          "arm": "aggressive",
+          "x": [
+            1,
+            0,
+            1,
+            -0.2,
+            -0.5,
+            -0.6833333333333336,
+            0.3032283116566944,
+            0.05772321111209844,
+            0
+          ],
+          "rank": [
+            {
+              "style": "aggressive",
+              "gain": 0.342675140909162
+            },
+            {
+              "style": "missions",
+              "gain": 0.19170243619598937
+            },
+            {
+              "style": "defensive",
+              "gain": -0.26885909856959944
+            },
+            {
+              "style": "control",
+              "gain": -0.38102781673623437
+            }
+          ]
+        },
+        {
+          "round": 4,
+          "version": 165,
+          "arm": "aggressive",
+          "x": [
+            1,
+            1,
+            1,
+            -0.5333333333333333,
+            -0.5,
+            -0.6833333333333336,
+            0.04644237585921004,
+            0.05806308671540722,
+            0
+          ],
+          "rank": [
+            {
+              "style": "aggressive",
+              "gain": 0.5194657499686965
+            },
+            {
+              "style": "missions",
+              "gain": -0.08445759806736378
+            },
+            {
+              "style": "control",
+              "gain": -0.3723776679175487
+            },
+            {
+              "style": "defensive",
+              "gain": -0.6470347320150823
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "robustTurn-9475-10-2",
+      "variant": "robustTurn",
+      "seat": 2,
+      "lineup": 0,
+      "stage": "final",
+      "points": [
+        55,
+        27
+      ],
+      "margin": -28,
+      "delta": 0,
+      "primary": 14,
+      "secondary": 13,
+      "fallback": 0,
+      "changes": [],
+      "plans": [
+        {
+          "round": 2,
+          "version": 76,
+          "arm": "v5",
+          "x": [
+            1,
+            -1,
+            1,
+            0.5333333333333333,
+            -0.5,
+            -0.2400000000000002,
+            0.5628644154225791,
+            0.09556059477737949,
+            0
+          ],
+          "rank": [
+            {
+              "style": "missions",
+              "gain": -0.14983066853107813
+            },
+            {
+              "style": "aggressive",
+              "gain": -0.27961035469843937
+            },
+            {
+              "style": "defensive",
+              "gain": -0.5022371237587495
+            },
+            {
+              "style": "control",
+              "gain": -1.0171837903896583
+            }
+          ]
+        },
+        {
+          "round": 3,
+          "version": 157,
+          "arm": "v5",
+          "x": [
+            1,
+            0,
+            1,
+            -0.5333333333333333,
+            -0.5,
+            -0.1804761904761906,
+            0.42356735070408763,
+            0.17106391863904058,
+            0
+          ],
+          "rank": [
+            {
+              "style": "aggressive",
+              "gain": -0.23715876563431085
+            },
+            {
+              "style": "missions",
+              "gain": -0.49627946525280364
+            },
+            {
+              "style": "defensive",
+              "gain": -1.001167545519582
+            },
+            {
+              "style": "control",
+              "gain": -1.024246883654284
+            }
+          ]
+        },
+        {
+          "round": 4,
+          "version": 228,
+          "arm": "v5",
+          "x": [
+            1,
+            1,
+            1,
+            -1,
+            -1,
+            -0.3685714285714286,
+            0.25063694928635966,
+            0.2404866316460052,
+            0
+          ],
+          "rank": [
+            {
+              "style": "aggressive",
+              "gain": -0.13934310054430266
+            },
+            {
+              "style": "missions",
+              "gain": -0.7044497812523005
+            },
+            {
+              "style": "control",
+              "gain": -0.9065107521279028
+            },
+            {
+              "style": "defensive",
+              "gain": -1.1251263392675344
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "control-9499-11-1-1",
+      "variant": "control",
+      "seat": 1,
+      "lineup": 1,
+      "stage": "final",
+      "points": [
+        34,
+        22
+      ],
+      "margin": 12,
+      "delta": 0,
+      "primary": 26,
+      "secondary": 8,
+      "fallback": 0,
+      "changes": [],
+      "plans": []
+    },
+    {
+      "name": "counterTurn-9499-11-1-1",
+      "variant": "counterTurn",
+      "seat": 1,
+      "lineup": 1,
+      "stage": "final",
+      "points": [
+        48,
+        26
+      ],
+      "margin": 22,
+      "delta": 10,
+      "primary": 41,
+      "secondary": 7,
+      "fallback": 0,
+      "changes": [
+        {
+          "round": 2,
+          "phase": 1,
+          "version": 72,
+          "style": "missions",
+          "original": {
+            "type": "reformUnit",
+            "id": "1-2-0-0",
+            "moves": [
+              {
+                "id": "1-2-0-0",
+                "position": {
+                  "x": 24.397,
+                  "y": 15.834
+                },
+                "angle": 0
+              }
+            ]
+          },
+          "selected": {
+            "type": "reformUnit",
+            "id": "1-2-0-0",
+            "moves": [
+              {
+                "id": "1-2-0-0",
+                "position": {
+                  "x": 22.67,
+                  "y": 14.807
+                },
+                "angle": 0
+              }
+            ]
+          },
+          "gain": 0.13155821307091514
+        },
+        {
+          "round": 2,
+          "phase": 1,
+          "version": 73,
+          "style": "missions",
+          "original": {
+            "type": "reformUnit",
+            "id": "1-1-0-0",
+            "moves": [
+              {
+                "id": "1-1-0-0",
+                "position": {
+                  "x": 23.788,
+                  "y": 5.041
+                },
+                "angle": 90
+              }
+            ]
+          },
+          "selected": {
+            "type": "reformUnit",
+            "id": "1-1-0-0",
+            "moves": [
+              {
+                "id": "1-1-0-0",
+                "position": {
+                  "x": 27.826,
+                  "y": 8.156
+                },
+                "angle": 90
+              }
+            ]
+          },
+          "gain": 0.13155821307091514
+        }
+      ],
+      "plans": [
+        {
+          "round": 2,
+          "version": 68,
+          "arm": "missions",
+          "x": [
+            1,
+            -1,
+            1,
+            0.13333333333333333,
+            0.5,
+            -0.11666666666666654,
+            0.0561738310276964,
+            0.19284719866718902,
+            0
+          ],
+          "rank": [
+            {
+              "style": "missions",
+              "gain": 0.24231369065369524
+            },
+            {
+              "style": "aggressive",
+              "gain": -0.2624496118430238
+            },
+            {
+              "style": "defensive",
+              "gain": -0.5712931316459459
+            },
+            {
+              "style": "control",
+              "gain": -0.6452012547027363
+            }
+          ]
+        },
+        {
+          "round": 3,
+          "version": 116,
+          "arm": "missions",
+          "x": [
+            1,
+            0,
+            1,
+            0.6,
+            0.5,
+            -0.19000000000000009,
+            0.24869995355072283,
+            0.5681091822464241,
+            0
+          ],
+          "rank": [
+            {
+              "style": "missions",
+              "gain": 0.05096255012967704
+            },
+            {
+              "style": "aggressive",
+              "gain": -0.15025443345789216
+            },
+            {
+              "style": "control",
+              "gain": -0.5328889651587814
+            },
+            {
+              "style": "defensive",
+              "gain": -1.217637599736721
+            }
+          ]
+        },
+        {
+          "round": 4,
+          "version": 166,
+          "arm": "v5",
+          "x": [
+            1,
+            1,
+            1,
+            1,
+            0.5,
+            0.16,
+            0.31920688800170416,
+            0.08192492071035135,
+            0
+          ],
+          "rank": [
+            {
+              "style": "missions",
+              "gain": -0.05822399038648064
+            },
+            {
+              "style": "control",
+              "gain": -0.3028168310180729
+            },
+            {
+              "style": "aggressive",
+              "gain": -0.35136075677567224
+            },
+            {
+              "style": "defensive",
+              "gain": -1.3733015798118313
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "robustTurn-9499-11-1-1",
+      "variant": "robustTurn",
+      "seat": 1,
+      "lineup": 1,
+      "stage": "final",
+      "points": [
+        34,
+        22
+      ],
+      "margin": 12,
+      "delta": 0,
+      "primary": 26,
+      "secondary": 8,
+      "fallback": 0,
+      "changes": [],
+      "plans": [
+        {
+          "round": 2,
+          "version": 68,
+          "arm": "v5",
+          "x": [
+            1,
+            -1,
+            1,
+            0.13333333333333333,
+            0.5,
+            -0.11666666666666654,
+            0.0561738310276964,
+            0.19284719866718902,
+            0
+          ],
+          "rank": [
+            {
+              "style": "missions",
+              "gain": -0.09951931424037769
+            },
+            {
+              "style": "aggressive",
+              "gain": -0.358785551856593
+            },
+            {
+              "style": "defensive",
+              "gain": -0.8261816257238883
+            },
+            {
+              "style": "control",
+              "gain": -1.0047837902399646
+            }
+          ]
+        },
+        {
+          "round": 3,
+          "version": 126,
+          "arm": "v5",
+          "x": [
+            1,
+            0,
+            1,
+            0.6,
+            0.5,
+            -0.24666666666666673,
+            0.19009457848841677,
+            0.5463656906276902,
+            0
+          ],
+          "rank": [
+            {
+              "style": "missions",
+              "gain": -0.11997306763581923
+            },
+            {
+              "style": "aggressive",
+              "gain": -0.6496161968967439
+            },
+            {
+              "style": "control",
+              "gain": -0.7247914777215398
+            },
+            {
+              "style": "defensive",
+              "gain": -1.2189855554523623
+            }
+          ]
+        },
+        {
+          "round": 4,
+          "version": 177,
+          "arm": "v5",
+          "x": [
+            1,
+            1,
+            1,
+            1,
+            -0.5,
+            0.04000000000000018,
+            0.36344226456442347,
+            0.20743001935638267,
+            0
+          ],
+          "rank": [
+            {
+              "style": "missions",
+              "gain": -0.3404667046114203
+            },
+            {
+              "style": "control",
+              "gain": -0.6047782415288461
+            },
+            {
+              "style": "aggressive",
+              "gain": -0.8467746022536636
+            },
+            {
+              "style": "defensive",
+              "gain": -1.3052344757744212
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "control-9499-11-1-1",
+      "variant": "control",
+      "seat": 2,
+      "lineup": 1,
+      "stage": "final",
+      "points": [
+        34,
+        22
+      ],
+      "margin": -12,
+      "delta": 0,
+      "primary": 17,
+      "secondary": 5,
+      "fallback": 0,
+      "changes": [],
+      "plans": []
+    },
+    {
+      "name": "counterTurn-9499-11-2-1",
+      "variant": "counterTurn",
+      "seat": 2,
+      "lineup": 1,
+      "stage": "final",
+      "points": [
+        44,
+        27
+      ],
+      "margin": -17,
+      "delta": -5,
+      "primary": 19,
+      "secondary": 8,
+      "fallback": 0,
+      "changes": [
+        {
+          "round": 2,
+          "phase": 1,
+          "version": 93,
+          "style": "aggressive",
+          "original": {
+            "type": "reformUnit",
+            "id": "2-1-0-0",
+            "moves": [
+              {
+                "id": "2-1-0-0",
+                "position": {
+                  "x": 47.919,
+                  "y": 29.903
+                },
+                "angle": 0
+              }
+            ]
+          },
+          "selected": {
+            "type": "reformUnit",
+            "id": "2-1-0-0",
+            "moves": [
+              {
+                "id": "2-1-0-0",
+                "position": {
+                  "x": 34.802,
+                  "y": 24.747
+                },
+                "angle": 0
+              }
+            ]
+          },
+          "gain": 0.10536110265158327
+        },
+        {
+          "round": 2,
+          "phase": 1,
+          "version": 94,
+          "style": "aggressive",
+          "original": {
+            "type": "reformUnit",
+            "id": "2-2-0-0",
+            "moves": [
+              {
+                "id": "2-2-0-0",
+                "position": {
+                  "x": 30.1,
+                  "y": 36.118
+                },
+                "angle": 90
+              }
+            ]
+          },
+          "selected": {
+            "type": "reformUnit",
+            "id": "2-2-0-0",
+            "moves": [
+              {
+                "id": "2-2-0-0",
+                "position": {
+                  "x": 35.256,
+                  "y": 38.613
+                },
+                "angle": 90
+              }
+            ]
+          },
+          "gain": 0.10536110265158327
+        },
+        {
+          "round": 3,
+          "phase": 1,
+          "version": 157,
+          "style": "aggressive",
+          "original": {
+            "type": "reformUnit",
+            "id": "2-3-0-0",
+            "moves": [
+              {
+                "id": "2-3-0-0",
+                "position": {
+                  "x": 29.727,
+                  "y": 29.535
+                },
+                "angle": 0
+              }
+            ]
+          },
+          "selected": {
+            "type": "reformUnit",
+            "id": "2-3-0-0",
+            "moves": [
+              {
+                "id": "2-3-0-0",
+                "position": {
+                  "x": 20.709,
+                  "y": 27.457
+                },
+                "angle": 0
+              }
+            ]
+          },
+          "gain": 0.3436556123736568
+        },
+        {
+          "round": 3,
+          "phase": 1,
+          "version": 158,
+          "style": "aggressive",
+          "original": {
+            "type": "reformUnit",
+            "id": "2-2-0-0",
+            "moves": [
+              {
+                "id": "2-2-0-0",
+                "position": {
+                  "x": 30.1,
+                  "y": 36.118
+                },
+                "angle": 90
+              }
+            ]
+          },
+          "selected": {
+            "type": "reformUnit",
+            "id": "2-2-0-0",
+            "moves": [
+              {
+                "id": "2-2-0-0",
+                "position": {
+                  "x": 35.782,
+                  "y": 28.627
+                },
+                "angle": 90
+              }
+            ]
+          },
+          "gain": 0.3436556123736568
+        },
+        {
+          "round": 3,
+          "phase": 1,
+          "version": 159,
+          "style": "aggressive",
+          "original": {
+            "type": "reformUnit",
+            "id": "2-1-0-0",
+            "moves": [
+              {
+                "id": "2-1-0-0",
+                "position": {
+                  "x": 27.957768859732184,
+                  "y": 27.348727709105404
+                },
+                "angle": 0
+              }
+            ]
+          },
+          "selected": {
+            "type": "reformUnit",
+            "id": "2-1-0-0",
+            "moves": [
+              {
+                "id": "2-1-0-0",
+                "position": {
+                  "x": 33.389,
+                  "y": 16.873
+                },
+                "angle": 0
+              }
+            ]
+          },
+          "gain": 0.3436556123736568
+        },
+        {
+          "round": 4,
+          "phase": 1,
+          "version": 207,
+          "style": "aggressive",
+          "original": {
+            "type": "reformUnit",
+            "id": "2-3-0-0",
+            "moves": [
+              {
+                "id": "2-3-0-0",
+                "position": {
+                  "x": 30.173,
+                  "y": 30.687
+                },
+                "angle": 0
+              }
+            ]
+          },
+          "selected": {
+            "type": "reformUnit",
+            "id": "2-3-0-0",
+            "moves": [
+              {
+                "id": "2-3-0-0",
+                "position": {
+                  "x": 21.189,
+                  "y": 26.623
+                },
+                "angle": 0
+              }
+            ]
+          },
+          "gain": 1.356792713418945
+        },
+        {
+          "round": 4,
+          "phase": 1,
+          "version": 208,
+          "style": "aggressive",
+          "original": {
+            "type": "reformUnit",
+            "id": "2-2-0-0",
+            "moves": [
+              {
+                "id": "2-2-0-0",
+                "position": {
+                  "x": 32.1,
+                  "y": 36.118
+                },
+                "angle": 90
+              }
+            ]
+          },
+          "selected": {
+            "type": "reformUnit",
+            "id": "2-2-0-0",
+            "moves": [
+              {
+                "id": "2-2-0-0",
+                "position": {
+                  "x": 41.782,
+                  "y": 28.627
+                },
+                "angle": 90
+              }
+            ]
+          },
+          "gain": 1.356792713418945
+        },
+        {
+          "round": 4,
+          "phase": 1,
+          "version": 209,
+          "style": "aggressive",
+          "original": {
+            "type": "reformUnit",
+            "id": "2-1-0-0",
+            "moves": [
+              {
+                "id": "2-1-0-0",
+                "position": {
+                  "x": 41.014,
+                  "y": 14.453
+                },
+                "angle": 0
+              }
+            ]
+          },
+          "selected": {
+            "type": "reformUnit",
+            "id": "2-1-0-0",
+            "moves": [
+              {
+                "id": "2-1-0-0",
+                "position": {
+                  "x": 38.189,
+                  "y": 16.873
+                },
+                "angle": 0
+              }
+            ]
+          },
+          "gain": 1.356792713418945
+        },
+        {
+          "round": 4,
+          "phase": 3,
+          "version": 217,
+          "style": "aggressive",
+          "original": {
+            "type": "rollCharge",
+            "id": "2-1-0-0",
+            "targets": [
+              "1-2"
+            ]
+          },
+          "selected": {
+            "type": "rollCharge",
+            "id": "2-1-0-0",
+            "targets": [
+              "1-0"
+            ]
+          },
+          "gain": 0.18512802376612247
+        },
+        {
+          "round": 4,
+          "phase": 3,
+          "version": 218,
+          "style": "aggressive",
+          "original": {
+            "type": "rollCharge",
+            "id": "2-3-0-0",
+            "targets": [
+              "1-1"
+            ]
+          },
+          "selected": {
+            "type": "rollCharge",
+            "id": "2-3-0-0",
+            "targets": [
+              "1-2"
+            ]
+          },
+          "gain": 2.3200730108806993
+        }
+      ],
+      "plans": [
+        {
+          "round": 2,
+          "version": 88,
+          "arm": "aggressive",
+          "x": [
+            1,
+            -1,
+            -1,
+            -0.8,
+            -0.5,
+            0.11666666666666654,
+            0.23087256754505844,
+            0.1029610634711261,
+            0
+          ],
+          "rank": [
+            {
+              "style": "aggressive",
+              "gain": 0.5583245672280788
+            },
+            {
+              "style": "missions",
+              "gain": 0.549125994268247
+            },
+            {
+              "style": "control",
+              "gain": 0.24385175314192492
+            },
+            {
+              "style": "defensive",
+              "gain": 0.22216002484321618
+            }
+          ]
+        },
+        {
+          "round": 3,
+          "version": 154,
+          "arm": "aggressive",
+          "x": [
+            1,
+            0,
+            -1,
+            -1,
+            -0.5,
+            -0.19333333333333336,
+            0.27609191944477596,
+            0.35002358532198447,
+            0
+          ],
+          "rank": [
+            {
+              "style": "aggressive",
+              "gain": 0.8757906966071964
+            },
+            {
+              "style": "missions",
+              "gain": 0.37909661147927365
+            },
+            {
+              "style": "control",
+              "gain": 0.35744429289019697
+            },
+            {
+              "style": "defensive",
+              "gain": -0.15471657548547732
+            }
+          ]
+        },
+        {
+          "round": 4,
+          "version": 203,
+          "arm": "aggressive",
+          "x": [
+            1,
+            1,
+            -1,
+            -1,
+            -1,
+            -0.19333333333333336,
+            0.4340330270215617,
+            0.5568744790248169,
+            0
+          ],
+          "rank": [
+            {
+              "style": "aggressive",
+              "gain": 1.1060421140251657
+            },
+            {
+              "style": "control",
+              "gain": 0.3726149838384609
+            },
+            {
+              "style": "missions",
+              "gain": 0.08211387696947833
+            },
+            {
+              "style": "defensive",
+              "gain": -0.6435381524744708
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "robustTurn-9499-11-2-1",
+      "variant": "robustTurn",
+      "seat": 2,
+      "lineup": 1,
+      "stage": "final",
+      "points": [
+        44,
+        27
+      ],
+      "margin": -17,
+      "delta": -5,
+      "primary": 19,
+      "secondary": 8,
+      "fallback": 0,
+      "changes": [
+        {
+          "round": 2,
+          "phase": 1,
+          "version": 93,
+          "style": "aggressive",
+          "original": {
+            "type": "reformUnit",
+            "id": "2-1-0-0",
+            "moves": [
+              {
+                "id": "2-1-0-0",
+                "position": {
+                  "x": 47.919,
+                  "y": 29.903
+                },
+                "angle": 0
+              }
+            ]
+          },
+          "selected": {
+            "type": "reformUnit",
+            "id": "2-1-0-0",
+            "moves": [
+              {
+                "id": "2-1-0-0",
+                "position": {
+                  "x": 34.802,
+                  "y": 24.747
+                },
+                "angle": 0
+              }
+            ]
+          },
+          "gain": 0.10536110265158327
+        },
+        {
+          "round": 2,
+          "phase": 1,
+          "version": 94,
+          "style": "aggressive",
+          "original": {
+            "type": "reformUnit",
+            "id": "2-2-0-0",
+            "moves": [
+              {
+                "id": "2-2-0-0",
+                "position": {
+                  "x": 30.1,
+                  "y": 36.118
+                },
+                "angle": 90
+              }
+            ]
+          },
+          "selected": {
+            "type": "reformUnit",
+            "id": "2-2-0-0",
+            "moves": [
+              {
+                "id": "2-2-0-0",
+                "position": {
+                  "x": 35.256,
+                  "y": 38.613
+                },
+                "angle": 90
+              }
+            ]
+          },
+          "gain": 0.10536110265158327
+        },
+        {
+          "round": 3,
+          "phase": 1,
+          "version": 157,
+          "style": "aggressive",
+          "original": {
+            "type": "reformUnit",
+            "id": "2-3-0-0",
+            "moves": [
+              {
+                "id": "2-3-0-0",
+                "position": {
+                  "x": 29.727,
+                  "y": 29.535
+                },
+                "angle": 0
+              }
+            ]
+          },
+          "selected": {
+            "type": "reformUnit",
+            "id": "2-3-0-0",
+            "moves": [
+              {
+                "id": "2-3-0-0",
+                "position": {
+                  "x": 20.709,
+                  "y": 27.457
+                },
+                "angle": 0
+              }
+            ]
+          },
+          "gain": 0.3436556123736568
+        },
+        {
+          "round": 3,
+          "phase": 1,
+          "version": 158,
+          "style": "aggressive",
+          "original": {
+            "type": "reformUnit",
+            "id": "2-2-0-0",
+            "moves": [
+              {
+                "id": "2-2-0-0",
+                "position": {
+                  "x": 30.1,
+                  "y": 36.118
+                },
+                "angle": 90
+              }
+            ]
+          },
+          "selected": {
+            "type": "reformUnit",
+            "id": "2-2-0-0",
+            "moves": [
+              {
+                "id": "2-2-0-0",
+                "position": {
+                  "x": 35.782,
+                  "y": 28.627
+                },
+                "angle": 90
+              }
+            ]
+          },
+          "gain": 0.3436556123736568
+        },
+        {
+          "round": 3,
+          "phase": 1,
+          "version": 159,
+          "style": "aggressive",
+          "original": {
+            "type": "reformUnit",
+            "id": "2-1-0-0",
+            "moves": [
+              {
+                "id": "2-1-0-0",
+                "position": {
+                  "x": 27.957768859732184,
+                  "y": 27.348727709105404
+                },
+                "angle": 0
+              }
+            ]
+          },
+          "selected": {
+            "type": "reformUnit",
+            "id": "2-1-0-0",
+            "moves": [
+              {
+                "id": "2-1-0-0",
+                "position": {
+                  "x": 33.389,
+                  "y": 16.873
+                },
+                "angle": 0
+              }
+            ]
+          },
+          "gain": 0.3436556123736568
+        },
+        {
+          "round": 4,
+          "phase": 1,
+          "version": 207,
+          "style": "aggressive",
+          "original": {
+            "type": "reformUnit",
+            "id": "2-3-0-0",
+            "moves": [
+              {
+                "id": "2-3-0-0",
+                "position": {
+                  "x": 30.173,
+                  "y": 30.687
+                },
+                "angle": 0
+              }
+            ]
+          },
+          "selected": {
+            "type": "reformUnit",
+            "id": "2-3-0-0",
+            "moves": [
+              {
+                "id": "2-3-0-0",
+                "position": {
+                  "x": 21.189,
+                  "y": 26.623
+                },
+                "angle": 0
+              }
+            ]
+          },
+          "gain": 1.356792713418945
+        },
+        {
+          "round": 4,
+          "phase": 1,
+          "version": 208,
+          "style": "aggressive",
+          "original": {
+            "type": "reformUnit",
+            "id": "2-2-0-0",
+            "moves": [
+              {
+                "id": "2-2-0-0",
+                "position": {
+                  "x": 32.1,
+                  "y": 36.118
+                },
+                "angle": 90
+              }
+            ]
+          },
+          "selected": {
+            "type": "reformUnit",
+            "id": "2-2-0-0",
+            "moves": [
+              {
+                "id": "2-2-0-0",
+                "position": {
+                  "x": 41.782,
+                  "y": 28.627
+                },
+                "angle": 90
+              }
+            ]
+          },
+          "gain": 1.356792713418945
+        },
+        {
+          "round": 4,
+          "phase": 1,
+          "version": 209,
+          "style": "aggressive",
+          "original": {
+            "type": "reformUnit",
+            "id": "2-1-0-0",
+            "moves": [
+              {
+                "id": "2-1-0-0",
+                "position": {
+                  "x": 41.014,
+                  "y": 14.453
+                },
+                "angle": 0
+              }
+            ]
+          },
+          "selected": {
+            "type": "reformUnit",
+            "id": "2-1-0-0",
+            "moves": [
+              {
+                "id": "2-1-0-0",
+                "position": {
+                  "x": 38.189,
+                  "y": 16.873
+                },
+                "angle": 0
+              }
+            ]
+          },
+          "gain": 1.356792713418945
+        },
+        {
+          "round": 4,
+          "phase": 3,
+          "version": 217,
+          "style": "aggressive",
+          "original": {
+            "type": "rollCharge",
+            "id": "2-1-0-0",
+            "targets": [
+              "1-2"
+            ]
+          },
+          "selected": {
+            "type": "rollCharge",
+            "id": "2-1-0-0",
+            "targets": [
+              "1-0"
+            ]
+          },
+          "gain": 0.18512802376612247
+        },
+        {
+          "round": 4,
+          "phase": 3,
+          "version": 218,
+          "style": "aggressive",
+          "original": {
+            "type": "rollCharge",
+            "id": "2-3-0-0",
+            "targets": [
+              "1-1"
+            ]
+          },
+          "selected": {
+            "type": "rollCharge",
+            "id": "2-3-0-0",
+            "targets": [
+              "1-2"
+            ]
+          },
+          "gain": 2.3200730108806993
+        }
+      ],
+      "plans": [
+        {
+          "round": 2,
+          "version": 88,
+          "arm": "aggressive",
+          "x": [
+            1,
+            -1,
+            -1,
+            -0.8,
+            -0.5,
+            0.11666666666666654,
+            0.23087256754505844,
+            0.1029610634711261,
+            0
+          ],
+          "rank": [
+            {
+              "style": "aggressive",
+              "gain": 0.3264999095835064
+            },
+            {
+              "style": "missions",
+              "gain": 0.23539037209762692
+            },
+            {
+              "style": "control",
+              "gain": 0.0884286457029025
+            },
+            {
+              "style": "defensive",
+              "gain": -0.09404646901323938
+            }
+          ]
+        },
+        {
+          "round": 3,
+          "version": 154,
+          "arm": "aggressive",
+          "x": [
+            1,
+            0,
+            -1,
+            -1,
+            -0.5,
+            -0.19333333333333336,
+            0.27609191944477596,
+            0.35002358532198447,
+            0
+          ],
+          "rank": [
+            {
+              "style": "aggressive",
+              "gain": 0.7084445198596869
+            },
+            {
+              "style": "control",
+              "gain": 0.35096054877982635
+            },
+            {
+              "style": "missions",
+              "gain": 0.2033602308298803
+            },
+            {
+              "style": "defensive",
+              "gain": -0.32160874402668077
+            }
+          ]
+        },
+        {
+          "round": 4,
+          "version": 203,
+          "arm": "aggressive",
+          "x": [
+            1,
+            1,
+            -1,
+            -1,
+            -1,
+            -0.19333333333333336,
+            0.4340330270215617,
+            0.5568744790248169,
+            0
+          ],
+          "rank": [
+            {
+              "style": "aggressive",
+              "gain": 0.5960906155862576
+            },
+            {
+              "style": "control",
+              "gain": 0.29839939892875345
+            },
+            {
+              "style": "missions",
+              "gain": -0.05076346995484424
+            },
+            {
+              "style": "defensive",
+              "gain": -0.7031641137236617
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "control-9523-9-1-2",
+      "variant": "control",
+      "seat": 1,
+      "lineup": 2,
+      "stage": "final",
+      "points": [
+        56,
+        24
+      ],
+      "margin": 32,
+      "delta": 0,
+      "primary": 34,
+      "secondary": 22,
+      "fallback": 0,
+      "changes": [],
+      "plans": []
+    },
+    {
+      "name": "counterTurn-9523-9-1-2",
+      "variant": "counterTurn",
+      "seat": 1,
+      "lineup": 2,
+      "stage": "final",
+      "points": [
+        54,
+        34
+      ],
+      "margin": 20,
+      "delta": -12,
+      "primary": 34,
+      "secondary": 20,
+      "fallback": 0,
+      "changes": [
+        {
+          "round": 3,
+          "phase": 1,
+          "version": 136,
+          "style": "aggressive",
+          "original": {
+            "type": "reformUnit",
+            "id": "1-0-0-0",
+            "moves": [
+              {
+                "id": "1-0-0-0",
+                "position": {
+                  "x": 18.08,
+                  "y": 36.72
+                },
+                "angle": 0
+              }
+            ]
+          },
+          "selected": {
+            "type": "reformUnit",
+            "id": "1-0-0-0",
+            "moves": [
+              {
+                "id": "1-0-0-0",
+                "position": {
+                  "x": 22.389,
+                  "y": 31.897
+                },
+                "angle": 0
+              }
+            ]
+          },
+          "gain": 1.8886172334195754
+        },
+        {
+          "round": 3,
+          "phase": 1,
+          "version": 137,
+          "style": "aggressive",
+          "original": {
+            "type": "reformUnit",
+            "id": "1-1-0-0",
+            "moves": [
+              {
+                "id": "1-1-0-0",
+                "position": {
+                  "x": 16.14,
+                  "y": 23.418
+                },
+                "angle": 0
+              }
+            ]
+          },
+          "selected": {
+            "type": "reformUnit",
+            "id": "1-1-0-0",
+            "moves": [
+              {
+                "id": "1-1-0-0",
+                "position": {
+                  "x": 9.74,
+                  "y": 20.647
+                },
+                "angle": 0
+              }
+            ]
+          },
+          "gain": 1.8886172334195754
+        }
+      ],
+      "plans": [
+        {
+          "round": 2,
+          "version": 90,
+          "arm": "aggressive",
+          "x": [
+            1,
+            -1,
+            -1,
+            -0.5333333333333333,
+            -0.5,
+            0.16666666666666696,
+            0.11107061716766775,
+            0.586262816240523,
+            0
+          ],
+          "rank": [
+            {
+              "style": "aggressive",
+              "gain": 0.5787028180828613
+            },
+            {
+              "style": "missions",
+              "gain": 0.39365528111097603
+            },
+            {
+              "style": "control",
+              "gain": 0.07141329306903665
+            },
+            {
+              "style": "defensive",
+              "gain": -0.25534796605038884
+            }
+          ]
+        },
+        {
+          "round": 3,
+          "version": 132,
+          "arm": "aggressive",
+          "x": [
+            1,
+            0,
+            -1,
+            -0.8666666666666667,
+            0,
+            0.8000000000000003,
+            0.3298191085623421,
+            0.12225183190382038,
+            0
+          ],
+          "rank": [
+            {
+              "style": "aggressive",
+              "gain": 0.2230120925665967
+            },
+            {
+              "style": "control",
+              "gain": 0.14845672399070683
+            },
+            {
+              "style": "missions",
+              "gain": 0.135904238807949
+            },
+            {
+              "style": "defensive",
+              "gain": -0.733888858678287
+            }
+          ]
+        },
+        {
+          "round": 4,
+          "version": 181,
+          "arm": "aggressive",
+          "x": [
+            1,
+            1,
+            -1,
+            -0.8666666666666667,
+            0,
+            1.0000000000000002,
+            0.42206093213344953,
+            0.48869563085809764,
+            0
+          ],
+          "rank": [
+            {
+              "style": "aggressive",
+              "gain": 0.2758685262015171
+            },
+            {
+              "style": "control",
+              "gain": 0.06883591581052292
+            },
+            {
+              "style": "missions",
+              "gain": -0.24434787354623666
+            },
+            {
+              "style": "defensive",
+              "gain": -1.58765675414732
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "robustTurn-9523-9-1-2",
+      "variant": "robustTurn",
+      "seat": 1,
+      "lineup": 2,
+      "stage": "final",
+      "points": [
+        56,
+        24
+      ],
+      "margin": 32,
+      "delta": 0,
+      "primary": 34,
+      "secondary": 22,
+      "fallback": 0,
+      "changes": [],
+      "plans": [
+        {
+          "round": 2,
+          "version": 90,
+          "arm": "aggressive",
+          "x": [
+            1,
+            -1,
+            -1,
+            -0.5333333333333333,
+            -0.5,
+            0.16666666666666696,
+            0.11107061716766775,
+            0.586262816240523,
+            0
+          ],
+          "rank": [
+            {
+              "style": "aggressive",
+              "gain": 0.38614918985366575
+            },
+            {
+              "style": "missions",
+              "gain": 0.07441733778545248
+            },
+            {
+              "style": "control",
+              "gain": -0.07060796676971995
+            },
+            {
+              "style": "defensive",
+              "gain": -0.5380784742134045
+            }
+          ]
+        },
+        {
+          "round": 3,
+          "version": 132,
+          "arm": "v5",
+          "x": [
+            1,
+            0,
+            -1,
+            -0.8666666666666667,
+            0,
+            0.8000000000000003,
+            0.3298191085623421,
+            0.12225183190382038,
+            0
+          ],
+          "rank": [
+            {
+              "style": "aggressive",
+              "gain": 0.17543960904563594
+            },
+            {
+              "style": "control",
+              "gain": 0.11065903660619751
+            },
+            {
+              "style": "missions",
+              "gain": -0.06647324906024682
+            },
+            {
+              "style": "defensive",
+              "gain": -1.0167751716975022
+            }
+          ]
+        },
+        {
+          "round": 4,
+          "version": 179,
+          "arm": "v5",
+          "x": [
+            1,
+            1,
+            -1,
+            -0.5333333333333333,
+            0.5,
+            1.0000000000000002,
+            0.4638374269113348,
+            0.473536464005683,
+            0
+          ],
+          "rank": [
+            {
+              "style": "control",
+              "gain": 0.054346220883941726
+            },
+            {
+              "style": "missions",
+              "gain": -0.1627152257831631
+            },
+            {
+              "style": "aggressive",
+              "gain": -0.19764113028348185
+            },
+            {
+              "style": "defensive",
+              "gain": -1.7742554955271264
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "control-9523-9-1-2",
+      "variant": "control",
+      "seat": 2,
+      "lineup": 2,
+      "stage": "final",
+      "points": [
+        56,
+        24
+      ],
+      "margin": -32,
+      "delta": 0,
+      "primary": 14,
+      "secondary": 10,
+      "fallback": 0,
+      "changes": [],
+      "plans": []
+    },
+    {
+      "name": "counterTurn-9523-9-2-2",
+      "variant": "counterTurn",
+      "seat": 2,
+      "lineup": 2,
+      "stage": "final",
+      "points": [
+        51,
+        27
+      ],
+      "margin": -24,
+      "delta": 8,
+      "primary": 19,
+      "secondary": 8,
+      "fallback": 0,
+      "changes": [
+        {
+          "round": 2,
+          "phase": 1,
+          "version": 74,
+          "style": "missions",
+          "original": {
+            "type": "reformUnit",
+            "id": "2-3-0-0",
+            "moves": [
+              {
+                "id": "2-3-0-0",
+                "position": {
+                  "x": 42.542,
+                  "y": 14.158
+                },
+                "angle": 0
+              }
+            ]
+          },
+          "selected": {
+            "type": "reformUnit",
+            "id": "2-3-0-0",
+            "moves": [
+              {
+                "id": "2-3-0-0",
+                "position": {
+                  "x": 37.356,
+                  "y": 19.977
+                },
+                "angle": 0
+              }
+            ]
+          },
+          "gain": 0.23802728752487778
+        },
+        {
+          "round": 4,
+          "phase": 1,
+          "version": 161,
+          "style": "aggressive",
+          "original": {
+            "type": "reformUnit",
+            "id": "2-2-0-0",
+            "moves": [
+              {
+                "id": "2-2-0-0",
+                "position": {
+                  "x": 29.96,
+                  "y": 22.02
+                },
+                "angle": 0
+              }
+            ]
+          },
+          "selected": {
+            "type": "reformUnit",
+            "id": "2-2-0-0",
+            "moves": [
+              {
+                "id": "2-2-0-0",
+                "position": {
+                  "x": 27.96,
+                  "y": 22.02
+                },
+                "angle": 0
+              }
+            ]
+          },
+          "gain": 0.07056722565966153
+        }
+      ],
+      "plans": [
+        {
+          "round": 2,
+          "version": 68,
+          "arm": "missions",
+          "x": [
+            1,
+            -1,
+            1,
+            0.2,
+            0,
+            -0.16666666666666696,
+            0.04588413968829084,
+            0.01794060944441006,
+            0
+          ],
+          "rank": [
+            {
+              "style": "missions",
+              "gain": 0.2689294736802609
+            },
+            {
+              "style": "aggressive",
+              "gain": -0.16297480781024326
+            },
+            {
+              "style": "defensive",
+              "gain": -0.2993955499871257
+            },
+            {
+              "style": "control",
+              "gain": -0.6046546952907894
+            }
+          ]
+        },
+        {
+          "round": 3,
+          "version": 113,
+          "arm": "aggressive",
+          "x": [
+            1,
+            0,
+            1,
+            0.3333333333333333,
+            -0.5,
+            -0.48333333333333367,
+            0.008787224088250015,
+            0.0669991784878537,
+            0
+          ],
+          "rank": [
+            {
+              "style": "aggressive",
+              "gain": 0.19832269574832234
+            },
+            {
+              "style": "missions",
+              "gain": 0.1439698081570397
+            },
+            {
+              "style": "defensive",
+              "gain": -0.40541852415308766
+            },
+            {
+              "style": "control",
+              "gain": -0.4295590509495788
+            }
+          ]
+        },
+        {
+          "round": 4,
+          "version": 158,
+          "arm": "aggressive",
+          "x": [
+            1,
+            1,
+            1,
+            -0.13333333333333333,
+            0,
+            -0.8000000000000003,
+            0.10351909061951355,
+            0.18137830489985307,
+            0
+          ],
+          "rank": [
+            {
+              "style": "aggressive",
+              "gain": 0.4232811774099131
+            },
+            {
+              "style": "missions",
+              "gain": 0.046888045014409845
+            },
+            {
+              "style": "control",
+              "gain": -0.24919517145738712
+            },
+            {
+              "style": "defensive",
+              "gain": -0.7331813106935512
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "robustTurn-9523-9-2-2",
+      "variant": "robustTurn",
+      "seat": 2,
+      "lineup": 2,
+      "stage": "final",
+      "points": [
+        56,
+        24
+      ],
+      "margin": -32,
+      "delta": 0,
+      "primary": 14,
+      "secondary": 10,
+      "fallback": 0,
+      "changes": [],
+      "plans": [
+        {
+          "round": 2,
+          "version": 68,
+          "arm": "v5",
+          "x": [
+            1,
+            -1,
+            1,
+            0.2,
+            0,
+            -0.16666666666666696,
+            0.04588413968829084,
+            0.01794060944441006,
+            0
+          ],
+          "rank": [
+            {
+              "style": "missions",
+              "gain": -0.11265419443514949
+            },
+            {
+              "style": "aggressive",
+              "gain": -0.24964871747832254
+            },
+            {
+              "style": "defensive",
+              "gain": -0.5476398379238433
+            },
+            {
+              "style": "control",
+              "gain": -1.008994114838374
+            }
+          ]
+        },
+        {
+          "round": 3,
+          "version": 114,
+          "arm": "v5",
+          "x": [
+            1,
+            0,
+            1,
+            0.3333333333333333,
+            -0.5,
+            -0.8000000000000003,
+            0.0038428837576064854,
+            0.041090230224455904,
+            0
+          ],
+          "rank": [
+            {
+              "style": "missions",
+              "gain": 0.06035187633960406
+            },
+            {
+              "style": "defensive",
+              "gain": -0.1644299874589682
+            },
+            {
+              "style": "aggressive",
+              "gain": -0.19947111167270953
+            },
+            {
+              "style": "control",
+              "gain": -0.5449892845042117
+            }
+          ]
+        },
+        {
+          "round": 4,
+          "version": 156,
+          "arm": "v5",
+          "x": [
+            1,
+            1,
+            1,
+            0.3333333333333333,
+            0,
+            -1.0000000000000002,
+            0.15638815344118878,
+            0.21549033864144956,
+            0
+          ],
+          "rank": [
+            {
+              "style": "missions",
+              "gain": 0.16833624251163198
+            },
+            {
+              "style": "control",
+              "gain": -0.14729041328767245
+            },
+            {
+              "style": "aggressive",
+              "gain": -0.5018186926411583
+            },
+            {
+              "style": "defensive",
+              "gain": -0.7453654110675322
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "control-9547-11-1",
+      "variant": "control",
+      "seat": 1,
+      "lineup": 0,
+      "stage": "final",
+      "points": [
+        44,
+        14
+      ],
+      "margin": 30,
+      "delta": 0,
+      "primary": 31,
+      "secondary": 13,
+      "fallback": 0,
+      "changes": [],
+      "plans": []
+    },
+    {
+      "name": "counterTurn-9547-11-1",
+      "variant": "counterTurn",
+      "seat": 1,
+      "lineup": 0,
+      "stage": "final",
+      "points": [
+        44,
+        14
+      ],
+      "margin": 30,
+      "delta": 0,
+      "primary": 31,
+      "secondary": 13,
+      "fallback": 0,
+      "changes": [],
+      "plans": [
+        {
+          "round": 2,
+          "version": 70,
+          "arm": "missions",
+          "x": [
+            1,
+            -1,
+            1,
+            0.13333333333333333,
+            0.5,
+            0.05000000000000012,
+            0.12879298281922263,
+            0.5317644391147619,
+            0
+          ],
+          "rank": [
+            {
+              "style": "missions",
+              "gain": 0.07455824510594966
+            },
+            {
+              "style": "aggressive",
+              "gain": -0.3007612778168678
+            },
+            {
+              "style": "control",
+              "gain": -0.8157900291697875
+            },
+            {
+              "style": "defensive",
+              "gain": -1.0086514680066303
+            }
+          ]
+        },
+        {
+          "round": 3,
+          "version": 140,
+          "arm": "v5",
+          "x": [
+            1,
+            0,
+            1,
+            0.6,
+            0.5,
+            -0.1457142857142856,
+            0.2929813711867959,
+            1.2451974152596392,
+            0
+          ],
+          "rank": [
+            {
+              "style": "aggressive",
+              "gain": -0.07610236171123966
+            },
+            {
+              "style": "missions",
+              "gain": -0.18104983570800964
+            },
+            {
+              "style": "control",
+              "gain": -0.7844971886336376
+            },
+            {
+              "style": "defensive",
+              "gain": -1.8805234363231105
+            }
+          ]
+        },
+        {
+          "round": 4,
+          "version": 200,
+          "arm": "v5",
+          "x": [
+            1,
+            1,
+            1,
+            0.8,
+            0.5,
+            0.1709523809523811,
+            0.35180538863685723,
+            0.8695166331245486,
+            0
+          ],
+          "rank": [
+            {
+              "style": "aggressive",
+              "gain": -0.21511639322390289
+            },
+            {
+              "style": "missions",
+              "gain": -0.3430697483722143
+            },
+            {
+              "style": "control",
+              "gain": -0.6155915229376518
+            },
+            {
+              "style": "defensive",
+              "gain": -2.1215806115139246
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "robustTurn-9547-11-1",
+      "variant": "robustTurn",
+      "seat": 1,
+      "lineup": 0,
+      "stage": "final",
+      "points": [
+        44,
+        14
+      ],
+      "margin": 30,
+      "delta": 0,
+      "primary": 31,
+      "secondary": 13,
+      "fallback": 0,
+      "changes": [],
+      "plans": [
+        {
+          "round": 2,
+          "version": 70,
+          "arm": "v5",
+          "x": [
+            1,
+            -1,
+            1,
+            0.13333333333333333,
+            0.5,
+            0.05000000000000012,
+            0.12879298281922263,
+            0.5317644391147619,
+            0
+          ],
+          "rank": [
+            {
+              "style": "missions",
+              "gain": -0.31954217119653744
+            },
+            {
+              "style": "aggressive",
+              "gain": -0.3941608719502848
+            },
+            {
+              "style": "control",
+              "gain": -1.204791056460916
+            },
+            {
+              "style": "defensive",
+              "gain": -1.2970733631992664
+            }
+          ]
+        },
+        {
+          "round": 3,
+          "version": 140,
+          "arm": "v5",
+          "x": [
+            1,
+            0,
+            1,
+            0.6,
+            0.5,
+            -0.1457142857142856,
+            0.2929813711867959,
+            1.2451974152596392,
+            0
+          ],
+          "rank": [
+            {
+              "style": "missions",
+              "gain": -0.44879855021985676
+            },
+            {
+              "style": "aggressive",
+              "gain": -0.649702014344997
+            },
+            {
+              "style": "control",
+              "gain": -1.0250447413763857
+            },
+            {
+              "style": "defensive",
+              "gain": -1.973879521753914
+            }
+          ]
+        },
+        {
+          "round": 4,
+          "version": 200,
+          "arm": "v5",
+          "x": [
+            1,
+            1,
+            1,
+            0.8,
+            0.5,
+            0.1709523809523811,
+            0.35180538863685723,
+            0.8695166331245486,
+            0
+          ],
+          "rank": [
+            {
+              "style": "missions",
+              "gain": -0.4692893724758809
+            },
+            {
+              "style": "control",
+              "gain": -0.740489504211839
+            },
+            {
+              "style": "aggressive",
+              "gain": -1.0311713084709122
+            },
+            {
+              "style": "defensive",
+              "gain": -2.1404545396516537
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "control-9547-11-1",
+      "variant": "control",
+      "seat": 2,
+      "lineup": 0,
+      "stage": "final",
+      "points": [
+        44,
+        14
+      ],
+      "margin": -30,
+      "delta": 0,
+      "primary": 12,
+      "secondary": 2,
+      "fallback": 0,
+      "changes": [],
+      "plans": []
+    },
+    {
+      "name": "counterTurn-9547-11-2",
+      "variant": "counterTurn",
+      "seat": 2,
+      "lineup": 0,
+      "stage": "final",
+      "points": [
+        52,
+        14
+      ],
+      "margin": -38,
+      "delta": -8,
+      "primary": 12,
+      "secondary": 2,
+      "fallback": 0,
+      "changes": [
+        {
+          "round": 2,
+          "phase": 1,
+          "version": 102,
+          "style": "missions",
+          "original": {
+            "type": "reformUnit",
+            "id": "2-0-0-0",
+            "moves": [
+              {
+                "id": "2-0-0-0",
+                "position": {
+                  "x": 30.004,
+                  "y": 22.868
+                },
+                "angle": 0
+              }
+            ]
+          },
+          "selected": {
+            "type": "reformUnit",
+            "id": "2-0-0-0",
+            "moves": [
+              {
+                "id": "2-0-0-0",
+                "position": {
+                  "x": 26.412,
+                  "y": 36.065
+                },
+                "angle": 0
+              }
+            ]
+          },
+          "gain": 0.1578346417777134
+        },
+        {
+          "round": 2,
+          "phase": 1,
+          "version": 104,
+          "style": "missions",
+          "original": {
+            "type": "reformUnit",
+            "id": "2-1-0-0",
+            "moves": [
+              {
+                "id": "2-1-0-0",
+                "position": {
+                  "x": 30.1,
+                  "y": 22.685
+                },
+                "angle": 0
+              }
+            ]
+          },
+          "selected": {
+            "type": "reformUnit",
+            "id": "2-1-0-0",
+            "moves": [
+              {
+                "id": "2-1-0-0",
+                "position": {
+                  "x": 40.533,
+                  "y": 27.249
+                },
+                "angle": 0
+              }
+            ]
+          },
+          "gain": 0.1578346417777134
+        },
+        {
+          "round": 2,
+          "phase": 1,
+          "version": 105,
+          "style": "missions",
+          "original": {
+            "type": "reformUnit",
+            "id": "2-2-0-0",
+            "moves": [
+              {
+                "id": "2-2-0-0",
+                "position": {
+                  "x": 24.833,
+                  "y": 38.61
+                },
+                "angle": 90
+              }
+            ]
+          },
+          "selected": {
+            "type": "reformUnit",
+            "id": "2-2-0-0",
+            "moves": [
+              {
+                "id": "2-2-0-0",
+                "position": {
+                  "x": 30.1,
+                  "y": 36.118
+                },
+                "angle": 90
+              }
+            ]
+          },
+          "gain": 0.1578346417777134
+        },
+        {
+          "round": 3,
+          "phase": 1,
+          "version": 150,
+          "style": "aggressive",
+          "original": {
+            "type": "reformUnit",
+            "id": "2-1-0-0",
+            "moves": [
+              {
+                "id": "2-1-0-0",
+                "position": {
+                  "x": 48.533,
+                  "y": 27.249
+                },
+                "angle": 0
+              }
+            ]
+          },
+          "selected": {
+            "type": "reformUnit",
+            "id": "2-1-0-0",
+            "moves": [
+              {
+                "id": "2-1-0-0",
+                "position": {
+                  "x": 34.802,
+                  "y": 24.747
+                },
+                "angle": 0
+              }
+            ]
+          },
+          "gain": 0.16082798042140006
+        },
+        {
+          "round": 4,
+          "phase": 1,
+          "version": 199,
+          "style": "aggressive",
+          "original": {
+            "type": "reformUnit",
+            "id": "2-0-0-0",
+            "moves": [
+              {
+                "id": "2-0-0-0",
+                "position": {
+                  "x": 36.058,
+                  "y": 25.939
+                },
+                "angle": 0
+              }
+            ]
+          },
+          "selected": {
+            "type": "reformUnit",
+            "id": "2-0-0-0",
+            "moves": [
+              {
+                "id": "2-0-0-0",
+                "position": {
+                  "x": 30.147,
+                  "y": 23.834
+                },
+                "angle": 0
+              }
+            ]
+          },
+          "gain": 0.4626563412270687
+        },
+        {
+          "round": 4,
+          "phase": 1,
+          "version": 200,
+          "style": "aggressive",
+          "original": {
+            "type": "reformUnit",
+            "id": "2-2-0-0",
+            "moves": [
+              {
+                "id": "2-2-0-0",
+                "position": {
+                  "x": 24.86,
+                  "y": 38.578
+                },
+                "angle": 90
+              }
+            ]
+          },
+          "selected": {
+            "type": "reformUnit",
+            "id": "2-2-0-0",
+            "moves": [
+              {
+                "id": "2-2-0-0",
+                "position": {
+                  "x": 30.1,
+                  "y": 36.118
+                },
+                "angle": 90
+              }
+            ]
+          },
+          "gain": 0.4626563412270687
+        }
+      ],
+      "plans": [
+        {
+          "round": 2,
+          "version": 97,
+          "arm": "missions",
+          "x": [
+            1,
+            -1,
+            -1,
+            -0.8,
+            -0.5,
+            -0.2400000000000002,
+            0.8409196984309331,
+            0.20942913181996953,
+            0
+          ],
+          "rank": [
+            {
+              "style": "missions",
+              "gain": 0.7429194364676617
+            },
+            {
+              "style": "aggressive",
+              "gain": 0.6909947508968058
+            },
+            {
+              "style": "control",
+              "gain": 0.4530504782688608
+            },
+            {
+              "style": "defensive",
+              "gain": 0.3836533631367611
+            }
+          ]
+        },
+        {
+          "round": 3,
+          "version": 146,
+          "arm": "aggressive",
+          "x": [
+            1,
+            0,
+            -1,
+            -1,
+            -1,
+            -0.4388888888888891,
+            0.4710881175435247,
+            0.17639179335878563,
+            0
+          ],
+          "rank": [
+            {
+              "style": "aggressive",
+              "gain": 1.0612076726277488
+            },
+            {
+              "style": "missions",
+              "gain": 0.503168492819033
+            },
+            {
+              "style": "control",
+              "gain": 0.4984875080870863
+            },
+            {
+              "style": "defensive",
+              "gain": 0.2566022319669305
+            }
+          ]
+        },
+        {
+          "round": 4,
+          "version": 192,
+          "arm": "aggressive",
+          "x": [
+            1,
+            1,
+            -1,
+            -1,
+            -1,
+            -0.9811111111111114,
+            0.23777073953694475,
+            0.20357272578745927,
+            0
+          ],
+          "rank": [
+            {
+              "style": "aggressive",
+              "gain": 1.4576628309737722
+            },
+            {
+              "style": "control",
+              "gain": 0.7576972431039297
+            },
+            {
+              "style": "missions",
+              "gain": 0.48925134499727696
+            },
+            {
+              "style": "defensive",
+              "gain": 0.2609231575828731
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "robustTurn-9547-11-2",
+      "variant": "robustTurn",
+      "seat": 2,
+      "lineup": 0,
+      "stage": "final",
+      "points": [
+        63,
+        14
+      ],
+      "margin": -49,
+      "delta": -19,
+      "primary": 12,
+      "secondary": 2,
+      "fallback": 0,
+      "changes": [
+        {
+          "round": 2,
+          "phase": 1,
+          "version": 103,
+          "style": "aggressive",
+          "original": {
+            "type": "reformUnit",
+            "id": "2-3-0-0",
+            "moves": [
+              {
+                "id": "2-3-0-0",
+                "position": {
+                  "x": 27.417,
+                  "y": 27.297
+                },
+                "angle": 0,
+                "waypoints": [
+                  {
+                    "x": 25.143,
+                    "y": 31.637
+                  }
+                ]
+              }
+            ]
+          },
+          "selected": {
+            "type": "reformUnit",
+            "id": "2-3-0-0",
+            "moves": [
+              {
+                "id": "2-3-0-0",
+                "position": {
+                  "x": 28.405,
+                  "y": 27.446
+                },
+                "angle": 0,
+                "waypoints": [
+                  {
+                    "x": 29.292,
+                    "y": 32.265
+                  }
+                ]
+              }
+            ]
+          },
+          "gain": 0.8349454004829888
+        },
+        {
+          "round": 2,
+          "phase": 1,
+          "version": 105,
+          "style": "aggressive",
+          "original": {
+            "type": "reformUnit",
+            "id": "2-2-0-0",
+            "moves": [
+              {
+                "id": "2-2-0-0",
+                "position": {
+                  "x": 24.833,
+                  "y": 38.61
+                },
+                "angle": 90
+              }
+            ]
+          },
+          "selected": {
+            "type": "reformUnit",
+            "id": "2-2-0-0",
+            "moves": [
+              {
+                "id": "2-2-0-0",
+                "position": {
+                  "x": 30.1,
+                  "y": 36.118
+                },
+                "angle": 90
+              }
+            ]
+          },
+          "gain": 0.8349454004829888
+        },
+        {
+          "round": 2,
+          "phase": 3,
+          "version": 120,
+          "style": "aggressive",
+          "original": {
+            "type": "rollCharge",
+            "id": "2-0-0-0",
+            "targets": [
+              "1-2"
+            ]
+          },
+          "selected": {
+            "type": "rollCharge",
+            "id": "2-0-0-0",
+            "targets": [
+              "1-0"
+            ]
+          },
+          "gain": 0.9572861960604985
+        },
+        {
+          "round": 3,
+          "phase": 1,
+          "version": 180,
+          "style": "aggressive",
+          "original": {
+            "type": "reformUnit",
+            "id": "2-2-0-0",
+            "moves": [
+              {
+                "id": "2-2-0-0",
+                "position": {
+                  "x": 24.904,
+                  "y": 39.118
+                },
+                "angle": 90
+              }
+            ]
+          },
+          "selected": {
+            "type": "reformUnit",
+            "id": "2-2-0-0",
+            "moves": [
+              {
+                "id": "2-2-0-0",
+                "position": {
+                  "x": 30.056,
+                  "y": 35.578
+                },
+                "angle": 90
+              }
+            ]
+          },
+          "gain": 0.4580487684719692
+        },
+        {
+          "round": 3,
+          "phase": 2,
+          "version": 186,
+          "style": "aggressive",
+          "original": {
+            "attacker": "2-3-0-0",
+            "target": "1-1-0-0",
+            "weapon": 2,
+            "weaponCount": 1,
+            "type": "proposeShot"
+          },
+          "selected": {
+            "attacker": "2-3-0-0",
+            "target": "1-0-0-0",
+            "weapon": 2,
+            "weaponCount": 1,
+            "type": "proposeShot"
+          },
+          "gain": 0.30833119413572124
+        },
+        {
+          "round": 3,
+          "phase": 3,
+          "version": 195,
+          "style": "aggressive",
+          "original": {
+            "type": "rollCharge",
+            "id": "2-3-0-0",
+            "targets": [
+              "1-1"
+            ]
+          },
+          "selected": {
+            "type": "rollCharge",
+            "id": "2-3-0-0",
+            "targets": [
+              "1-0"
+            ]
+          },
+          "gain": 1.2036414840631082
+        },
+        {
+          "round": 4,
+          "phase": 1,
+          "version": 244,
+          "style": "aggressive",
+          "original": {
+            "type": "reformUnit",
+            "id": "2-2-0-0",
+            "moves": [
+              {
+                "id": "2-2-0-0",
+                "position": {
+                  "x": 24.86,
+                  "y": 38.578
+                },
+                "angle": 90
+              }
+            ]
+          },
+          "selected": {
+            "type": "reformUnit",
+            "id": "2-2-0-0",
+            "moves": [
+              {
+                "id": "2-2-0-0",
+                "position": {
+                  "x": 30.1,
+                  "y": 36.118
+                },
+                "angle": 90
+              }
+            ]
+          },
+          "gain": 0.29805589345903205
+        }
+      ],
+      "plans": [
+        {
+          "round": 2,
+          "version": 97,
+          "arm": "aggressive",
+          "x": [
+            1,
+            -1,
+            -1,
+            -0.8,
+            -0.5,
+            -0.2400000000000002,
+            0.8409196984309331,
+            0.20942913181996953,
+            0
+          ],
+          "rank": [
+            {
+              "style": "aggressive",
+              "gain": 0.6080761497266819
+            },
+            {
+              "style": "missions",
+              "gain": 0.3841935375173578
+            },
+            {
+              "style": "control",
+              "gain": 0.25080022148312636
+            },
+            {
+              "style": "defensive",
+              "gain": 0.05057412161125652
+            }
+          ]
+        },
+        {
+          "round": 3,
+          "version": 170,
+          "arm": "aggressive",
+          "x": [
+            1,
+            0,
+            -1,
+            -1,
+            -1,
+            -0.43000000000000016,
+            0.4559972875394518,
+            0.21758932228589506,
+            0
+          ],
+          "rank": [
+            {
+              "style": "aggressive",
+              "gain": 0.8481682894730806
+            },
+            {
+              "style": "control",
+              "gain": 0.43017178976149795
+            },
+            {
+              "style": "missions",
+              "gain": 0.2573265812308253
+            },
+            {
+              "style": "defensive",
+              "gain": 0.048855601514103786
+            }
+          ]
+        },
+        {
+          "round": 4,
+          "version": 240,
+          "arm": "aggressive",
+          "x": [
+            1,
+            1,
+            -1,
+            -1,
+            -1,
+            -0.5566666666666668,
+            0.023363870777442997,
+            0.133876438891754,
+            0
+          ],
+          "rank": [
+            {
+              "style": "aggressive",
+              "gain": 0.7425548040643603
+            },
+            {
+              "style": "control",
+              "gain": 0.4152263945653946
+            },
+            {
+              "style": "missions",
+              "gain": 0.30047053774906024
+            },
+            {
+              "style": "defensive",
+              "gain": -0.022511095816870774
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "control-9571-9-1-1",
+      "variant": "control",
+      "seat": 1,
+      "lineup": 1,
+      "stage": "final",
+      "points": [
+        38,
+        56
+      ],
+      "margin": -18,
+      "delta": 0,
+      "primary": 34,
+      "secondary": 4,
+      "fallback": 0,
+      "changes": [],
+      "plans": []
+    },
+    {
+      "name": "counterTurn-9571-9-1-1",
+      "variant": "counterTurn",
+      "seat": 1,
+      "lineup": 1,
+      "stage": "final",
+      "points": [
+        46,
+        49
+      ],
+      "margin": -3,
+      "delta": 15,
+      "primary": 39,
+      "secondary": 7,
+      "fallback": 0,
+      "changes": [
+        {
+          "round": 2,
+          "phase": 1,
+          "version": 97,
+          "style": "missions",
+          "original": {
+            "type": "reformUnit",
+            "id": "1-1-0-0",
+            "moves": [
+              {
+                "id": "1-1-0-0",
+                "position": {
+                  "x": 15.852,
+                  "y": 23.701
+                },
+                "angle": 0
+              }
+            ]
+          },
+          "selected": {
+            "type": "reformUnit",
+            "id": "1-1-0-0",
+            "moves": [
+              {
+                "id": "1-1-0-0",
+                "position": {
+                  "x": 2.118,
+                  "y": 23.784
+                },
+                "angle": 0
+              }
+            ]
+          },
+          "gain": 0.05415837660502234
+        },
+        {
+          "round": 3,
+          "phase": 1,
+          "version": 138,
+          "style": "aggressive",
+          "original": {
+            "type": "reformUnit",
+            "id": "1-1-0-0",
+            "moves": [
+              {
+                "id": "1-1-0-0",
+                "position": {
+                  "x": 10.594,
+                  "y": 15.29
+                },
+                "angle": 0
+              }
+            ]
+          },
+          "selected": {
+            "type": "reformUnit",
+            "id": "1-1-0-0",
+            "moves": [
+              {
+                "id": "1-1-0-0",
+                "position": {
+                  "x": 13.344,
+                  "y": 22.826
+                },
+                "angle": 0
+              }
+            ]
+          },
+          "gain": 1.4193046596451715
+        },
+        {
+          "round": 4,
+          "phase": 1,
+          "version": 184,
+          "style": "aggressive",
+          "original": {
+            "type": "reformUnit",
+            "id": "1-1-0-0",
+            "moves": [
+              {
+                "id": "1-1-0-0",
+                "position": {
+                  "x": 12.14,
+                  "y": 16.49
+                },
+                "angle": 0
+              }
+            ]
+          },
+          "selected": {
+            "type": "reformUnit",
+            "id": "1-1-0-0",
+            "moves": [
+              {
+                "id": "1-1-0-0",
+                "position": {
+                  "x": 14.817,
+                  "y": 30.824
+                },
+                "angle": 0,
+                "waypoints": [
+                  {
+                    "x": 9.937,
+                    "y": 23.987
+                  }
+                ]
+              }
+            ]
+          },
+          "gain": 0.056145909514627855
+        }
+      ],
+      "plans": [
+        {
+          "round": 2,
+          "version": 91,
+          "arm": "missions",
+          "x": [
+            1,
+            -1,
+            -1,
+            -0.5333333333333333,
+            0,
+            -0.11666666666666654,
+            0.03570201553612565,
+            0.40126593396542004,
+            0
+          ],
+          "rank": [
+            {
+              "style": "missions",
+              "gain": 0.6169690401827911
+            },
+            {
+              "style": "aggressive",
+              "gain": 0.5877281067708625
+            },
+            {
+              "style": "control",
+              "gain": 0.27951188194937526
+            },
+            {
+              "style": "defensive",
+              "gain": 0.0536838382537399
+            }
+          ]
+        },
+        {
+          "round": 3,
+          "version": 135,
+          "arm": "aggressive",
+          "x": [
+            1,
+            0,
+            -1,
+            -0.8666666666666667,
+            -0.5,
+            -0.11666666666666654,
+            0.03641069051810037,
+            0.37133856078050304,
+            0
+          ],
+          "rank": [
+            {
+              "style": "aggressive",
+              "gain": 0.845116816860573
+            },
+            {
+              "style": "missions",
+              "gain": 0.32734794019505903
+            },
+            {
+              "style": "control",
+              "gain": 0.2974755887075659
+            },
+            {
+              "style": "defensive",
+              "gain": -0.22605245618731382
+            }
+          ]
+        },
+        {
+          "round": 4,
+          "version": 180,
+          "arm": "aggressive",
+          "x": [
+            1,
+            1,
+            -1,
+            -1,
+            -0.5,
+            -0.11666666666666654,
+            0.050274646852795264,
+            0.46751019130957394,
+            0
+          ],
+          "rank": [
+            {
+              "style": "aggressive",
+              "gain": 0.9821809420246977
+            },
+            {
+              "style": "control",
+              "gain": 0.3540084466656545
+            },
+            {
+              "style": "missions",
+              "gain": 0.08604437854833935
+            },
+            {
+              "style": "defensive",
+              "gain": -0.6865952009713925
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "robustTurn-9571-9-1-1",
+      "variant": "robustTurn",
+      "seat": 1,
+      "lineup": 1,
+      "stage": "final",
+      "points": [
+        43,
+        51
+      ],
+      "margin": -8,
+      "delta": 10,
+      "primary": 34,
+      "secondary": 9,
+      "fallback": 0,
+      "changes": [
+        {
+          "round": 2,
+          "phase": 1,
+          "version": 95,
+          "style": "aggressive",
+          "original": {
+            "type": "reformUnit",
+            "id": "1-2-0-0",
+            "moves": [
+              {
+                "id": "1-2-0-0",
+                "position": {
+                  "x": 18.08,
+                  "y": 36.72
+                },
+                "angle": 0
+              }
+            ]
+          },
+          "selected": {
+            "type": "reformUnit",
+            "id": "1-2-0-0",
+            "moves": [
+              {
+                "id": "1-2-0-0",
+                "position": {
+                  "x": 18.08,
+                  "y": 34.72
+                },
+                "angle": 0
+              }
+            ]
+          },
+          "gain": 0.052622087621001463
+        },
+        {
+          "round": 2,
+          "phase": 1,
+          "version": 96,
+          "style": "aggressive",
+          "original": {
+            "type": "reformUnit",
+            "id": "1-1-0-0",
+            "moves": [
+              {
+                "id": "1-1-0-0",
+                "position": {
+                  "x": 15.118,
+                  "y": 30.984
+                },
+                "angle": 0
+              }
+            ]
+          },
+          "selected": {
+            "type": "reformUnit",
+            "id": "1-1-0-0",
+            "moves": [
+              {
+                "id": "1-1-0-0",
+                "position": {
+                  "x": 15.852,
+                  "y": 23.701
+                },
+                "angle": 0
+              }
+            ]
+          },
+          "gain": 0.052622087621001463
+        }
+      ],
+      "plans": [
+        {
+          "round": 2,
+          "version": 91,
+          "arm": "aggressive",
+          "x": [
+            1,
+            -1,
+            -1,
+            -0.5333333333333333,
+            0,
+            -0.11666666666666654,
+            0.03570201553612565,
+            0.40126593396542004,
+            0
+          ],
+          "rank": [
+            {
+              "style": "aggressive",
+              "gain": 0.44817016253451764
+            },
+            {
+              "style": "missions",
+              "gain": 0.416458542957772
+            },
+            {
+              "style": "control",
+              "gain": 0.23182230769207976
+            },
+            {
+              "style": "defensive",
+              "gain": -0.16963810157511083
+            }
+          ]
+        },
+        {
+          "round": 3,
+          "version": 142,
+          "arm": "aggressive",
+          "x": [
+            1,
+            0,
+            -1,
+            -1,
+            -0.5,
+            -0.08999999999999986,
+            0.05877361247514029,
+            0.500540341915594,
+            0
+          ],
+          "rank": [
+            {
+              "style": "aggressive",
+              "gain": 0.7329366074849958
+            },
+            {
+              "style": "control",
+              "gain": 0.20047363167681997
+            },
+            {
+              "style": "missions",
+              "gain": 0.08768690104191562
+            },
+            {
+              "style": "defensive",
+              "gain": -0.5294120376044235
+            }
+          ]
+        },
+        {
+          "round": 4,
+          "version": 194,
+          "arm": "aggressive",
+          "x": [
+            1,
+            1,
+            -1,
+            -1,
+            -0.5,
+            -0.02666666666666669,
+            0.05287349684593018,
+            0.5068387880244952,
+            0
+          ],
+          "rank": [
+            {
+              "style": "aggressive",
+              "gain": 0.5013539851453748
+            },
+            {
+              "style": "control",
+              "gain": 0.1432310036587015
+            },
+            {
+              "style": "missions",
+              "gain": 0.0017061506635932255
+            },
+            {
+              "style": "defensive",
+              "gain": -0.8198391188585004
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "control-9571-9-1-1",
+      "variant": "control",
+      "seat": 2,
+      "lineup": 1,
+      "stage": "final",
+      "points": [
+        38,
+        56
+      ],
+      "margin": 18,
+      "delta": 0,
+      "primary": 37,
+      "secondary": 19,
+      "fallback": 0,
+      "changes": [],
+      "plans": []
+    },
+    {
+      "name": "counterTurn-9571-9-2-1",
+      "variant": "counterTurn",
+      "seat": 2,
+      "lineup": 1,
+      "stage": "final",
+      "points": [
+        38,
+        56
+      ],
+      "margin": 18,
+      "delta": 0,
+      "primary": 37,
+      "secondary": 19,
+      "fallback": 0,
+      "changes": [],
+      "plans": [
+        {
+          "round": 2,
+          "version": 68,
+          "arm": "missions",
+          "x": [
+            1,
+            -1,
+            1,
+            -0.13333333333333333,
+            -0.5,
+            0.11666666666666654,
+            0.1210335895939253,
+            0.0012050591801774369,
+            0
+          ],
+          "rank": [
+            {
+              "style": "missions",
+              "gain": 0.06316936724173268
+            },
+            {
+              "style": "aggressive",
+              "gain": -0.15448550826600804
+            },
+            {
+              "style": "defensive",
+              "gain": -0.4319543565312373
+            },
+            {
+              "style": "control",
+              "gain": -0.7932156149588081
+            }
+          ]
+        },
+        {
+          "round": 3,
+          "version": 114,
+          "arm": "v5",
+          "x": [
+            1,
+            0,
+            1,
+            0,
+            0,
+            0.11666666666666654,
+            0.29553541370132247,
+            0.02399724201108705,
+            0
+          ],
+          "rank": [
+            {
+              "style": "missions",
+              "gain": -0.03507810267185015
+            },
+            {
+              "style": "aggressive",
+              "gain": -0.19055922560213173
+            },
+            {
+              "style": "control",
+              "gain": -0.5882913496797552
+            },
+            {
+              "style": "defensive",
+              "gain": -0.8852372048905244
+            }
+          ]
+        },
+        {
+          "round": 4,
+          "version": 164,
+          "arm": "v5",
+          "x": [
+            1,
+            1,
+            1,
+            0.3333333333333333,
+            0.5,
+            0.05333333333333309,
+            0.30063781902910625,
+            0.03700826664195672,
+            0
+          ],
+          "rank": [
+            {
+              "style": "missions",
+              "gain": -0.09896410463840019
+            },
+            {
+              "style": "aggressive",
+              "gain": -0.2095064462890456
+            },
+            {
+              "style": "control",
+              "gain": -0.3560567309098597
+            },
+            {
+              "style": "defensive",
+              "gain": -1.276337292814934
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "robustTurn-9571-9-2-1",
+      "variant": "robustTurn",
+      "seat": 2,
+      "lineup": 1,
+      "stage": "final",
+      "points": [
+        38,
+        56
+      ],
+      "margin": 18,
+      "delta": 0,
+      "primary": 37,
+      "secondary": 19,
+      "fallback": 0,
+      "changes": [],
+      "plans": [
+        {
+          "round": 2,
+          "version": 68,
+          "arm": "v5",
+          "x": [
+            1,
+            -1,
+            1,
+            -0.13333333333333333,
+            -0.5,
+            0.11666666666666654,
+            0.1210335895939253,
+            0.0012050591801774369,
+            0
+          ],
+          "rank": [
+            {
+              "style": "aggressive",
+              "gain": -0.16587746899596584
+            },
+            {
+              "style": "missions",
+              "gain": -0.44743796382317835
+            },
+            {
+              "style": "defensive",
+              "gain": -0.7770383920464021
+            },
+            {
+              "style": "control",
+              "gain": -1.2989503708644812
+            }
+          ]
+        },
+        {
+          "round": 3,
+          "version": 114,
+          "arm": "v5",
+          "x": [
+            1,
+            0,
+            1,
+            0,
+            0,
+            0.11666666666666654,
+            0.29553541370132247,
+            0.02399724201108705,
+            0
+          ],
+          "rank": [
+            {
+              "style": "missions",
+              "gain": -0.3530720210518472
+            },
+            {
+              "style": "aggressive",
+              "gain": -0.5426658054742882
+            },
+            {
+              "style": "control",
+              "gain": -0.9137610604175063
+            },
+            {
+              "style": "defensive",
+              "gain": -1.0868035697334077
+            }
+          ]
+        },
+        {
+          "round": 4,
+          "version": 164,
+          "arm": "v5",
+          "x": [
+            1,
+            1,
+            1,
+            0.3333333333333333,
+            0.5,
+            0.05333333333333309,
+            0.30063781902910625,
+            0.03700826664195672,
+            0
+          ],
+          "rank": [
+            {
+              "style": "missions",
+              "gain": -0.18024493888879434
+            },
+            {
+              "style": "control",
+              "gain": -0.4670145923626323
+            },
+            {
+              "style": "aggressive",
+              "gain": -0.9392298142824598
+            },
+            {
+              "style": "defensive",
+              "gain": -1.283897794710204
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "control-9595-10-1-2",
+      "variant": "control",
+      "seat": 1,
+      "lineup": 2,
+      "stage": "final",
+      "points": [
+        33,
+        46
+      ],
+      "margin": -13,
+      "delta": 0,
+      "primary": 29,
+      "secondary": 4,
+      "fallback": 0,
+      "changes": [],
+      "plans": []
+    },
+    {
+      "name": "counterTurn-9595-10-1-2",
+      "variant": "counterTurn",
+      "seat": 1,
+      "lineup": 2,
+      "stage": "final",
+      "points": [
+        33,
+        46
+      ],
+      "margin": -13,
+      "delta": 0,
+      "primary": 29,
+      "secondary": 4,
+      "fallback": 0,
+      "changes": [
+        {
+          "round": 3,
+          "phase": 1,
+          "version": 148,
+          "style": "aggressive",
+          "original": {
+            "type": "reformUnit",
+            "id": "1-1-0-0",
+            "moves": [
+              {
+                "id": "1-1-0-0",
+                "position": {
+                  "x": 10.146,
+                  "y": 9.625
+                },
+                "angle": 0
+              }
+            ]
+          },
+          "selected": {
+            "type": "reformUnit",
+            "id": "1-1-0-0",
+            "moves": [
+              {
+                "id": "1-1-0-0",
+                "position": {
+                  "x": 9.567,
+                  "y": 9.009
+                },
+                "angle": 0
+              }
+            ]
+          },
+          "gain": 0.5200621511940142
+        }
+      ],
+      "plans": [
+        {
+          "round": 2,
+          "version": 98,
+          "arm": "missions",
+          "x": [
+            1,
+            -1,
+            -1,
+            -0.3333333333333333,
+            -0.5,
+            0.03333333333333351,
+            0.24362234397603005,
+            0.10401112470545482,
+            0
+          ],
+          "rank": [
+            {
+              "style": "missions",
+              "gain": 0.6515208611461611
+            },
+            {
+              "style": "aggressive",
+              "gain": 0.5318385624602168
+            },
+            {
+              "style": "control",
+              "gain": 0.3511199357492325
+            },
+            {
+              "style": "defensive",
+              "gain": 0.298007527522302
+            }
+          ]
+        },
+        {
+          "round": 3,
+          "version": 145,
+          "arm": "aggressive",
+          "x": [
+            1,
+            0,
+            -1,
+            -1,
+            0,
+            0.20000000000000018,
+            0.26006921738715694,
+            0.2817484392697173,
+            0
+          ],
+          "rank": [
+            {
+              "style": "aggressive",
+              "gain": 0.5655070147386349
+            },
+            {
+              "style": "missions",
+              "gain": 0.29839988526363137
+            },
+            {
+              "style": "control",
+              "gain": 0.2814710985785464
+            },
+            {
+              "style": "defensive",
+              "gain": -0.44868349137804686
+            }
+          ]
+        },
+        {
+          "round": 4,
+          "version": 203,
+          "arm": "aggressive",
+          "x": [
+            1,
+            1,
+            -1,
+            -1,
+            0,
+            -0.19666666666666663,
+            0.013821312368918448,
+            0.15514294182769267,
+            0
+          ],
+          "rank": [
+            {
+              "style": "aggressive",
+              "gain": 0.869281259231388
+            },
+            {
+              "style": "control",
+              "gain": 0.5390588367901183
+            },
+            {
+              "style": "missions",
+              "gain": 0.27372217947675404
+            },
+            {
+              "style": "defensive",
+              "gain": -0.4074796842279597
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "robustTurn-9595-10-1-2",
+      "variant": "robustTurn",
+      "seat": 1,
+      "lineup": 2,
+      "stage": "final",
+      "points": [
+        33,
+        46
+      ],
+      "margin": -13,
+      "delta": 0,
+      "primary": 29,
+      "secondary": 4,
+      "fallback": 0,
+      "changes": [
+        {
+          "round": 3,
+          "phase": 1,
+          "version": 148,
+          "style": "aggressive",
+          "original": {
+            "type": "reformUnit",
+            "id": "1-1-0-0",
+            "moves": [
+              {
+                "id": "1-1-0-0",
+                "position": {
+                  "x": 10.146,
+                  "y": 9.625
+                },
+                "angle": 0
+              }
+            ]
+          },
+          "selected": {
+            "type": "reformUnit",
+            "id": "1-1-0-0",
+            "moves": [
+              {
+                "id": "1-1-0-0",
+                "position": {
+                  "x": 9.567,
+                  "y": 9.009
+                },
+                "angle": 0
+              }
+            ]
+          },
+          "gain": 0.5200621511940142
+        }
+      ],
+      "plans": [
+        {
+          "round": 2,
+          "version": 98,
+          "arm": "missions",
+          "x": [
+            1,
+            -1,
+            -1,
+            -0.3333333333333333,
+            -0.5,
+            0.03333333333333351,
+            0.24362234397603005,
+            0.10401112470545482,
+            0
+          ],
+          "rank": [
+            {
+              "style": "missions",
+              "gain": 0.38028609778198663
+            },
+            {
+              "style": "aggressive",
+              "gain": 0.3602229331835498
+            },
+            {
+              "style": "control",
+              "gain": 0.21495748618505373
+            },
+            {
+              "style": "defensive",
+              "gain": 0.0465703586497153
+            }
+          ]
+        },
+        {
+          "round": 3,
+          "version": 145,
+          "arm": "aggressive",
+          "x": [
+            1,
+            0,
+            -1,
+            -1,
+            0,
+            0.20000000000000018,
+            0.26006921738715694,
+            0.2817484392697173,
+            0
+          ],
+          "rank": [
+            {
+              "style": "aggressive",
+              "gain": 0.48275591396423917
+            },
+            {
+              "style": "control",
+              "gain": 0.2562527081628257
+            },
+            {
+              "style": "missions",
+              "gain": 0.15010603444066378
+            },
+            {
+              "style": "defensive",
+              "gain": -0.6574736517431337
+            }
+          ]
+        },
+        {
+          "round": 4,
+          "version": 203,
+          "arm": "aggressive",
+          "x": [
+            1,
+            1,
+            -1,
+            -1,
+            0,
+            -0.19666666666666663,
+            0.013821312368918448,
+            0.15514294182769267,
+            0
+          ],
+          "rank": [
+            {
+              "style": "aggressive",
+              "gain": 0.40956270660658445
+            },
+            {
+              "style": "control",
+              "gain": 0.2955640724772323
+            },
+            {
+              "style": "missions",
+              "gain": 0.19555970164149242
+            },
+            {
+              "style": "defensive",
+              "gain": -0.4176143241918263
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "control-9595-10-1-2",
+      "variant": "control",
+      "seat": 2,
+      "lineup": 2,
+      "stage": "final",
+      "points": [
+        33,
+        46
+      ],
+      "margin": 13,
+      "delta": 0,
+      "primary": 31,
+      "secondary": 15,
+      "fallback": 0,
+      "changes": [],
+      "plans": []
+    },
+    {
+      "name": "counterTurn-9595-10-2-2",
+      "variant": "counterTurn",
+      "seat": 2,
+      "lineup": 2,
+      "stage": "final",
+      "points": [
+        40,
+        28
+      ],
+      "margin": -12,
+      "delta": -25,
+      "primary": 21,
+      "secondary": 7,
+      "fallback": 0,
+      "changes": [
+        {
+          "round": 3,
+          "phase": 1,
+          "version": 126,
+          "style": "missions",
+          "original": {
+            "type": "reformUnit",
+            "id": "2-2-0-0",
+            "moves": [
+              {
+                "id": "2-2-0-0",
+                "position": {
+                  "x": 27.412,
+                  "y": 23.428
+                },
+                "angle": 90
+              }
+            ]
+          },
+          "selected": {
+            "type": "reformUnit",
+            "id": "2-2-0-0",
+            "moves": [
+              {
+                "id": "2-2-0-0",
+                "position": {
+                  "x": 28.559,
+                  "y": 21.135
+                },
+                "angle": 90
+              }
+            ]
+          },
+          "gain": 0.10292996548917502
+        },
+        {
+          "round": 3,
+          "phase": 1,
+          "version": 127,
+          "style": "missions",
+          "original": {
+            "type": "reformUnit",
+            "id": "2-3-0-0",
+            "moves": [
+              {
+                "id": "2-3-0-0",
+                "position": {
+                  "x": 35.037,
+                  "y": 24.713
+                },
+                "angle": 0
+              }
+            ]
+          },
+          "selected": {
+            "type": "reformUnit",
+            "id": "2-3-0-0",
+            "moves": [
+              {
+                "id": "2-3-0-0",
+                "position": {
+                  "x": 48.142,
+                  "y": 27.453
+                },
+                "angle": 0
+              }
+            ]
+          },
+          "gain": 0.10292996548917502
+        },
+        {
+          "round": 4,
+          "phase": 1,
+          "version": 173,
+          "style": "aggressive",
+          "original": {
+            "type": "reformUnit",
+            "id": "2-2-0-0",
+            "moves": [
+              {
+                "id": "2-2-0-0",
+                "position": {
+                  "x": 23.559,
+                  "y": 29.795
+                },
+                "angle": 90
+              }
+            ]
+          },
+          "selected": {
+            "type": "reformUnit",
+            "id": "2-2-0-0",
+            "moves": [
+              {
+                "id": "2-2-0-0",
+                "position": {
+                  "x": 26.713,
+                  "y": 22.318
+                },
+                "angle": 90
+              }
+            ]
+          },
+          "gain": 0.07267269077363853
+        }
+      ],
+      "plans": [
+        {
+          "round": 2,
+          "version": 71,
+          "arm": "missions",
+          "x": [
+            1,
+            -1,
+            1,
+            0,
+            -0.5,
+            -0.48333333333333367,
+            0.08734105760795696,
+            0.17712615441772023,
+            0
+          ],
+          "rank": [
+            {
+              "style": "missions",
+              "gain": 0.2636892608857786
+            },
+            {
+              "style": "aggressive",
+              "gain": 0.1492096291423341
+            },
+            {
+              "style": "defensive",
+              "gain": -0.15292578346486285
+            },
+            {
+              "style": "control",
+              "gain": -0.6170351796136788
+            }
+          ]
+        },
+        {
+          "round": 3,
+          "version": 122,
+          "arm": "missions",
+          "x": [
+            1,
+            0,
+            1,
+            0.4666666666666667,
+            0,
+            -0.20000000000000018,
+            0.22365422619953834,
+            0.11635044349366175,
+            0
+          ],
+          "rank": [
+            {
+              "style": "missions",
+              "gain": 0.1205520866921338
+            },
+            {
+              "style": "aggressive",
+              "gain": -0.08146500249289301
+            },
+            {
+              "style": "control",
+              "gain": -0.44233000814483747
+            },
+            {
+              "style": "defensive",
+              "gain": -0.723977485317809
+            }
+          ]
+        },
+        {
+          "round": 4,
+          "version": 168,
+          "arm": "aggressive",
+          "x": [
+            1,
+            1,
+            1,
+            0.6,
+            0,
+            -0.3000000000000001,
+            0.12166898478411725,
+            0.10660414813891989,
+            1
+          ],
+          "rank": [
+            {
+              "style": "aggressive",
+              "gain": 0.08110985620246305
+            },
+            {
+              "style": "missions",
+              "gain": -0.017112457351670878
+            },
+            {
+              "style": "control",
+              "gain": -0.2718314877489381
+            },
+            {
+              "style": "defensive",
+              "gain": -1.0924907721912924
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "robustTurn-9595-10-2-2",
+      "variant": "robustTurn",
+      "seat": 2,
+      "lineup": 2,
+      "stage": "final",
+      "points": [
+        33,
+        46
+      ],
+      "margin": 13,
+      "delta": 0,
+      "primary": 31,
+      "secondary": 15,
+      "fallback": 0,
+      "changes": [],
+      "plans": [
+        {
+          "round": 2,
+          "version": 71,
+          "arm": "v5",
+          "x": [
+            1,
+            -1,
+            1,
+            0,
+            -0.5,
+            -0.48333333333333367,
+            0.08734105760795696,
+            0.17712615441772023,
+            0
+          ],
+          "rank": [
+            {
+              "style": "aggressive",
+              "gain": 0.0025309831913542177
+            },
+            {
+              "style": "missions",
+              "gain": -0.17862748081870689
+            },
+            {
+              "style": "defensive",
+              "gain": -0.3967356184526315
+            },
+            {
+              "style": "control",
+              "gain": -1.0574034835446653
+            }
+          ]
+        },
+        {
+          "round": 3,
+          "version": 122,
+          "arm": "v5",
+          "x": [
+            1,
+            0,
+            1,
+            0.4666666666666667,
+            0,
+            -0.20000000000000018,
+            0.22365422619953834,
+            0.11635044349366175,
+            0
+          ],
+          "rank": [
+            {
+              "style": "missions",
+              "gain": -0.12489252489663107
+            },
+            {
+              "style": "aggressive",
+              "gain": -0.545676948395324
+            },
+            {
+              "style": "control",
+              "gain": -0.7152877401515301
+            },
+            {
+              "style": "defensive",
+              "gain": -0.819929867583987
+            }
+          ]
+        },
+        {
+          "round": 4,
+          "version": 169,
+          "arm": "v5",
+          "x": [
+            1,
+            1,
+            1,
+            0.6,
+            0,
+            -0.3000000000000001,
+            0.14333680881895525,
+            0.15151500163800252,
+            1
+          ],
+          "rank": [
+            {
+              "style": "missions",
+              "gain": -0.09578408925934437
+            },
+            {
+              "style": "control",
+              "gain": -0.3787029567470091
+            },
+            {
+              "style": "aggressive",
+              "gain": -0.7115071312774535
+            },
+            {
+              "style": "defensive",
+              "gain": -1.2753295451900777
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

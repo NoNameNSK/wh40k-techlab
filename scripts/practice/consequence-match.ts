@@ -10,6 +10,7 @@ import {tacticalPair} from './tactical.ts';
 import {acceptTactic,predict,type Specialists,type Tactic} from '../../apps/server/practice/specialists.ts';
 import type {Action} from '../../apps/server/practice/simulator.ts';
 import {invalidMovementPositions} from '@techlab/protocol';
+import {CounterSession,inputs,type CounterModel} from '../../apps/server/practice/turn-choice.ts';
 import {FullTurn,type TurnModel} from '../../apps/server/practice/full-turn.ts';
 import {TeamSession} from '../../apps/server/practice/team-planner.ts';
 import {fields as teamFields,type TeamModel} from '../../apps/server/practice/team-position.ts';
@@ -23,8 +24,20 @@ import {pairedDecision,type EffectSession} from './counterfactual.ts';
 
 const [variant,seedArg,page,side]=process.argv.slice(2);
 const seed=Number(seedArg),seat=Number(side);
-assert.ok(['control','pilot','revised','adaptive','tuned','confirmed','modeled','calibrated','paired','stable','guarded','streams','risk','specialists','adjusted','evidence','explore','mission','prepared','anticipate','steward','sentinel','exchange','bargain','forecast','verified','closing','squad','coordinated','linked','turn','adaptiveTurn','selectiveTurn'].includes(variant)&&Number.isSafeInteger(seed)&&seed>=0&&seed<=0xffffffff&&
+assert.ok(['control','pilot','revised','adaptive','tuned','confirmed','modeled','calibrated','paired','stable','guarded','streams','risk','specialists','adjusted','evidence','explore','mission','prepared','anticipate','steward','sentinel','exchange','bargain','forecast','verified','closing','squad','coordinated','linked','turn','adaptiveTurn','selectiveTurn','counterTurn','robustTurn'].includes(variant)&&Number.isSafeInteger(seed)&&seed>=0&&seed<=0xffffffff&&
   (seat===1||seat===2)&&['9','10','11'].includes(page));
+const chooser:CounterModel|undefined=['counterTurn','robustTurn'].includes(variant)?
+  JSON.parse(await readFile(variant==='robustTurn'?'scripts/practice/turn-choice-robust.json':'scripts/practice/turn-choice-model.json','utf8')):undefined;
+const executor:TurnModel|undefined=chooser?JSON.parse(await readFile('scripts/practice/turn-model.json','utf8')):undefined;
+const prices:ResponseModel|undefined=chooser?JSON.parse(await readFile('scripts/practice/preservation-model.json','utf8')):undefined;
+const counter=new CounterSession();
+if(chooser){
+  assert.deepEqual(chooser.inputs,inputs);
+  assert.ok(variant==='robustTurn'?(chooser.streams?.length??0)>=2:!chooser.streams);
+  assert.ok(!chooser.seeds.includes(seed)&&!executor!.seeds.includes(seed));
+  assert.equal(chooser.model,contentHash(executor));
+  assert.equal(chooser.values,contentHash(prices));
+}
 const ordinal=Number(process.argv[6]);
 if(variant==='explore')assert.ok(Number.isSafeInteger(ordinal)&&ordinal>=0,'explore needs an opening ordinal');
 const lineup=variant==='explore'?0:Number(process.argv[6]??0);
@@ -97,9 +110,20 @@ if(opening)assert.ok(!opening.sources.some(([id]:number[])=>id===seed));
 const openings:(NonNullable<ReturnType<typeof rankOpening>>['trace']&{version:number})[]=[];
 let placements=0,intervened=false;
 const game=await runPracticeGame(scenario,{seed,policies:{1:labPolicy(),2:labPolicy(),
-  [seat]:{...labPolicy(),collectAlternatives:!!session||!!paired||!!specialists||prepared||!!response}},maxGameMs:1200000,maxCommands:2000,
+  [seat]:{...labPolicy(),collectAlternatives:!!session||!!paired||!!specialists||prepared||!!response||!!chooser}},maxGameMs:1200000,maxCommands:2000,
   async onDecision(sim,actor,d){
     const view=sim.observe(actor);
+    if(chooser&&executor&&prices){
+      const selectedBeforeRefinement=d.action;
+      const base=refineDecision(view,actor,d,'control').action;
+      d.action=base;
+      if(view.active===seat){
+        counter.begin(actor===seat?view:sim.observe(seat),seat,sim.version,chooser,executor);
+        if(actor!==seat)counter.plan?.interrupted();
+        else d.action=counter.decide(view,actor,sim.version,base,[selectedBeforeRefinement,...d.alternatives??[]],prices.weights);
+      }
+      return;
+    }
     if(outcome&&view.active===seat&&!view.preBattle&&view.phase===0&&start?.round!==view.round)start=sim.observe(seat);
     if(full&&view.firstPlayer&&!view.preBattle&&view.active===seat){
       if(view.phase===0&&turnStart?.round!==view.round)turnStart=sim.observe(seat);
@@ -222,7 +246,7 @@ const replay=await replayTape(scenario.config,game.tape);
 const points=([1,2] as const).map(i=>{
   const p=game.state.scores?.[i];return (p?.primary??0)+(p?.secondary??0)+(p?.battleReady??0);
 });
-const report={name,lineup,...(full?{turnHash:contentHash(turnModel),generalHash:general?contentHash(general):undefined,turns:full.revisions,turnChanges:full.changes,turnEvaluated:full.evaluated}:{}),...(team?{teamHash:contentHash(team),teams:planner.traces}:{}),...(outcome?{forecasts,outcomeHash:contentHash(outcome)}:{}),variant,seed,page,seat,...(exchange?{trades,correctedMoves,tradeHash:contentHash(exchange)}:{}),...(response?{preservation,responseHash:contentHash(response)}:{}),...(opening?{openings,assignments,modelHash:contentHash(opening)}:{}),...(specialists?{tactical,modelHash:contentHash(specialists)}:{}),...(paired?{effects,modelHash:contentHash(paired.model)}:{}),...(session&&'model' in session?{modelHash:contentHash(session.model)}:{}),first:game.state.firstPlayer,layout:game.state.layout?.id,points,
+const report={name,lineup,...(chooser?{chooserHash:contentHash(chooser),plans:counter.choices,adjustments:counter.changes}:{}),...(full?{turnHash:contentHash(turnModel),generalHash:general?contentHash(general):undefined,turns:full.revisions,turnChanges:full.changes,turnEvaluated:full.evaluated}:{}),...(team?{teamHash:contentHash(team),teams:planner.traces}:{}),...(outcome?{forecasts,outcomeHash:contentHash(outcome)}:{}),variant,seed,page,seat,...(exchange?{trades,correctedMoves,tradeHash:contentHash(exchange)}:{}),...(response?{preservation,responseHash:contentHash(response)}:{}),...(opening?{openings,assignments,modelHash:contentHash(opening)}:{}),...(specialists?{tactical,modelHash:contentHash(specialists)}:{}),...(paired?{effects,modelHash:contentHash(paired.model)}:{}),...(session&&'model' in session?{modelHash:contentHash(session.model)}:{}),first:game.state.firstPlayer,layout:game.state.layout?.id,points,
   digest:game.digest,commands:game.metrics.commands,finished:game.finished,round:game.state.round,illegal:game.illegal,
   failure:game.failure,fallback:game.decisions.filter(d=>d.fallback).length,replay:replay.ok,trace};
 export type MatchReport=typeof report;
