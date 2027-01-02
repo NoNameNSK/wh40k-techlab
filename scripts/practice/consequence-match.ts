@@ -4,13 +4,15 @@ import {loadPracticeScenario} from '../../apps/server/practice/scenarios.ts';
 import {runPracticeGame} from '../../apps/server/practice/runner.ts';
 import {contentHash,replayTape} from '../../apps/server/practice/simulator.ts';
 import {labPolicy,refineDecision} from './probability-bot.ts';
-import {planConsequences,type SearchSession} from './consequence-bot.ts';
+import {challenger,planConsequences,type SearchSession} from './consequence-bot.ts';
 
+import {tacticalPair} from './tactical.ts';
+import {acceptTactic,predict,type Specialists,type Tactic} from '../../apps/server/practice/specialists.ts';
 import {pairedDecision,type EffectSession} from './counterfactual.ts';
 
 const [variant,seedArg,page,side]=process.argv.slice(2);
 const seed=Number(seedArg),seat=Number(side);
-assert.ok(['control','pilot','revised','adaptive','tuned','confirmed','modeled','calibrated','paired','stable','guarded','streams','risk'].includes(variant)&&Number.isSafeInteger(seed)&&seed>=0&&seed<=0xffffffff&&
+assert.ok(['control','pilot','revised','adaptive','tuned','confirmed','modeled','calibrated','paired','stable','guarded','streams','risk','specialists','adjusted','evidence'].includes(variant)&&Number.isSafeInteger(seed)&&seed>=0&&seed<=0xffffffff&&
   (seat===1||seat===2)&&['9','10','11'].includes(page));
 const scenario=await loadPracticeScenario();
 const board=scenario.layouts.find(l=>l.id.endsWith('-p'+page));
@@ -39,11 +41,29 @@ if(paired){
 }
 type Effect=NonNullable<ReturnType<typeof pairedDecision>['trace']>;
 const effects:(Effect&{version:number})[]=[];
+const specialists:Specialists|undefined=variant==='specialists'||variant==='adjusted'||variant==='evidence'
+  ?JSON.parse(await readFile('scripts/practice/tactical-model.json','utf8')).model:undefined;
+if(specialists)assert.ok(![...specialists.training,...specialists.validation].includes(seed));
+const tactical:{version:number;kind:Tactic;round:number;x:number[];gain:number;changed:boolean}[]=[];
+const used=new Set<string>();
 const game=await runPracticeGame(scenario,{seed,policies:{1:labPolicy(),2:labPolicy(),
-  [seat]:{...labPolicy(),collectAlternatives:!!session||!!paired}},maxGameMs:1200000,maxCommands:2000,
+  [seat]:{...labPolicy(),collectAlternatives:!!session||!!paired||!!specialists}},maxGameMs:1200000,maxCommands:2000,
   async onDecision(sim,actor,d){
     const view=sim.observe(actor);
     if(variant==='control'||actor!==seat){d.action=refineDecision(view,actor,d,'control').action;return;}
+    if(specialists){
+      const original=refineDecision(view,actor,d,'control').action;
+      const alternative=challenger(original,[d.action,...d.alternatives??[]]);
+      d.action=original;
+      if(!alternative||used.has(original.type))return;
+      const pair=tacticalPair(view,actor,d.plan,original,alternative);
+      if(!pair)return;
+      const {kind,x}=pair,gain=predict(specialists.weights[kind],x);
+      const changed=acceptTactic(kind,x,gain,variant!=='specialists',variant==='evidence');
+      tactical.push({version:sim.version,kind,round:view.round,x,gain,changed});
+      if(changed){d.action=alternative;used.add(kind);}
+      return;
+    }
     if(paired){
       const result=pairedDecision(view,actor,d,paired);
       d.action=result.action;
@@ -62,7 +82,7 @@ const replay=await replayTape(scenario.config,game.tape);
 const points=([1,2] as const).map(i=>{
   const p=game.state.scores?.[i];return (p?.primary??0)+(p?.secondary??0)+(p?.battleReady??0);
 });
-const report={name,variant,seed,page,seat,...(paired?{effects,modelHash:contentHash(paired.model)}:{}),...(session&&'model' in session?{modelHash:contentHash(session.model)}:{}),first:game.state.firstPlayer,layout:game.state.layout?.id,points,
+const report={name,variant,seed,page,seat,...(specialists?{tactical,modelHash:contentHash(specialists)}:{}),...(paired?{effects,modelHash:contentHash(paired.model)}:{}),...(session&&'model' in session?{modelHash:contentHash(session.model)}:{}),first:game.state.firstPlayer,layout:game.state.layout?.id,points,
   digest:game.digest,commands:game.metrics.commands,finished:game.finished,round:game.state.round,illegal:game.illegal,
   failure:game.failure,fallback:game.decisions.filter(d=>d.fallback).length,replay:replay.ok,trace};
 export type MatchReport=typeof report;

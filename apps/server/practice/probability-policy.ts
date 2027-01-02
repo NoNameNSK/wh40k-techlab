@@ -10,7 +10,7 @@ import {chargeRouteProof} from './charge-target-ranking.ts';
 
 // Static-board projection at a regular primary scoring window. No
 // future actions, history, secondary awards or hidden choices are assumed.
-function primaryMargin(s:Snapshot,seat:Seat){
+export function primaryMargin(s:Snapshot,seat:Seat){
   const points=(actor:Seat)=>{
     if(s.round===5&&s.active!==actor&&actor===s.firstPlayer)return 0;
     const frame:Snapshot={...s,active:actor,round:Math.max(2,s.round),phase:s.round===5?4:0};
@@ -28,7 +28,7 @@ const group=(s:Snapshot,id:string)=>s.models?.filter(m=>m.position&&m.wounds>0&&
 
 // Conditional profile estimate. Do not silently average dissimilar defences,
 // independent weapon packets or special allocations into one invented model.
-function profile(s:Snapshot,source:Model,targets:Model[],index:number,copies:number){
+export function profile(s:Snapshot,source:Model,targets:Model[],index:number,copies:number){
   const w=P.boardModelProfile(s,source)?.weapons?.[index];
   const t=targets[0],def=t&&P.boardModelProfile(s,t);
   if(!w||!t||!def?.toughness||!def.save||!w.strength||!w.attacks||!w.damage)return;
