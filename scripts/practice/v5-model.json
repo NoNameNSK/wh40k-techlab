@@ -1,0 +1,186 @@
+{
+  "model": {
+    "format": 1,
+    "weights": [
+      4.841226346694242,
+      -1.690549286537684,
+      1.1347193025370936,
+      6.529147525717054,
+      -1.4111363506975887,
+      -2.4642894325157547,
+      0.5684684676331873,
+      -1.0608096915098686,
+      6.317298840782469,
+      7.800852380915038,
+      -0.40457300969152293
+    ],
+    "deep": [
+      "reformUnit-early",
+      "reformUnit-late"
+    ],
+    "training": [
+      701,
+      797,
+      887,
+      997,
+      1103,
+      1151,
+      1201,
+      1259,
+      1301,
+      1361,
+      1423,
+      1481,
+      1531,
+      1601,
+      1663,
+      1723
+    ],
+    "validation": [
+      1789,
+      1823,
+      1877,
+      1931,
+      1993
+    ]
+  },
+  "train": {
+    "positions": 288,
+    "heuristicMAE": 14.046152288324066,
+    "learnedMAE": 11.69460727682181,
+    "classes": [
+      {
+        "key": "proposeShot-early",
+        "n": 84,
+        "fast": 84,
+        "deep": 84
+      },
+      {
+        "key": "proposeShot-late",
+        "n": 48,
+        "fast": 48,
+        "deep": 48
+      },
+      {
+        "key": "reformUnit-early",
+        "n": 304,
+        "fast": 237,
+        "deep": 300
+      },
+      {
+        "key": "reformUnit-late",
+        "n": 113,
+        "fast": 91,
+        "deep": 111
+      },
+      {
+        "key": "rollCharge-early",
+        "n": 70,
+        "fast": 70,
+        "deep": 70
+      },
+      {
+        "key": "rollCharge-late",
+        "n": 47,
+        "fast": 47,
+        "deep": 47
+      }
+    ],
+    "decisions": 666,
+    "baseline": 577,
+    "modeled": 660
+  },
+  "validation": {
+    "positions": 90,
+    "heuristicMAE": 16.70970850719503,
+    "learnedMAE": 12.67304173168664,
+    "classes": [
+      {
+        "key": "proposeShot-early",
+        "n": 27,
+        "fast": 27,
+        "deep": 27
+      },
+      {
+        "key": "proposeShot-late",
+        "n": 28,
+        "fast": 28,
+        "deep": 28
+      },
+      {
+        "key": "reformUnit-early",
+        "n": 95,
+        "fast": 76,
+        "deep": 94
+      },
+      {
+        "key": "reformUnit-late",
+        "n": 51,
+        "fast": 48,
+        "deep": 51
+      },
+      {
+        "key": "rollCharge-early",
+        "n": 22,
+        "fast": 22,
+        "deep": 22
+      },
+      {
+        "key": "rollCharge-late",
+        "n": 20,
+        "fast": 20,
+        "deep": 20
+      }
+    ],
+    "decisions": 243,
+    "baseline": 221,
+    "modeled": 242
+  },
+  "calibrated": {
+    "format": 1,
+    "weights": [
+      4.8177684767877444,
+      -1.8960109019709313,
+      0.7552377402734356,
+      5.76602608968079,
+      0,
+      -2.4025488631361833,
+      0.44154987832302034,
+      -1.289351932110264,
+      6.386401499851955,
+      7.987376418926582,
+      -0.5415377592700459
+    ],
+    "deep": [
+      "reformUnit-early",
+      "reformUnit-late"
+    ],
+    "training": [
+      701,
+      797,
+      887,
+      997,
+      1103,
+      1151,
+      1201,
+      1259,
+      1301,
+      1361,
+      1423,
+      1481,
+      1531,
+      1601,
+      1663,
+      1723
+    ],
+    "validation": [
+      1789,
+      1823,
+      1877,
+      1931,
+      1993
+    ]
+  },
+  "calibratedTrain": 11.874021717949125,
+  "calibratedValidation": 12.583691960957605
+}

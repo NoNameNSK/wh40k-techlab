@@ -5,7 +5,10 @@ import {compareConsequences,type Horizon} from '../../apps/server/practice/conse
 import {contentHash,type Action} from '../../apps/server/practice/simulator.ts';
 import {labPolicy,refineDecision} from './probability-bot.ts';
 
-export type SearchSession={used:Set<string>;mode:'adaptive'|'tuned'|'confirmed'};
+import type {LearnedModel} from '../../apps/server/practice/opponent.ts';
+
+export type SearchSession={used:Set<string>}&(
+  {mode:'adaptive'|'tuned'|'confirmed'}|{mode:'modeled'|'calibrated';model:LearnedModel});
 const unit=(id:string)=>id.split('-').slice(0,2).join('-');
 export function challenger(a:Action,choices:Action[]){
   return choices.find(b=>{
@@ -40,8 +43,10 @@ export async function planConsequences(s:Snapshot,seat:Seat,d:PracticeDecision,d
   }
   const paid=alternative.type==='rerollCharge'&&!freeChargeRerollRule(s,seat,alternative.id)||
     alternative.type==='rerollAdvance'&&!sacredBannerReroll(s,seat,alternative.id);
-  const guard=revised?{protect:d.plan.score.margin>0,paid,robust:session?.mode==='tuned'||session?.mode==='confirmed',confirm:session?.mode==='confirmed'}:undefined;
-  const result=await compareConsequences(s,seat,original,alternative,depth,120,guard,!!session);
+  const model=session&&'model' in session?session.model:undefined;
+  const guard=revised?{protect:d.plan.score.margin>0,paid,robust:!!session&&session.mode!=='adaptive',
+    lateMove:session?.mode==='calibrated'&&s.round>=4,confirm:session?.mode==='confirmed'||!!model}:undefined;
+  const result=await compareConsequences(s,seat,original,alternative,depth,120,guard,!!session,model);
   if(!result)return {action:original};
   return {action:result.action,trace:{round:s.round,phase:s.phase,original,alternative,
     source,kind:source==='ranked'?original.type:prediction?.kind??'movement',forecast:prediction?.details,...result}};

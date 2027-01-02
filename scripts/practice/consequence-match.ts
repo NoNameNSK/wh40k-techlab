@@ -1,4 +1,4 @@
-import {mkdir,writeFile} from 'node:fs/promises';
+import {mkdir,writeFile,readFile} from 'node:fs/promises';
 import assert from 'node:assert/strict';
 import {loadPracticeScenario} from '../../apps/server/practice/scenarios.ts';
 import {runPracticeGame} from '../../apps/server/practice/runner.ts';
@@ -8,7 +8,7 @@ import {planConsequences,type SearchSession} from './consequence-bot.ts';
 
 const [variant,seedArg,page,side]=process.argv.slice(2);
 const seed=Number(seedArg),seat=Number(side);
-assert.ok(['control','pilot','revised','adaptive','tuned','confirmed'].includes(variant)&&Number.isSafeInteger(seed)&&seed>=0&&seed<=0xffffffff&&
+assert.ok(['control','pilot','revised','adaptive','tuned','confirmed','modeled','calibrated'].includes(variant)&&Number.isSafeInteger(seed)&&seed>=0&&seed<=0xffffffff&&
   (seat===1||seat===2)&&['9','10','11'].includes(page));
 const scenario=await loadPracticeScenario();
 const board=scenario.layouts.find(l=>l.id.endsWith('-p'+page));
@@ -19,7 +19,14 @@ await mkdir(dir,{recursive:true});
 const name=[variant,seed,page,seat].join('-');
 type Trace=NonNullable<Awaited<ReturnType<typeof planConsequences>>['trace']>;
 const trace:(Trace&{version:number;changed:boolean})[]=[];
-const session:SearchSession|undefined=variant==='adaptive'||variant==='tuned'||variant==='confirmed'?{used:new Set<string>(),mode:variant}:undefined;
+const session:SearchSession|undefined=variant==='modeled'||variant==='calibrated'
+  ?{used:new Set<string>(),mode:variant,model:JSON.parse(await readFile('scripts/practice/v5-model.json','utf8'))[variant==='modeled'?'model':'calibrated']}
+  :variant==='adaptive'||variant==='tuned'||variant==='confirmed'?{used:new Set<string>(),mode:variant}:undefined;
+if(session&&'model' in session){
+  const {model}=session;
+  assert.ok(model.format===1&&model.weights.length===11&&model.weights.every(Number.isFinite));
+  assert.ok(![...model.training,...model.validation].includes(seed),'model evaluation requires a fresh seed');
+}
 const game=await runPracticeGame(scenario,{seed,policies:{1:labPolicy(),2:labPolicy(),
   [seat]:{...labPolicy(),collectAlternatives:!!session}},maxGameMs:1200000,maxCommands:2000,
   async onDecision(sim,actor,d){
@@ -37,7 +44,7 @@ const replay=await replayTape(scenario.config,game.tape);
 const points=([1,2] as const).map(i=>{
   const p=game.state.scores?.[i];return (p?.primary??0)+(p?.secondary??0)+(p?.battleReady??0);
 });
-const report={name,variant,seed,page,seat,first:game.state.firstPlayer,layout:game.state.layout?.id,points,
+const report={name,variant,seed,page,seat,...(session&&'model' in session?{modelHash:contentHash(session.model)}:{}),first:game.state.firstPlayer,layout:game.state.layout?.id,points,
   digest:game.digest,commands:game.metrics.commands,finished:game.finished,round:game.state.round,illegal:game.illegal,
   failure:game.failure,fallback:game.decisions.filter(d=>d.fallback).length,replay:replay.ok,trace};
 export type MatchReport=typeof report;

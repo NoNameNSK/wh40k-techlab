@@ -4,13 +4,16 @@ import {readFile} from 'node:fs/promises';
 import {parseArgs,promisify} from 'node:util';
 import type {MatchReport} from './consequence-match.ts';
 import {needsMorePairs,gainThreshold} from '../../apps/server/practice/consequences.ts';
-import type {Tape} from '../../apps/server/practice/simulator.ts';
+import {contentHash,type Tape} from '../../apps/server/practice/simulator.ts';
 
-const {values}=parseArgs({options:{run:{type:'boolean'},json:{type:'boolean'},adaptive:{type:'boolean'}}});
-const dev=values.adaptive?[[1423,9],[1481,10],[1531,11]]:[[701,11],[797,10],[887,9],[997,11]];
-const final=values.adaptive?[[1601,9],[1663,10],[1723,11],[1789,9],[1823,10],[1877,11]]:
+const {values}=parseArgs({options:{run:{type:'boolean'},json:{type:'boolean'},learned:{type:'boolean'},adaptive:{type:'boolean'}}});
+assert.ok(!(values.adaptive&&values.learned));
+const adaptive=values.adaptive||values.learned;
+const learned=values.learned?JSON.parse(await readFile('scripts/practice/v5-model.json','utf8')):undefined;
+const dev=values.learned?[[2027,9],[2081,10],[2131,11]]:values.adaptive?[[1423,9],[1481,10],[1531,11]]:[[701,11],[797,10],[887,9],[997,11]];
+const final=values.learned?[[2213,9],[2267,10],[2311,11]]:values.adaptive?[[1601,9],[1663,10],[1723,11],[1789,9],[1823,10],[1877,11]]:
   [[1103,9],[1151,10],[1201,11],[1259,9],[1301,10],[1361,11]];
-const [pilot,revised]=values.adaptive?['adaptive','tuned']:['pilot','revised'];
+const [pilot,revised]=values.learned?['modeled','calibrated']:values.adaptive?['adaptive','tuned']:['pilot','revised'];
 const jobs=[...dev,...final].flatMap(([seed,page])=>[
   ['control',seed,page,1],
   ...(dev.some(([n])=>n===seed)?[[pilot,seed,page,1],[pilot,seed,page,2]]:[]),
@@ -44,6 +47,11 @@ for(const job of jobs){
     r.layout?.endsWith('-p'+r.page)&&r.finished&&!r.failure&&!r.illegal&&r.round===5&&r.replay&&
     r.commands===tape.entries.length&&r.digest===tape.entries.at(-1)?.digest,name);
   if(r.variant==='control'){controls.set(r.seed,record);continue;}
+  if(learned){
+    const model=r.variant==='modeled'?learned.model:learned.calibrated;
+    assert.equal(r.modelHash,contentHash(model));
+    assert.ok(![...model.training,...model.validation].includes(r.seed));
+  }
   const base=controls.get(r.seed)!;
   assert.equal(r.first,base.report.first);
   const changes=r.trace.filter(t=>t.changed);
@@ -52,12 +60,12 @@ for(const job of jobs){
     assert.equal(entry.actor,r.seat);
     assert.deepEqual(entry.action,t.action);
     if(!t.failure){
-      assert.ok(t.samples.length>=2&&t.samples.length<=(values.adaptive?5:2));
+      assert.ok(t.samples.length>=2&&t.samples.length<=(adaptive?5:2));
       assert.equal(new Set(t.samples.map(x=>x.seed)).size,t.samples.length);
-      if(values.adaptive){
+      if(adaptive){
         const gains=t.samples.map(x=>x.gain);
         for(let n=2;n<=gains.length;n++)
-          assert.equal(needsMorePairs(gains.slice(0,n),r.variant==='confirmed'),n<gains.length,name+' decision '+t.version);
+          assert.equal(needsMorePairs(gains.slice(0,n),r.variant==='confirmed'||values.learned),n<gains.length,name+' decision '+t.version);
       }
     }
     if(t.changed){
@@ -78,7 +86,10 @@ for(const job of jobs){
   rows.push({name,phase,variant:r.variant,
     seed:r.seed,seat:r.seat,points:r.points,margin:margin(r.points),delta:margin(r.points)-margin(base.report.points),
     commands:r.commands,fallback:r.fallback,comparisons:r.trace.length,incomplete:r.trace.filter(t=>t.failure).length,
-    ...(values.adaptive?{decisions:r.trace.map(t=>({version:t.version,source:t.source,kind:t.kind,reason:t.reason,
+    ...(learned?{modelHash:r.modelHash}:{}),
+    ...(adaptive?{decisions:r.trace.map(t=>({version:t.version,source:t.source,kind:t.kind,reason:t.reason,
+      ...(learned?{modeled:t.samples.reduce((n,x)=>n+(x.base.modeled??0)+(x.candidate.modeled??0),0),
+        overrides:t.samples.reduce((n,x)=>n+(x.base.overrides??0)+(x.candidate.overrides??0),0)}:{}),
       pairs:t.samples.length,
       crossed:!t.failure&&((t.samples[0].gain+t.samples[1].gain)/2>gainThreshold)!==((t.gain??0)>gainThreshold),
       gains:t.samples.map(x=>Number(x.gain.toFixed(3))),changed:t.changed}))}:{}),
@@ -94,7 +105,9 @@ for(const [variant,phase] of groups){
     losses:games.filter(r=>r.margin<0).length,changed:games.filter(r=>r.changes.length).length,
     better:games.filter(r=>r.delta>0).length,worse:games.filter(r=>r.delta<0).length,delta:games.reduce((a,r)=>a+r.delta,0),
     comparisons:games.reduce((n,r)=>n+r.comparisons,0),incomplete:games.reduce((n,r)=>n+r.incomplete,0),
-    ...(values.adaptive?{ranked:decisions.filter(t=>t.source==='ranked').length,
+    ...(learned?{modeled:decisions.reduce((n,d)=>n+(d.modeled??0),0),
+      overrides:decisions.reduce((n,d)=>n+(d.overrides??0),0)}:{}),
+    ...(adaptive?{ranked:decisions.filter(t=>t.source==='ranked').length,
       crossed:decisions.filter(t=>t.crossed).length,extended:decisions.filter(t=>t.pairs>2).length,pairs:decisions.reduce((n,t)=>n+t.pairs,0)}:{})});
 }
 if(values.json)console.log(JSON.stringify({summary,controls:[...controls.values()].map(({report})=>report),rows},null,2));

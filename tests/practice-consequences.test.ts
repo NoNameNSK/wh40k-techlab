@@ -5,13 +5,50 @@ import {challenger} from '../scripts/practice/consequence-bot.ts';
 import {compareConsequences,selectBranch,needsMorePairs} from '../apps/server/practice/consequences.ts';
 import {PracticeSimulator,contentHash} from '../apps/server/practice/simulator.ts';
 
+import {readFile} from 'node:fs/promises';
+import {learnedValue,replyClass,type LearnedModel} from '../apps/server/practice/opponent.ts';
+import {positionFeatures} from '../apps/server/practice/strategy.ts';
+
 const cases=await buildExercises();
+const {model}:{model:LearnedModel}=JSON.parse(await readFile('scripts/practice/v5-model.json','utf8'));
 function fixture(id:string){
   const c=cases.find(c=>c.id===id)!;
   const sim=new PracticeSimulator(c.config,c.state,c.seed);
   const [good,bad]=c.variants.map(v=>v.steps[0].action);
   return {view:sim.observe(c.seat),seat:c.seat,good,bad,sim};
 }
+
+test('value predicts remaining VP from public features and respects model bounds',()=>{
+  const {view,seat}=fixture('S06');
+  const f=positionFeatures(view,seat);
+  assert.equal(learnedValue({...model,weights:model.weights.map(()=>0)},view,seat,f),f.margin);
+  const huge={...model,weights:model.weights.map((_,i)=>i===0?1000:0)};
+  assert.equal(Math.abs(learnedValue(huge,view,seat,f)-f.margin),30);
+  assert.throws(()=>learnedValue({...model,weights:[]},view,seat,f),/feature count/);
+  assert.equal(model.training.some(seed=>model.validation.includes(seed)),false);
+  const charge={type:'rollCharge' as const,id:'1-0-0-0',targets:['2-0']};
+  assert.equal(replyClass({...view,round:3},charge),'rollCharge-early');
+  assert.equal(replyClass({...view,round:4},charge),'rollCharge-late');
+});
+
+test('learned rollouts isolate observations and preserve terminal scores',async()=>{
+  for(const id of ['S06','S10']){
+    const {view,seat,bad,good,sim}=fixture(id);
+    const before=contentHash(view);
+    const result=await compareConsequences(view,seat,bad,good,2,120,undefined,false,model);
+    assert.ok(result&&!result.failure);
+    assert.equal(result.samples.length,2);
+    for(const pair of result.samples)for(const arm of [pair.base,pair.candidate]){
+      assert.ok(arm.modeled!==undefined&&arm.overrides!==undefined&&arm.modeled>=arm.overrides);
+      for(const p of arm.checkpoints){
+        if(p.terminal)assert.equal(p.utility,Math.sign(p.margin)*100+p.margin/100);
+        else assert.ok(Math.abs(p.utility-p.margin)<=30.000001);
+      }
+    }
+    assert.equal(contentHash(view),before);
+    assert.equal(sim.events().length,0);
+  }
+});
 
 test('one turn and two turns share the same first boundary, with actual opponent commands on the second',async()=>{
   const {view,seat,good,bad,sim}=fixture('S06');
@@ -87,6 +124,9 @@ test('a good mean cannot hide a losing branch or a wasted reroll when protecting
   assert.equal(selectBranch(route,retry,leading).reason,'protect-lead');
   assert.equal(selectBranch([...route,sample(1,-1)],move,leading).reason,'protect-lead');
   assert.equal(selectBranch([...route,sample(1,0,-.1)],move,leading).reason,'protect-lead');
+  const late={...robust,lateMove:true};
+  assert.equal(selectBranch([sample(.6,0),sample(2,0),sample(1,0),sample(.7,0)],move,late).reason,'no-late-impact');
+  assert.equal(selectBranch([sample(1,0,.4),sample(2,0),sample(1,0),sample(.7,0)],move,late).change,true);
   assert.throws(()=>selectBranch([],retry));
 });
 
