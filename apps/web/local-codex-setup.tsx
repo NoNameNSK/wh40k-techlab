@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { useGameError, useReportGameError } from './game-errors';
+import { useGameError } from './game-errors';
 import { armyFactionKeyword, detachmentNames, forceDisposition, rosterFactionOptions, type Command } from '@techlab/protocol';
 
 type Roster = Extract<Command['action'], {type:'setRoster'}>;
@@ -11,7 +11,7 @@ export function LocalCodexSetup({create}: {create: (body: object) => Promise<boo
   const [detachments, setDetachments] = useState('');
   const [busy, setBusy] = useState(false);
   const [error, setError] = useGameError();
-  const reportError = useReportGameError();
+  const [checkFailed, setCheckFailed] = useState(false);
   useEffect(() => {
     let ended = false;
     void fetch('/api/local-codex/enabled').then(r => {
@@ -19,9 +19,10 @@ export function LocalCodexSetup({create}: {create: (body: object) => Promise<boo
       return r.json();
     }).then(r => {
       if (!ended) setEnabled(r.enabled === true);
-    }).catch(() => { if (!ended) reportError({ message: 'Не удалось проверить доступность режима Codex.' }); });
+    }).catch(() => { if (!ended) setCheckFailed(true); });
     return () => { ended = true; };
-  }, [reportError]);
+  }, []);
+  if (checkFailed) return <span role="status">Не удалось проверить доступность режима Codex.</span>;
   if (!enabled) return null;
 
   async function run(work: () => Promise<unknown>) {

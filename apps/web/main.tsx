@@ -315,7 +315,9 @@ function App() {
   const [error, setError] = useGameError();
   const reportGameError = useReportGameError();
   const [movementError, setMovementError] = useState<{ modelId: string; message: string }>();
-  const [loadingBot, setLoadingBot] = useState(false);
+  const [entering, setEntering] = useState<'bot' | 'human' | 'join' | 'other'>();
+  const [joinError, setJoinError] = useState('');
+  const joinInput = useRef<HTMLInputElement>(null);
   const [coherenceDraft, setCoherenceDraft] = useState<{ key: string; ids: string[] }>();
   const phaseCommands = useRef(new Set<string>());
   const movementCommands = useRef(new Set<string>());
@@ -329,13 +331,20 @@ function App() {
     const update = () => {
       setHash(location.hash);
       const invite = new URLSearchParams(location.hash.slice(1)).get('join');
-      if (invite) setCode(invite);
+      if (invite) {
+        setCode(invite);
+        setJoinError('');
+      }
     };
     window.addEventListener('hashchange', update);
     return () => window.removeEventListener('hashchange', update);
   }, []);
 
   async function enter(path: string, body: object) {
+    if (entering) return false;
+    setEntering(path === 'join' ? 'join' : path !== 'create' || 'codex' in body ? 'other'
+      : 'practice' in body ? 'bot' : 'human');
+    setJoinError('');
     setError('');
     try {
       const listhammer = path === 'create' && ('practice' in body && body.practice === 'listhammer' ||
@@ -353,7 +362,9 @@ function App() {
         method: 'POST', headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify(listhammer ? { ...body, recentRosterIds, lastRosterFaction } : body),
       });
-      const payload = await response.json();
+      const payload = await response.json().catch(() => {
+        throw new Error('Сервер не ответил корректно. Попробуйте ещё раз.');
+      });
       if (!response.ok) throw new Error(payload.error);
       if (listhammer && payload.rosterSource) {
         const { id, faction } = payload.rosterSource;
@@ -370,8 +381,15 @@ function App() {
       }
       return true;
     } catch (reason) {
-      setError(reason instanceof Error ? reason.message : 'Ошибка подключения');
+      const message = reason instanceof Error && !(reason instanceof TypeError) && reason.message
+        ? reason.message : 'Не удалось подключиться. Проверьте соединение и попробуйте ещё раз.';
+      if (path === 'join') {
+        setJoinError(message);
+        joinInput.current?.focus();
+      } else setError(message);
       return false;
+    } finally {
+      setEntering(undefined);
     }
   }
 
@@ -517,14 +535,6 @@ function App() {
       ws.close();
     };
   }, [session, recovery, reportGameError, setError]);
-
-  useEffect(() => {
-    function preventBrowserWheelZoom(event: WheelEvent) {
-      if (event.ctrlKey) event.preventDefault();
-    }
-    window.addEventListener('wheel', preventBrowserWheelZoom, { capture: true, passive: false });
-    return () => window.removeEventListener('wheel', preventBrowserWheelZoom, { capture: true });
-  }, []);
 
   function act(action: Command['action']) {
     if (!room || socket.current?.readyState !== WebSocket.OPEN) {
@@ -704,6 +714,16 @@ function App() {
     void enter('join', { code });
   }
 
+  const joinForm = <form className="lobby-join" onSubmit={join}>
+    <label htmlFor="join-code">Код комнаты</label>
+    <input id="join-code" ref={joinInput} placeholder="Код или ссылка" value={code}
+      readOnly={entering === 'join'} aria-describedby={joinError ? 'join-error' : undefined}
+      onChange={event => { setCode(parseRoomCode(event.target.value)); setJoinError(''); }}
+      required pattern="[a-fA-F0-9]{10}" title="Введите 10 символов кода или вставьте приглашение" />
+    <button disabled={!code || !!entering}>{entering === 'join' ? 'Подключаемся…' : 'Присоединиться'}</button>
+    {joinError && <span id="join-error" role="alert">{joinError}</span>}
+  </form>;
+
   const settingsBelowMap = !!(room?.seats === 2 && me && room.snapshot.models?.length && (room.snapshot.layout || battleStarted));
   const lobby = !simulation && !combat && !record && !recovery && (!session || !!invitation && invitation !== session.code);
   const compactHeader = strategy && battleStarted && !lobby && !record && !recovery && !simulation && !combat;
@@ -743,20 +763,18 @@ function App() {
     </section> : !session || lobby ? <section className="lobby-menu">
       <div className="lobby-edition">Warhammer 40,000</div>
       <h1>Комната партии</h1>
+      {invitation && joinForm}
       <div className="lobby-modes">
-        <button type="button" className="lobby-primary" disabled={loadingBot} onClick={() => {
-          setLoadingBot(true);
-          void enter('create', { practice: 'listhammer' }).finally(() => setLoadingBot(false));
-        }}><LobbyIcon icon="fly" />{loadingBot ? 'Подбираем ростер…' : 'Играть против бота'}</button>
-        <button onClick={() => void enter('create', {})}><LobbyIcon icon="duel" />Играть против человека</button>
+        <button type="button" className="lobby-primary" disabled={!!entering} onClick={() => void enter('create', { practice: 'listhammer' })}>
+          <LobbyIcon icon="fly" />{entering === 'bot' ? 'Подбираем ростер…' : 'Играть против бота'}</button>
+        <button disabled={!!entering} onClick={() => void enter('create', {})}>
+          <LobbyIcon icon="duel" />{entering === 'human' ? 'Создаём комнату…' : 'Играть против человека'}</button>
         <LocalCodexSetup create={body => enter('create', body)} />
         <button type="button" onClick={() => { location.hash = 'watch=new'; }}><LobbyIcon icon="watch" />Смотреть матч двух ботов</button>
         <button type="button" onClick={()=>{location.hash='replays'}}><LobbyIcon icon="replay" />Повторы сражений</button>
       </div>
       <p className="lobby-visibility">Записи партий открыты для просмотра всем посетителям сервиса.</p>
-      <form className="lobby-join" onSubmit={join}><label htmlFor="join-code">Код комнаты</label>
-        <input id="join-code" placeholder="Код или ссылка" value={code} onChange={event => setCode(parseRoomCode(event.target.value))} required pattern="[a-fA-F0-9]{10}" title="Введите 10 символов кода или вставьте приглашение" />
-        <button disabled={!code}>Присоединиться</button></form>
+      {!invitation && joinForm}
       {replayPicker}
     </section> : <section className="match-room">
       {!compactHeader && identity}
@@ -1213,8 +1231,10 @@ function App() {
           </div>
 
         </div>}
-        {(room.seats !== 2 || !me) && <MatchJournal key={room.code} room={room} connected={connected} act={act} />}
-        {!settingsBelowMap && <a href={'/api/rooms/' + session.code + '/replay'}>Скачать повтор</a>}
+        {(room.seats !== 2 || !me || !settingsBelowMap) && <div className="actions">
+          {(room.seats !== 2 || !me) && <MatchJournal key={room.code} room={room} connected={connected} act={act} />}
+          {!settingsBelowMap && <a href={'/api/rooms/' + session.code + '/replay'}>Скачать повтор</a>}
+        </div>}
       </>}
     </section>}
     {!lobby && !record && !settingsBelowMap && replayPicker}

@@ -91,13 +91,13 @@
   box-shadow: inset 0 0 0 3px #eac17a, inset 0 0 0 4px #72481560;
 }
 .lobby-join {
-  display: grid;
-  grid-template-columns: 1fr auto;
+  display: flex;
+  flex-wrap: wrap;
   margin: 1.9rem 0 1.45rem;
   gap: .65rem .5rem;
 }
-.lobby-join label { grid-column: 1 / -1; }
-.lobby-join input { background: #080f15e6; padding: .7rem; letter-spacing: .09em; }
+.lobby-join label, .lobby-join [role=alert] { flex-basis: 100%; }
+.lobby-join input { flex: 1 1 12rem; background: #080f15e6; padding: .7rem; letter-spacing: .09em; }
 .lobby-join button { color: var(--brass); font-size: .93rem; align-self: stretch; }
 .lobby-menu .file {
   position: relative;
@@ -126,4 +126,11 @@
   .lobby-modes > button { font-size: clamp(.86rem, 3.9vw, 1rem); }
   .lobby-menu h1 { margin-bottom: 1.15rem; }
   .lobby-join { margin-top: 1.4rem; }
+}
+@media (max-width: 24rem) {
+  .lobby-join button, .lobby-join input { flex-basis: 100%; }
+}
+@media (max-height: 32rem) {
+  .game-lobby { background-color: #060a0fbf; background-blend-mode: normal, multiply; }
+  .game-lobby .lobby-menu { padding-top: 1rem; }
 }
