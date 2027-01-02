@@ -1,0 +1,2540 @@
+[
+  {
+    "seed": 701,
+    "version": 99,
+    "seat": 2,
+    "kind": "reformUnit",
+    "x": [
+      0,
+      0,
+      0,
+      -0.02976190476190471,
+      0.20903484556263607,
+      2.5656867921955877
+    ],
+    "outcomes": [
+      {
+        "stream": 701,
+        "base": -28,
+        "alternative": -35
+      },
+      {
+        "stream": 2661639212,
+        "base": -37,
+        "alternative": -9
+      },
+      {
+        "stream": 2419399195,
+        "base": 4,
+        "alternative": -11
+      }
+    ]
+  },
+  {
+    "seed": 701,
+    "version": 153,
+    "seat": 1,
+    "kind": "proposeShot",
+    "x": [
+      0.6440505981445312,
+      0,
+      0,
+      0.22968818664550794,
+      -0.034381524192137,
+      -1.628754167787224
+    ],
+    "outcomes": [
+      {
+        "stream": 701,
+        "base": 28,
+        "alternative": 35
+      },
+      {
+        "stream": 3093008388,
+        "base": 15,
+        "alternative": 20
+      },
+      {
+        "stream": 4250076604,
+        "base": 18,
+        "alternative": 34
+      }
+    ]
+  },
+  {
+    "seed": 701,
+    "version": 212,
+    "seat": 1,
+    "kind": "reformUnit",
+    "x": [
+      0,
+      0.0029361820758619928,
+      0,
+      0,
+      0.0009437728100986399,
+      0.0035325831132830415
+    ],
+    "outcomes": [
+      {
+        "stream": 701,
+        "base": 28,
+        "alternative": 28
+      },
+      {
+        "stream": 2790063988,
+        "base": 28,
+        "alternative": 28
+      },
+      {
+        "stream": 1463476654,
+        "base": 29,
+        "alternative": 29
+      }
+    ]
+  },
+  {
+    "seed": 797,
+    "version": 117,
+    "seat": 2,
+    "kind": "reformUnit",
+    "x": [
+      0.00010336357304950129,
+      0,
+      0,
+      0.024305555555555525,
+      0.051416947519701384,
+      0.4083689910164612
+    ],
+    "outcomes": [
+      {
+        "stream": 797,
+        "base": -24,
+        "alternative": -27
+      },
+      {
+        "stream": 2787382875,
+        "base": -19,
+        "alternative": 6
+      },
+      {
+        "stream": 1584052198,
+        "base": 7,
+        "alternative": -12
+      }
+    ]
+  },
+  {
+    "seed": 797,
+    "version": 150,
+    "seat": 1,
+    "kind": "proposeShot",
+    "x": [
+      0.24087886764540298,
+      -0.022877932774534315,
+      0.023953409750127497,
+      -0.134834535953109,
+      -0.0035297381994996158,
+      -1.6263169850634873
+    ],
+    "outcomes": [
+      {
+        "stream": 797,
+        "base": 24,
+        "alternative": 4
+      },
+      {
+        "stream": 2864996642,
+        "base": 18,
+        "alternative": 18
+      },
+      {
+        "stream": 1145403856,
+        "base": 12,
+        "alternative": -12
+      }
+    ]
+  },
+  {
+    "seed": 797,
+    "version": 178,
+    "seat": 2,
+    "kind": "rollCharge",
+    "x": [
+      -0.3822863650316568,
+      0.17586392010786733,
+      0.28875106958104096,
+      0.1070238189025467,
+      -0.03823530690751176,
+      0.23604425522919703
+    ],
+    "outcomes": [
+      {
+        "stream": 797,
+        "base": -24,
+        "alternative": 7
+      },
+      {
+        "stream": 3114266901,
+        "base": -5,
+        "alternative": 0
+      },
+      {
+        "stream": 2939015688,
+        "base": 12,
+        "alternative": -8
+      }
+    ]
+  },
+  {
+    "seed": 797,
+    "version": 192,
+    "seat": 1,
+    "kind": "reformUnit",
+    "x": [
+      0,
+      -3.1113601747667934,
+      0,
+      0.5322338090725517,
+      0.061522592157000455,
+      0.6435729944143377
+    ],
+    "outcomes": [
+      {
+        "stream": 797,
+        "base": 24,
+        "alternative": 25
+      },
+      {
+        "stream": 2037822206,
+        "base": 19,
+        "alternative": 12
+      },
+      {
+        "stream": 621149829,
+        "base": 22,
+        "alternative": 25
+      }
+    ]
+  },
+  {
+    "seed": 887,
+    "version": 73,
+    "seat": 2,
+    "kind": "reformUnit",
+    "x": [
+      0,
+      0.38435632325397684,
+      0,
+      0,
+      0.09993264404603391,
+      0.590579048903983
+    ],
+    "outcomes": [
+      {
+        "stream": 887,
+        "base": 29,
+        "alternative": 11
+      },
+      {
+        "stream": 3850903100,
+        "base": 32,
+        "alternative": 2
+      },
+      {
+        "stream": 329306098,
+        "base": 25,
+        "alternative": -3
+      }
+    ]
+  },
+  {
+    "seed": 887,
+    "version": 188,
+    "seat": 1,
+    "kind": "reformUnit",
+    "x": [
+      -0.3288873406474122,
+      0,
+      0,
+      -0.13395132712339375,
+      -0.005656536040328244,
+      -0.18578562388730466
+    ],
+    "outcomes": [
+      {
+        "stream": 887,
+        "base": -29,
+        "alternative": -14
+      },
+      {
+        "stream": 2922260471,
+        "base": -27,
+        "alternative": -43
+      },
+      {
+        "stream": 4078250941,
+        "base": -27,
+        "alternative": -17
+      }
+    ]
+  },
+  {
+    "seed": 887,
+    "version": 222,
+    "seat": 2,
+    "kind": "rollCharge",
+    "x": [
+      -2.308181077790234,
+      -0.006086319623799241,
+      -0.027749479671240446,
+      -0.21277488169736886,
+      -0.16951692634760507,
+      0
+    ],
+    "outcomes": [
+      {
+        "stream": 887,
+        "base": 29,
+        "alternative": 29
+      },
+      {
+        "stream": 1832844930,
+        "base": 27,
+        "alternative": 24
+      },
+      {
+        "stream": 1775606176,
+        "base": 24,
+        "alternative": 22
+      }
+    ]
+  },
+  {
+    "seed": 997,
+    "version": 75,
+    "seat": 2,
+    "kind": "reformUnit",
+    "x": [
+      0,
+      0,
+      0,
+      -0.027160493827160497,
+      0.002770242688091673,
+      0.02199899477693057
+    ],
+    "outcomes": [
+      {
+        "stream": 997,
+        "base": -1,
+        "alternative": -9
+      },
+      {
+        "stream": 1713023645,
+        "base": -5,
+        "alternative": 6
+      },
+      {
+        "stream": 1758051051,
+        "base": -14,
+        "alternative": -1
+      }
+    ]
+  },
+  {
+    "seed": 997,
+    "version": 137,
+    "seat": 2,
+    "kind": "rollCharge",
+    "x": [
+      0.0080861376181881,
+      -0.00038305106121150345,
+      0.015013845430262652,
+      0.36922486191635806,
+      0.003810253052239254,
+      0.042630260448470736
+    ],
+    "outcomes": [
+      {
+        "stream": 997,
+        "base": -1,
+        "alternative": 1
+      },
+      {
+        "stream": 3533456923,
+        "base": -4,
+        "alternative": -4
+      },
+      {
+        "stream": 3809962786,
+        "base": -6,
+        "alternative": -6
+      }
+    ]
+  },
+  {
+    "seed": 997,
+    "version": 203,
+    "seat": 1,
+    "kind": "reformUnit",
+    "x": [
+      -3.448668603212547,
+      0,
+      0,
+      -0.31688763647277624,
+      -0.02497739138565011,
+      -0.9005899076081684
+    ],
+    "outcomes": [
+      {
+        "stream": 997,
+        "base": 1,
+        "alternative": -11
+      },
+      {
+        "stream": 1834576475,
+        "base": 1,
+        "alternative": -11
+      },
+      {
+        "stream": 3351714435,
+        "base": -4,
+        "alternative": -5
+      }
+    ]
+  },
+  {
+    "seed": 1103,
+    "version": 72,
+    "seat": 2,
+    "kind": "reformUnit",
+    "x": [
+      0,
+      0.3235666713561516,
+      0,
+      0,
+      0.08412733455259937,
+      0.4971732880800642
+    ],
+    "outcomes": [
+      {
+        "stream": 1103,
+        "base": 0,
+        "alternative": -1
+      },
+      {
+        "stream": 2680774746,
+        "base": -15,
+        "alternative": 9
+      },
+      {
+        "stream": 1182842003,
+        "base": -6,
+        "alternative": -11
+      }
+    ]
+  },
+  {
+    "seed": 1103,
+    "version": 130,
+    "seat": 2,
+    "kind": "rollCharge",
+    "x": [
+      0.00008529703237705027,
+      0,
+      -5.245490609588377e-7,
+      0.04483882030178329,
+      0.021414668082673227,
+      0.14191463466307486
+    ],
+    "outcomes": [
+      {
+        "stream": 1103,
+        "base": 0,
+        "alternative": 0
+      },
+      {
+        "stream": 1033178064,
+        "base": -12,
+        "alternative": -12
+      },
+      {
+        "stream": 3564556190,
+        "base": -5,
+        "alternative": -5
+      }
+    ]
+  },
+  {
+    "seed": 1151,
+    "version": 121,
+    "seat": 2,
+    "kind": "reformUnit",
+    "x": [
+      -0.15512795968826526,
+      0,
+      0,
+      -0.04867588894202385,
+      0.054806424513581975,
+      -0.05002100262390208
+    ],
+    "outcomes": [
+      {
+        "stream": 1151,
+        "base": 11,
+        "alternative": 11
+      },
+      {
+        "stream": 99078922,
+        "base": 29,
+        "alternative": -12
+      },
+      {
+        "stream": 3946551734,
+        "base": 7,
+        "alternative": -6
+      }
+    ]
+  },
+  {
+    "seed": 1151,
+    "version": 210,
+    "seat": 1,
+    "kind": "reformUnit",
+    "x": [
+      0,
+      -0.025379852030877004,
+      0,
+      0.24510223125410402,
+      -0.013324422316210227,
+      0.7181909824447048
+    ],
+    "outcomes": [
+      {
+        "stream": 1151,
+        "base": -11,
+        "alternative": -1
+      },
+      {
+        "stream": 3605415284,
+        "base": -11,
+        "alternative": -18
+      },
+      {
+        "stream": 3637816414,
+        "base": -7,
+        "alternative": -7
+      }
+    ]
+  },
+  {
+    "seed": 1151,
+    "version": 214,
+    "seat": 1,
+    "kind": "proposeShot",
+    "x": [
+      0,
+      -0.021477813860522943,
+      0,
+      -0.3354543585137414,
+      -0.011275852276774467,
+      -0.6911261521344753
+    ],
+    "outcomes": [
+      {
+        "stream": 1151,
+        "base": -11,
+        "alternative": -7
+      },
+      {
+        "stream": 1550836542,
+        "base": -7,
+        "alternative": -11
+      },
+      {
+        "stream": 2930671551,
+        "base": -7,
+        "alternative": -11
+      }
+    ]
+  },
+  {
+    "seed": 1201,
+    "version": 74,
+    "seat": 1,
+    "kind": "reformUnit",
+    "x": [
+      0,
+      0,
+      0,
+      -0.2503420358651972,
+      0.06902209826764683,
+      -2.9566721589493676
+    ],
+    "outcomes": [
+      {
+        "stream": 1201,
+        "base": 26,
+        "alternative": 19
+      },
+      {
+        "stream": 1574861497,
+        "base": 48,
+        "alternative": 7
+      },
+      {
+        "stream": 1874568214,
+        "base": 30,
+        "alternative": 10
+      }
+    ]
+  },
+  {
+    "seed": 1201,
+    "version": 136,
+    "seat": 1,
+    "kind": "proposeShot",
+    "x": [
+      -3.0596065521240234,
+      0,
+      -0.03287068129291382,
+      0.22968818664550794,
+      -0.013805686143023799,
+      -1.8462285623697186
+    ],
+    "outcomes": [
+      {
+        "stream": 1201,
+        "base": 26,
+        "alternative": 31
+      },
+      {
+        "stream": 1240069520,
+        "base": 28,
+        "alternative": 43
+      },
+      {
+        "stream": 256286749,
+        "base": 36,
+        "alternative": 41
+      }
+    ]
+  },
+  {
+    "seed": 1201,
+    "version": 202,
+    "seat": 2,
+    "kind": "reformUnit",
+    "x": [
+      -0.0026821184477528004,
+      0,
+      0,
+      -0.16726285344012098,
+      -0.11490847086563899,
+      -0.37503576761446467
+    ],
+    "outcomes": [
+      {
+        "stream": 1201,
+        "base": -26,
+        "alternative": -22
+      },
+      {
+        "stream": 602077730,
+        "base": -26,
+        "alternative": -34
+      },
+      {
+        "stream": 3477678952,
+        "base": -28,
+        "alternative": -31
+      }
+    ]
+  },
+  {
+    "seed": 1259,
+    "version": 72,
+    "seat": 1,
+    "kind": "reformUnit",
+    "x": [
+      0,
+      -4.980555555555555,
+      0,
+      0,
+      -0.013135527860154572,
+      -0.08391002050593213
+    ],
+    "outcomes": [
+      {
+        "stream": 1259,
+        "base": -24,
+        "alternative": 17
+      },
+      {
+        "stream": 302048999,
+        "base": -13,
+        "alternative": 22
+      },
+      {
+        "stream": 892479150,
+        "base": 0,
+        "alternative": 11
+      }
+    ]
+  },
+  {
+    "seed": 1259,
+    "version": 149,
+    "seat": 2,
+    "kind": "rollCharge",
+    "x": [
+      0,
+      0,
+      0,
+      0.0011880266509896134,
+      0.00457749544424213,
+      0.02423324181987585
+    ],
+    "outcomes": [
+      {
+        "stream": 1259,
+        "base": 24,
+        "alternative": 24
+      },
+      {
+        "stream": 545668043,
+        "base": 16,
+        "alternative": 16
+      },
+      {
+        "stream": 1432170437,
+        "base": 7,
+        "alternative": 7
+      }
+    ]
+  },
+  {
+    "seed": 1259,
+    "version": 182,
+    "seat": 2,
+    "kind": "reformUnit",
+    "x": [
+      -0.00010767038859338385,
+      0,
+      -0.0000861363108745844,
+      0.04216269841269844,
+      0.03187597718759272,
+      0.08428132804572264
+    ],
+    "outcomes": [
+      {
+        "stream": 1259,
+        "base": 24,
+        "alternative": 16
+      },
+      {
+        "stream": 3107178677,
+        "base": 14,
+        "alternative": 11
+      },
+      {
+        "stream": 522238821,
+        "base": 13,
+        "alternative": 21
+      }
+    ]
+  },
+  {
+    "seed": 1301,
+    "version": 118,
+    "seat": 1,
+    "kind": "reformUnit",
+    "x": [
+      0.7239379382941562,
+      0,
+      0,
+      0.2161366148392324,
+      -0.007514558891652812,
+      2.400252504561864
+    ],
+    "outcomes": [
+      {
+        "stream": 1301,
+        "base": 17,
+        "alternative": 19
+      },
+      {
+        "stream": 2379073516,
+        "base": 29,
+        "alternative": 26
+      },
+      {
+        "stream": 850953860,
+        "base": 17,
+        "alternative": 27
+      }
+    ]
+  },
+  {
+    "seed": 1301,
+    "version": 197,
+    "seat": 2,
+    "kind": "reformUnit",
+    "x": [
+      0,
+      0,
+      0,
+      -0.07632343180814488,
+      0.1141630733778844,
+      0.16618675973626718
+    ],
+    "outcomes": [
+      {
+        "stream": 1301,
+        "base": -17,
+        "alternative": -14
+      },
+      {
+        "stream": 2799536717,
+        "base": -40,
+        "alternative": -35
+      },
+      {
+        "stream": 733340400,
+        "base": -29,
+        "alternative": -33
+      }
+    ]
+  },
+  {
+    "seed": 1361,
+    "version": 75,
+    "seat": 1,
+    "kind": "reformUnit",
+    "x": [
+      -0.6374983546958302,
+      0,
+      0,
+      -0.134834535953109,
+      0.07438412849469525,
+      -1.7096415587106997
+    ],
+    "outcomes": [
+      {
+        "stream": 1361,
+        "base": 54,
+        "alternative": 52
+      },
+      {
+        "stream": 1399686517,
+        "base": 37,
+        "alternative": 37
+      },
+      {
+        "stream": 196639519,
+        "base": 28,
+        "alternative": 42
+      }
+    ]
+  },
+  {
+    "seed": 1361,
+    "version": 180,
+    "seat": 2,
+    "kind": "rollCharge",
+    "x": [
+      0.0005016225349375416,
+      0.0002512309067177476,
+      -1.0490981219176756e-7,
+      0.2797925240054871,
+      0.00350151197514037,
+      0.02704172993850218
+    ],
+    "outcomes": [
+      {
+        "stream": 1361,
+        "base": -54,
+        "alternative": -43
+      },
+      {
+        "stream": 220338310,
+        "base": -50,
+        "alternative": -45
+      },
+      {
+        "stream": 1204752997,
+        "base": -57,
+        "alternative": -40
+      }
+    ]
+  },
+  {
+    "seed": 1361,
+    "version": 197,
+    "seat": 1,
+    "kind": "proposeShot",
+    "x": [
+      -1.253284862857095,
+      0,
+      0.004120253061918655,
+      -0.3088697558420528,
+      -0.016641871066266023,
+      -1.292581151594941
+    ],
+    "outcomes": [
+      {
+        "stream": 1361,
+        "base": 54,
+        "alternative": 57
+      },
+      {
+        "stream": 3629667091,
+        "base": 45,
+        "alternative": 57
+      },
+      {
+        "stream": 407724186,
+        "base": 45,
+        "alternative": 39
+      }
+    ]
+  },
+  {
+    "seed": 1361,
+    "version": 220,
+    "seat": 2,
+    "kind": "reformUnit",
+    "x": [
+      0.007968007535116069,
+      0,
+      0,
+      0.0726346181020584,
+      0.028607707444552766,
+      0.06837854900893103
+    ],
+    "outcomes": [
+      {
+        "stream": 1361,
+        "base": -54,
+        "alternative": -54
+      },
+      {
+        "stream": 4091582513,
+        "base": -29,
+        "alternative": -29
+      },
+      {
+        "stream": 397626022,
+        "base": -49,
+        "alternative": -44
+      }
+    ]
+  },
+  {
+    "seed": 1423,
+    "version": 96,
+    "seat": 1,
+    "kind": "reformUnit",
+    "x": [
+      0,
+      -0.143620804947588,
+      0,
+      0,
+      -0.060320738077987046,
+      -0.3853301080050615
+    ],
+    "outcomes": [
+      {
+        "stream": 1423,
+        "base": -4,
+        "alternative": -3
+      },
+      {
+        "stream": 1620113815,
+        "base": 10,
+        "alternative": 23
+      },
+      {
+        "stream": 3495209743,
+        "base": -2,
+        "alternative": 27
+      }
+    ]
+  },
+  {
+    "seed": 1423,
+    "version": 154,
+    "seat": 1,
+    "kind": "proposeShot",
+    "x": [
+      -0.6374983546958302,
+      0,
+      0,
+      -0.134834535953109,
+      -0.0035597612521532235,
+      -2.1183842469454137
+    ],
+    "outcomes": [
+      {
+        "stream": 1423,
+        "base": -4,
+        "alternative": -9
+      },
+      {
+        "stream": 725349992,
+        "base": -11,
+        "alternative": -11
+      },
+      {
+        "stream": 2817512493,
+        "base": 2,
+        "alternative": -1
+      }
+    ]
+  },
+  {
+    "seed": 1423,
+    "version": 171,
+    "seat": 2,
+    "kind": "reformUnit",
+    "x": [
+      0,
+      0.2164255381711211,
+      0,
+      0,
+      0.07033829990561463,
+      0.14104383287842714
+    ],
+    "outcomes": [
+      {
+        "stream": 1423,
+        "base": 4,
+        "alternative": 0
+      },
+      {
+        "stream": 3911085907,
+        "base": 4,
+        "alternative": 0
+      },
+      {
+        "stream": 3973733793,
+        "base": 0,
+        "alternative": 0
+      }
+    ]
+  },
+  {
+    "seed": 1481,
+    "version": 92,
+    "seat": 1,
+    "kind": "reformUnit",
+    "x": [
+      0,
+      0.17650670643764155,
+      0,
+      0,
+      0.04853934427035143,
+      0.3578605090333881
+    ],
+    "outcomes": [
+      {
+        "stream": 1481,
+        "base": -4,
+        "alternative": -4
+      },
+      {
+        "stream": 1964351678,
+        "base": 28,
+        "alternative": 23
+      },
+      {
+        "stream": 2754090588,
+        "base": 1,
+        "alternative": 2
+      }
+    ]
+  },
+  {
+    "seed": 1481,
+    "version": 230,
+    "seat": 1,
+    "kind": "proposeShot",
+    "x": [
+      0,
+      -0.03011124680607047,
+      -0.03763905850758775,
+      0.13523902893066408,
+      -0.015808404573186857,
+      -0.4902115665806927
+    ],
+    "outcomes": [
+      {
+        "stream": 1481,
+        "base": -4,
+        "alternative": -6
+      },
+      {
+        "stream": 2818359606,
+        "base": -2,
+        "alternative": -2
+      },
+      {
+        "stream": 43434040,
+        "base": 13,
+        "alternative": -5
+      }
+    ]
+  },
+  {
+    "seed": 1481,
+    "version": 250,
+    "seat": 2,
+    "kind": "reformUnit",
+    "x": [
+      0.0001507385440305227,
+      -1.1243856037601803,
+      0.00012059083522441817,
+      0.17013888888888898,
+      -0.026746832171191753,
+      -0.2100508713856606
+    ],
+    "outcomes": [
+      {
+        "stream": 1481,
+        "base": 4,
+        "alternative": 0
+      },
+      {
+        "stream": 1313163880,
+        "base": -7,
+        "alternative": -2
+      },
+      {
+        "stream": 796867042,
+        "base": 5,
+        "alternative": -2
+      }
+    ]
+  },
+  {
+    "seed": 1531,
+    "version": 75,
+    "seat": 2,
+    "kind": "reformUnit",
+    "x": [
+      0,
+      0,
+      0,
+      0.04666666666666666,
+      -0.032155138437348046,
+      -0.7484541678736023
+    ],
+    "outcomes": [
+      {
+        "stream": 1531,
+        "base": -27,
+        "alternative": -22
+      },
+      {
+        "stream": 27493544,
+        "base": -18,
+        "alternative": -31
+      },
+      {
+        "stream": 216101823,
+        "base": -23,
+        "alternative": -21
+      }
+    ]
+  },
+  {
+    "seed": 1531,
+    "version": 140,
+    "seat": 2,
+    "kind": "rollCharge",
+    "x": [
+      -0.000002203106055809201,
+      0,
+      0,
+      0.06308788947677837,
+      -0.006226327898609052,
+      -0.08484806384242649
+    ],
+    "outcomes": [
+      {
+        "stream": 1531,
+        "base": -27,
+        "alternative": -9
+      },
+      {
+        "stream": 1100013028,
+        "base": -31,
+        "alternative": -9
+      },
+      {
+        "stream": 3679866843,
+        "base": -20,
+        "alternative": -20
+      }
+    ]
+  },
+  {
+    "seed": 1531,
+    "version": 171,
+    "seat": 1,
+    "kind": "proposeShot",
+    "x": [
+      0,
+      0.031086058905568592,
+      0.002383618078058536,
+      -0.30678744111538714,
+      0.0139887265075061,
+      2.885068080222876
+    ],
+    "outcomes": [
+      {
+        "stream": 1531,
+        "base": 27,
+        "alternative": 13
+      },
+      {
+        "stream": 917984101,
+        "base": 13,
+        "alternative": 22
+      },
+      {
+        "stream": 2213659829,
+        "base": 32,
+        "alternative": 22
+      }
+    ]
+  },
+  {
+    "seed": 1531,
+    "version": 219,
+    "seat": 1,
+    "kind": "reformUnit",
+    "x": [
+      0,
+      0.2997928853712306,
+      0,
+      0,
+      0.10992405796945168,
+      0.2701415379715075
+    ],
+    "outcomes": [
+      {
+        "stream": 1531,
+        "base": 27,
+        "alternative": 27
+      },
+      {
+        "stream": 3030549175,
+        "base": 13,
+        "alternative": 17
+      },
+      {
+        "stream": 3275289806,
+        "base": 13,
+        "alternative": 17
+      }
+    ]
+  },
+  {
+    "seed": 1601,
+    "version": 75,
+    "seat": 2,
+    "kind": "reformUnit",
+    "x": [
+      0,
+      -4.289541502784024,
+      0,
+      0,
+      -0.3970424636425945,
+      -3.152985520524947
+    ],
+    "outcomes": [
+      {
+        "stream": 1601,
+        "base": -20,
+        "alternative": -12
+      },
+      {
+        "stream": 144132061,
+        "base": 0,
+        "alternative": 2
+      },
+      {
+        "stream": 933492020,
+        "base": 7,
+        "alternative": 13
+      }
+    ]
+  },
+  {
+    "seed": 1601,
+    "version": 187,
+    "seat": 1,
+    "kind": "reformUnit",
+    "x": [
+      -1.5755945104191733,
+      0,
+      0,
+      -0.31110922460597257,
+      0.06718474700166813,
+      -0.3161047971214858
+    ],
+    "outcomes": [
+      {
+        "stream": 1601,
+        "base": 20,
+        "alternative": 15
+      },
+      {
+        "stream": 3271514894,
+        "base": 19,
+        "alternative": 17
+      },
+      {
+        "stream": 3346637380,
+        "base": 24,
+        "alternative": 14
+      }
+    ]
+  },
+  {
+    "seed": 1601,
+    "version": 196,
+    "seat": 1,
+    "kind": "proposeShot",
+    "x": [
+      -1.4706164425926913,
+      0,
+      0,
+      -0.3354543585137414,
+      -0.011275852276774467,
+      -0.68757430524922
+    ],
+    "outcomes": [
+      {
+        "stream": 1601,
+        "base": 20,
+        "alternative": 0
+      },
+      {
+        "stream": 377130083,
+        "base": 14,
+        "alternative": 17
+      },
+      {
+        "stream": 1194026729,
+        "base": -2,
+        "alternative": 0
+      }
+    ]
+  },
+  {
+    "seed": 1663,
+    "version": 127,
+    "seat": 2,
+    "kind": "reformUnit",
+    "x": [
+      3,
+      0,
+      0,
+      -0.18944967862634712,
+      -0.06566739038354497,
+      -0.9726931204146805
+    ],
+    "outcomes": [
+      {
+        "stream": 1663,
+        "base": -26,
+        "alternative": -28
+      },
+      {
+        "stream": 308743780,
+        "base": -31,
+        "alternative": -41
+      },
+      {
+        "stream": 1617441809,
+        "base": -18,
+        "alternative": -35
+      }
+    ]
+  },
+  {
+    "seed": 1663,
+    "version": 173,
+    "seat": 1,
+    "kind": "rollCharge",
+    "x": [
+      0,
+      0.4304120921992096,
+      0,
+      0.46628435093176157,
+      -0.10542636625493376,
+      2.9841668664353054
+    ],
+    "outcomes": [
+      {
+        "stream": 1663,
+        "base": 26,
+        "alternative": 26
+      },
+      {
+        "stream": 103275729,
+        "base": 24,
+        "alternative": 28
+      },
+      {
+        "stream": 346378774,
+        "base": 24,
+        "alternative": 24
+      }
+    ]
+  },
+  {
+    "seed": 1663,
+    "version": 197,
+    "seat": 2,
+    "kind": "rollCharge",
+    "x": [
+      -0.08388663511731502,
+      -0.45080681658678845,
+      -0.0007377357119755938,
+      0.043358120331010226,
+      -0.0372927582844747,
+      0.18111603133677323
+    ],
+    "outcomes": [
+      {
+        "stream": 1663,
+        "base": -26,
+        "alternative": -39
+      },
+      {
+        "stream": 2099482675,
+        "base": -22,
+        "alternative": -43
+      },
+      {
+        "stream": 502916219,
+        "base": -19,
+        "alternative": -33
+      }
+    ]
+  },
+  {
+    "seed": 1663,
+    "version": 212,
+    "seat": 1,
+    "kind": "reformUnit",
+    "x": [
+      0,
+      0,
+      0,
+      0,
+      0.08600756873315102,
+      0.5261047436886617
+    ],
+    "outcomes": [
+      {
+        "stream": 1663,
+        "base": 26,
+        "alternative": 21
+      },
+      {
+        "stream": 4029899567,
+        "base": 21,
+        "alternative": 22
+      },
+      {
+        "stream": 1949159041,
+        "base": 27,
+        "alternative": 27
+      }
+    ]
+  },
+  {
+    "seed": 1723,
+    "version": 99,
+    "seat": 2,
+    "kind": "reformUnit",
+    "x": [
+      -0.00003445452434983377,
+      -0.00008613631087461826,
+      -0.00003445452434983377,
+      -0.0972222222222223,
+      0.002631762794924386,
+      0.0206682000553311
+    ],
+    "outcomes": [
+      {
+        "stream": 1723,
+        "base": -37,
+        "alternative": -16
+      },
+      {
+        "stream": 220573944,
+        "base": -44,
+        "alternative": -42
+      },
+      {
+        "stream": 550901050,
+        "base": -43,
+        "alternative": -28
+      }
+    ]
+  },
+  {
+    "seed": 1723,
+    "version": 134,
+    "seat": 1,
+    "kind": "proposeShot",
+    "x": [
+      -0.9942016601562502,
+      0,
+      -0.0400510219783754,
+      0.04078987121582023,
+      -0.016821429230917617,
+      -1.2334043237359262
+    ],
+    "outcomes": [
+      {
+        "stream": 1723,
+        "base": 37,
+        "alternative": 37
+      },
+      {
+        "stream": 2889010862,
+        "base": 30,
+        "alternative": 41
+      },
+      {
+        "stream": 1414700722,
+        "base": 30,
+        "alternative": 35
+      }
+    ]
+  },
+  {
+    "seed": 1723,
+    "version": 161,
+    "seat": 2,
+    "kind": "rollCharge",
+    "x": [
+      -0.02104587420414818,
+      0,
+      0,
+      -0.3757530677398704,
+      0.05242603948399749,
+      0.19619696597690428
+    ],
+    "outcomes": [
+      {
+        "stream": 1723,
+        "base": -37,
+        "alternative": -42
+      },
+      {
+        "stream": 2908631036,
+        "base": -37,
+        "alternative": -29
+      },
+      {
+        "stream": 3698231445,
+        "base": -44,
+        "alternative": -32
+      }
+    ]
+  },
+  {
+    "seed": 1723,
+    "version": 184,
+    "seat": 1,
+    "kind": "reformUnit",
+    "x": [
+      0,
+      0,
+      0,
+      0.17614468015741802,
+      0.14253126960565848,
+      -0.1472226672945144
+    ],
+    "outcomes": [
+      {
+        "stream": 1723,
+        "base": 37,
+        "alternative": 39
+      },
+      {
+        "stream": 3760977176,
+        "base": 52,
+        "alternative": 42
+      },
+      {
+        "stream": 1810909784,
+        "base": 47,
+        "alternative": 37
+      }
+    ]
+  },
+  {
+    "seed": 1789,
+    "version": 73,
+    "seat": 2,
+    "kind": "reformUnit",
+    "x": [
+      0,
+      0,
+      0,
+      0,
+      0,
+      0
+    ],
+    "outcomes": [
+      {
+        "stream": 1789,
+        "base": -7,
+        "alternative": -7
+      },
+      {
+        "stream": 3562135200,
+        "base": 4,
+        "alternative": -3
+      },
+      {
+        "stream": 129419437,
+        "base": -15,
+        "alternative": -18
+      }
+    ]
+  },
+  {
+    "seed": 1789,
+    "version": 127,
+    "seat": 2,
+    "kind": "proposeShot",
+    "x": [
+      0,
+      0,
+      0,
+      0.031172839506172844,
+      0,
+      0
+    ],
+    "outcomes": [
+      {
+        "stream": 1789,
+        "base": -7,
+        "alternative": -7
+      },
+      {
+        "stream": 1395332480,
+        "base": 7,
+        "alternative": -21
+      },
+      {
+        "stream": 3598748367,
+        "base": 3,
+        "alternative": 3
+      }
+    ]
+  },
+  {
+    "seed": 1789,
+    "version": 171,
+    "seat": 1,
+    "kind": "proposeShot",
+    "x": [
+      0.013786408461949104,
+      -0.06622305011491925,
+      0,
+      -0.10576617186823342,
+      -0.04635613508044334,
+      -3.0485101405042334
+    ],
+    "outcomes": [
+      {
+        "stream": 1789,
+        "base": 7,
+        "alternative": -29
+      },
+      {
+        "stream": 3204113412,
+        "base": -17,
+        "alternative": -9
+      },
+      {
+        "stream": 2237462906,
+        "base": -12,
+        "alternative": -7
+      }
+    ]
+  },
+  {
+    "seed": 1789,
+    "version": 231,
+    "seat": 1,
+    "kind": "reformUnit",
+    "x": [
+      0,
+      0.07158583468219426,
+      0.015863661609802904,
+      0,
+      0.013805839545851684,
+      0.07352512141107903
+    ],
+    "outcomes": [
+      {
+        "stream": 1789,
+        "base": 7,
+        "alternative": 7
+      },
+      {
+        "stream": 1831624472,
+        "base": -3,
+        "alternative": -3
+      },
+      {
+        "stream": 1653679971,
+        "base": -8,
+        "alternative": -8
+      }
+    ]
+  },
+  {
+    "seed": 1823,
+    "version": 78,
+    "seat": 2,
+    "kind": "reformUnit",
+    "x": [
+      -0.002574279357499036,
+      0,
+      0,
+      -0.04358077086123513,
+      0.002398265709085523,
+      0.011401133661166352
+    ],
+    "outcomes": [
+      {
+        "stream": 1823,
+        "base": -31,
+        "alternative": -17
+      },
+      {
+        "stream": 1033294685,
+        "base": -37,
+        "alternative": -44
+      },
+      {
+        "stream": 3160329474,
+        "base": -20,
+        "alternative": -36
+      }
+    ]
+  },
+  {
+    "seed": 1823,
+    "version": 156,
+    "seat": 2,
+    "kind": "rollCharge",
+    "x": [
+      0.023424030058862788,
+      0,
+      -0.019365562439359336,
+      -0.16933931774370617,
+      -0.09957586793316264,
+      -0.40837452939734087
+    ],
+    "outcomes": [
+      {
+        "stream": 1823,
+        "base": -31,
+        "alternative": -45
+      },
+      {
+        "stream": 3732129059,
+        "base": -23,
+        "alternative": -41
+      },
+      {
+        "stream": 3691530013,
+        "base": -16,
+        "alternative": -43
+      }
+    ]
+  },
+  {
+    "seed": 1823,
+    "version": 238,
+    "seat": 1,
+    "kind": "reformUnit",
+    "x": [
+      0,
+      -4.690050439850031,
+      -4.690050439850031,
+      -0.30571959607516264,
+      0.03224085265079228,
+      -0.1628304057824275
+    ],
+    "outcomes": [
+      {
+        "stream": 1823,
+        "base": 31,
+        "alternative": 10
+      },
+      {
+        "stream": 284044803,
+        "base": 24,
+        "alternative": 7
+      },
+      {
+        "stream": 536745339,
+        "base": 27,
+        "alternative": 9
+      }
+    ]
+  },
+  {
+    "seed": 1877,
+    "version": 78,
+    "seat": 1,
+    "kind": "reformUnit",
+    "x": [
+      0,
+      0,
+      0,
+      0,
+      0.06046560308661943,
+      0.5559417862578018
+    ],
+    "outcomes": [
+      {
+        "stream": 1877,
+        "base": 42,
+        "alternative": 36
+      },
+      {
+        "stream": 37848809,
+        "base": 50,
+        "alternative": 49
+      },
+      {
+        "stream": 1219022690,
+        "base": 43,
+        "alternative": 50
+      }
+    ]
+  },
+  {
+    "seed": 1877,
+    "version": 140,
+    "seat": 1,
+    "kind": "proposeShot",
+    "x": [
+      -1.412086486816407,
+      0,
+      -0.036642776237120867,
+      0.04078987121582023,
+      -0.015389966019590806,
+      -1.2273081795639427
+    ],
+    "outcomes": [
+      {
+        "stream": 1877,
+        "base": 42,
+        "alternative": 42
+      },
+      {
+        "stream": 1009408078,
+        "base": 35,
+        "alternative": 40
+      },
+      {
+        "stream": 4097065444,
+        "base": 40,
+        "alternative": 40
+      }
+    ]
+  },
+  {
+    "seed": 1877,
+    "version": 224,
+    "seat": 2,
+    "kind": "reformUnit",
+    "x": [
+      -0.00016509459584295347,
+      -0.00010760573901702486,
+      0,
+      -0.18634259259259273,
+      0.0008091098266301278,
+      0.0035450936356822282
+    ],
+    "outcomes": [
+      {
+        "stream": 1877,
+        "base": -42,
+        "alternative": -49
+      },
+      {
+        "stream": 4026066881,
+        "base": -47,
+        "alternative": -42
+      },
+      {
+        "stream": 2500662027,
+        "base": -40,
+        "alternative": -44
+      }
+    ]
+  },
+  {
+    "seed": 1877,
+    "version": 234,
+    "seat": 2,
+    "kind": "proposeShot",
+    "x": [
+      0,
+      0,
+      0,
+      0.031172839506172844,
+      0,
+      0
+    ],
+    "outcomes": [
+      {
+        "stream": 1877,
+        "base": -42,
+        "alternative": -46
+      },
+      {
+        "stream": 791019504,
+        "base": -45,
+        "alternative": -45
+      },
+      {
+        "stream": 3844490945,
+        "base": -44,
+        "alternative": -44
+      }
+    ]
+  },
+  {
+    "seed": 1931,
+    "version": 72,
+    "seat": 1,
+    "kind": "reformUnit",
+    "x": [
+      0,
+      -4.976517594687022,
+      0,
+      0,
+      -0.01143958429537042,
+      -0.07307629834318478
+    ],
+    "outcomes": [
+      {
+        "stream": 1931,
+        "base": 18,
+        "alternative": 46
+      },
+      {
+        "stream": 784620184,
+        "base": 7,
+        "alternative": 47
+      },
+      {
+        "stream": 3563987994,
+        "base": 13,
+        "alternative": 14
+      }
+    ]
+  },
+  {
+    "seed": 1931,
+    "version": 127,
+    "seat": 1,
+    "kind": "proposeShot",
+    "x": [
+      -0.24087886764540298,
+      0,
+      -0.40146477940900493,
+      0.134834535953109,
+      0.007084489906550306,
+      2.1399893011048
+    ],
+    "outcomes": [
+      {
+        "stream": 1931,
+        "base": 18,
+        "alternative": 27
+      },
+      {
+        "stream": 2181233290,
+        "base": 27,
+        "alternative": 27
+      },
+      {
+        "stream": 2758926480,
+        "base": 12,
+        "alternative": 23
+      }
+    ]
+  },
+  {
+    "seed": 1931,
+    "version": 195,
+    "seat": 2,
+    "kind": "reformUnit",
+    "x": [
+      0,
+      0,
+      0,
+      -0.014880952380952328,
+      0.060657486904778346,
+      0.20087976139818453
+    ],
+    "outcomes": [
+      {
+        "stream": 1931,
+        "base": -18,
+        "alternative": -16
+      },
+      {
+        "stream": 3385973918,
+        "base": -6,
+        "alternative": -9
+      },
+      {
+        "stream": 2879079196,
+        "base": -16,
+        "alternative": -21
+      }
+    ]
+  },
+  {
+    "seed": 1993,
+    "version": 99,
+    "seat": 1,
+    "kind": "reformUnit",
+    "x": [
+      0,
+      0.19720376726654987,
+      0.07888150690661977,
+      0,
+      0.05324501716196839,
+      0.4895532077625553
+    ],
+    "outcomes": [
+      {
+        "stream": 1993,
+        "base": -6,
+        "alternative": -7
+      },
+      {
+        "stream": 1094058579,
+        "base": -9,
+        "alternative": -12
+      },
+      {
+        "stream": 1006529203,
+        "base": 7,
+        "alternative": 0
+      }
+    ]
+  },
+  {
+    "seed": 1993,
+    "version": 171,
+    "seat": 2,
+    "kind": "reformUnit",
+    "x": [
+      -0.07641463152652317,
+      -0.027203873087788377,
+      -0.04775914470407698,
+      -0.13360337647184145,
+      0.33700722812030703,
+      0.6387758043166859
+    ],
+    "outcomes": [
+      {
+        "stream": 1993,
+        "base": 6,
+        "alternative": 1
+      },
+      {
+        "stream": 1822238544,
+        "base": -1,
+        "alternative": -6
+      },
+      {
+        "stream": 380830265,
+        "base": 7,
+        "alternative": 7
+      }
+    ]
+  },
+  {
+    "seed": 1993,
+    "version": 184,
+    "seat": 2,
+    "kind": "rollCharge",
+    "x": [
+      -0.10188454535181025,
+      0.00047076314702509947,
+      -0.0391863635968501,
+      -0.09680922343945621,
+      0.04083388395918508,
+      0.051597318621001365
+    ],
+    "outcomes": [
+      {
+        "stream": 1993,
+        "base": 6,
+        "alternative": 1
+      },
+      {
+        "stream": 2275943772,
+        "base": 3,
+        "alternative": 9
+      },
+      {
+        "stream": 1022786832,
+        "base": 11,
+        "alternative": 3
+      }
+    ]
+  },
+  {
+    "seed": 1993,
+    "version": 270,
+    "seat": 1,
+    "kind": "proposeShot",
+    "x": [
+      3.7246650538806882,
+      0,
+      0,
+      -0.034103532785603186,
+      0,
+      0
+    ],
+    "outcomes": [
+      {
+        "stream": 1993,
+        "base": -6,
+        "alternative": -6
+      },
+      {
+        "stream": 2412355808,
+        "base": -11,
+        "alternative": -6
+      },
+      {
+        "stream": 4281691328,
+        "base": -11,
+        "alternative": -6
+      }
+    ]
+  },
+  {
+    "seed": 5521,
+    "version": 140,
+    "seat": 2,
+    "kind": "reformUnit",
+    "x": [
+      0,
+      0,
+      0,
+      0,
+      0.3905604777388181,
+      2.067673937446141
+    ],
+    "outcomes": [
+      {
+        "stream": 5521,
+        "base": 7,
+        "alternative": 8
+      }
+    ]
+  },
+  {
+    "seed": 5521,
+    "version": 53,
+    "seat": 2,
+    "kind": "reformUnit",
+    "x": [
+      0,
+      0,
+      0,
+      0,
+      0.11511120113778245,
+      1.2188249660011985
+    ],
+    "outcomes": [
+      {
+        "stream": 5521,
+        "base": 7,
+        "alternative": 3
+      }
+    ]
+  },
+  {
+    "seed": 5573,
+    "version": 104,
+    "seat": 1,
+    "kind": "reformUnit",
+    "x": [
+      -3.579457496771681,
+      0,
+      0,
+      -0.5992873088849888,
+      0.16778893664534517,
+      -3.7702483276671885
+    ],
+    "outcomes": [
+      {
+        "stream": 5573,
+        "base": -3,
+        "alternative": 3
+      }
+    ]
+  },
+  {
+    "seed": 5573,
+    "version": 124,
+    "seat": 2,
+    "kind": "reformUnit",
+    "x": [
+      0,
+      0,
+      0,
+      -0.004960317460317443,
+      0.37094523380877614,
+      1.963828487221352
+    ],
+    "outcomes": [
+      {
+        "stream": 5573,
+        "base": 6,
+        "alternative": 20
+      }
+    ]
+  },
+  {
+    "seed": 5573,
+    "version": 76,
+    "seat": 2,
+    "kind": "reformUnit",
+    "x": [
+      0,
+      0,
+      0,
+      0,
+      0.14248081894118522,
+      1.1314657756065247
+    ],
+    "outcomes": [
+      {
+        "stream": 5573,
+        "base": 6,
+        "alternative": 16
+      }
+    ]
+  },
+  {
+    "seed": 5641,
+    "version": 72,
+    "seat": 2,
+    "kind": "reformUnit",
+    "x": [
+      0,
+      0,
+      0,
+      -0.014880952380952384,
+      0.15495381084171972,
+      1.230516044686588
+    ],
+    "outcomes": [
+      {
+        "stream": 5641,
+        "base": -15,
+        "alternative": -29
+      }
+    ]
+  },
+  {
+    "seed": 5641,
+    "version": 72,
+    "seat": 2,
+    "kind": "reformUnit",
+    "x": [
+      0,
+      0,
+      0,
+      -0.014880952380952384,
+      0.17017948782185485,
+      1.3514258804208583
+    ],
+    "outcomes": [
+      {
+        "stream": 5641,
+        "base": -15,
+        "alternative": -22
+      }
+    ]
+  },
+  {
+    "seed": 5839,
+    "version": 95,
+    "seat": 2,
+    "kind": "reformUnit",
+    "x": [
+      0,
+      0,
+      0,
+      -0.059523809523809534,
+      0.4043249264240535,
+      4.017015815784026
+    ],
+    "outcomes": [
+      {
+        "stream": 5839,
+        "base": -20,
+        "alternative": -33
+      }
+    ]
+  },
+  {
+    "seed": 5839,
+    "version": 95,
+    "seat": 2,
+    "kind": "reformUnit",
+    "x": [
+      0,
+      0,
+      0,
+      -0.07440476190476192,
+      0.48178126908292784,
+      4.7865537125575734
+    ],
+    "outcomes": [
+      {
+        "stream": 5839,
+        "base": -20,
+        "alternative": -26
+      }
+    ]
+  },
+  {
+    "seed": 5897,
+    "version": 100,
+    "seat": 1,
+    "kind": "reformUnit",
+    "x": [
+      -1.9952106661485802,
+      0,
+      0,
+      -0.5866149602890982,
+      0.11129534055534379,
+      -1.9871339206771763
+    ],
+    "outcomes": [
+      {
+        "stream": 5897,
+        "base": 2,
+        "alternative": 0
+      }
+    ]
+  },
+  {
+    "seed": 5897,
+    "version": 74,
+    "seat": 2,
+    "kind": "reformUnit",
+    "x": [
+      0,
+      0,
+      0,
+      -0.014880952380952384,
+      0.24823052517674984,
+      1.9712431875778627
+    ],
+    "outcomes": [
+      {
+        "stream": 5897,
+        "base": 7,
+        "alternative": 4
+      }
+    ]
+  },
+  {
+    "seed": 5897,
+    "version": 74,
+    "seat": 2,
+    "kind": "reformUnit",
+    "x": [
+      0,
+      0,
+      0,
+      -0.014880952380952384,
+      0.2912489268781338,
+      2.3128600424508092
+    ],
+    "outcomes": [
+      {
+        "stream": 5897,
+        "base": 7,
+        "alternative": -1
+      }
+    ]
+  },
+  {
+    "seed": 6011,
+    "version": 55,
+    "seat": 2,
+    "kind": "reformUnit",
+    "x": [
+      0,
+      0,
+      0,
+      0,
+      0.25296775797309284,
+      2.6784832054867214
+    ],
+    "outcomes": [
+      {
+        "stream": 6011,
+        "base": -23,
+        "alternative": -7
+      }
+    ]
+  },
+  {
+    "seed": 6011,
+    "version": 54,
+    "seat": 2,
+    "kind": "reformUnit",
+    "x": [
+      0,
+      0,
+      -3.7791786839881936,
+      0,
+      0.29299711584283356,
+      2.1942565487666084
+    ],
+    "outcomes": [
+      {
+        "stream": 6011,
+        "base": -23,
+        "alternative": -27
+      }
+    ]
+  },
+  {
+    "seed": 6131,
+    "version": 91,
+    "seat": 2,
+    "kind": "reformUnit",
+    "x": [
+      0,
+      0,
+      0,
+      0,
+      0.181954427869376,
+      1.4449327943521189
+    ],
+    "outcomes": [
+      {
+        "stream": 6131,
+        "base": -18,
+        "alternative": 19
+      }
+    ]
+  },
+  {
+    "seed": 6257,
+    "version": 73,
+    "seat": 2,
+    "kind": "reformUnit",
+    "x": [
+      0,
+      0,
+      0,
+      0,
+      0.33958897210544803,
+      2.006893083624723
+    ],
+    "outcomes": [
+      {
+        "stream": 6257,
+        "base": -5,
+        "alternative": 21
+      }
+    ]
+  },
+  {
+    "seed": 6311,
+    "version": 145,
+    "seat": 2,
+    "kind": "reformUnit",
+    "x": [
+      -0.02479561370611494,
+      1.8563767262591515,
+      0,
+      -0.04598269868802815,
+      0.2821344373149033,
+      1.2733193640610272
+    ],
+    "outcomes": [
+      {
+        "stream": 6311,
+        "base": -28,
+        "alternative": -24
+      }
+    ]
+  },
+  {
+    "seed": 6311,
+    "version": 145,
+    "seat": 2,
+    "kind": "reformUnit",
+    "x": [
+      -0.02479561370611494,
+      1.7719129161894678,
+      0,
+      -0.04598269868802815,
+      0.2694648658044507,
+      1.2131294549485854
+    ],
+    "outcomes": [
+      {
+        "stream": 6311,
+        "base": -28,
+        "alternative": -31
+      }
+    ]
+  },
+  {
+    "seed": 6421,
+    "version": 72,
+    "seat": 2,
+    "kind": "reformUnit",
+    "x": [
+      0,
+      0,
+      0,
+      -0.050850913286075876,
+      0.3069238321685668,
+      1.8048752011250926
+    ],
+    "outcomes": [
+      {
+        "stream": 6421,
+        "base": -13,
+        "alternative": -10
+      }
+    ]
+  }
+]

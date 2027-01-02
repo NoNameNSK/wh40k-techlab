@@ -8,6 +8,9 @@ import {challenger,planConsequences,type SearchSession} from './consequence-bot.
 
 import {tacticalPair} from './tactical.ts';
 import {acceptTactic,predict,type Specialists,type Tactic} from '../../apps/server/practice/specialists.ts';
+import type {Action} from '../../apps/server/practice/simulator.ts';
+import {invalidMovementPositions} from '@techlab/protocol';
+import {selectTrade,type TradeModel} from '../../apps/server/practice/strategic-trade.ts';
 import {protectMover} from '../../apps/server/practice/foresight.ts';
 import type {ResponseModel} from '../../apps/server/practice/preservation.ts';
 import {executeOpening,exploreOpening,rankOpening} from './mission-openings.ts';
@@ -15,7 +18,7 @@ import {pairedDecision,type EffectSession} from './counterfactual.ts';
 
 const [variant,seedArg,page,side]=process.argv.slice(2);
 const seed=Number(seedArg),seat=Number(side);
-assert.ok(['control','pilot','revised','adaptive','tuned','confirmed','modeled','calibrated','paired','stable','guarded','streams','risk','specialists','adjusted','evidence','explore','mission','prepared','anticipate','steward','sentinel'].includes(variant)&&Number.isSafeInteger(seed)&&seed>=0&&seed<=0xffffffff&&
+assert.ok(['control','pilot','revised','adaptive','tuned','confirmed','modeled','calibrated','paired','stable','guarded','streams','risk','specialists','adjusted','evidence','explore','mission','prepared','anticipate','steward','sentinel','exchange','bargain'].includes(variant)&&Number.isSafeInteger(seed)&&seed>=0&&seed<=0xffffffff&&
   (seat===1||seat===2)&&['9','10','11'].includes(page));
 const ordinal=Number(process.argv[6]);
 if(variant==='explore')assert.ok(Number.isSafeInteger(ordinal)&&ordinal>=0,'explore needs an opening ordinal');
@@ -53,10 +56,14 @@ const tactical:{version:number;kind:Tactic;round:number;x:number[];gain:number;c
 const used=new Set<string>();
 const prepared=variant==='prepared';
 const trade=variant==='sentinel';
-const balanced=variant==='steward'||trade;
+const exchange:TradeModel|undefined=variant==='exchange'||variant==='bargain'?JSON.parse(await readFile('scripts/practice/trade-model.json','utf8')):undefined;
+const trades:(NonNullable<ReturnType<typeof selectTrade>>['trace']&{version:number;original:Action;selected:Action})[]=[];
+const correctedMoves:number[]=[];
+const balanced=variant==='steward'||trade||!!exchange;
 const response:ResponseModel|undefined=variant==='anticipate'||balanced?
   JSON.parse(await readFile('scripts/practice/preservation-model.json','utf8')):undefined;
 if(response)assert.ok(![...response.training,...response.validation].includes(seed));
+if(exchange)assert.ok(exchange.valueHash===contentHash(response)&&![...exchange.training,...exchange.validation].includes(seed));
 const preservation:(NonNullable<ReturnType<typeof protectMover>>['trace']&{version:number})[]=[];
 const assignments:(NonNullable<ReturnType<typeof executeOpening>>['trace']&{version:number})[]=[];
 const opening=variant==='mission'||prepared||response?JSON.parse(await readFile('scripts/practice/mission-model.json','utf8')):undefined;
@@ -89,6 +96,34 @@ const game=await runPracticeGame(scenario,{seed,policies:{1:labPolicy(),2:labPol
         if(movement){
           assignments.push({...movement.trace,version:sim.version});
           d.action=movement.action;
+        }
+      }
+      if(exchange&&response&&!trades.some(t=>t.kind===a.type&&t.changed)){
+        const original=d.action;
+        const choices=[a,...d.alternatives??[]].filter(c=>c!==original);
+        const decision=selectTrade(view,actor,original,choices,exchange,response.weights,variant==='bargain');
+        if(decision){
+          d.action=decision.action;
+          trades.push({...decision.trace,version:sim.version,original,selected:d.action});
+        }
+      }
+      // A reform can be accepted provisionally yet make phase completion impossible.
+      if(variant==='bargain'&&d.action.type==='reformUnit'&&view.phase===1){
+        const valid=async(action:Extract<Action,{type:'reformUnit'}>)=>{
+          const step=await sim.fork().dispatch(actor,action);
+          return !invalidMovementPositions(step.after,new Set(action.moves.map(m=>m.id))).length;
+        };
+        if(!await valid(d.action)){
+          const rejected=d.action;
+          for(const other of [a,...d.alternatives??[]]){
+            if(other.type==='reformUnit'&&other.id===rejected.id&&await valid(other)){
+              d.action=other;
+              break;
+            }
+          }
+          if(d.action===rejected)throw Error('No phase-safe reform for '+rejected.id);
+          correctedMoves.push(sim.version);
+          if(trades.at(-1)?.version===sim.version)trades.pop();
         }
       }
       return;
@@ -133,7 +168,7 @@ const replay=await replayTape(scenario.config,game.tape);
 const points=([1,2] as const).map(i=>{
   const p=game.state.scores?.[i];return (p?.primary??0)+(p?.secondary??0)+(p?.battleReady??0);
 });
-const report={name,variant,seed,page,seat,...(response?{preservation,responseHash:contentHash(response)}:{}),...(opening?{openings,assignments,modelHash:contentHash(opening)}:{}),...(specialists?{tactical,modelHash:contentHash(specialists)}:{}),...(paired?{effects,modelHash:contentHash(paired.model)}:{}),...(session&&'model' in session?{modelHash:contentHash(session.model)}:{}),first:game.state.firstPlayer,layout:game.state.layout?.id,points,
+const report={name,variant,seed,page,seat,...(exchange?{trades,correctedMoves,tradeHash:contentHash(exchange)}:{}),...(response?{preservation,responseHash:contentHash(response)}:{}),...(opening?{openings,assignments,modelHash:contentHash(opening)}:{}),...(specialists?{tactical,modelHash:contentHash(specialists)}:{}),...(paired?{effects,modelHash:contentHash(paired.model)}:{}),...(session&&'model' in session?{modelHash:contentHash(session.model)}:{}),first:game.state.firstPlayer,layout:game.state.layout?.id,points,
   digest:game.digest,commands:game.metrics.commands,finished:game.finished,round:game.state.round,illegal:game.illegal,
   failure:game.failure,fallback:game.decisions.filter(d=>d.fallback).length,replay:replay.ok,trace};
 export type MatchReport=typeof report;

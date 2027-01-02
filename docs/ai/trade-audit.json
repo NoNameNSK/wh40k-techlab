@@ -1,0 +1,100 @@
+[
+  {
+    "name": "bargain-6553-10-2",
+    "unit": "2-1",
+    "round": 3,
+    "before": 6,
+    "baseline": {
+      "wounds": 6,
+      "finished": false
+    },
+    "alternative": {
+      "wounds": 6,
+      "finished": false
+    }
+  },
+  {
+    "name": "bargain-6733-10-1",
+    "unit": "1-0",
+    "round": 2,
+    "before": 10,
+    "baseline": {
+      "wounds": 10,
+      "finished": false
+    },
+    "alternative": {
+      "wounds": 10,
+      "finished": false
+    }
+  },
+  {
+    "name": "bargain-6803-11-2",
+    "unit": "2-1",
+    "round": 2,
+    "before": 6,
+    "baseline": {
+      "wounds": 6,
+      "finished": false
+    },
+    "alternative": {
+      "wounds": 3,
+      "finished": false
+    }
+  },
+  {
+    "name": "bargain-6863-9-1",
+    "unit": "1-0",
+    "round": 3,
+    "before": 10,
+    "baseline": {
+      "wounds": 10,
+      "finished": false
+    },
+    "alternative": {
+      "wounds": 10,
+      "finished": false
+    }
+  },
+  {
+    "name": "bargain-6863-9-2",
+    "unit": "2-3",
+    "round": 4,
+    "before": 3,
+    "baseline": {
+      "wounds": 3,
+      "finished": false
+    },
+    "alternative": {
+      "wounds": 0,
+      "finished": false
+    }
+  },
+  {
+    "name": "bargain-6917-10-1",
+    "unit": "1-2",
+    "round": 2,
+    "before": 14,
+    "baseline": {
+      "wounds": 14,
+      "finished": false
+    },
+    "alternative": {
+      "wounds": 14,
+      "finished": false
+    }
+  },
+  {
+    "name": "bargain-7039-11-2",
+    "unit": "2-1",
+    "round": 2,
+    "before": 6,
+    "baseline": {
+      "wounds": 4,
+      "finished": false
+    },
+    "alternative": {
+      "wounds": 2,
+      "finished": false
+    }
+  }
+]
