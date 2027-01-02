@@ -24,15 +24,16 @@ import {pairedDecision,type EffectSession} from './counterfactual.ts';
 
 const [variant,seedArg,page,side]=process.argv.slice(2);
 const seed=Number(seedArg),seat=Number(side);
-assert.ok(['control','pilot','revised','adaptive','tuned','confirmed','modeled','calibrated','paired','stable','guarded','streams','risk','specialists','adjusted','evidence','explore','mission','prepared','anticipate','steward','sentinel','exchange','bargain','forecast','verified','closing','squad','coordinated','linked','turn','adaptiveTurn','selectiveTurn','counterTurn','robustTurn'].includes(variant)&&Number.isSafeInteger(seed)&&seed>=0&&seed<=0xffffffff&&
+assert.ok(['control','pilot','revised','adaptive','tuned','confirmed','modeled','calibrated','paired','stable','guarded','streams','risk','specialists','adjusted','evidence','explore','mission','prepared','anticipate','steward','sentinel','exchange','bargain','forecast','verified','closing','squad','coordinated','linked','turn','adaptiveTurn','selectiveTurn','counterTurn','robustTurn','replyTurn'].includes(variant)&&Number.isSafeInteger(seed)&&seed>=0&&seed<=0xffffffff&&
   (seat===1||seat===2)&&['9','10','11'].includes(page));
-const chooser:CounterModel|undefined=['counterTurn','robustTurn'].includes(variant)?
-  JSON.parse(await readFile(variant==='robustTurn'?'scripts/practice/turn-choice-robust.json':'scripts/practice/turn-choice-model.json','utf8')):undefined;
+const chooser:CounterModel|undefined=['counterTurn','robustTurn','replyTurn'].includes(variant)?
+  JSON.parse(await readFile(variant==='replyTurn'?'scripts/practice/reply-model.json':variant==='robustTurn'?'scripts/practice/turn-choice-robust.json':'scripts/practice/turn-choice-model.json','utf8')):undefined;
 const executor:TurnModel|undefined=chooser?JSON.parse(await readFile('scripts/practice/turn-model.json','utf8')):undefined;
 const prices:ResponseModel|undefined=chooser?JSON.parse(await readFile('scripts/practice/preservation-model.json','utf8')):undefined;
 const counter=new CounterSession();
 if(chooser){
   assert.deepEqual(chooser.inputs,inputs);
+  assert.equal(!!chooser.reply,variant==='replyTurn');
   assert.ok(variant==='robustTurn'?(chooser.streams?.length??0)>=2:!chooser.streams);
   assert.ok(!chooser.seeds.includes(seed)&&!executor!.seeds.includes(seed));
   assert.equal(chooser.model,contentHash(executor));
@@ -118,7 +119,7 @@ const game=await runPracticeGame(scenario,{seed,policies:{1:labPolicy(),2:labPol
       const base=refineDecision(view,actor,d,'control').action;
       d.action=base;
       if(view.active===seat){
-        counter.begin(actor===seat?view:sim.observe(seat),seat,sim.version,chooser,executor);
+        counter.begin(actor===seat?view:sim.observe(seat),seat,sim.version,chooser,executor,{page:Number(page),lineup});
         if(actor!==seat)counter.plan?.interrupted();
         else d.action=counter.decide(view,actor,sim.version,base,[selectedBeforeRefinement,...d.alternatives??[]],prices.weights);
       }

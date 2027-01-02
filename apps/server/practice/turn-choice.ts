@@ -3,6 +3,8 @@ import {formation,utility} from './team-position.ts';
 import {FullTurn,styles,type Style,type TurnModel} from './full-turn.ts';
 import type {Action} from './simulator.ts';
 
+import {forecast,replyFeatures,type ReplyModel} from './reply-model.ts';
+
 export const arms=['v5',...styles] as const;
 export type Arm=typeof arms[number];
 export const inputs=['bias','late','first','margin','flags','army','exposure','pressure','cards'] as const;
@@ -27,20 +29,23 @@ export function rankPlans(x:number[],weights:StrategyWeights,streams:StrategyWei
 export function selectArm(rank:ReturnType<typeof rankPlans>,robust:boolean):Arm{
   return rank[0].gain>(robust ? .25:0)?rank[0].style:'v5';
 }
-export type CounterModel={streams?:StrategyWeights[];weights:StrategyWeights;inputs:string[];seeds:number[];model:string;values:string};
-export type TurnChoice={round:number;version:number;arm:Arm;x:number[];rank:ReturnType<typeof rankPlans>};
+export type CounterModel={reply?:ReplyModel;streams?:StrategyWeights[];weights?:StrategyWeights;inputs:string[];seeds:number[];model:string;values:string};
+export type TurnChoice={round:number;version:number;arm:Arm;x:number[];baseline?:number;rank:ReturnType<typeof rankPlans>};
 export class CounterSession{
   choices:TurnChoice[]=[];
   changes:FullTurn['changes']=[];
   start?:Snapshot;
   plan?:FullTurn;
-  begin(s:Snapshot,seat:Seat,version:number,model:CounterModel,turn:TurnModel){
+  begin(s:Snapshot,seat:Seat,version:number,model:CounterModel,turn:TurnModel,scenario?:{page:number;lineup:number}){
     if(!s.firstPlayer||s.preBattle||s.active!==seat||s.phase!==0||s.round<2||s.round>4||s.round===this.start?.round)return;
-    const x=context(s,seat),rank=rankPlans(x,model.weights,model.streams);
+    const x=context(s,seat);
+    if(model.reply&&!scenario)throw Error('missing deployment and roster for reply forecast');
+    const prediction=model.reply?forecast(replyFeatures(x,seat,scenario!.lineup,scenario!.page),model.reply):undefined;
+    const rank=prediction?.rank??rankPlans(x,model.weights!,model.streams);
     const arm=selectArm(rank,!!model.streams);
     this.start=s;
     this.plan=armedPlanner(turn,arm);
-    this.choices.push({round:s.round,version,arm,x,rank});
+    this.choices.push({round:s.round,version,arm,x,rank,...(prediction?{baseline:prediction.baseline}:{})});
   }
   decide(s:Snapshot,actor:Seat,version:number,base:Action,choices:Action[],values:number[]){
     if(!this.plan||!this.start||this.start.round!==s.round||s.active!==actor)return base;
