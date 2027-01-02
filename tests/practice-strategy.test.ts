@@ -1,7 +1,8 @@
+import {screenProposal} from '../scripts/practice/screen-proposal.ts';
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { buildTurnPlan, analyzeArmy, scorePosition, scoreCandidate } from '../apps/server/practice/strategy.ts';
-import { buildBoundaryExercises, buildExercises, exerciseSnapshot, runExercises } from '../apps/server/practice/exercises.ts';
+import { evaluateVariant, buildBoundaryExercises, buildExercises, exerciseSnapshot, runExercises } from '../apps/server/practice/exercises.ts';
 import { observePlayer } from '../apps/server/practice/observation.ts';
 import { PracticeSimulator, contentHash } from '../apps/server/practice/simulator.ts';
 import { realArmies } from './agent-player-real-rosters.ts';
@@ -201,7 +202,7 @@ test('Secure Asset real R3/R5 Necron plans preserve forward objectives without i
       ['capture','deny','hold','mission'].includes(a.task)),context+' forward primary objective is assigned');
     if(s.phase===2){
       const primary=objectiveMissionActions(s,seat);
-      assert.deepEqual(primary,[],context+' no action is immediately legal in actual recorded position');
+      assert.equal(primary.length,0,context+' no action is immediately legal in actual recorded position');
       for(const assigned of plan.assignments.filter(a=>a.task==='mission')){
         const objective=plan.objectives[assigned.objective!];
         const legal=objective.action==='Cleanse'?cleanseOptions(s,seat,assigned.unit).includes(objective.objective):
@@ -211,4 +212,45 @@ test('Secure Asset real R3/R5 Necron plans preserve forward objectives without i
     }
     assert.equal(contentHash(s),row.maskedObservationSha,context+' planner does not mutate observation');
   }
+});
+
+test('exercise verdict is independent of variant order and abstains on equal scores',async()=>{
+  const c=(await buildExercises()).find(x=>x.id==='S02')!;
+  c.variants.reverse();
+  const [ordered]=await runExercises([c]);
+  assert.equal(ordered.chosen,'positive');
+  assert.equal(ordered.passed,true);
+  c.variants[0].steps=structuredClone(c.variants[1].steps);
+  const [tie]=await runExercises([c]);
+  assert.equal(tie.chosen,undefined);
+  assert.equal(tie.passed,false);
+});
+
+test('an unrelated reply rejection cannot count as a successful screen',async()=>{
+  const c=(await buildExercises()).find(x=>x.id==='S03')!;
+  c.target=c.state.models!.find(m=>m.owner===c.seat)!.id;
+  const [result]=await runExercises([c]);
+  assert.equal(result.passed,false);
+  assert.ok(result.variants.every(v=>!v.completed && v.error && v.metric===undefined));
+});
+
+test('screen proposal blocks the reply from either flank and ignores an aligned unit',async()=>{
+  const c=(await buildExercises()).find(x=>x.id==='S03')!;
+  const actor=c.state.models!.find(m=>m.owner===c.seat)!;
+  const action=c.variants[0].steps[0].action;
+  for (const y of [16,28]) {
+    actor.position={x:23,y};
+    const view=new PracticeSimulator(c.config,c.state,c.seed).observe(c.seat);
+    const before=contentHash(view);
+    const proposal=screenProposal(view,c.seat,action);
+    assert.ok(proposal);
+    assert.equal(contentHash(view),before);
+    const result=await evaluateVariant(c,{id:'policy',steps:[{seat:c.seat,action:proposal}]},'balanced');
+    assert.equal(result.metric,1);
+    assert.equal(result.completed,true);
+    assert.equal(screenProposal(view,2,action),undefined);
+    assert.equal(screenProposal(view,1,{type:'request'}),undefined);
+  }
+  actor.position={x:23,y:22};
+  assert.equal(screenProposal(c.state,c.seat,action),undefined);
 });

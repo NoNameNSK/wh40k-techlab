@@ -18,6 +18,7 @@
     "backup:rooms": "node scripts/backup-rooms.ts",
     "practice:local": "node --disable-warning=ExperimentalWarning apps/server/practice/local-server.ts",
     "practice:baseline": "node --disable-warning=ExperimentalWarning scripts/practice/baseline.ts",
+    "practice:lab": "node --disable-warning=ExperimentalWarning scripts/practice/decision-lab.ts",
     "practice:league": "node --disable-warning=ExperimentalWarning scripts/practice/league.ts",
     "practice:evaluate": "node --disable-warning=ExperimentalWarning scripts/practice/evaluate.ts"
   },

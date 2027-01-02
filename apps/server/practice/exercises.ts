@@ -352,7 +352,7 @@ async function continueQuiet(sim:PracticeSimulator,stop:(s:Snapshot)=>boolean,bu
   }
   throw Error('Exercise continuation budget exhausted');
 }
-async function evaluateVariant(exercise:ExerciseCase,variant:ExerciseVariant,style:StrategyStyle){
+export async function evaluateVariant(exercise:ExerciseCase,variant:ExerciseVariant|{id:"policy";steps:Step[]},style:StrategyStyle){
   const sim=new PracticeSimulator(exercise.config,exercise.state,exercise.seed);
   const rejected:string[]=[];
   let score=-Infinity,completed=false,error:string|undefined,replyBlocked=false;
@@ -373,7 +373,10 @@ async function evaluateVariant(exercise:ExerciseCase,variant:ExerciseVariant,sty
       const actor=sim.snapshot().models?.find(x=>x.id===exercise.target);
       if(!actor)throw Error('Exercise response source disappeared');
       try{await sim.dispatch(other(exercise.seat),move(actor,{x:23,y:22}));}
-      catch(e){replyBlocked=true;rejected.push(String(e));}
+      catch(e){
+        if(!(e instanceof Error) || !e.message.includes('сквозь эту модель противника'))throw e;
+        replyBlocked=true;rejected.push(String(e));
+      }
       metric=Number(replyBlocked);
     }else if(exercise.turns){
       const targetTurn=exercise.state.round*2+Number(exercise.state.active!==exercise.state.firstPlayer)+exercise.turns;
@@ -404,10 +407,10 @@ export async function runExercises(cases?:ExerciseCase[],style:StrategyStyle='ba
   const results:ExerciseResult[]=[];
   for(const ex of cases??await buildExercises()){
     const variants=await Promise.all(ex.variants.map(v=>evaluateVariant(ex,v,style)));
-    const positive=variants[0],negative=variants[1];
+    const positive=variants.find(v=>v.id==='positive')!,negative=variants.find(v=>v.id==='negative')!;
     const comparable=positive.completed&&negative.completed&&positive.metric!==undefined&&negative.metric!==undefined;
     const hypothesisConfirmed=!!comparable&&positive.metric!>negative.metric!;
-    const chosen=Number.isFinite(positive.score)||Number.isFinite(negative.score)?(positive.score>=negative.score?'positive':'negative'):undefined;
+    const chosen=positive.score>negative.score?'positive':negative.score>positive.score?'negative':undefined;
     results.push({id:ex.id,competency:ex.competency,hypothesisConfirmed,chosen,passed:hypothesisConfirmed&&chosen==='positive',variants});
   }
   return results;
