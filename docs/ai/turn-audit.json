@@ -1,0 +1,56 @@
+[
+  {
+    "variant": "squad",
+    "decisions": [
+      {
+        "version": 142,
+        "sameAsSquad": true
+      },
+      {
+        "version": 143,
+        "sameAsSquad": true
+      },
+      {
+        "version": 144,
+        "sameAsSquad": true
+      }
+    ],
+    "available": 5
+  },
+  {
+    "variant": "turn",
+    "decisions": [
+      {
+        "version": 142,
+        "sameAsSquad": false
+      },
+      {
+        "version": 143,
+        "sameAsSquad": true
+      },
+      {
+        "version": 144,
+        "sameAsSquad": false
+      }
+    ],
+    "available": 2
+  },
+  {
+    "variant": "adaptiveTurn",
+    "decisions": [
+      {
+        "version": 142,
+        "sameAsSquad": true
+      },
+      {
+        "version": 143,
+        "sameAsSquad": false
+      },
+      {
+        "version": 144,
+        "sameAsSquad": true
+      }
+    ],
+    "available": 5
+  }
+]

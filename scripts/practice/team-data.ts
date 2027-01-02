@@ -4,6 +4,8 @@ import {loadPracticeScenario} from '../../apps/server/practice/scenarios.ts';
 import {PracticeSimulator,contentHash,type Tape} from '../../apps/server/practice/simulator.ts';
 import type {Snapshot} from '@techlab/protocol';
 
+import {formation} from '../../apps/server/practice/team-position.ts';
+const full=process.argv.includes('--turn');
 const [seed,page,lineup]=process.argv.slice(2).map(Number);
 assert.ok(lineup===0||lineup===1||lineup===2);
 const name='control-'+seed+'-'+page+'-1'+(lineup?'-'+lineup:'');
@@ -17,13 +19,15 @@ for(const [i,e] of t.entries.entries()){
   const step=await sim.dispatch(e.actor,e.action,{human:true,exactRandom:e.random});
   assert.equal(contentHash(step.after),e.digest);
   const {active,round,preBattle,phase}=step.after;
-  if(preBattle||round<1)continue;
+  if(preBattle||round<1||(full&&!step.after.firstPlayer))continue;
   const key=round+'-'+active;
   if(!starts.has(key)&&phase===0)starts.set(key,sim.observe(active));
-  if(e.action.type!=='reformUnit'||phase!==1||active!==e.actor)continue;
+  if(full){
+    if(phase>4||step.after.pending||step.after.finished)continue;
+  }else if(e.action.type!=='reformUnit'||phase!==1||active!==e.actor)continue;
   const start=starts.get(key);
   assert.ok(start);
-  last.set(key,{i,s:sim.observe(active),start});
+  last.set(full?key+'-'+phase:key,{i,s:sim.observe(active),start});
 }
 const rows=[];
 for(const {i,s,start} of last.values()){
@@ -32,8 +36,11 @@ for(const {i,s,start} of last.values()){
     const score=v.scores?.[player as 1|2];
     return n+(j?-1:1)*((score?.primary??0)+(score?.secondary??0));
   },0);
-  rows.push({version:i+1,s,start,y:diff(next)-diff(s)});
+  const target={version:i+1,y:diff(next)-diff(s)};
+  if(full)rows.push({...target,phase:s.phase,seat:s.active,round:s.round,x:formation(s,s.active,start).x});
+  else rows.push({...target,s,start});
 }
-await mkdir('.practice-artifacts/teams',{recursive:true});
-await writeFile('.practice-artifacts/teams/'+seed+'.json',JSON.stringify({seed,page,lineup,rows}));
+const dir=full?'.practice-artifacts/full-turn':'.practice-artifacts/teams';
+await mkdir(dir,{recursive:true});
+await writeFile(dir+'/'+seed+'.json',JSON.stringify({seed,page,lineup,...(full?{format:1}:{}),rows}));
 console.log(seed,rows.length);

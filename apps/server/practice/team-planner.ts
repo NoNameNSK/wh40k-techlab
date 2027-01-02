@@ -8,7 +8,7 @@ import {assessShot} from './probability-policy.ts';
 import {contentHash,type Action} from './simulator.ts';
 
 type Move=Extract<Action,{type:'reformUnit'}>;
-function project(s:Snapshot,seat:Seat,a:Move){
+export function project(s:Snapshot,seat:Seat,a:Move){
   try{
     const next=withEvaluationSeed(0x50524143,()=>applyAction(structuredClone(s),[],seat,a,
       s.layout?[s.layout]:[],s.missions?.pack).state);

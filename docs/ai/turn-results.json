@@ -1,0 +1,6741 @@
+{
+  "summary": [
+    {
+      "stage": "pilot",
+      "variant": "squad",
+      "wins": 3,
+      "losses": 3,
+      "draws": 0,
+      "margin": 12,
+      "delta": 0,
+      "primary": 175,
+      "secondary": 88,
+      "revisions": 0,
+      "reactions": 0,
+      "changes": 0,
+      "changed": 0,
+      "fallback": 0
+    },
+    {
+      "stage": "pilot",
+      "variant": "turn",
+      "wins": 3,
+      "losses": 3,
+      "draws": 0,
+      "margin": 11,
+      "delta": -1,
+      "primary": 170,
+      "secondary": 90,
+      "revisions": 252,
+      "reactions": 183,
+      "changes": 8,
+      "changed": 5,
+      "fallback": 0
+    },
+    {
+      "stage": "pilot",
+      "variant": "adaptiveTurn",
+      "wins": 3,
+      "losses": 3,
+      "draws": 0,
+      "margin": 27,
+      "delta": 15,
+      "primary": 156,
+      "secondary": 90,
+      "revisions": 243,
+      "reactions": 175,
+      "changes": 24,
+      "changed": 6,
+      "fallback": 0
+    },
+    {
+      "stage": "final",
+      "variant": "squad",
+      "wins": 7,
+      "losses": 5,
+      "draws": 0,
+      "margin": 11,
+      "delta": 0,
+      "primary": 332,
+      "secondary": 177,
+      "revisions": 0,
+      "reactions": 0,
+      "changes": 0,
+      "changed": 0,
+      "fallback": 0
+    },
+    {
+      "stage": "final",
+      "variant": "turn",
+      "wins": 6,
+      "losses": 6,
+      "draws": 0,
+      "margin": 16,
+      "delta": 5,
+      "primary": 310,
+      "secondary": 159,
+      "revisions": 486,
+      "reactions": 345,
+      "changes": 28,
+      "changed": 8,
+      "fallback": 0
+    },
+    {
+      "stage": "final",
+      "variant": "adaptiveTurn",
+      "wins": 5,
+      "losses": 7,
+      "draws": 0,
+      "margin": -54,
+      "delta": -65,
+      "primary": 279,
+      "secondary": 126,
+      "revisions": 472,
+      "reactions": 336,
+      "changes": 52,
+      "changed": 11,
+      "fallback": 0
+    },
+    {
+      "stage": "repeat",
+      "variant": "selectiveTurn",
+      "wins": 3,
+      "losses": 3,
+      "draws": 0,
+      "margin": -1,
+      "delta": 40,
+      "primary": 167,
+      "secondary": 89,
+      "revisions": 248,
+      "reactions": 177,
+      "changes": 6,
+      "changed": 2,
+      "fallback": 0
+    }
+  ],
+  "rows": [
+    {
+      "name": "squad-9103-9-1",
+      "variant": "squad",
+      "seat": 1,
+      "lineup": 0,
+      "stage": "pilot",
+      "points": [
+        62,
+        46
+      ],
+      "margin": 16,
+      "delta": 0,
+      "primary": 44,
+      "secondary": 18,
+      "fallback": 0,
+      "changes": [],
+      "revisions": 0,
+      "reactions": 0,
+      "evaluated": [],
+      "styles": [],
+      "phases": []
+    },
+    {
+      "name": "turn-9103-9-1",
+      "variant": "turn",
+      "seat": 1,
+      "lineup": 0,
+      "stage": "pilot",
+      "points": [
+        62,
+        46
+      ],
+      "margin": 16,
+      "delta": 0,
+      "primary": 44,
+      "secondary": 18,
+      "fallback": 0,
+      "changes": [
+        {
+          "round": 4,
+          "phase": 1,
+          "version": 178,
+          "style": "defensive",
+          "original": {
+            "type": "reformUnit",
+            "id": "1-2-0-0",
+            "moves": [
+              {
+                "id": "1-2-0-0",
+                "position": {
+                  "x": 45.19,
+                  "y": 25.485
+                },
+                "angle": 0
+              }
+            ]
+          },
+          "selected": {
+            "type": "reformUnit",
+            "id": "1-2-0-0",
+            "moves": [
+              {
+                "id": "1-2-0-0",
+                "position": {
+                  "x": 51.25,
+                  "y": 32.688
+                },
+                "angle": 0
+              }
+            ]
+          },
+          "gain": 0.5293671463668526
+        }
+      ],
+      "revisions": 45,
+      "reactions": 33,
+      "evaluated": [
+        0,
+        12,
+        3,
+        3,
+        2
+      ],
+      "styles": [
+        "control",
+        "control",
+        "control",
+        "control",
+        "control",
+        "control",
+        "missions",
+        "missions",
+        "defensive",
+        "defensive",
+        "defensive"
+      ],
+      "phases": [
+        0,
+        1,
+        2,
+        3,
+        4
+      ]
+    },
+    {
+      "name": "adaptiveTurn-9103-9-1",
+      "variant": "adaptiveTurn",
+      "seat": 1,
+      "lineup": 0,
+      "stage": "pilot",
+      "points": [
+        47,
+        34
+      ],
+      "margin": 13,
+      "delta": -3,
+      "primary": 29,
+      "secondary": 18,
+      "fallback": 0,
+      "changes": [
+        {
+          "round": 3,
+          "phase": 1,
+          "version": 119,
+          "style": "control",
+          "original": {
+            "type": "reformUnit",
+            "id": "1-0-0-0",
+            "moves": [
+              {
+                "id": "1-0-0-0",
+                "position": {
+                  "x": 41.483,
+                  "y": 11.781
+                },
+                "angle": 0
+              }
+            ]
+          },
+          "selected": {
+            "type": "reformUnit",
+            "id": "1-0-0-0",
+            "moves": [
+              {
+                "id": "1-0-0-0",
+                "position": {
+                  "x": 52.574,
+                  "y": 10.576
+                },
+                "angle": 0
+              }
+            ]
+          },
+          "gain": 3.6924341084348327
+        },
+        {
+          "round": 3,
+          "phase": 1,
+          "version": 120,
+          "style": "control",
+          "original": {
+            "type": "reformUnit",
+            "id": "1-1-0-0",
+            "moves": [
+              {
+                "id": "1-1-0-0",
+                "position": {
+                  "x": 29.96,
+                  "y": 22.02
+                },
+                "angle": 0
+              }
+            ]
+          },
+          "selected": {
+            "type": "reformUnit",
+            "id": "1-1-0-0",
+            "moves": [
+              {
+                "id": "1-1-0-0",
+                "position": {
+                  "x": 31.96,
+                  "y": 22.02
+                },
+                "angle": 0
+              }
+            ]
+          },
+          "gain": 3.6924341084348327
+        }
+      ],
+      "revisions": 42,
+      "reactions": 29,
+      "evaluated": [
+        0,
+        13,
+        2,
+        1,
+        1
+      ],
+      "styles": [
+        "control",
+        "control",
+        "control",
+        "control",
+        "control",
+        "control",
+        "control",
+        "defensive",
+        "aggressive",
+        "aggressive",
+        "defensive",
+        "defensive"
+      ],
+      "phases": [
+        0,
+        1,
+        2,
+        3,
+        4
+      ]
+    },
+    {
+      "name": "squad-9103-9-2",
+      "variant": "squad",
+      "seat": 2,
+      "lineup": 0,
+      "stage": "pilot",
+      "points": [
+        51,
+        39
+      ],
+      "margin": -12,
+      "delta": 0,
+      "primary": 27,
+      "secondary": 12,
+      "fallback": 0,
+      "changes": [],
+      "revisions": 0,
+      "reactions": 0,
+      "evaluated": [],
+      "styles": [],
+      "phases": []
+    },
+    {
+      "name": "turn-9103-9-2",
+      "variant": "turn",
+      "seat": 2,
+      "lineup": 0,
+      "stage": "pilot",
+      "points": [
+        51,
+        36
+      ],
+      "margin": -15,
+      "delta": -3,
+      "primary": 27,
+      "secondary": 9,
+      "fallback": 0,
+      "changes": [
+        {
+          "round": 3,
+          "phase": 1,
+          "version": 142,
+          "style": "defensive",
+          "original": {
+            "type": "reformUnit",
+            "id": "2-1-0-0",
+            "moves": [
+              {
+                "id": "2-1-0-0",
+                "position": {
+                  "x": 27.555,
+                  "y": 18.532
+                },
+                "angle": 0
+              }
+            ]
+          },
+          "selected": {
+            "type": "reformUnit",
+            "id": "2-1-0-0",
+            "moves": [
+              {
+                "id": "2-1-0-0",
+                "position": {
+                  "x": 20.187,
+                  "y": 21.489
+                },
+                "angle": 0
+              }
+            ]
+          },
+          "gain": 0.5798686847414523
+        },
+        {
+          "round": 3,
+          "phase": 1,
+          "version": 144,
+          "style": "defensive",
+          "original": {
+            "type": "reformUnit",
+            "id": "2-2-0-0",
+            "moves": [
+              {
+                "id": "2-2-0-0",
+                "position": {
+                  "x": 20.08,
+                  "y": 36.72
+                },
+                "angle": 0,
+                "waypoints": [
+                  {
+                    "x": 15.959,
+                    "y": 36.841
+                  }
+                ]
+              }
+            ]
+          },
+          "selected": {
+            "type": "reformUnit",
+            "id": "2-2-0-0",
+            "moves": [
+              {
+                "id": "2-2-0-0",
+                "position": {
+                  "x": 18.08,
+                  "y": 36.72
+                },
+                "angle": 0
+              }
+            ]
+          },
+          "gain": 0.5798686847414523
+        },
+        {
+          "round": 5,
+          "phase": 1,
+          "version": 234,
+          "style": "defensive",
+          "original": {
+            "type": "reformUnit",
+            "id": "2-1-0-0",
+            "moves": [
+              {
+                "id": "2-1-0-0",
+                "position": {
+                  "x": 26.841,
+                  "y": 22.456
+                },
+                "angle": 0
+              }
+            ]
+          },
+          "selected": {
+            "type": "reformUnit",
+            "id": "2-1-0-0",
+            "moves": [
+              {
+                "id": "2-1-0-0",
+                "position": {
+                  "x": 21.067,
+                  "y": 29.229
+                },
+                "angle": 0
+              }
+            ]
+          },
+          "gain": 0.9962703236907497
+        }
+      ],
+      "revisions": 38,
+      "reactions": 25,
+      "evaluated": [
+        0,
+        15,
+        0,
+        2,
+        0
+      ],
+      "styles": [
+        "control",
+        "control",
+        "control",
+        "control",
+        "control",
+        "control",
+        "control",
+        "defensive",
+        "control",
+        "control",
+        "control",
+        "defensive"
+      ],
+      "phases": [
+        0,
+        1,
+        2,
+        3,
+        4
+      ]
+    },
+    {
+      "name": "adaptiveTurn-9103-9-2",
+      "variant": "adaptiveTurn",
+      "seat": 2,
+      "lineup": 0,
+      "stage": "pilot",
+      "points": [
+        47,
+        41
+      ],
+      "margin": -6,
+      "delta": 6,
+      "primary": 27,
+      "secondary": 14,
+      "fallback": 0,
+      "changes": [
+        {
+          "round": 1,
+          "phase": 1,
+          "version": 53,
+          "style": "control",
+          "original": {
+            "type": "reformUnit",
+            "id": "2-3-0-0",
+            "moves": [
+              {
+                "id": "2-3-0-0",
+                "position": {
+                  "x": 21.41,
+                  "y": 16.368
+                },
+                "angle": 0
+              }
+            ]
+          },
+          "selected": {
+            "type": "reformUnit",
+            "id": "2-3-0-0",
+            "moves": [
+              {
+                "id": "2-3-0-0",
+                "position": {
+                  "x": 20.442,
+                  "y": 12.816
+                },
+                "angle": 0
+              }
+            ]
+          },
+          "gain": 0.7903064875509291
+        },
+        {
+          "round": 1,
+          "phase": 1,
+          "version": 54,
+          "style": "control",
+          "original": {
+            "type": "reformUnit",
+            "id": "2-0-0-0",
+            "moves": [
+              {
+                "id": "2-0-0-0",
+                "position": {
+                  "x": 15.576,
+                  "y": 16.601
+                },
+                "angle": 0
+              }
+            ]
+          },
+          "selected": {
+            "type": "reformUnit",
+            "id": "2-0-0-0",
+            "moves": [
+              {
+                "id": "2-0-0-0",
+                "position": {
+                  "x": 11.306,
+                  "y": 12.391
+                },
+                "angle": 0
+              }
+            ]
+          },
+          "gain": 0.7843523245555679
+        },
+        {
+          "round": 1,
+          "phase": 1,
+          "version": 55,
+          "style": "control",
+          "original": {
+            "type": "reformUnit",
+            "id": "2-2-0-0",
+            "moves": [
+              {
+                "id": "2-2-0-0",
+                "position": {
+                  "x": 14.515,
+                  "y": 22.57
+                },
+                "angle": 0,
+                "waypoints": [
+                  {
+                    "x": 14.353,
+                    "y": 15.572
+                  }
+                ]
+              }
+            ]
+          },
+          "selected": {
+            "type": "reformUnit",
+            "id": "2-2-0-0",
+            "moves": [
+              {
+                "id": "2-2-0-0",
+                "position": {
+                  "x": 14.897,
+                  "y": 25.905
+                },
+                "angle": 0
+              }
+            ]
+          },
+          "gain": 0.7843523245555679
+        },
+        {
+          "round": 4,
+          "phase": 1,
+          "version": 188,
+          "style": "control",
+          "original": {
+            "type": "reformUnit",
+            "id": "2-3-0-0",
+            "moves": [
+              {
+                "id": "2-3-0-0",
+                "position": {
+                  "x": 28.578,
+                  "y": 19.673
+                },
+                "angle": 0
+              }
+            ]
+          },
+          "selected": {
+            "type": "reformUnit",
+            "id": "2-3-0-0",
+            "moves": [
+              {
+                "id": "2-3-0-0",
+                "position": {
+                  "x": 15.13,
+                  "y": 22.396
+                },
+                "angle": 0
+              }
+            ]
+          },
+          "gain": 2.574270944572792
+        },
+        {
+          "round": 4,
+          "phase": 1,
+          "version": 189,
+          "style": "control",
+          "original": {
+            "type": "reformUnit",
+            "id": "2-0-0-0",
+            "moves": [
+              {
+                "id": "2-0-0-0",
+                "position": {
+                  "x": 27.324,
+                  "y": 14.927
+                },
+                "angle": 0
+              }
+            ]
+          },
+          "selected": {
+            "type": "reformUnit",
+            "id": "2-0-0-0",
+            "moves": [
+              {
+                "id": "2-0-0-0",
+                "position": {
+                  "x": 22.071,
+                  "y": 10.384
+                },
+                "angle": 0
+              }
+            ]
+          },
+          "gain": 2.574270944572792
+        }
+      ],
+      "revisions": 41,
+      "reactions": 29,
+      "evaluated": [
+        0,
+        14,
+        1,
+        2,
+        1
+      ],
+      "styles": [
+        "control",
+        "control",
+        "control",
+        "control",
+        "control",
+        "control",
+        "control",
+        "control",
+        "control",
+        "control",
+        "control"
+      ],
+      "phases": [
+        0,
+        1,
+        2,
+        3,
+        4
+      ]
+    },
+    {
+      "name": "squad-9121-10-1-1",
+      "variant": "squad",
+      "seat": 1,
+      "lineup": 1,
+      "stage": "pilot",
+      "points": [
+        36,
+        41
+      ],
+      "margin": -5,
+      "delta": 0,
+      "primary": 19,
+      "secondary": 17,
+      "fallback": 0,
+      "changes": [],
+      "revisions": 0,
+      "reactions": 0,
+      "evaluated": [],
+      "styles": [],
+      "phases": []
+    },
+    {
+      "name": "turn-9121-10-1-1",
+      "variant": "turn",
+      "seat": 1,
+      "lineup": 1,
+      "stage": "pilot",
+      "points": [
+        36,
+        41
+      ],
+      "margin": -5,
+      "delta": 0,
+      "primary": 19,
+      "secondary": 17,
+      "fallback": 0,
+      "changes": [],
+      "revisions": 48,
+      "reactions": 37,
+      "evaluated": [
+        0,
+        9,
+        5,
+        4,
+        2
+      ],
+      "styles": [
+        "aggressive",
+        "missions",
+        "missions",
+        "missions",
+        "missions",
+        "aggressive",
+        "missions",
+        "control",
+        "control"
+      ],
+      "phases": [
+        0,
+        1,
+        2,
+        3,
+        4
+      ]
+    },
+    {
+      "name": "adaptiveTurn-9121-10-1-1",
+      "variant": "adaptiveTurn",
+      "seat": 1,
+      "lineup": 1,
+      "stage": "pilot",
+      "points": [
+        36,
+        46
+      ],
+      "margin": -10,
+      "delta": -5,
+      "primary": 24,
+      "secondary": 12,
+      "fallback": 0,
+      "changes": [
+        {
+          "round": 2,
+          "phase": 1,
+          "version": 114,
+          "style": "defensive",
+          "original": {
+            "type": "reformUnit",
+            "id": "1-1-0-0",
+            "moves": [
+              {
+                "id": "1-1-0-0",
+                "position": {
+                  "x": 24.017,
+                  "y": 17.082
+                },
+                "angle": 0
+              }
+            ]
+          },
+          "selected": {
+            "type": "reformUnit",
+            "id": "1-1-0-0",
+            "moves": [
+              {
+                "id": "1-1-0-0",
+                "position": {
+                  "x": 4.859,
+                  "y": 19.291
+                },
+                "angle": 0
+              }
+            ]
+          },
+          "gain": 1.2859628810389925
+        },
+        {
+          "round": 2,
+          "phase": 1,
+          "version": 115,
+          "style": "defensive",
+          "original": {
+            "type": "reformUnit",
+            "id": "1-2-0-0",
+            "moves": [
+              {
+                "id": "1-2-0-0",
+                "position": {
+                  "x": 11.331,
+                  "y": 15.559
+                },
+                "angle": 0,
+                "waypoints": [
+                  {
+                    "x": 5.239,
+                    "y": 9.776
+                  }
+                ]
+              }
+            ]
+          },
+          "selected": {
+            "type": "reformUnit",
+            "id": "1-2-0-0",
+            "moves": [
+              {
+                "id": "1-2-0-0",
+                "position": {
+                  "x": 9.851,
+                  "y": 9.389
+                },
+                "angle": 0
+              }
+            ]
+          },
+          "gain": 1.2859628810389925
+        },
+        {
+          "round": 4,
+          "phase": 1,
+          "version": 212,
+          "style": "control",
+          "original": {
+            "type": "reformUnit",
+            "id": "1-2-0-0",
+            "moves": [
+              {
+                "id": "1-2-0-0",
+                "position": {
+                  "x": 11.376,
+                  "y": 15.422
+                },
+                "angle": 0,
+                "waypoints": [
+                  {
+                    "x": 5.182,
+                    "y": 9.748
+                  }
+                ]
+              }
+            ]
+          },
+          "selected": {
+            "type": "reformUnit",
+            "id": "1-2-0-0",
+            "moves": [
+              {
+                "id": "1-2-0-0",
+                "position": {
+                  "x": 9.851,
+                  "y": 9.389
+                },
+                "angle": 0
+              }
+            ]
+          },
+          "gain": 0.867683536795238
+        }
+      ],
+      "revisions": 39,
+      "reactions": 28,
+      "evaluated": [
+        0,
+        10,
+        1,
+        2,
+        1
+      ],
+      "styles": [
+        "aggressive",
+        "missions",
+        "missions",
+        "defensive",
+        "missions",
+        "missions",
+        "missions",
+        "control",
+        "missions"
+      ],
+      "phases": [
+        0,
+        1,
+        2,
+        3,
+        4
+      ]
+    },
+    {
+      "name": "squad-9121-10-2-1",
+      "variant": "squad",
+      "seat": 2,
+      "lineup": 1,
+      "stage": "pilot",
+      "points": [
+        55,
+        16
+      ],
+      "margin": -39,
+      "delta": 0,
+      "primary": 14,
+      "secondary": 2,
+      "fallback": 0,
+      "changes": [],
+      "revisions": 0,
+      "reactions": 0,
+      "evaluated": [],
+      "styles": [],
+      "phases": []
+    },
+    {
+      "name": "turn-9121-10-2-1",
+      "variant": "turn",
+      "seat": 2,
+      "lineup": 1,
+      "stage": "pilot",
+      "points": [
+        61,
+        21
+      ],
+      "margin": -40,
+      "delta": -1,
+      "primary": 14,
+      "secondary": 7,
+      "fallback": 0,
+      "changes": [
+        {
+          "round": 3,
+          "phase": 1,
+          "version": 145,
+          "style": "aggressive",
+          "original": {
+            "type": "reformUnit",
+            "id": "2-1-0-0",
+            "moves": [
+              {
+                "id": "2-1-0-0",
+                "position": {
+                  "x": 43.416,
+                  "y": 28.632
+                },
+                "angle": 0
+              }
+            ]
+          },
+          "selected": {
+            "type": "reformUnit",
+            "id": "2-1-0-0",
+            "moves": [
+              {
+                "id": "2-1-0-0",
+                "position": {
+                  "x": 56.057,
+                  "y": 38.223
+                },
+                "angle": 0
+              }
+            ]
+          },
+          "gain": 0.6708445673333312
+        }
+      ],
+      "revisions": 36,
+      "reactions": 27,
+      "evaluated": [
+        0,
+        9,
+        0,
+        3,
+        1
+      ],
+      "styles": [
+        "control",
+        "control",
+        "control",
+        "control",
+        "aggressive",
+        "missions",
+        "missions",
+        "defensive"
+      ],
+      "phases": [
+        0,
+        1,
+        2,
+        3,
+        4
+      ]
+    },
+    {
+      "name": "adaptiveTurn-9121-10-2-1",
+      "variant": "adaptiveTurn",
+      "seat": 2,
+      "lineup": 1,
+      "stage": "pilot",
+      "points": [
+        45,
+        21
+      ],
+      "margin": -24,
+      "delta": 15,
+      "primary": 14,
+      "secondary": 7,
+      "fallback": 0,
+      "changes": [
+        {
+          "round": 1,
+          "phase": 1,
+          "version": 33,
+          "style": "control",
+          "original": {
+            "type": "reformUnit",
+            "id": "2-3-0-0",
+            "moves": [
+              {
+                "id": "2-3-0-0",
+                "position": {
+                  "x": 36.5,
+                  "y": 25.34
+                },
+                "angle": 90
+              }
+            ]
+          },
+          "selected": {
+            "type": "reformUnit",
+            "id": "2-3-0-0",
+            "moves": [
+              {
+                "id": "2-3-0-0",
+                "position": {
+                  "x": 41.5,
+                  "y": 40
+                },
+                "angle": 90
+              }
+            ]
+          },
+          "gain": 0.8730290263556266
+        },
+        {
+          "round": 2,
+          "phase": 1,
+          "version": 94,
+          "style": "defensive",
+          "original": {
+            "type": "reformUnit",
+            "id": "2-3-0-0",
+            "moves": [
+              {
+                "id": "2-3-0-0",
+                "position": {
+                  "x": 38.5,
+                  "y": 34.804
+                },
+                "angle": 90
+              }
+            ]
+          },
+          "selected": {
+            "type": "reformUnit",
+            "id": "2-3-0-0",
+            "moves": [
+              {
+                "id": "2-3-0-0",
+                "position": {
+                  "x": 47.5,
+                  "y": 40
+                },
+                "angle": 90
+              }
+            ]
+          },
+          "gain": 1.4701094865242572
+        },
+        {
+          "round": 2,
+          "phase": 1,
+          "version": 95,
+          "style": "defensive",
+          "original": {
+            "type": "reformUnit",
+            "id": "2-1-0-0",
+            "moves": [
+              {
+                "id": "2-1-0-0",
+                "position": {
+                  "x": 42.562,
+                  "y": 28.632
+                },
+                "angle": 0
+              }
+            ]
+          },
+          "selected": {
+            "type": "reformUnit",
+            "id": "2-1-0-0",
+            "moves": [
+              {
+                "id": "2-1-0-0",
+                "position": {
+                  "x": 43.141,
+                  "y": 36.153
+                },
+                "angle": 0
+              }
+            ]
+          },
+          "gain": 1.4701094865242572
+        },
+        {
+          "round": 2,
+          "phase": 1,
+          "version": 96,
+          "style": "defensive",
+          "original": {
+            "type": "reformUnit",
+            "id": "2-2-0-0",
+            "moves": [
+              {
+                "id": "2-2-0-0",
+                "position": {
+                  "x": 50.356,
+                  "y": 34.611
+                },
+                "angle": 0
+              }
+            ]
+          },
+          "selected": {
+            "type": "reformUnit",
+            "id": "2-2-0-0",
+            "moves": [
+              {
+                "id": "2-2-0-0",
+                "position": {
+                  "x": 56.356,
+                  "y": 36.611
+                },
+                "angle": 0
+              }
+            ]
+          },
+          "gain": 1.4701094865242572
+        },
+        {
+          "round": 3,
+          "phase": 1,
+          "version": 152,
+          "style": "defensive",
+          "original": {
+            "type": "reformUnit",
+            "id": "2-2-0-0",
+            "moves": [
+              {
+                "id": "2-2-0-0",
+                "position": {
+                  "x": 49.827,
+                  "y": 35.604
+                },
+                "angle": 0,
+                "waypoints": [
+                  {
+                    "x": 55.628,
+                    "y": 39.521
+                  }
+                ]
+              }
+            ]
+          },
+          "selected": {
+            "type": "reformUnit",
+            "id": "2-2-0-0",
+            "moves": [
+              {
+                "id": "2-2-0-0",
+                "position": {
+                  "x": 54.39,
+                  "y": 35.517
+                },
+                "angle": 0
+              }
+            ]
+          },
+          "gain": 1.1374145895452967
+        },
+        {
+          "round": 3,
+          "phase": 1,
+          "version": 153,
+          "style": "defensive",
+          "original": {
+            "type": "reformUnit",
+            "id": "2-3-0-0",
+            "moves": [
+              {
+                "id": "2-3-0-0",
+                "position": {
+                  "x": 37.5,
+                  "y": 40
+                },
+                "angle": 90
+              }
+            ]
+          },
+          "selected": {
+            "type": "reformUnit",
+            "id": "2-3-0-0",
+            "moves": [
+              {
+                "id": "2-3-0-0",
+                "position": {
+                  "x": 53.5,
+                  "y": 40
+                },
+                "angle": 90
+              }
+            ]
+          },
+          "gain": 1.1374145895452967
+        },
+        {
+          "round": 3,
+          "phase": 1,
+          "version": 154,
+          "style": "defensive",
+          "original": {
+            "type": "reformUnit",
+            "id": "2-1-0-0",
+            "moves": [
+              {
+                "id": "2-1-0-0",
+                "position": {
+                  "x": 40.266,
+                  "y": 33.032
+                },
+                "angle": 0
+              }
+            ]
+          },
+          "selected": {
+            "type": "reformUnit",
+            "id": "2-1-0-0",
+            "moves": [
+              {
+                "id": "2-1-0-0",
+                "position": {
+                  "x": 50.356,
+                  "y": 36.611
+                },
+                "angle": 0
+              }
+            ]
+          },
+          "gain": 1.1374145895452967
+        },
+        {
+          "round": 4,
+          "phase": 1,
+          "version": 192,
+          "style": "control",
+          "original": {
+            "type": "reformUnit",
+            "id": "2-3-0-0",
+            "moves": [
+              {
+                "id": "2-3-0-0",
+                "position": {
+                  "x": 43.5,
+                  "y": 40
+                },
+                "angle": 90
+              }
+            ]
+          },
+          "selected": {
+            "type": "reformUnit",
+            "id": "2-3-0-0",
+            "moves": [
+              {
+                "id": "2-3-0-0",
+                "position": {
+                  "x": 47.5,
+                  "y": 40
+                },
+                "angle": 90
+              }
+            ]
+          },
+          "gain": 1.9149069288411362
+        },
+        {
+          "round": 4,
+          "phase": 1,
+          "version": 193,
+          "style": "control",
+          "original": {
+            "type": "reformUnit",
+            "id": "2-2-0-0",
+            "moves": [
+              {
+                "id": "2-2-0-0",
+                "position": {
+                  "x": 49.39,
+                  "y": 26.857
+                },
+                "angle": 0
+              }
+            ]
+          },
+          "selected": {
+            "type": "reformUnit",
+            "id": "2-2-0-0",
+            "moves": [
+              {
+                "id": "2-2-0-0",
+                "position": {
+                  "x": 57.39,
+                  "y": 40.713
+                },
+                "angle": 0
+              }
+            ]
+          },
+          "gain": 0.8113177939174672
+        },
+        {
+          "round": 4,
+          "phase": 1,
+          "version": 194,
+          "style": "control",
+          "original": {
+            "type": "reformUnit",
+            "id": "2-1-0-0",
+            "moves": [
+              {
+                "id": "2-1-0-0",
+                "position": {
+                  "x": 42.356,
+                  "y": 36.611
+                },
+                "angle": 0
+              }
+            ]
+          },
+          "selected": {
+            "type": "reformUnit",
+            "id": "2-1-0-0",
+            "moves": [
+              {
+                "id": "2-1-0-0",
+                "position": {
+                  "x": 50.356,
+                  "y": 34.611
+                },
+                "angle": 0
+              }
+            ]
+          },
+          "gain": 0.8113177939174672
+        }
+      ],
+      "revisions": 36,
+      "reactions": 27,
+      "evaluated": [
+        0,
+        14,
+        0,
+        1,
+        1
+      ],
+      "styles": [
+        "control",
+        "defensive",
+        "defensive",
+        "control",
+        "control",
+        "missions",
+        "defensive",
+        "missions"
+      ],
+      "phases": [
+        0,
+        1,
+        2,
+        3,
+        4
+      ]
+    },
+    {
+      "name": "squad-9139-11-1-2",
+      "variant": "squad",
+      "seat": 1,
+      "lineup": 2,
+      "stage": "pilot",
+      "points": [
+        67,
+        19
+      ],
+      "margin": 48,
+      "delta": 0,
+      "primary": 45,
+      "secondary": 22,
+      "fallback": 0,
+      "changes": [],
+      "revisions": 0,
+      "reactions": 0,
+      "evaluated": [],
+      "styles": [],
+      "phases": []
+    },
+    {
+      "name": "turn-9139-11-1-2",
+      "variant": "turn",
+      "seat": 1,
+      "lineup": 2,
+      "stage": "pilot",
+      "points": [
+        67,
+        19
+      ],
+      "margin": 48,
+      "delta": 0,
+      "primary": 45,
+      "secondary": 22,
+      "fallback": 0,
+      "changes": [
+        {
+          "round": 3,
+          "phase": 1,
+          "version": 150,
+          "style": "control",
+          "original": {
+            "type": "reformUnit",
+            "id": "1-2-0-0",
+            "moves": [
+              {
+                "id": "1-2-0-0",
+                "position": {
+                  "x": 31.826,
+                  "y": 8.156
+                },
+                "angle": 90
+              }
+            ]
+          },
+          "selected": {
+            "type": "reformUnit",
+            "id": "1-2-0-0",
+            "moves": [
+              {
+                "id": "1-2-0-0",
+                "position": {
+                  "x": 29.826,
+                  "y": 6.156
+                },
+                "angle": 90,
+                "waypoints": [
+                  {
+                    "x": 27.425,
+                    "y": 8.155
+                  }
+                ]
+              }
+            ]
+          },
+          "gain": 2.4608828145832424
+        }
+      ],
+      "revisions": 44,
+      "reactions": 33,
+      "evaluated": [
+        0,
+        10,
+        5,
+        2,
+        1
+      ],
+      "styles": [
+        "control",
+        "control",
+        "control",
+        "defensive",
+        "defensive",
+        "control",
+        "defensive",
+        "defensive",
+        "defensive"
+      ],
+      "phases": [
+        0,
+        1,
+        2,
+        3,
+        4
+      ]
+    },
+    {
+      "name": "adaptiveTurn-9139-11-1-2",
+      "variant": "adaptiveTurn",
+      "seat": 1,
+      "lineup": 2,
+      "stage": "pilot",
+      "points": [
+        63,
+        16
+      ],
+      "margin": 47,
+      "delta": -1,
+      "primary": 41,
+      "secondary": 22,
+      "fallback": 0,
+      "changes": [
+        {
+          "round": 2,
+          "phase": 1,
+          "version": 100,
+          "style": "missions",
+          "original": {
+            "type": "reformUnit",
+            "id": "1-0-0-0",
+            "moves": [
+              {
+                "id": "1-0-0-0",
+                "position": {
+                  "x": 27.281,
+                  "y": 17.639
+                },
+                "angle": 0
+              }
+            ]
+          },
+          "selected": {
+            "type": "reformUnit",
+            "id": "1-0-0-0",
+            "moves": [
+              {
+                "id": "1-0-0-0",
+                "position": {
+                  "x": 29.208,
+                  "y": 16.208
+                },
+                "angle": 0
+              }
+            ]
+          },
+          "gain": 1.2212381063650941
+        },
+        {
+          "round": 2,
+          "phase": 1,
+          "version": 101,
+          "style": "missions",
+          "original": {
+            "type": "reformUnit",
+            "id": "1-2-0-0",
+            "moves": [
+              {
+                "id": "1-2-0-0",
+                "position": {
+                  "x": 29.825,
+                  "y": 8.156
+                },
+                "angle": 90
+              }
+            ]
+          },
+          "selected": {
+            "type": "reformUnit",
+            "id": "1-2-0-0",
+            "moves": [
+              {
+                "id": "1-2-0-0",
+                "position": {
+                  "x": 29.825,
+                  "y": 6.156
+                },
+                "angle": 90,
+                "waypoints": [
+                  {
+                    "x": 30.129,
+                    "y": 9.853
+                  }
+                ]
+              }
+            ]
+          },
+          "gain": 1.2212381063650941
+        }
+      ],
+      "revisions": 44,
+      "reactions": 34,
+      "evaluated": [
+        0,
+        9,
+        6,
+        1,
+        1
+      ],
+      "styles": [
+        "control",
+        "missions",
+        "missions",
+        "missions",
+        "missions",
+        "missions",
+        "defensive",
+        "defensive"
+      ],
+      "phases": [
+        0,
+        1,
+        2,
+        3,
+        4
+      ]
+    },
+    {
+      "name": "squad-9139-11-2-2",
+      "variant": "squad",
+      "seat": 2,
+      "lineup": 2,
+      "stage": "pilot",
+      "points": [
+        39,
+        43
+      ],
+      "margin": 4,
+      "delta": 0,
+      "primary": 26,
+      "secondary": 17,
+      "fallback": 0,
+      "changes": [],
+      "revisions": 0,
+      "reactions": 0,
+      "evaluated": [],
+      "styles": [],
+      "phases": []
+    },
+    {
+      "name": "turn-9139-11-2-2",
+      "variant": "turn",
+      "seat": 2,
+      "lineup": 2,
+      "stage": "pilot",
+      "points": [
+        31,
+        38
+      ],
+      "margin": 7,
+      "delta": 3,
+      "primary": 21,
+      "secondary": 17,
+      "fallback": 0,
+      "changes": [
+        {
+          "round": 2,
+          "phase": 1,
+          "version": 77,
+          "style": "defensive",
+          "original": {
+            "type": "reformUnit",
+            "id": "2-0-0-0",
+            "moves": [
+              {
+                "id": "2-0-0-0",
+                "position": {
+                  "x": 39.725,
+                  "y": 25.648
+                },
+                "angle": 0,
+                "waypoints": [
+                  {
+                    "x": 43.143,
+                    "y": 29.159
+                  }
+                ]
+              }
+            ]
+          },
+          "selected": {
+            "type": "reformUnit",
+            "id": "2-0-0-0",
+            "moves": [
+              {
+                "id": "2-0-0-0",
+                "position": {
+                  "x": 40.062,
+                  "y": 25.545
+                },
+                "angle": 0,
+                "waypoints": [
+                  {
+                    "x": 43.21,
+                    "y": 29.3
+                  }
+                ]
+              }
+            ]
+          },
+          "gain": 0.7028847576514892
+        },
+        {
+          "round": 3,
+          "phase": 1,
+          "version": 121,
+          "style": "control",
+          "original": {
+            "type": "reformUnit",
+            "id": "2-0-0-0",
+            "moves": [
+              {
+                "id": "2-0-0-0",
+                "position": {
+                  "x": 39.778,
+                  "y": 20.022
+                },
+                "angle": 0
+              }
+            ]
+          },
+          "selected": {
+            "type": "reformUnit",
+            "id": "2-0-0-0",
+            "moves": [
+              {
+                "id": "2-0-0-0",
+                "position": {
+                  "x": 33.334,
+                  "y": 23.614
+                },
+                "angle": 0
+              }
+            ]
+          },
+          "gain": 7.165535424817614
+        }
+      ],
+      "revisions": 41,
+      "reactions": 28,
+      "evaluated": [
+        0,
+        14,
+        4,
+        6,
+        0
+      ],
+      "styles": [
+        "control",
+        "control",
+        "control",
+        "control",
+        "defensive",
+        "control",
+        "aggressive",
+        "aggressive",
+        "aggressive",
+        "aggressive",
+        "aggressive",
+        "aggressive"
+      ],
+      "phases": [
+        0,
+        1,
+        2,
+        3,
+        4
+      ]
+    },
+    {
+      "name": "adaptiveTurn-9139-11-2-2",
+      "variant": "adaptiveTurn",
+      "seat": 2,
+      "lineup": 2,
+      "stage": "pilot",
+      "points": [
+        31,
+        38
+      ],
+      "margin": 7,
+      "delta": 3,
+      "primary": 21,
+      "secondary": 17,
+      "fallback": 0,
+      "changes": [
+        {
+          "round": 2,
+          "phase": 1,
+          "version": 77,
+          "style": "control",
+          "original": {
+            "type": "reformUnit",
+            "id": "2-0-0-0",
+            "moves": [
+              {
+                "id": "2-0-0-0",
+                "position": {
+                  "x": 39.725,
+                  "y": 25.648
+                },
+                "angle": 0,
+                "waypoints": [
+                  {
+                    "x": 43.143,
+                    "y": 29.159
+                  }
+                ]
+              }
+            ]
+          },
+          "selected": {
+            "type": "reformUnit",
+            "id": "2-0-0-0",
+            "moves": [
+              {
+                "id": "2-0-0-0",
+                "position": {
+                  "x": 40.062,
+                  "y": 25.545
+                },
+                "angle": 0,
+                "waypoints": [
+                  {
+                    "x": 43.21,
+                    "y": 29.3
+                  }
+                ]
+              }
+            ]
+          },
+          "gain": 1.8675508115257475
+        },
+        {
+          "round": 3,
+          "phase": 1,
+          "version": 121,
+          "style": "defensive",
+          "original": {
+            "type": "reformUnit",
+            "id": "2-0-0-0",
+            "moves": [
+              {
+                "id": "2-0-0-0",
+                "position": {
+                  "x": 39.778,
+                  "y": 20.022
+                },
+                "angle": 0
+              }
+            ]
+          },
+          "selected": {
+            "type": "reformUnit",
+            "id": "2-0-0-0",
+            "moves": [
+              {
+                "id": "2-0-0-0",
+                "position": {
+                  "x": 33.334,
+                  "y": 23.614
+                },
+                "angle": 0
+              }
+            ]
+          },
+          "gain": 5.412578691995376
+        }
+      ],
+      "revisions": 41,
+      "reactions": 28,
+      "evaluated": [
+        0,
+        14,
+        4,
+        6,
+        0
+      ],
+      "styles": [
+        "aggressive",
+        "aggressive",
+        "aggressive",
+        "aggressive",
+        "control",
+        "defensive",
+        "defensive",
+        "defensive",
+        "defensive",
+        "defensive",
+        "defensive",
+        "defensive"
+      ],
+      "phases": [
+        0,
+        1,
+        2,
+        3,
+        4
+      ]
+    },
+    {
+      "name": "squad-9157-10-1",
+      "variant": "squad",
+      "seat": 1,
+      "lineup": 0,
+      "stage": "final",
+      "points": [
+        37,
+        34
+      ],
+      "margin": 3,
+      "delta": 0,
+      "primary": 29,
+      "secondary": 8,
+      "fallback": 0,
+      "changes": [],
+      "revisions": 0,
+      "reactions": 0,
+      "evaluated": [],
+      "styles": [],
+      "phases": []
+    },
+    {
+      "name": "turn-9157-10-1",
+      "variant": "turn",
+      "seat": 1,
+      "lineup": 0,
+      "stage": "final",
+      "points": [
+        50,
+        19
+      ],
+      "margin": 31,
+      "delta": 28,
+      "primary": 29,
+      "secondary": 21,
+      "fallback": 0,
+      "changes": [
+        {
+          "round": 4,
+          "phase": 1,
+          "version": 191,
+          "style": "defensive",
+          "original": {
+            "type": "reformUnit",
+            "id": "1-1-0-0",
+            "moves": [
+              {
+                "id": "1-1-0-0",
+                "position": {
+                  "x": 30.103,
+                  "y": 22
+                },
+                "angle": 0
+              }
+            ]
+          },
+          "selected": {
+            "type": "reformUnit",
+            "id": "1-1-0-0",
+            "moves": [
+              {
+                "id": "1-1-0-0",
+                "position": {
+                  "x": 42.839,
+                  "y": 13.858
+                },
+                "angle": 0
+              }
+            ]
+          },
+          "gain": 1.544726262278421
+        }
+      ],
+      "revisions": 45,
+      "reactions": 32,
+      "evaluated": [
+        0,
+        12,
+        5,
+        4,
+        1
+      ],
+      "styles": [
+        "control",
+        "control",
+        "control",
+        "missions",
+        "missions",
+        "control",
+        "control",
+        "defensive",
+        "aggressive",
+        "aggressive",
+        "aggressive"
+      ],
+      "phases": [
+        0,
+        1,
+        2,
+        3,
+        4
+      ]
+    },
+    {
+      "name": "adaptiveTurn-9157-10-1",
+      "variant": "adaptiveTurn",
+      "seat": 1,
+      "lineup": 0,
+      "stage": "final",
+      "points": [
+        39,
+        30
+      ],
+      "margin": 9,
+      "delta": 6,
+      "primary": 24,
+      "secondary": 15,
+      "fallback": 0,
+      "changes": [
+        {
+          "round": 2,
+          "phase": 1,
+          "version": 73,
+          "style": "missions",
+          "original": {
+            "type": "reformUnit",
+            "id": "1-0-0-0",
+            "moves": [
+              {
+                "id": "1-0-0-0",
+                "position": {
+                  "x": 25.843,
+                  "y": 40.828
+                },
+                "angle": 0
+              }
+            ]
+          },
+          "selected": {
+            "type": "reformUnit",
+            "id": "1-0-0-0",
+            "moves": [
+              {
+                "id": "1-0-0-0",
+                "position": {
+                  "x": 36.928,
+                  "y": 42.428
+                },
+                "angle": 0
+              }
+            ]
+          },
+          "gain": 0.7727260574920711
+        },
+        {
+          "round": 3,
+          "phase": 1,
+          "version": 139,
+          "style": "control",
+          "original": {
+            "type": "reformUnit",
+            "id": "1-0-0-0",
+            "moves": [
+              {
+                "id": "1-0-0-0",
+                "position": {
+                  "x": 32.128,
+                  "y": 42.428
+                },
+                "angle": 0
+              }
+            ]
+          },
+          "selected": {
+            "type": "reformUnit",
+            "id": "1-0-0-0",
+            "moves": [
+              {
+                "id": "1-0-0-0",
+                "position": {
+                  "x": 41.728,
+                  "y": 42.428
+                },
+                "angle": 0
+              }
+            ]
+          },
+          "gain": 0.7895536695764038
+        }
+      ],
+      "revisions": 43,
+      "reactions": 33,
+      "evaluated": [
+        0,
+        9,
+        2,
+        4,
+        3
+      ],
+      "styles": [
+        "defensive",
+        "defensive",
+        "control",
+        "missions",
+        "control",
+        "defensive",
+        "defensive"
+      ],
+      "phases": [
+        0,
+        1,
+        2,
+        3,
+        4
+      ]
+    },
+    {
+      "name": "squad-9157-10-2",
+      "variant": "squad",
+      "seat": 2,
+      "lineup": 0,
+      "stage": "final",
+      "points": [
+        20,
+        56
+      ],
+      "margin": 36,
+      "delta": 0,
+      "primary": 31,
+      "secondary": 25,
+      "fallback": 0,
+      "changes": [],
+      "revisions": 0,
+      "reactions": 0,
+      "evaluated": [],
+      "styles": [],
+      "phases": []
+    },
+    {
+      "name": "turn-9157-10-2",
+      "variant": "turn",
+      "seat": 2,
+      "lineup": 0,
+      "stage": "final",
+      "points": [
+        27,
+        35
+      ],
+      "margin": 8,
+      "delta": -28,
+      "primary": 26,
+      "secondary": 9,
+      "fallback": 0,
+      "changes": [
+        {
+          "round": 3,
+          "phase": 1,
+          "version": 153,
+          "style": "control",
+          "original": {
+            "type": "reformUnit",
+            "id": "2-1-0-0",
+            "moves": [
+              {
+                "id": "2-1-0-0",
+                "position": {
+                  "x": 29.197,
+                  "y": 12.732
+                },
+                "angle": 0
+              }
+            ]
+          },
+          "selected": {
+            "type": "reformUnit",
+            "id": "2-1-0-0",
+            "moves": [
+              {
+                "id": "2-1-0-0",
+                "position": {
+                  "x": 25.013,
+                  "y": 16.584
+                },
+                "angle": 0,
+                "waypoints": [
+                  {
+                    "x": 19.757,
+                    "y": 14.652
+                  }
+                ]
+              }
+            ]
+          },
+          "gain": 1.234788617441815
+        },
+        {
+          "round": 3,
+          "phase": 1,
+          "version": 154,
+          "style": "control",
+          "original": {
+            "type": "reformUnit",
+            "id": "2-0-0-0",
+            "moves": [
+              {
+                "id": "2-0-0-0",
+                "position": {
+                  "x": 15.299,
+                  "y": 29.532
+                },
+                "angle": 0
+              }
+            ]
+          },
+          "selected": {
+            "type": "reformUnit",
+            "id": "2-0-0-0",
+            "moves": [
+              {
+                "id": "2-0-0-0",
+                "position": {
+                  "x": 13.962,
+                  "y": 27.321
+                },
+                "angle": 0
+              }
+            ]
+          },
+          "gain": 1.234788617441815
+        },
+        {
+          "round": 3,
+          "phase": 1,
+          "version": 155,
+          "style": "control",
+          "original": {
+            "type": "reformUnit",
+            "id": "2-2-0-0",
+            "moves": [
+              {
+                "id": "2-2-0-0",
+                "position": {
+                  "x": 30.103,
+                  "y": 22
+                },
+                "angle": 0
+              }
+            ]
+          },
+          "selected": {
+            "type": "reformUnit",
+            "id": "2-2-0-0",
+            "moves": [
+              {
+                "id": "2-2-0-0",
+                "position": {
+                  "x": 32.103,
+                  "y": 22
+                },
+                "angle": 0
+              }
+            ]
+          },
+          "gain": 1.234788617441815
+        }
+      ],
+      "revisions": 44,
+      "reactions": 31,
+      "evaluated": [
+        0,
+        15,
+        0,
+        5,
+        2
+      ],
+      "styles": [
+        "control",
+        "control",
+        "control",
+        "control",
+        "missions",
+        "missions",
+        "missions",
+        "missions",
+        "control",
+        "control",
+        "control",
+        "missions"
+      ],
+      "phases": [
+        0,
+        1,
+        2,
+        3,
+        4
+      ]
+    },
+    {
+      "name": "adaptiveTurn-9157-10-2",
+      "variant": "adaptiveTurn",
+      "seat": 2,
+      "lineup": 0,
+      "stage": "final",
+      "points": [
+        27,
+        35
+      ],
+      "margin": 8,
+      "delta": -28,
+      "primary": 26,
+      "secondary": 9,
+      "fallback": 0,
+      "changes": [
+        {
+          "round": 3,
+          "phase": 1,
+          "version": 153,
+          "style": "control",
+          "original": {
+            "type": "reformUnit",
+            "id": "2-1-0-0",
+            "moves": [
+              {
+                "id": "2-1-0-0",
+                "position": {
+                  "x": 29.197,
+                  "y": 12.732
+                },
+                "angle": 0
+              }
+            ]
+          },
+          "selected": {
+            "type": "reformUnit",
+            "id": "2-1-0-0",
+            "moves": [
+              {
+                "id": "2-1-0-0",
+                "position": {
+                  "x": 25.013,
+                  "y": 16.584
+                },
+                "angle": 0,
+                "waypoints": [
+                  {
+                    "x": 19.757,
+                    "y": 14.652
+                  }
+                ]
+              }
+            ]
+          },
+          "gain": 1.668387347948122
+        },
+        {
+          "round": 3,
+          "phase": 1,
+          "version": 154,
+          "style": "control",
+          "original": {
+            "type": "reformUnit",
+            "id": "2-0-0-0",
+            "moves": [
+              {
+                "id": "2-0-0-0",
+                "position": {
+                  "x": 15.299,
+                  "y": 29.532
+                },
+                "angle": 0
+              }
+            ]
+          },
+          "selected": {
+            "type": "reformUnit",
+            "id": "2-0-0-0",
+            "moves": [
+              {
+                "id": "2-0-0-0",
+                "position": {
+                  "x": 13.962,
+                  "y": 27.321
+                },
+                "angle": 0
+              }
+            ]
+          },
+          "gain": 1.668387347948122
+        },
+        {
+          "round": 3,
+          "phase": 1,
+          "version": 155,
+          "style": "control",
+          "original": {
+            "type": "reformUnit",
+            "id": "2-2-0-0",
+            "moves": [
+              {
+                "id": "2-2-0-0",
+                "position": {
+                  "x": 30.103,
+                  "y": 22
+                },
+                "angle": 0
+              }
+            ]
+          },
+          "selected": {
+            "type": "reformUnit",
+            "id": "2-2-0-0",
+            "moves": [
+              {
+                "id": "2-2-0-0",
+                "position": {
+                  "x": 32.103,
+                  "y": 22
+                },
+                "angle": 0
+              }
+            ]
+          },
+          "gain": 1.668387347948122
+        }
+      ],
+      "revisions": 44,
+      "reactions": 31,
+      "evaluated": [
+        0,
+        15,
+        0,
+        5,
+        2
+      ],
+      "styles": [
+        "control",
+        "control",
+        "control",
+        "control",
+        "missions",
+        "missions",
+        "missions",
+        "missions",
+        "control",
+        "control",
+        "control",
+        "missions"
+      ],
+      "phases": [
+        0,
+        1,
+        2,
+        3,
+        4
+      ]
+    },
+    {
+      "name": "squad-9175-11-1-1",
+      "variant": "squad",
+      "seat": 1,
+      "lineup": 1,
+      "stage": "final",
+      "points": [
+        35,
+        19
+      ],
+      "margin": 16,
+      "delta": 0,
+      "primary": 21,
+      "secondary": 14,
+      "fallback": 0,
+      "changes": [],
+      "revisions": 0,
+      "reactions": 0,
+      "evaluated": [],
+      "styles": [],
+      "phases": []
+    },
+    {
+      "name": "turn-9175-11-1-1",
+      "variant": "turn",
+      "seat": 1,
+      "lineup": 1,
+      "stage": "final",
+      "points": [
+        35,
+        19
+      ],
+      "margin": 16,
+      "delta": 0,
+      "primary": 21,
+      "secondary": 14,
+      "fallback": 0,
+      "changes": [],
+      "revisions": 47,
+      "reactions": 33,
+      "evaluated": [
+        0,
+        13,
+        7,
+        3,
+        0
+      ],
+      "styles": [
+        "missions",
+        "missions",
+        "missions",
+        "aggressive",
+        "missions",
+        "missions",
+        "missions",
+        "missions",
+        "defensive",
+        "defensive",
+        "defensive",
+        "defensive",
+        "defensive"
+      ],
+      "phases": [
+        0,
+        1,
+        2,
+        3,
+        4
+      ]
+    },
+    {
+      "name": "adaptiveTurn-9175-11-1-1",
+      "variant": "adaptiveTurn",
+      "seat": 1,
+      "lineup": 1,
+      "stage": "final",
+      "points": [
+        35,
+        19
+      ],
+      "margin": 16,
+      "delta": 0,
+      "primary": 21,
+      "secondary": 14,
+      "fallback": 0,
+      "changes": [],
+      "revisions": 47,
+      "reactions": 33,
+      "evaluated": [
+        0,
+        13,
+        7,
+        3,
+        0
+      ],
+      "styles": [
+        "missions",
+        "missions",
+        "missions",
+        "control",
+        "defensive",
+        "defensive",
+        "defensive",
+        "defensive",
+        "missions",
+        "missions",
+        "missions",
+        "defensive",
+        "defensive"
+      ],
+      "phases": [
+        0,
+        1,
+        2,
+        3,
+        4
+      ]
+    },
+    {
+      "name": "squad-9175-11-2-1",
+      "variant": "squad",
+      "seat": 2,
+      "lineup": 1,
+      "stage": "final",
+      "points": [
+        38,
+        30
+      ],
+      "margin": -8,
+      "delta": 0,
+      "primary": 19,
+      "secondary": 11,
+      "fallback": 0,
+      "changes": [],
+      "revisions": 0,
+      "reactions": 0,
+      "evaluated": [],
+      "styles": [],
+      "phases": []
+    },
+    {
+      "name": "turn-9175-11-2-1",
+      "variant": "turn",
+      "seat": 2,
+      "lineup": 1,
+      "stage": "final",
+      "points": [
+        39,
+        19
+      ],
+      "margin": -20,
+      "delta": -12,
+      "primary": 14,
+      "secondary": 5,
+      "fallback": 0,
+      "changes": [
+        {
+          "round": 2,
+          "phase": 1,
+          "version": 75,
+          "style": "control",
+          "original": {
+            "type": "reformUnit",
+            "id": "2-0-0-0",
+            "moves": [
+              {
+                "id": "2-0-0-0",
+                "position": {
+                  "x": 42.377,
+                  "y": 31.758
+                },
+                "angle": 0
+              }
+            ]
+          },
+          "selected": {
+            "type": "reformUnit",
+            "id": "2-0-0-0",
+            "moves": [
+              {
+                "id": "2-0-0-0",
+                "position": {
+                  "x": 37.51,
+                  "y": 38.425
+                },
+                "angle": 0
+              }
+            ]
+          },
+          "gain": 0.9767092787048286
+        },
+        {
+          "round": 2,
+          "phase": 1,
+          "version": 76,
+          "style": "control",
+          "original": {
+            "type": "reformUnit",
+            "id": "2-2-0-0",
+            "moves": [
+              {
+                "id": "2-2-0-0",
+                "position": {
+                  "x": 40.673,
+                  "y": 30.325
+                },
+                "angle": 0
+              }
+            ]
+          },
+          "selected": {
+            "type": "reformUnit",
+            "id": "2-2-0-0",
+            "moves": [
+              {
+                "id": "2-2-0-0",
+                "position": {
+                  "x": 33.654,
+                  "y": 25.472
+                },
+                "angle": 0
+              }
+            ]
+          },
+          "gain": 0.9767092787048286
+        },
+        {
+          "round": 3,
+          "phase": 1,
+          "version": 116,
+          "style": "missions",
+          "original": {
+            "type": "reformUnit",
+            "id": "2-0-0-0",
+            "moves": [
+              {
+                "id": "2-0-0-0",
+                "position": {
+                  "x": 35.377,
+                  "y": 31.758
+                },
+                "angle": 0
+              }
+            ]
+          },
+          "selected": {
+            "type": "reformUnit",
+            "id": "2-0-0-0",
+            "moves": [
+              {
+                "id": "2-0-0-0",
+                "position": {
+                  "x": 41.147,
+                  "y": 40.525
+                },
+                "angle": 0
+              }
+            ]
+          },
+          "gain": 0.7841223143442049
+        },
+        {
+          "round": 3,
+          "phase": 1,
+          "version": 117,
+          "style": "missions",
+          "original": {
+            "type": "reformUnit",
+            "id": "2-1-0-0",
+            "moves": [
+              {
+                "id": "2-1-0-0",
+                "position": {
+                  "x": 43.575,
+                  "y": 26.633
+                },
+                "angle": 0
+              }
+            ]
+          },
+          "selected": {
+            "type": "reformUnit",
+            "id": "2-1-0-0",
+            "moves": [
+              {
+                "id": "2-1-0-0",
+                "position": {
+                  "x": 50.105,
+                  "y": 38.658
+                },
+                "angle": 0
+              }
+            ]
+          },
+          "gain": 0.7841223143442049
+        },
+        {
+          "round": 3,
+          "phase": 1,
+          "version": 118,
+          "style": "missions",
+          "original": {
+            "type": "reformUnit",
+            "id": "2-2-0-0",
+            "moves": [
+              {
+                "id": "2-2-0-0",
+                "position": {
+                  "x": 33.676,
+                  "y": 24.439
+                },
+                "angle": 0
+              }
+            ]
+          },
+          "selected": {
+            "type": "reformUnit",
+            "id": "2-2-0-0",
+            "moves": [
+              {
+                "id": "2-2-0-0",
+                "position": {
+                  "x": 36.654,
+                  "y": 30.668
+                },
+                "angle": 0
+              }
+            ]
+          },
+          "gain": 0.7841223143442049
+        },
+        {
+          "round": 4,
+          "phase": 1,
+          "version": 156,
+          "style": "missions",
+          "original": {
+            "type": "reformUnit",
+            "id": "2-2-0-0",
+            "moves": [
+              {
+                "id": "2-2-0-0",
+                "position": {
+                  "x": 33.286,
+                  "y": 24.787
+                },
+                "angle": 0,
+                "waypoints": [
+                  {
+                    "x": 33.861,
+                    "y": 31.763
+                  }
+                ]
+              }
+            ]
+          },
+          "selected": {
+            "type": "reformUnit",
+            "id": "2-2-0-0",
+            "moves": [
+              {
+                "id": "2-2-0-0",
+                "position": {
+                  "x": 36.343,
+                  "y": 30.303
+                },
+                "angle": 0
+              }
+            ]
+          },
+          "gain": 0.6206030554385977
+        },
+        {
+          "round": 4,
+          "phase": 1,
+          "version": 157,
+          "style": "missions",
+          "original": {
+            "type": "reformUnit",
+            "id": "2-1-0-0",
+            "moves": [
+              {
+                "id": "2-1-0-0",
+                "position": {
+                  "x": 46.287,
+                  "y": 31.628
+                },
+                "angle": 0
+              }
+            ]
+          },
+          "selected": {
+            "type": "reformUnit",
+            "id": "2-1-0-0",
+            "moves": [
+              {
+                "id": "2-1-0-0",
+                "position": {
+                  "x": 51.498,
+                  "y": 34.099
+                },
+                "angle": 0
+              }
+            ]
+          },
+          "gain": 0.6206030554385977
+        },
+        {
+          "round": 4,
+          "phase": 1,
+          "version": 158,
+          "style": "missions",
+          "original": {
+            "type": "reformUnit",
+            "id": "2-0-0-0",
+            "moves": [
+              {
+                "id": "2-0-0-0",
+                "position": {
+                  "x": 38.483,
+                  "y": 34.052
+                },
+                "angle": 0
+              }
+            ]
+          },
+          "selected": {
+            "type": "reformUnit",
+            "id": "2-0-0-0",
+            "moves": [
+              {
+                "id": "2-0-0-0",
+                "position": {
+                  "x": 48.147,
+                  "y": 40.525
+                },
+                "angle": 0
+              }
+            ]
+          },
+          "gain": 0.6206030554385977
+        }
+      ],
+      "revisions": 33,
+      "reactions": 24,
+      "evaluated": [
+        0,
+        14,
+        0,
+        3,
+        0
+      ],
+      "styles": [
+        "aggressive",
+        "aggressive",
+        "control",
+        "missions",
+        "missions",
+        "aggressive",
+        "aggressive",
+        "aggressive"
+      ],
+      "phases": [
+        0,
+        1,
+        2,
+        3,
+        4
+      ]
+    },
+    {
+      "name": "adaptiveTurn-9175-11-2-1",
+      "variant": "adaptiveTurn",
+      "seat": 2,
+      "lineup": 1,
+      "stage": "final",
+      "points": [
+        44,
+        19
+      ],
+      "margin": -25,
+      "delta": -17,
+      "primary": 14,
+      "secondary": 5,
+      "fallback": 0,
+      "changes": [
+        {
+          "round": 2,
+          "phase": 1,
+          "version": 75,
+          "style": "defensive",
+          "original": {
+            "type": "reformUnit",
+            "id": "2-0-0-0",
+            "moves": [
+              {
+                "id": "2-0-0-0",
+                "position": {
+                  "x": 42.377,
+                  "y": 31.758
+                },
+                "angle": 0
+              }
+            ]
+          },
+          "selected": {
+            "type": "reformUnit",
+            "id": "2-0-0-0",
+            "moves": [
+              {
+                "id": "2-0-0-0",
+                "position": {
+                  "x": 37.51,
+                  "y": 38.425
+                },
+                "angle": 0
+              }
+            ]
+          },
+          "gain": 1.4284500723528462
+        },
+        {
+          "round": 3,
+          "phase": 1,
+          "version": 115,
+          "style": "missions",
+          "original": {
+            "type": "reformUnit",
+            "id": "2-2-0-0",
+            "moves": [
+              {
+                "id": "2-2-0-0",
+                "position": {
+                  "x": 31.85,
+                  "y": 25.619
+                },
+                "angle": 0
+              }
+            ]
+          },
+          "selected": {
+            "type": "reformUnit",
+            "id": "2-2-0-0",
+            "moves": [
+              {
+                "id": "2-2-0-0",
+                "position": {
+                  "x": 50.673,
+                  "y": 30.325
+                },
+                "angle": 0
+              }
+            ]
+          },
+          "gain": 2.10164488917418
+        },
+        {
+          "round": 3,
+          "phase": 1,
+          "version": 116,
+          "style": "missions",
+          "original": {
+            "type": "reformUnit",
+            "id": "2-0-0-0",
+            "moves": [
+              {
+                "id": "2-0-0-0",
+                "position": {
+                  "x": 35.377,
+                  "y": 31.758
+                },
+                "angle": 0
+              }
+            ]
+          },
+          "selected": {
+            "type": "reformUnit",
+            "id": "2-0-0-0",
+            "moves": [
+              {
+                "id": "2-0-0-0",
+                "position": {
+                  "x": 41.147,
+                  "y": 40.525
+                },
+                "angle": 0
+              }
+            ]
+          },
+          "gain": 2.10164488917418
+        },
+        {
+          "round": 3,
+          "phase": 1,
+          "version": 117,
+          "style": "missions",
+          "original": {
+            "type": "reformUnit",
+            "id": "2-1-0-0",
+            "moves": [
+              {
+                "id": "2-1-0-0",
+                "position": {
+                  "x": 43.575,
+                  "y": 26.633
+                },
+                "angle": 0
+              }
+            ]
+          },
+          "selected": {
+            "type": "reformUnit",
+            "id": "2-1-0-0",
+            "moves": [
+              {
+                "id": "2-1-0-0",
+                "position": {
+                  "x": 50.105,
+                  "y": 38.658
+                },
+                "angle": 0
+              }
+            ]
+          },
+          "gain": 2.10164488917418
+        },
+        {
+          "round": 4,
+          "phase": 1,
+          "version": 156,
+          "style": "missions",
+          "original": {
+            "type": "reformUnit",
+            "id": "2-2-0-0",
+            "moves": [
+              {
+                "id": "2-2-0-0",
+                "position": {
+                  "x": 41.239,
+                  "y": 27.009
+                },
+                "angle": 0
+              }
+            ]
+          },
+          "selected": {
+            "type": "reformUnit",
+            "id": "2-2-0-0",
+            "moves": [
+              {
+                "id": "2-2-0-0",
+                "position": {
+                  "x": 46.152,
+                  "y": 28.114
+                },
+                "angle": 0
+              }
+            ]
+          },
+          "gain": 1.404193012944516
+        },
+        {
+          "round": 4,
+          "phase": 1,
+          "version": 157,
+          "style": "missions",
+          "original": {
+            "type": "reformUnit",
+            "id": "2-1-0-0",
+            "moves": [
+              {
+                "id": "2-1-0-0",
+                "position": {
+                  "x": 46.287,
+                  "y": 31.628
+                },
+                "angle": 0
+              }
+            ]
+          },
+          "selected": {
+            "type": "reformUnit",
+            "id": "2-1-0-0",
+            "moves": [
+              {
+                "id": "2-1-0-0",
+                "position": {
+                  "x": 51.498,
+                  "y": 34.099
+                },
+                "angle": 0
+              }
+            ]
+          },
+          "gain": 1.060427621983831
+        },
+        {
+          "round": 4,
+          "phase": 1,
+          "version": 158,
+          "style": "missions",
+          "original": {
+            "type": "reformUnit",
+            "id": "2-0-0-0",
+            "moves": [
+              {
+                "id": "2-0-0-0",
+                "position": {
+                  "x": 38.836,
+                  "y": 33.918
+                },
+                "angle": 0
+              }
+            ]
+          },
+          "selected": {
+            "type": "reformUnit",
+            "id": "2-0-0-0",
+            "moves": [
+              {
+                "id": "2-0-0-0",
+                "position": {
+                  "x": 48.147,
+                  "y": 40.525
+                },
+                "angle": 0
+              }
+            ]
+          },
+          "gain": 1.060427621983831
+        }
+      ],
+      "revisions": 35,
+      "reactions": 24,
+      "evaluated": [
+        0,
+        14,
+        0,
+        1,
+        0
+      ],
+      "styles": [
+        "aggressive",
+        "aggressive",
+        "defensive",
+        "missions",
+        "missions",
+        "missions",
+        "missions",
+        "missions",
+        "missions"
+      ],
+      "phases": [
+        0,
+        1,
+        2,
+        3,
+        4
+      ]
+    },
+    {
+      "name": "squad-9193-9-1-2",
+      "variant": "squad",
+      "seat": 1,
+      "lineup": 2,
+      "stage": "final",
+      "points": [
+        46,
+        42
+      ],
+      "margin": 4,
+      "delta": 0,
+      "primary": 27,
+      "secondary": 19,
+      "fallback": 0,
+      "changes": [],
+      "revisions": 0,
+      "reactions": 0,
+      "evaluated": [],
+      "styles": [],
+      "phases": []
+    },
+    {
+      "name": "turn-9193-9-1-2",
+      "variant": "turn",
+      "seat": 1,
+      "lineup": 2,
+      "stage": "final",
+      "points": [
+        35,
+        44
+      ],
+      "margin": -9,
+      "delta": -13,
+      "primary": 27,
+      "secondary": 8,
+      "fallback": 0,
+      "changes": [
+        {
+          "round": 3,
+          "phase": 1,
+          "version": 148,
+          "style": "defensive",
+          "original": {
+            "type": "reformUnit",
+            "id": "1-2-0-0",
+            "moves": [
+              {
+                "id": "1-2-0-0",
+                "position": {
+                  "x": 16.226,
+                  "y": 30.212
+                },
+                "angle": 0
+              }
+            ]
+          },
+          "selected": {
+            "type": "reformUnit",
+            "id": "1-2-0-0",
+            "moves": [
+              {
+                "id": "1-2-0-0",
+                "position": {
+                  "x": 8.258,
+                  "y": 32.572
+                },
+                "angle": 0
+              }
+            ]
+          },
+          "gain": 0.4903040912474257
+        }
+      ],
+      "revisions": 41,
+      "reactions": 30,
+      "evaluated": [
+        0,
+        11,
+        5,
+        0,
+        0
+      ],
+      "styles": [
+        "control",
+        "control",
+        "control",
+        "control",
+        "control",
+        "defensive",
+        "control",
+        "control",
+        "control",
+        "control"
+      ],
+      "phases": [
+        0,
+        1,
+        2,
+        3,
+        4
+      ]
+    },
+    {
+      "name": "adaptiveTurn-9193-9-1-2",
+      "variant": "adaptiveTurn",
+      "seat": 1,
+      "lineup": 2,
+      "stage": "final",
+      "points": [
+        35,
+        44
+      ],
+      "margin": -9,
+      "delta": -13,
+      "primary": 27,
+      "secondary": 8,
+      "fallback": 0,
+      "changes": [
+        {
+          "round": 3,
+          "phase": 1,
+          "version": 148,
+          "style": "defensive",
+          "original": {
+            "type": "reformUnit",
+            "id": "1-2-0-0",
+            "moves": [
+              {
+                "id": "1-2-0-0",
+                "position": {
+                  "x": 16.226,
+                  "y": 30.212
+                },
+                "angle": 0
+              }
+            ]
+          },
+          "selected": {
+            "type": "reformUnit",
+            "id": "1-2-0-0",
+            "moves": [
+              {
+                "id": "1-2-0-0",
+                "position": {
+                  "x": 8.258,
+                  "y": 32.572
+                },
+                "angle": 0
+              }
+            ]
+          },
+          "gain": 0.9078613691077839
+        }
+      ],
+      "revisions": 41,
+      "reactions": 30,
+      "evaluated": [
+        0,
+        11,
+        5,
+        0,
+        0
+      ],
+      "styles": [
+        "control",
+        "control",
+        "control",
+        "control",
+        "control",
+        "defensive",
+        "control",
+        "control",
+        "control",
+        "defensive"
+      ],
+      "phases": [
+        0,
+        1,
+        2,
+        3,
+        4
+      ]
+    },
+    {
+      "name": "squad-9193-9-2-2",
+      "variant": "squad",
+      "seat": 2,
+      "lineup": 2,
+      "stage": "final",
+      "points": [
+        55,
+        56
+      ],
+      "margin": 1,
+      "delta": 0,
+      "primary": 41,
+      "secondary": 15,
+      "fallback": 0,
+      "changes": [],
+      "revisions": 0,
+      "reactions": 0,
+      "evaluated": [],
+      "styles": [],
+      "phases": []
+    },
+    {
+      "name": "turn-9193-9-2-2",
+      "variant": "turn",
+      "seat": 2,
+      "lineup": 2,
+      "stage": "final",
+      "points": [
+        44,
+        51
+      ],
+      "margin": 7,
+      "delta": 6,
+      "primary": 36,
+      "secondary": 15,
+      "fallback": 0,
+      "changes": [
+        {
+          "round": 2,
+          "phase": 1,
+          "version": 73,
+          "style": "missions",
+          "original": {
+            "type": "reformUnit",
+            "id": "2-1-0-0",
+            "moves": [
+              {
+                "id": "2-1-0-0",
+                "position": {
+                  "x": 42.881,
+                  "y": 10.249
+                },
+                "angle": 0,
+                "waypoints": [
+                  {
+                    "x": 46.348,
+                    "y": 4.168
+                  }
+                ]
+              }
+            ]
+          },
+          "selected": {
+            "type": "reformUnit",
+            "id": "2-1-0-0",
+            "moves": [
+              {
+                "id": "2-1-0-0",
+                "position": {
+                  "x": 53.613,
+                  "y": 9.34
+                },
+                "angle": 0
+              }
+            ]
+          },
+          "gain": 0.5300619023374065
+        },
+        {
+          "round": 2,
+          "phase": 1,
+          "version": 75,
+          "style": "missions",
+          "original": {
+            "type": "reformUnit",
+            "id": "2-3-0-0",
+            "moves": [
+              {
+                "id": "2-3-0-0",
+                "position": {
+                  "x": 37.31,
+                  "y": 21.464
+                },
+                "angle": 0
+              }
+            ]
+          },
+          "selected": {
+            "type": "reformUnit",
+            "id": "2-3-0-0",
+            "moves": [
+              {
+                "id": "2-3-0-0",
+                "position": {
+                  "x": 48.49,
+                  "y": 20.936
+                },
+                "angle": 0
+              }
+            ]
+          },
+          "gain": 0.5300619023374065
+        },
+        {
+          "round": 5,
+          "phase": 1,
+          "version": 214,
+          "style": "defensive",
+          "original": {
+            "type": "reformUnit",
+            "id": "2-1-0-0",
+            "moves": [
+              {
+                "id": "2-1-0-0",
+                "position": {
+                  "x": 36.611,
+                  "y": 15.131
+                },
+                "angle": 0
+              }
+            ]
+          },
+          "selected": {
+            "type": "reformUnit",
+            "id": "2-1-0-0",
+            "moves": [
+              {
+                "id": "2-1-0-0",
+                "position": {
+                  "x": 42.8,
+                  "y": 7.4
+                },
+                "angle": 0
+              }
+            ]
+          },
+          "gain": 3.035636547784949
+        },
+        {
+          "round": 5,
+          "phase": 1,
+          "version": 215,
+          "style": "defensive",
+          "original": {
+            "type": "reformUnit",
+            "id": "2-2-0-0",
+            "moves": [
+              {
+                "id": "2-2-0-0",
+                "position": {
+                  "x": 44.857,
+                  "y": 25.66
+                },
+                "angle": 0
+              }
+            ]
+          },
+          "selected": {
+            "type": "reformUnit",
+            "id": "2-2-0-0",
+            "moves": [
+              {
+                "id": "2-2-0-0",
+                "position": {
+                  "x": 45.25,
+                  "y": 25.76
+                },
+                "angle": 0
+              }
+            ]
+          },
+          "gain": 3.035636547784949
+        },
+        {
+          "round": 5,
+          "phase": 1,
+          "version": 216,
+          "style": "defensive",
+          "original": {
+            "type": "reformUnit",
+            "id": "2-0-0-0",
+            "moves": [
+              {
+                "id": "2-0-0-0",
+                "position": {
+                  "x": 37.78,
+                  "y": 23.899
+                },
+                "angle": 0
+              }
+            ]
+          },
+          "selected": {
+            "type": "reformUnit",
+            "id": "2-0-0-0",
+            "moves": [
+              {
+                "id": "2-0-0-0",
+                "position": {
+                  "x": 39.612,
+                  "y": 16.827
+                },
+                "angle": 0
+              }
+            ]
+          },
+          "gain": 3.035636547784949
+        }
+      ],
+      "revisions": 39,
+      "reactions": 25,
+      "evaluated": [
+        0,
+        19,
+        1,
+        1,
+        0
+      ],
+      "styles": [
+        "control",
+        "control",
+        "control",
+        "control",
+        "missions",
+        "missions",
+        "control",
+        "defensive",
+        "defensive",
+        "defensive",
+        "defensive",
+        "defensive",
+        "defensive"
+      ],
+      "phases": [
+        0,
+        1,
+        2,
+        3,
+        4
+      ]
+    },
+    {
+      "name": "adaptiveTurn-9193-9-2-2",
+      "variant": "adaptiveTurn",
+      "seat": 2,
+      "lineup": 2,
+      "stage": "final",
+      "points": [
+        37,
+        36
+      ],
+      "margin": -1,
+      "delta": -2,
+      "primary": 26,
+      "secondary": 10,
+      "fallback": 0,
+      "changes": [
+        {
+          "round": 2,
+          "phase": 1,
+          "version": 72,
+          "style": "aggressive",
+          "original": {
+            "type": "reformUnit",
+            "id": "2-0-0-0",
+            "moves": [
+              {
+                "id": "2-0-0-0",
+                "position": {
+                  "x": 32.433,
+                  "y": 22.918
+                },
+                "angle": 0,
+                "waypoints": [
+                  {
+                    "x": 36.994,
+                    "y": 24.708
+                  }
+                ]
+              }
+            ]
+          },
+          "selected": {
+            "type": "reformUnit",
+            "id": "2-0-0-0",
+            "moves": [
+              {
+                "id": "2-0-0-0",
+                "position": {
+                  "x": 44.083,
+                  "y": 23.694
+                },
+                "angle": 0
+              }
+            ]
+          },
+          "gain": 1.9743271168572354
+        },
+        {
+          "round": 2,
+          "phase": 1,
+          "version": 73,
+          "style": "aggressive",
+          "original": {
+            "type": "reformUnit",
+            "id": "2-1-0-0",
+            "moves": [
+              {
+                "id": "2-1-0-0",
+                "position": {
+                  "x": 42.881,
+                  "y": 10.249
+                },
+                "angle": 0,
+                "waypoints": [
+                  {
+                    "x": 46.348,
+                    "y": 4.168
+                  }
+                ]
+              }
+            ]
+          },
+          "selected": {
+            "type": "reformUnit",
+            "id": "2-1-0-0",
+            "moves": [
+              {
+                "id": "2-1-0-0",
+                "position": {
+                  "x": 42.667,
+                  "y": 9.928
+                },
+                "angle": 0,
+                "waypoints": [
+                  {
+                    "x": 46.475,
+                    "y": 4.054
+                  }
+                ]
+              }
+            ]
+          },
+          "gain": 1.9743271168572354
+        },
+        {
+          "round": 2,
+          "phase": 1,
+          "version": 74,
+          "style": "aggressive",
+          "original": {
+            "type": "reformUnit",
+            "id": "2-2-0-0",
+            "moves": [
+              {
+                "id": "2-2-0-0",
+                "position": {
+                  "x": 47.25,
+                  "y": 27.76
+                },
+                "angle": 0
+              }
+            ]
+          },
+          "selected": {
+            "type": "reformUnit",
+            "id": "2-2-0-0",
+            "moves": [
+              {
+                "id": "2-2-0-0",
+                "position": {
+                  "x": 47.25,
+                  "y": 19.76
+                },
+                "angle": 0
+              }
+            ]
+          },
+          "gain": 0.7875026816319854
+        },
+        {
+          "round": 2,
+          "phase": 1,
+          "version": 75,
+          "style": "aggressive",
+          "original": {
+            "type": "reformUnit",
+            "id": "2-3-0-0",
+            "moves": [
+              {
+                "id": "2-3-0-0",
+                "position": {
+                  "x": 37.31,
+                  "y": 21.464
+                },
+                "angle": 0
+              }
+            ]
+          },
+          "selected": {
+            "type": "reformUnit",
+            "id": "2-3-0-0",
+            "moves": [
+              {
+                "id": "2-3-0-0",
+                "position": {
+                  "x": 51.29,
+                  "y": 20.936
+                },
+                "angle": 0
+              }
+            ]
+          },
+          "gain": 0.7875026816319854
+        },
+        {
+          "round": 3,
+          "phase": 1,
+          "version": 114,
+          "style": "control",
+          "original": {
+            "type": "reformUnit",
+            "id": "2-2-0-0",
+            "moves": [
+              {
+                "id": "2-2-0-0",
+                "position": {
+                  "x": 47.25,
+                  "y": 25.76
+                },
+                "angle": 0
+              }
+            ]
+          },
+          "selected": {
+            "type": "reformUnit",
+            "id": "2-2-0-0",
+            "moves": [
+              {
+                "id": "2-2-0-0",
+                "position": {
+                  "x": 57.25,
+                  "y": 19.76
+                },
+                "angle": 0
+              }
+            ]
+          },
+          "gain": 0.7843523245555684
+        },
+        {
+          "round": 3,
+          "phase": 1,
+          "version": 117,
+          "style": "control",
+          "original": {
+            "type": "reformUnit",
+            "id": "2-1-0-0",
+            "moves": [
+              {
+                "id": "2-1-0-0",
+                "position": {
+                  "x": 40.8,
+                  "y": 7.4
+                },
+                "angle": 0
+              }
+            ]
+          },
+          "selected": {
+            "type": "reformUnit",
+            "id": "2-1-0-0",
+            "moves": [
+              {
+                "id": "2-1-0-0",
+                "position": {
+                  "x": 52.667,
+                  "y": 9.928
+                },
+                "angle": 0
+              }
+            ]
+          },
+          "gain": 0.7843523245555684
+        },
+        {
+          "round": 4,
+          "phase": 1,
+          "version": 157,
+          "style": "aggressive",
+          "original": {
+            "type": "reformUnit",
+            "id": "2-2-0-0",
+            "moves": [
+              {
+                "id": "2-2-0-0",
+                "position": {
+                  "x": 47.784,
+                  "y": 22.983
+                },
+                "angle": 0
+              }
+            ]
+          },
+          "selected": {
+            "type": "reformUnit",
+            "id": "2-2-0-0",
+            "moves": [
+              {
+                "id": "2-2-0-0",
+                "position": {
+                  "x": 57.25,
+                  "y": 29.76
+                },
+                "angle": 0
+              }
+            ]
+          },
+          "gain": 0.8121661381863623
+        },
+        {
+          "round": 4,
+          "phase": 1,
+          "version": 158,
+          "style": "aggressive",
+          "original": {
+            "type": "reformUnit",
+            "id": "2-3-0-0",
+            "moves": [
+              {
+                "id": "2-3-0-0",
+                "position": {
+                  "x": 37.407,
+                  "y": 21.212
+                },
+                "angle": 0
+              }
+            ]
+          },
+          "selected": {
+            "type": "reformUnit",
+            "id": "2-3-0-0",
+            "moves": [
+              {
+                "id": "2-3-0-0",
+                "position": {
+                  "x": 51.331,
+                  "y": 20.184
+                },
+                "angle": 0
+              }
+            ]
+          },
+          "gain": 0.8121661381863623
+        }
+      ],
+      "revisions": 41,
+      "reactions": 27,
+      "evaluated": [
+        0,
+        19,
+        0,
+        1,
+        1
+      ],
+      "styles": [
+        "control",
+        "control",
+        "control",
+        "control",
+        "aggressive",
+        "aggressive",
+        "control",
+        "aggressive",
+        "aggressive",
+        "control",
+        "control",
+        "control",
+        "control"
+      ],
+      "phases": [
+        0,
+        1,
+        2,
+        3,
+        4
+      ]
+    },
+    {
+      "name": "squad-9211-11-1",
+      "variant": "squad",
+      "seat": 1,
+      "lineup": 0,
+      "stage": "final",
+      "points": [
+        43,
+        47
+      ],
+      "margin": -4,
+      "delta": 0,
+      "primary": 31,
+      "secondary": 12,
+      "fallback": 0,
+      "changes": [],
+      "revisions": 0,
+      "reactions": 0,
+      "evaluated": [],
+      "styles": [],
+      "phases": []
+    },
+    {
+      "name": "turn-9211-11-1",
+      "variant": "turn",
+      "seat": 1,
+      "lineup": 0,
+      "stage": "final",
+      "points": [
+        43,
+        47
+      ],
+      "margin": -4,
+      "delta": 0,
+      "primary": 31,
+      "secondary": 12,
+      "fallback": 0,
+      "changes": [],
+      "revisions": 44,
+      "reactions": 31,
+      "evaluated": [
+        0,
+        10,
+        6,
+        3,
+        0
+      ],
+      "styles": [
+        "missions",
+        "missions",
+        "missions",
+        "aggressive",
+        "control",
+        "control",
+        "aggressive",
+        "aggressive",
+        "control",
+        "control"
+      ],
+      "phases": [
+        0,
+        1,
+        2,
+        3,
+        4
+      ]
+    },
+    {
+      "name": "adaptiveTurn-9211-11-1",
+      "variant": "adaptiveTurn",
+      "seat": 1,
+      "lineup": 0,
+      "stage": "final",
+      "points": [
+        53,
+        26
+      ],
+      "margin": 27,
+      "delta": 31,
+      "primary": 36,
+      "secondary": 17,
+      "fallback": 0,
+      "changes": [
+        {
+          "round": 1,
+          "phase": 1,
+          "version": 53,
+          "style": "missions",
+          "original": {
+            "type": "reformUnit",
+            "id": "1-2-0-0",
+            "moves": [
+              {
+                "id": "1-2-0-0",
+                "position": {
+                  "x": 30.337,
+                  "y": 7.66
+                },
+                "angle": 0,
+                "waypoints": [
+                  {
+                    "x": 25.024,
+                    "y": 5.892
+                  }
+                ]
+              }
+            ]
+          },
+          "selected": {
+            "type": "reformUnit",
+            "id": "1-2-0-0",
+            "moves": [
+              {
+                "id": "1-2-0-0",
+                "position": {
+                  "x": 26.525,
+                  "y": 4.996
+                },
+                "angle": 0
+              }
+            ]
+          },
+          "gain": 1.517542850427008
+        },
+        {
+          "round": 1,
+          "phase": 1,
+          "version": 54,
+          "style": "missions",
+          "original": {
+            "type": "reformUnit",
+            "id": "1-0-0-0",
+            "moves": [
+              {
+                "id": "1-0-0-0",
+                "position": {
+                  "x": 29.826,
+                  "y": 8.156
+                },
+                "angle": 0
+              }
+            ]
+          },
+          "selected": {
+            "type": "reformUnit",
+            "id": "1-0-0-0",
+            "moves": [
+              {
+                "id": "1-0-0-0",
+                "position": {
+                  "x": 22.888,
+                  "y": 1.862
+                },
+                "angle": 0
+              }
+            ]
+          },
+          "gain": 1.517542850427008
+        },
+        {
+          "round": 2,
+          "phase": 1,
+          "version": 102,
+          "style": "missions",
+          "original": {
+            "type": "reformUnit",
+            "id": "1-2-0-0",
+            "moves": [
+              {
+                "id": "1-2-0-0",
+                "position": {
+                  "x": 31.198,
+                  "y": 7.351
+                },
+                "angle": 0,
+                "waypoints": [
+                  {
+                    "x": 27.754,
+                    "y": 2.935
+                  }
+                ]
+              }
+            ]
+          },
+          "selected": {
+            "type": "reformUnit",
+            "id": "1-2-0-0",
+            "moves": [
+              {
+                "id": "1-2-0-0",
+                "position": {
+                  "x": 21.725,
+                  "y": 4.996
+                },
+                "angle": 0
+              }
+            ]
+          },
+          "gain": 0.7791619004773092
+        },
+        {
+          "round": 2,
+          "phase": 1,
+          "version": 103,
+          "style": "missions",
+          "original": {
+            "type": "reformUnit",
+            "id": "1-1-0-0",
+            "moves": [
+              {
+                "id": "1-1-0-0",
+                "position": {
+                  "x": 21.811,
+                  "y": 16.996
+                },
+                "angle": 0
+              }
+            ]
+          },
+          "selected": {
+            "type": "reformUnit",
+            "id": "1-1-0-0",
+            "moves": [
+              {
+                "id": "1-1-0-0",
+                "position": {
+                  "x": 21.512,
+                  "y": 15.782
+                },
+                "angle": 0
+              }
+            ]
+          },
+          "gain": 0.7791619004773092
+        }
+      ],
+      "revisions": 37,
+      "reactions": 27,
+      "evaluated": [
+        0,
+        9,
+        2,
+        1,
+        0
+      ],
+      "styles": [
+        "missions",
+        "missions",
+        "missions",
+        "missions",
+        "control",
+        "control",
+        "defensive"
+      ],
+      "phases": [
+        0,
+        1,
+        2,
+        3,
+        4
+      ]
+    },
+    {
+      "name": "selectiveTurn-9211-11-1",
+      "variant": "selectiveTurn",
+      "seat": 1,
+      "lineup": 0,
+      "stage": "repeat",
+      "points": [
+        43,
+        47
+      ],
+      "margin": -4,
+      "delta": 0,
+      "primary": 31,
+      "secondary": 12,
+      "fallback": 0,
+      "changes": [],
+      "revisions": 44,
+      "reactions": 31,
+      "evaluated": [
+        0,
+        10,
+        6,
+        3,
+        0
+      ],
+      "styles": [
+        "missions",
+        "missions",
+        "missions",
+        "aggressive",
+        "control",
+        "control",
+        "aggressive",
+        "aggressive",
+        "control",
+        "control"
+      ],
+      "phases": [
+        0,
+        1,
+        2,
+        3,
+        4
+      ]
+    },
+    {
+      "name": "squad-9211-11-2",
+      "variant": "squad",
+      "seat": 2,
+      "lineup": 0,
+      "stage": "final",
+      "points": [
+        63,
+        26
+      ],
+      "margin": -37,
+      "delta": 0,
+      "primary": 16,
+      "secondary": 10,
+      "fallback": 0,
+      "changes": [],
+      "revisions": 0,
+      "reactions": 0,
+      "evaluated": [],
+      "styles": [],
+      "phases": []
+    },
+    {
+      "name": "turn-9211-11-2",
+      "variant": "turn",
+      "seat": 2,
+      "lineup": 0,
+      "stage": "final",
+      "points": [
+        45,
+        19
+      ],
+      "margin": -26,
+      "delta": 11,
+      "primary": 9,
+      "secondary": 10,
+      "fallback": 0,
+      "changes": [
+        {
+          "round": 1,
+          "phase": 1,
+          "version": 31,
+          "style": "control",
+          "original": {
+            "type": "reformUnit",
+            "id": "2-3-0-0",
+            "moves": [
+              {
+                "id": "2-3-0-0",
+                "position": {
+                  "x": 27.205,
+                  "y": 32.036
+                },
+                "angle": 0
+              }
+            ]
+          },
+          "selected": {
+            "type": "reformUnit",
+            "id": "2-3-0-0",
+            "moves": [
+              {
+                "id": "2-3-0-0",
+                "position": {
+                  "x": 30.137,
+                  "y": 41.1
+                },
+                "angle": 0
+              }
+            ]
+          },
+          "gain": 0.8740936209858825
+        },
+        {
+          "round": 1,
+          "phase": 1,
+          "version": 32,
+          "style": "control",
+          "original": {
+            "type": "reformUnit",
+            "id": "2-1-0-0",
+            "moves": [
+              {
+                "id": "2-1-0-0",
+                "position": {
+                  "x": 32.678,
+                  "y": 31.541
+                },
+                "angle": 0
+              }
+            ]
+          },
+          "selected": {
+            "type": "reformUnit",
+            "id": "2-1-0-0",
+            "moves": [
+              {
+                "id": "2-1-0-0",
+                "position": {
+                  "x": 22.126,
+                  "y": 32.67
+                },
+                "angle": 0
+              }
+            ]
+          },
+          "gain": 0.8740936209858825
+        },
+        {
+          "round": 1,
+          "phase": 1,
+          "version": 33,
+          "style": "control",
+          "original": {
+            "type": "reformUnit",
+            "id": "2-0-0-0",
+            "moves": [
+              {
+                "id": "2-0-0-0",
+                "position": {
+                  "x": 31.871,
+                  "y": 32.011
+                },
+                "angle": 0
+              }
+            ]
+          },
+          "selected": {
+            "type": "reformUnit",
+            "id": "2-0-0-0",
+            "moves": [
+              {
+                "id": "2-0-0-0",
+                "position": {
+                  "x": 26.687,
+                  "y": 31.76
+                },
+                "angle": 0,
+                "waypoints": [
+                  {
+                    "x": 24.436,
+                    "y": 36.112
+                  }
+                ]
+              }
+            ]
+          },
+          "gain": 0.8740936209858825
+        },
+        {
+          "round": 2,
+          "phase": 1,
+          "version": 79,
+          "style": "missions",
+          "original": {
+            "type": "reformUnit",
+            "id": "2-1-0-0",
+            "moves": [
+              {
+                "id": "2-1-0-0",
+                "position": {
+                  "x": 15.749,
+                  "y": 27.84
+                },
+                "angle": 0
+              }
+            ]
+          },
+          "selected": {
+            "type": "reformUnit",
+            "id": "2-1-0-0",
+            "moves": [
+              {
+                "id": "2-1-0-0",
+                "position": {
+                  "x": 20.314,
+                  "y": 40.462
+                },
+                "angle": 0
+              }
+            ]
+          },
+          "gain": 0.9407637137547962
+        },
+        {
+          "round": 3,
+          "phase": 1,
+          "version": 120,
+          "style": "control",
+          "original": {
+            "type": "reformUnit",
+            "id": "2-1-0-0",
+            "moves": [
+              {
+                "id": "2-1-0-0",
+                "position": {
+                  "x": 28.314,
+                  "y": 40.462
+                },
+                "angle": 0
+              }
+            ]
+          },
+          "selected": {
+            "type": "reformUnit",
+            "id": "2-1-0-0",
+            "moves": [
+              {
+                "id": "2-1-0-0",
+                "position": {
+                  "x": 25.114,
+                  "y": 40.462
+                },
+                "angle": 0
+              }
+            ]
+          },
+          "gain": 0.483248231837089
+        }
+      ],
+      "revisions": 30,
+      "reactions": 24,
+      "evaluated": [
+        0,
+        12,
+        0,
+        2,
+        0
+      ],
+      "styles": [
+        "control",
+        "missions",
+        "control",
+        "missions",
+        "missions"
+      ],
+      "phases": [
+        0,
+        1,
+        2,
+        3,
+        4
+      ]
+    },
+    {
+      "name": "adaptiveTurn-9211-11-2",
+      "variant": "adaptiveTurn",
+      "seat": 2,
+      "lineup": 0,
+      "stage": "final",
+      "points": [
+        35,
+        16
+      ],
+      "margin": -19,
+      "delta": 18,
+      "primary": 6,
+      "secondary": 10,
+      "fallback": 0,
+      "changes": [
+        {
+          "round": 1,
+          "phase": 1,
+          "version": 31,
+          "style": "control",
+          "original": {
+            "type": "reformUnit",
+            "id": "2-3-0-0",
+            "moves": [
+              {
+                "id": "2-3-0-0",
+                "position": {
+                  "x": 27.205,
+                  "y": 32.036
+                },
+                "angle": 0
+              }
+            ]
+          },
+          "selected": {
+            "type": "reformUnit",
+            "id": "2-3-0-0",
+            "moves": [
+              {
+                "id": "2-3-0-0",
+                "position": {
+                  "x": 30.137,
+                  "y": 41.1
+                },
+                "angle": 0
+              }
+            ]
+          },
+          "gain": 1.7310568001635138
+        },
+        {
+          "round": 1,
+          "phase": 1,
+          "version": 32,
+          "style": "control",
+          "original": {
+            "type": "reformUnit",
+            "id": "2-1-0-0",
+            "moves": [
+              {
+                "id": "2-1-0-0",
+                "position": {
+                  "x": 32.678,
+                  "y": 31.541
+                },
+                "angle": 0
+              }
+            ]
+          },
+          "selected": {
+            "type": "reformUnit",
+            "id": "2-1-0-0",
+            "moves": [
+              {
+                "id": "2-1-0-0",
+                "position": {
+                  "x": 22.126,
+                  "y": 32.67
+                },
+                "angle": 0
+              }
+            ]
+          },
+          "gain": 1.7310568001635138
+        },
+        {
+          "round": 1,
+          "phase": 1,
+          "version": 33,
+          "style": "control",
+          "original": {
+            "type": "reformUnit",
+            "id": "2-0-0-0",
+            "moves": [
+              {
+                "id": "2-0-0-0",
+                "position": {
+                  "x": 31.871,
+                  "y": 32.011
+                },
+                "angle": 0
+              }
+            ]
+          },
+          "selected": {
+            "type": "reformUnit",
+            "id": "2-0-0-0",
+            "moves": [
+              {
+                "id": "2-0-0-0",
+                "position": {
+                  "x": 26.687,
+                  "y": 31.76
+                },
+                "angle": 0,
+                "waypoints": [
+                  {
+                    "x": 24.436,
+                    "y": 36.112
+                  }
+                ]
+              }
+            ]
+          },
+          "gain": 1.7310568001635138
+        },
+        {
+          "round": 2,
+          "phase": 1,
+          "version": 78,
+          "style": "defensive",
+          "original": {
+            "type": "reformUnit",
+            "id": "2-3-0-0",
+            "moves": [
+              {
+                "id": "2-3-0-0",
+                "position": {
+                  "x": 31.935,
+                  "y": 34.335
+                },
+                "angle": 0
+              }
+            ]
+          },
+          "selected": {
+            "type": "reformUnit",
+            "id": "2-3-0-0",
+            "moves": [
+              {
+                "id": "2-3-0-0",
+                "position": {
+                  "x": 37.137,
+                  "y": 41.1
+                },
+                "angle": 0
+              }
+            ]
+          },
+          "gain": 1.8086528693467314
+        },
+        {
+          "round": 2,
+          "phase": 1,
+          "version": 79,
+          "style": "defensive",
+          "original": {
+            "type": "reformUnit",
+            "id": "2-1-0-0",
+            "moves": [
+              {
+                "id": "2-1-0-0",
+                "position": {
+                  "x": 15.749,
+                  "y": 27.84
+                },
+                "angle": 0
+              }
+            ]
+          },
+          "selected": {
+            "type": "reformUnit",
+            "id": "2-1-0-0",
+            "moves": [
+              {
+                "id": "2-1-0-0",
+                "position": {
+                  "x": 20.314,
+                  "y": 40.462
+                },
+                "angle": 0
+              }
+            ]
+          },
+          "gain": 1.8086528693467314
+        },
+        {
+          "round": 2,
+          "phase": 1,
+          "version": 80,
+          "style": "defensive",
+          "original": {
+            "type": "reformUnit",
+            "id": "2-2-0-0",
+            "moves": [
+              {
+                "id": "2-2-0-0",
+                "position": {
+                  "x": 32.1,
+                  "y": 36.118
+                },
+                "angle": 0
+              }
+            ]
+          },
+          "selected": {
+            "type": "reformUnit",
+            "id": "2-2-0-0",
+            "moves": [
+              {
+                "id": "2-2-0-0",
+                "position": {
+                  "x": 40.673,
+                  "y": 30.325
+                },
+                "angle": 0
+              }
+            ]
+          },
+          "gain": 1.8086528693467314
+        },
+        {
+          "round": 4,
+          "phase": 1,
+          "version": 167,
+          "style": "missions",
+          "original": {
+            "type": "reformUnit",
+            "id": "2-3-0-0",
+            "moves": [
+              {
+                "id": "2-3-0-0",
+                "position": {
+                  "x": 35.935,
+                  "y": 29.581
+                },
+                "angle": 0
+              }
+            ]
+          },
+          "selected": {
+            "type": "reformUnit",
+            "id": "2-3-0-0",
+            "moves": [
+              {
+                "id": "2-3-0-0",
+                "position": {
+                  "x": 39.344,
+                  "y": 38.677
+                },
+                "angle": 0
+              }
+            ]
+          },
+          "gain": 1.4468579716060361
+        },
+        {
+          "round": 4,
+          "phase": 1,
+          "version": 168,
+          "style": "missions",
+          "original": {
+            "type": "reformUnit",
+            "id": "2-1-0-0",
+            "moves": [
+              {
+                "id": "2-1-0-0",
+                "position": {
+                  "x": 23.869,
+                  "y": 37.663
+                },
+                "angle": 0
+              }
+            ]
+          },
+          "selected": {
+            "type": "reformUnit",
+            "id": "2-1-0-0",
+            "moves": [
+              {
+                "id": "2-1-0-0",
+                "position": {
+                  "x": 20.957,
+                  "y": 42.862
+                },
+                "angle": 0
+              }
+            ]
+          },
+          "gain": 1.4468579716060361
+        },
+        {
+          "round": 4,
+          "phase": 1,
+          "version": 169,
+          "style": "missions",
+          "original": {
+            "type": "reformUnit",
+            "id": "2-2-0-0",
+            "moves": [
+              {
+                "id": "2-2-0-0",
+                "position": {
+                  "x": 29.013,
+                  "y": 30.521
+                },
+                "angle": 0
+              }
+            ]
+          },
+          "selected": {
+            "type": "reformUnit",
+            "id": "2-2-0-0",
+            "moves": [
+              {
+                "id": "2-2-0-0",
+                "position": {
+                  "x": 37.209,
+                  "y": 28.325
+                },
+                "angle": 0
+              }
+            ]
+          },
+          "gain": 1.4468579716060361
+        }
+      ],
+      "revisions": 34,
+      "reactions": 24,
+      "evaluated": [
+        0,
+        16,
+        0,
+        3,
+        0
+      ],
+      "styles": [
+        "control",
+        "defensive",
+        "control",
+        "control",
+        "control",
+        "missions",
+        "aggressive",
+        "defensive",
+        "defensive"
+      ],
+      "phases": [
+        0,
+        1,
+        2,
+        3,
+        4
+      ]
+    },
+    {
+      "name": "selectiveTurn-9211-11-2",
+      "variant": "selectiveTurn",
+      "seat": 2,
+      "lineup": 0,
+      "stage": "repeat",
+      "points": [
+        48,
+        19
+      ],
+      "margin": -29,
+      "delta": 8,
+      "primary": 14,
+      "secondary": 5,
+      "fallback": 0,
+      "changes": [
+        {
+          "round": 1,
+          "phase": 1,
+          "version": 31,
+          "style": "control",
+          "original": {
+            "type": "reformUnit",
+            "id": "2-3-0-0",
+            "moves": [
+              {
+                "id": "2-3-0-0",
+                "position": {
+                  "x": 27.205,
+                  "y": 32.036
+                },
+                "angle": 0
+              }
+            ]
+          },
+          "selected": {
+            "type": "reformUnit",
+            "id": "2-3-0-0",
+            "moves": [
+              {
+                "id": "2-3-0-0",
+                "position": {
+                  "x": 30.137,
+                  "y": 41.1
+                },
+                "angle": 0
+              }
+            ]
+          },
+          "gain": 3.7979501820098767
+        },
+        {
+          "round": 1,
+          "phase": 1,
+          "version": 32,
+          "style": "control",
+          "original": {
+            "type": "reformUnit",
+            "id": "2-1-0-0",
+            "moves": [
+              {
+                "id": "2-1-0-0",
+                "position": {
+                  "x": 32.678,
+                  "y": 31.541
+                },
+                "angle": 0
+              }
+            ]
+          },
+          "selected": {
+            "type": "reformUnit",
+            "id": "2-1-0-0",
+            "moves": [
+              {
+                "id": "2-1-0-0",
+                "position": {
+                  "x": 22.126,
+                  "y": 32.67
+                },
+                "angle": 0
+              }
+            ]
+          },
+          "gain": 3.7979501820098767
+        },
+        {
+          "round": 1,
+          "phase": 1,
+          "version": 33,
+          "style": "control",
+          "original": {
+            "type": "reformUnit",
+            "id": "2-0-0-0",
+            "moves": [
+              {
+                "id": "2-0-0-0",
+                "position": {
+                  "x": 31.871,
+                  "y": 32.011
+                },
+                "angle": 0
+              }
+            ]
+          },
+          "selected": {
+            "type": "reformUnit",
+            "id": "2-0-0-0",
+            "moves": [
+              {
+                "id": "2-0-0-0",
+                "position": {
+                  "x": 33.5,
+                  "y": 36.5
+                },
+                "angle": 0
+              }
+            ]
+          },
+          "gain": 3.7979501820098767
+        },
+        {
+          "round": 2,
+          "phase": 1,
+          "version": 76,
+          "style": "control",
+          "original": {
+            "type": "reformUnit",
+            "id": "2-3-0-0",
+            "moves": [
+              {
+                "id": "2-3-0-0",
+                "position": {
+                  "x": 29.68,
+                  "y": 34.583
+                },
+                "angle": 0
+              }
+            ]
+          },
+          "selected": {
+            "type": "reformUnit",
+            "id": "2-3-0-0",
+            "moves": [
+              {
+                "id": "2-3-0-0",
+                "position": {
+                  "x": 34.337,
+                  "y": 41.1
+                },
+                "angle": 0
+              }
+            ]
+          },
+          "gain": 1.2840930890356965
+        },
+        {
+          "round": 2,
+          "phase": 1,
+          "version": 77,
+          "style": "control",
+          "original": {
+            "type": "reformUnit",
+            "id": "2-1-0-0",
+            "moves": [
+              {
+                "id": "2-1-0-0",
+                "position": {
+                  "x": 20.314,
+                  "y": 40.462
+                },
+                "angle": 0
+              }
+            ]
+          },
+          "selected": {
+            "type": "reformUnit",
+            "id": "2-1-0-0",
+            "moves": [
+              {
+                "id": "2-1-0-0",
+                "position": {
+                  "x": 22.45,
+                  "y": 40.663
+                },
+                "angle": 0
+              }
+            ]
+          },
+          "gain": 1.2840930890356965
+        }
+      ],
+      "revisions": 40,
+      "reactions": 31,
+      "evaluated": [
+        0,
+        12,
+        1,
+        3,
+        2
+      ],
+      "styles": [
+        "control",
+        "control",
+        "control",
+        "control",
+        "control",
+        "control",
+        "control",
+        "control"
+      ],
+      "phases": [
+        0,
+        1,
+        2,
+        3,
+        4
+      ]
+    },
+    {
+      "name": "squad-9229-9-1-1",
+      "variant": "squad",
+      "seat": 1,
+      "lineup": 1,
+      "stage": "final",
+      "points": [
+        44,
+        62
+      ],
+      "margin": -18,
+      "delta": 0,
+      "primary": 39,
+      "secondary": 5,
+      "fallback": 0,
+      "changes": [],
+      "revisions": 0,
+      "reactions": 0,
+      "evaluated": [],
+      "styles": [],
+      "phases": []
+    },
+    {
+      "name": "turn-9229-9-1-1",
+      "variant": "turn",
+      "seat": 1,
+      "lineup": 1,
+      "stage": "final",
+      "points": [
+        58,
+        44
+      ],
+      "margin": 14,
+      "delta": 32,
+      "primary": 44,
+      "secondary": 14,
+      "fallback": 0,
+      "changes": [
+        {
+          "round": 3,
+          "phase": 1,
+          "version": 118,
+          "style": "aggressive",
+          "original": {
+            "type": "reformUnit",
+            "id": "1-2-0-0",
+            "moves": [
+              {
+                "id": "1-2-0-0",
+                "position": {
+                  "x": 16.08,
+                  "y": 36.72
+                },
+                "angle": 0
+              }
+            ]
+          },
+          "selected": {
+            "type": "reformUnit",
+            "id": "1-2-0-0",
+            "moves": [
+              {
+                "id": "1-2-0-0",
+                "position": {
+                  "x": 23.473,
+                  "y": 27.016
+                },
+                "angle": 0,
+                "waypoints": [
+                  {
+                    "x": 18.864,
+                    "y": 34.038
+                  }
+                ]
+              }
+            ]
+          },
+          "gain": 4.137348963100359
+        }
+      ],
+      "revisions": 40,
+      "reactions": 28,
+      "evaluated": [
+        0,
+        10,
+        4,
+        1,
+        0
+      ],
+      "styles": [
+        "control",
+        "control",
+        "control",
+        "control",
+        "aggressive",
+        "aggressive",
+        "defensive",
+        "missions",
+        "missions",
+        "missions"
+      ],
+      "phases": [
+        0,
+        1,
+        2,
+        3,
+        4
+      ]
+    },
+    {
+      "name": "adaptiveTurn-9229-9-1-1",
+      "variant": "adaptiveTurn",
+      "seat": 1,
+      "lineup": 1,
+      "stage": "final",
+      "points": [
+        49,
+        46
+      ],
+      "margin": 3,
+      "delta": 21,
+      "primary": 39,
+      "secondary": 10,
+      "fallback": 0,
+      "changes": [
+        {
+          "round": 3,
+          "phase": 1,
+          "version": 118,
+          "style": "control",
+          "original": {
+            "type": "reformUnit",
+            "id": "1-2-0-0",
+            "moves": [
+              {
+                "id": "1-2-0-0",
+                "position": {
+                  "x": 16.08,
+                  "y": 36.72
+                },
+                "angle": 0
+              }
+            ]
+          },
+          "selected": {
+            "type": "reformUnit",
+            "id": "1-2-0-0",
+            "moves": [
+              {
+                "id": "1-2-0-0",
+                "position": {
+                  "x": 23.473,
+                  "y": 27.016
+                },
+                "angle": 0,
+                "waypoints": [
+                  {
+                    "x": 18.864,
+                    "y": 34.038
+                  }
+                ]
+              }
+            ]
+          },
+          "gain": 5.408192836505533
+        },
+        {
+          "round": 3,
+          "phase": 1,
+          "version": 119,
+          "style": "control",
+          "original": {
+            "type": "reformUnit",
+            "id": "1-0-0-0",
+            "moves": [
+              {
+                "id": "1-0-0-0",
+                "position": {
+                  "x": 19.407,
+                  "y": 32.221
+                },
+                "angle": 0
+              }
+            ]
+          },
+          "selected": {
+            "type": "reformUnit",
+            "id": "1-0-0-0",
+            "moves": [
+              {
+                "id": "1-0-0-0",
+                "position": {
+                  "x": 5.256,
+                  "y": 38.884
+                },
+                "angle": 0
+              }
+            ]
+          },
+          "gain": 1.6820890006287321
+        },
+        {
+          "round": 4,
+          "phase": 1,
+          "version": 176,
+          "style": "defensive",
+          "original": {
+            "type": "reformUnit",
+            "id": "1-0-0-0",
+            "moves": [
+              {
+                "id": "1-0-0-0",
+                "position": {
+                  "x": 11.678,
+                  "y": 34.114
+                },
+                "angle": 0
+              }
+            ]
+          },
+          "selected": {
+            "type": "reformUnit",
+            "id": "1-0-0-0",
+            "moves": [
+              {
+                "id": "1-0-0-0",
+                "position": {
+                  "x": 9.24,
+                  "y": 35.207
+                },
+                "angle": 0,
+                "waypoints": [
+                  {
+                    "x": 3.903,
+                    "y": 36.902
+                  }
+                ]
+              }
+            ]
+          },
+          "gain": 1.7245707801325505
+        },
+        {
+          "round": 4,
+          "phase": 1,
+          "version": 177,
+          "style": "defensive",
+          "original": {
+            "type": "reformUnit",
+            "id": "1-1-0-0",
+            "moves": [
+              {
+                "id": "1-1-0-0",
+                "position": {
+                  "x": 15.74,
+                  "y": 22.725
+                },
+                "angle": 0
+              }
+            ]
+          },
+          "selected": {
+            "type": "reformUnit",
+            "id": "1-1-0-0",
+            "moves": [
+              {
+                "id": "1-1-0-0",
+                "position": {
+                  "x": 10.14,
+                  "y": 16.49
+                },
+                "angle": 0
+              }
+            ]
+          },
+          "gain": 1.7245707801325505
+        }
+      ],
+      "revisions": 38,
+      "reactions": 26,
+      "evaluated": [
+        0,
+        11,
+        2,
+        1,
+        0
+      ],
+      "styles": [
+        "control",
+        "control",
+        "control",
+        "control",
+        "control",
+        "control",
+        "defensive",
+        "control",
+        "control",
+        "control"
+      ],
+      "phases": [
+        0,
+        1,
+        2,
+        3,
+        4
+      ]
+    },
+    {
+      "name": "selectiveTurn-9229-9-1-1",
+      "variant": "selectiveTurn",
+      "seat": 1,
+      "lineup": 1,
+      "stage": "repeat",
+      "points": [
+        58,
+        44
+      ],
+      "margin": 14,
+      "delta": 32,
+      "primary": 44,
+      "secondary": 14,
+      "fallback": 0,
+      "changes": [
+        {
+          "round": 3,
+          "phase": 1,
+          "version": 118,
+          "style": "aggressive",
+          "original": {
+            "type": "reformUnit",
+            "id": "1-2-0-0",
+            "moves": [
+              {
+                "id": "1-2-0-0",
+                "position": {
+                  "x": 16.08,
+                  "y": 36.72
+                },
+                "angle": 0
+              }
+            ]
+          },
+          "selected": {
+            "type": "reformUnit",
+            "id": "1-2-0-0",
+            "moves": [
+              {
+                "id": "1-2-0-0",
+                "position": {
+                  "x": 23.473,
+                  "y": 27.016
+                },
+                "angle": 0,
+                "waypoints": [
+                  {
+                    "x": 18.864,
+                    "y": 34.038
+                  }
+                ]
+              }
+            ]
+          },
+          "gain": 4.137348963100359
+        }
+      ],
+      "revisions": 40,
+      "reactions": 28,
+      "evaluated": [
+        0,
+        10,
+        4,
+        1,
+        0
+      ],
+      "styles": [
+        "control",
+        "control",
+        "control",
+        "control",
+        "aggressive",
+        "aggressive",
+        "defensive",
+        "missions",
+        "missions",
+        "missions"
+      ],
+      "phases": [
+        0,
+        1,
+        2,
+        3,
+        4
+      ]
+    },
+    {
+      "name": "squad-9229-9-2-1",
+      "variant": "squad",
+      "seat": 2,
+      "lineup": 1,
+      "stage": "final",
+      "points": [
+        44,
+        59
+      ],
+      "margin": 15,
+      "delta": 0,
+      "primary": 37,
+      "secondary": 22,
+      "fallback": 0,
+      "changes": [],
+      "revisions": 0,
+      "reactions": 0,
+      "evaluated": [],
+      "styles": [],
+      "phases": []
+    },
+    {
+      "name": "turn-9229-9-2-1",
+      "variant": "turn",
+      "seat": 2,
+      "lineup": 1,
+      "stage": "final",
+      "points": [
+        51,
+        47
+      ],
+      "margin": -4,
+      "delta": -19,
+      "primary": 32,
+      "secondary": 15,
+      "fallback": 0,
+      "changes": [
+        {
+          "round": 3,
+          "phase": 1,
+          "version": 136,
+          "style": "missions",
+          "original": {
+            "type": "reformUnit",
+            "id": "2-1-0-0",
+            "moves": [
+              {
+                "id": "2-1-0-0",
+                "position": {
+                  "x": 41.408,
+                  "y": 25.824
+                },
+                "angle": 0
+              }
+            ]
+          },
+          "selected": {
+            "type": "reformUnit",
+            "id": "2-1-0-0",
+            "moves": [
+              {
+                "id": "2-1-0-0",
+                "position": {
+                  "x": 56.955,
+                  "y": 23.276
+                },
+                "angle": 0
+              }
+            ]
+          },
+          "gain": 0.5305361337390107
+        },
+        {
+          "round": 3,
+          "phase": 1,
+          "version": 138,
+          "style": "missions",
+          "original": {
+            "type": "reformUnit",
+            "id": "2-0-0-0",
+            "moves": [
+              {
+                "id": "2-0-0-0",
+                "position": {
+                  "x": 35.784,
+                  "y": 17.442
+                },
+                "angle": 0,
+                "waypoints": [
+                  {
+                    "x": 38.966,
+                    "y": 13.716
+                  }
+                ]
+              }
+            ]
+          },
+          "selected": {
+            "type": "reformUnit",
+            "id": "2-0-0-0",
+            "moves": [
+              {
+                "id": "2-0-0-0",
+                "position": {
+                  "x": 44.304,
+                  "y": 15.481
+                },
+                "angle": 0
+              }
+            ]
+          },
+          "gain": 0.5305361337390107
+        },
+        {
+          "round": 4,
+          "phase": 1,
+          "version": 180,
+          "style": "aggressive",
+          "original": {
+            "type": "reformUnit",
+            "id": "2-0-0-0",
+            "moves": [
+              {
+                "id": "2-0-0-0",
+                "position": {
+                  "x": 37.331,
+                  "y": 16.095
+                },
+                "angle": 0
+              }
+            ]
+          },
+          "selected": {
+            "type": "reformUnit",
+            "id": "2-0-0-0",
+            "moves": [
+              {
+                "id": "2-0-0-0",
+                "position": {
+                  "x": 51.115,
+                  "y": 13.867
+                },
+                "angle": 0
+              }
+            ]
+          },
+          "gain": 0.9347583770779879
+        },
+        {
+          "round": 4,
+          "phase": 1,
+          "version": 182,
+          "style": "aggressive",
+          "original": {
+            "type": "reformUnit",
+            "id": "2-1-0-0",
+            "moves": [
+              {
+                "id": "2-1-0-0",
+                "position": {
+                  "x": 49.038,
+                  "y": 22.128
+                },
+                "angle": 0
+              }
+            ]
+          },
+          "selected": {
+            "type": "reformUnit",
+            "id": "2-1-0-0",
+            "moves": [
+              {
+                "id": "2-1-0-0",
+                "position": {
+                  "x": 56.955,
+                  "y": 28.076
+                },
+                "angle": 0
+              }
+            ]
+          },
+          "gain": 0.9347583770779879
+        }
+      ],
+      "revisions": 41,
+      "reactions": 28,
+      "evaluated": [
+        0,
+        15,
+        0,
+        4,
+        1
+      ],
+      "styles": [
+        "control",
+        "control",
+        "control",
+        "aggressive",
+        "aggressive",
+        "missions",
+        "aggressive",
+        "defensive",
+        "missions",
+        "missions",
+        "missions"
+      ],
+      "phases": [
+        0,
+        1,
+        2,
+        3,
+        4
+      ]
+    },
+    {
+      "name": "adaptiveTurn-9229-9-2-1",
+      "variant": "adaptiveTurn",
+      "seat": 2,
+      "lineup": 1,
+      "stage": "final",
+      "points": [
+        51,
+        47
+      ],
+      "margin": -4,
+      "delta": -19,
+      "primary": 32,
+      "secondary": 15,
+      "fallback": 0,
+      "changes": [
+        {
+          "round": 3,
+          "phase": 1,
+          "version": 136,
+          "style": "aggressive",
+          "original": {
+            "type": "reformUnit",
+            "id": "2-1-0-0",
+            "moves": [
+              {
+                "id": "2-1-0-0",
+                "position": {
+                  "x": 41.408,
+                  "y": 25.824
+                },
+                "angle": 0
+              }
+            ]
+          },
+          "selected": {
+            "type": "reformUnit",
+            "id": "2-1-0-0",
+            "moves": [
+              {
+                "id": "2-1-0-0",
+                "position": {
+                  "x": 56.955,
+                  "y": 23.276
+                },
+                "angle": 0
+              }
+            ]
+          },
+          "gain": 1.013881597441511
+        },
+        {
+          "round": 3,
+          "phase": 1,
+          "version": 138,
+          "style": "aggressive",
+          "original": {
+            "type": "reformUnit",
+            "id": "2-0-0-0",
+            "moves": [
+              {
+                "id": "2-0-0-0",
+                "position": {
+                  "x": 35.784,
+                  "y": 17.442
+                },
+                "angle": 0,
+                "waypoints": [
+                  {
+                    "x": 38.966,
+                    "y": 13.716
+                  }
+                ]
+              }
+            ]
+          },
+          "selected": {
+            "type": "reformUnit",
+            "id": "2-0-0-0",
+            "moves": [
+              {
+                "id": "2-0-0-0",
+                "position": {
+                  "x": 44.304,
+                  "y": 15.481
+                },
+                "angle": 0
+              }
+            ]
+          },
+          "gain": 1.013881597441511
+        },
+        {
+          "round": 4,
+          "phase": 1,
+          "version": 180,
+          "style": "missions",
+          "original": {
+            "type": "reformUnit",
+            "id": "2-0-0-0",
+            "moves": [
+              {
+                "id": "2-0-0-0",
+                "position": {
+                  "x": 37.331,
+                  "y": 16.095
+                },
+                "angle": 0
+              }
+            ]
+          },
+          "selected": {
+            "type": "reformUnit",
+            "id": "2-0-0-0",
+            "moves": [
+              {
+                "id": "2-0-0-0",
+                "position": {
+                  "x": 51.115,
+                  "y": 13.867
+                },
+                "angle": 0
+              }
+            ]
+          },
+          "gain": 2.0341945020592833
+        },
+        {
+          "round": 4,
+          "phase": 1,
+          "version": 182,
+          "style": "missions",
+          "original": {
+            "type": "reformUnit",
+            "id": "2-1-0-0",
+            "moves": [
+              {
+                "id": "2-1-0-0",
+                "position": {
+                  "x": 49.038,
+                  "y": 22.128
+                },
+                "angle": 0
+              }
+            ]
+          },
+          "selected": {
+            "type": "reformUnit",
+            "id": "2-1-0-0",
+            "moves": [
+              {
+                "id": "2-1-0-0",
+                "position": {
+                  "x": 56.955,
+                  "y": 28.076
+                },
+                "angle": 0
+              }
+            ]
+          },
+          "gain": 2.0341945020592833
+        }
+      ],
+      "revisions": 41,
+      "reactions": 28,
+      "evaluated": [
+        0,
+        15,
+        0,
+        4,
+        1
+      ],
+      "styles": [
+        "control",
+        "control",
+        "control",
+        "aggressive",
+        "aggressive",
+        "aggressive",
+        "missions",
+        "defensive",
+        "defensive",
+        "aggressive",
+        "missions"
+      ],
+      "phases": [
+        0,
+        1,
+        2,
+        3,
+        4
+      ]
+    },
+    {
+      "name": "selectiveTurn-9229-9-2-1",
+      "variant": "selectiveTurn",
+      "seat": 2,
+      "lineup": 1,
+      "stage": "repeat",
+      "points": [
+        44,
+        59
+      ],
+      "margin": 15,
+      "delta": 0,
+      "primary": 37,
+      "secondary": 22,
+      "fallback": 0,
+      "changes": [],
+      "revisions": 42,
+      "reactions": 28,
+      "evaluated": [
+        0,
+        13,
+        0,
+        5,
+        1
+      ],
+      "styles": [
+        "control",
+        "control",
+        "control",
+        "aggressive",
+        "aggressive",
+        "missions",
+        "missions",
+        "missions",
+        "defensive",
+        "defensive",
+        "defensive",
+        "missions",
+        "missions"
+      ],
+      "phases": [
+        0,
+        1,
+        2,
+        3,
+        4
+      ]
+    },
+    {
+      "name": "squad-9265-10-1-2",
+      "variant": "squad",
+      "seat": 1,
+      "lineup": 2,
+      "stage": "final",
+      "points": [
+        50,
+        21
+      ],
+      "margin": 29,
+      "delta": 0,
+      "primary": 29,
+      "secondary": 21,
+      "fallback": 0,
+      "changes": [],
+      "revisions": 0,
+      "reactions": 0,
+      "evaluated": [],
+      "styles": [],
+      "phases": []
+    },
+    {
+      "name": "turn-9265-10-1-2",
+      "variant": "turn",
+      "seat": 1,
+      "lineup": 2,
+      "stage": "final",
+      "points": [
+        50,
+        21
+      ],
+      "margin": 29,
+      "delta": 0,
+      "primary": 29,
+      "secondary": 21,
+      "fallback": 0,
+      "changes": [],
+      "revisions": 38,
+      "reactions": 29,
+      "evaluated": [
+        0,
+        7,
+        5,
+        0,
+        0
+      ],
+      "styles": [
+        "control",
+        "control",
+        "missions",
+        "missions",
+        "defensive",
+        "defensive",
+        "defensive"
+      ],
+      "phases": [
+        0,
+        1,
+        2,
+        3,
+        4
+      ]
+    },
+    {
+      "name": "adaptiveTurn-9265-10-1-2",
+      "variant": "adaptiveTurn",
+      "seat": 1,
+      "lineup": 2,
+      "stage": "final",
+      "points": [
+        24,
+        42
+      ],
+      "margin": -18,
+      "delta": -47,
+      "primary": 16,
+      "secondary": 8,
+      "fallback": 0,
+      "changes": [
+        {
+          "round": 3,
+          "phase": 1,
+          "version": 149,
+          "style": "defensive",
+          "original": {
+            "type": "reformUnit",
+            "id": "1-1-0-0",
+            "moves": [
+              {
+                "id": "1-1-0-0",
+                "position": {
+                  "x": 24.19,
+                  "y": 17.17
+                },
+                "angle": 180
+              }
+            ]
+          },
+          "selected": {
+            "type": "reformUnit",
+            "id": "1-1-0-0",
+            "moves": [
+              {
+                "id": "1-1-0-0",
+                "position": {
+                  "x": 17.5,
+                  "y": 2.844
+                },
+                "angle": 180
+              }
+            ]
+          },
+          "gain": 0.9276168496510673
+        },
+        {
+          "round": 3,
+          "phase": 1,
+          "version": 150,
+          "style": "defensive",
+          "original": {
+            "type": "reformUnit",
+            "id": "1-0-0-0",
+            "moves": [
+              {
+                "id": "1-0-0-0",
+                "position": {
+                  "x": 9.851,
+                  "y": 11.389
+                },
+                "angle": 0
+              }
+            ]
+          },
+          "selected": {
+            "type": "reformUnit",
+            "id": "1-0-0-0",
+            "moves": [
+              {
+                "id": "1-0-0-0",
+                "position": {
+                  "x": 5.665,
+                  "y": 4.317
+                },
+                "angle": 0
+              }
+            ]
+          },
+          "gain": 0.9276168496510673
+        }
+      ],
+      "revisions": 33,
+      "reactions": 25,
+      "evaluated": [
+        0,
+        7,
+        1,
+        1,
+        0
+      ],
+      "styles": [
+        "defensive",
+        "aggressive",
+        "defensive",
+        "control",
+        "control",
+        "aggressive"
+      ],
+      "phases": [
+        0,
+        1,
+        2,
+        3,
+        4
+      ]
+    },
+    {
+      "name": "selectiveTurn-9265-10-1-2",
+      "variant": "selectiveTurn",
+      "seat": 1,
+      "lineup": 2,
+      "stage": "repeat",
+      "points": [
+        50,
+        21
+      ],
+      "margin": 29,
+      "delta": 0,
+      "primary": 29,
+      "secondary": 21,
+      "fallback": 0,
+      "changes": [],
+      "revisions": 38,
+      "reactions": 29,
+      "evaluated": [
+        0,
+        7,
+        5,
+        0,
+        0
+      ],
+      "styles": [
+        "control",
+        "control",
+        "missions",
+        "missions",
+        "defensive",
+        "defensive",
+        "defensive"
+      ],
+      "phases": [
+        0,
+        1,
+        2,
+        3,
+        4
+      ]
+    },
+    {
+      "name": "squad-9265-10-2-2",
+      "variant": "squad",
+      "seat": 2,
+      "lineup": 2,
+      "stage": "final",
+      "points": [
+        53,
+        27
+      ],
+      "margin": -26,
+      "delta": 0,
+      "primary": 12,
+      "secondary": 15,
+      "fallback": 0,
+      "changes": [],
+      "revisions": 0,
+      "reactions": 0,
+      "evaluated": [],
+      "styles": [],
+      "phases": []
+    },
+    {
+      "name": "turn-9265-10-2-2",
+      "variant": "turn",
+      "seat": 2,
+      "lineup": 2,
+      "stage": "final",
+      "points": [
+        53,
+        27
+      ],
+      "margin": -26,
+      "delta": 0,
+      "primary": 12,
+      "secondary": 15,
+      "fallback": 0,
+      "changes": [],
+      "revisions": 44,
+      "reactions": 30,
+      "evaluated": [
+        0,
+        13,
+        2,
+        7,
+        1
+      ],
+      "styles": [
+        "control",
+        "control",
+        "control",
+        "control",
+        "missions",
+        "missions",
+        "missions",
+        "missions",
+        "missions",
+        "missions",
+        "control",
+        "control",
+        "aggressive"
+      ],
+      "phases": [
+        0,
+        1,
+        2,
+        3,
+        4
+      ]
+    },
+    {
+      "name": "adaptiveTurn-9265-10-2-2",
+      "variant": "adaptiveTurn",
+      "seat": 2,
+      "lineup": 2,
+      "stage": "final",
+      "points": [
+        58,
+        17
+      ],
+      "margin": -41,
+      "delta": -15,
+      "primary": 12,
+      "secondary": 5,
+      "fallback": 0,
+      "changes": [
+        {
+          "round": 1,
+          "phase": 1,
+          "version": 56,
+          "style": "control",
+          "original": {
+            "type": "reformUnit",
+            "id": "2-3-0-0",
+            "moves": [
+              {
+                "id": "2-3-0-0",
+                "position": {
+                  "x": 41.194,
+                  "y": 28.047
+                },
+                "angle": 0
+              }
+            ]
+          },
+          "selected": {
+            "type": "reformUnit",
+            "id": "2-3-0-0",
+            "moves": [
+              {
+                "id": "2-3-0-0",
+                "position": {
+                  "x": 45.1,
+                  "y": 30.673
+                },
+                "angle": 0
+              }
+            ]
+          },
+          "gain": 0.8338807200681675
+        },
+        {
+          "round": 2,
+          "phase": 1,
+          "version": 103,
+          "style": "aggressive",
+          "original": {
+            "type": "reformUnit",
+            "id": "2-3-0-0",
+            "moves": [
+              {
+                "id": "2-3-0-0",
+                "position": {
+                  "x": 38.101,
+                  "y": 30.771
+                },
+                "angle": 0
+              }
+            ]
+          },
+          "selected": {
+            "type": "reformUnit",
+            "id": "2-3-0-0",
+            "moves": [
+              {
+                "id": "2-3-0-0",
+                "position": {
+                  "x": 52.1,
+                  "y": 30.673
+                },
+                "angle": 0
+              }
+            ]
+          },
+          "gain": 1.5316868205422445
+        },
+        {
+          "round": 2,
+          "phase": 1,
+          "version": 104,
+          "style": "aggressive",
+          "original": {
+            "type": "reformUnit",
+            "id": "2-0-0-0",
+            "moves": [
+              {
+                "id": "2-0-0-0",
+                "position": {
+                  "x": 43.416,
+                  "y": 37.687
+                },
+                "angle": 0
+              }
+            ]
+          },
+          "selected": {
+            "type": "reformUnit",
+            "id": "2-0-0-0",
+            "moves": [
+              {
+                "id": "2-0-0-0",
+                "position": {
+                  "x": 43.358,
+                  "y": 33.937
+                },
+                "angle": 0,
+                "waypoints": [
+                  {
+                    "x": 38.481,
+                    "y": 34.41
+                  }
+                ]
+              }
+            ]
+          },
+          "gain": 1.5316868205422445
+        },
+        {
+          "round": 2,
+          "phase": 1,
+          "version": 105,
+          "style": "aggressive",
+          "original": {
+            "type": "reformUnit",
+            "id": "2-1-0-0",
+            "moves": [
+              {
+                "id": "2-1-0-0",
+                "position": {
+                  "x": 50.356,
+                  "y": 34.611
+                },
+                "angle": 0
+              }
+            ]
+          },
+          "selected": {
+            "type": "reformUnit",
+            "id": "2-1-0-0",
+            "moves": [
+              {
+                "id": "2-1-0-0",
+                "position": {
+                  "x": 55.552,
+                  "y": 39.611
+                },
+                "angle": 0
+              }
+            ]
+          },
+          "gain": 1.5316868205422445
+        },
+        {
+          "round": 3,
+          "phase": 1,
+          "version": 151,
+          "style": "missions",
+          "original": {
+            "type": "reformUnit",
+            "id": "2-0-0-0",
+            "moves": [
+              {
+                "id": "2-0-0-0",
+                "position": {
+                  "x": 36.36,
+                  "y": 34.088
+                },
+                "angle": 0
+              }
+            ]
+          },
+          "selected": {
+            "type": "reformUnit",
+            "id": "2-0-0-0",
+            "moves": [
+              {
+                "id": "2-0-0-0",
+                "position": {
+                  "x": 46.858,
+                  "y": 39.999
+                },
+                "angle": 0
+              }
+            ]
+          },
+          "gain": 1.1694292124915702
+        },
+        {
+          "round": 3,
+          "phase": 1,
+          "version": 152,
+          "style": "missions",
+          "original": {
+            "type": "reformUnit",
+            "id": "2-3-0-0",
+            "moves": [
+              {
+                "id": "2-3-0-0",
+                "position": {
+                  "x": 45.134,
+                  "y": 31.358
+                },
+                "angle": 0
+              }
+            ]
+          },
+          "selected": {
+            "type": "reformUnit",
+            "id": "2-3-0-0",
+            "moves": [
+              {
+                "id": "2-3-0-0",
+                "position": {
+                  "x": 58.162,
+                  "y": 34.173
+                },
+                "angle": 0
+              }
+            ]
+          },
+          "gain": 1.1694292124915702
+        },
+        {
+          "round": 4,
+          "phase": 1,
+          "version": 198,
+          "style": "aggressive",
+          "original": {
+            "type": "reformUnit",
+            "id": "2-0-0-0",
+            "moves": [
+              {
+                "id": "2-0-0-0",
+                "position": {
+                  "x": 42.089,
+                  "y": 34.875
+                },
+                "angle": 0
+              }
+            ]
+          },
+          "selected": {
+            "type": "reformUnit",
+            "id": "2-0-0-0",
+            "moves": [
+              {
+                "id": "2-0-0-0",
+                "position": {
+                  "x": 53.597,
+                  "y": 41.892
+                },
+                "angle": 0
+              }
+            ]
+          },
+          "gain": 1.6301919740772686
+        },
+        {
+          "round": 4,
+          "phase": 1,
+          "version": 199,
+          "style": "aggressive",
+          "original": {
+            "type": "reformUnit",
+            "id": "2-3-0-0",
+            "moves": [
+              {
+                "id": "2-3-0-0",
+                "position": {
+                  "x": 51.934,
+                  "y": 30.978
+                },
+                "angle": 0
+              }
+            ]
+          },
+          "selected": {
+            "type": "reformUnit",
+            "id": "2-3-0-0",
+            "moves": [
+              {
+                "id": "2-3-0-0",
+                "position": {
+                  "x": 58.162,
+                  "y": 41.173
+                },
+                "angle": 0
+              }
+            ]
+          },
+          "gain": 1.6301919740772686
+        }
+      ],
+      "revisions": 38,
+      "reactions": 28,
+      "evaluated": [
+        0,
+        14,
+        0,
+        5,
+        1
+      ],
+      "styles": [
+        "control",
+        "control",
+        "control",
+        "aggressive",
+        "missions",
+        "missions",
+        "aggressive",
+        "defensive",
+        "defensive"
+      ],
+      "phases": [
+        0,
+        1,
+        2,
+        3,
+        4
+      ]
+    },
+    {
+      "name": "selectiveTurn-9265-10-2-2",
+      "variant": "selectiveTurn",
+      "seat": 2,
+      "lineup": 2,
+      "stage": "repeat",
+      "points": [
+        53,
+        27
+      ],
+      "margin": -26,
+      "delta": 0,
+      "primary": 12,
+      "secondary": 15,
+      "fallback": 0,
+      "changes": [],
+      "revisions": 44,
+      "reactions": 30,
+      "evaluated": [
+        0,
+        13,
+        2,
+        7,
+        1
+      ],
+      "styles": [
+        "control",
+        "control",
+        "control",
+        "control",
+        "missions",
+        "missions",
+        "missions",
+        "missions",
+        "missions",
+        "missions",
+        "control",
+        "control",
+        "aggressive"
+      ],
+      "phases": [
+        0,
+        1,
+        2,
+        3,
+        4
+      ]
+    }
+  ]
+}
