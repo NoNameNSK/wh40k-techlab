@@ -1,0 +1,893 @@
+{
+  "summary": [
+    {
+      "variant": "expected",
+      "scope": "all",
+      "games": 18,
+      "wins": 10,
+      "draws": 0,
+      "losses": 8,
+      "changed": 11,
+      "better": 3,
+      "worse": 3,
+      "delta": -8
+    },
+    {
+      "variant": "probabilistic",
+      "scope": "all",
+      "games": 18,
+      "wins": 10,
+      "draws": 0,
+      "losses": 8,
+      "changed": 11,
+      "better": 3,
+      "worse": 3,
+      "delta": -8
+    },
+    {
+      "variant": "expected",
+      "scope": "final",
+      "games": 6,
+      "wins": 4,
+      "draws": 0,
+      "losses": 2,
+      "changed": 3,
+      "better": 1,
+      "worse": 1,
+      "delta": -18
+    },
+    {
+      "variant": "probabilistic",
+      "scope": "final",
+      "games": 6,
+      "wins": 4,
+      "draws": 0,
+      "losses": 2,
+      "changed": 3,
+      "better": 1,
+      "worse": 1,
+      "delta": -18
+    }
+  ],
+  "identicalTapes": 18,
+  "controls": [
+    {
+      "seed": 601,
+      "page": 9,
+      "points": [
+        34,
+        67
+      ],
+      "commands": 271,
+      "fallback": 0
+    },
+    {
+      "seed": 653,
+      "page": 10,
+      "points": [
+        43,
+        31
+      ],
+      "commands": 286,
+      "fallback": 0
+    },
+    {
+      "seed": 701,
+      "page": 11,
+      "points": [
+        59,
+        31
+      ],
+      "commands": 294,
+      "fallback": 0
+    },
+    {
+      "seed": 743,
+      "page": 9,
+      "points": [
+        33,
+        49
+      ],
+      "commands": 289,
+      "fallback": 0
+    },
+    {
+      "seed": 797,
+      "page": 10,
+      "points": [
+        46,
+        22
+      ],
+      "commands": 316,
+      "fallback": 0
+    },
+    {
+      "seed": 839,
+      "page": 11,
+      "points": [
+        55,
+        21
+      ],
+      "commands": 264,
+      "fallback": 0
+    },
+    {
+      "seed": 887,
+      "page": 9,
+      "points": [
+        33,
+        62
+      ],
+      "commands": 269,
+      "fallback": 0
+    },
+    {
+      "seed": 941,
+      "page": 10,
+      "points": [
+        24,
+        33
+      ],
+      "commands": 305,
+      "fallback": 0
+    },
+    {
+      "seed": 997,
+      "page": 11,
+      "points": [
+        41,
+        40
+      ],
+      "commands": 270,
+      "fallback": 0
+    }
+  ],
+  "rows": [
+    {
+      "seed": 601,
+      "page": 9,
+      "seat": 1,
+      "variant": "expected",
+      "name": "601-9-expected-1",
+      "points": [
+        34,
+        67
+      ],
+      "margin": -33,
+      "delta": 0,
+      "commands": 272,
+      "fallback": 0,
+      "predictions": 13,
+      "changes": [
+        [
+          262,
+          "charge-retry"
+        ]
+      ]
+    },
+    {
+      "seed": 601,
+      "page": 9,
+      "seat": 2,
+      "variant": "expected",
+      "name": "601-9-expected-2",
+      "points": [
+        34,
+        67
+      ],
+      "margin": 33,
+      "delta": 0,
+      "commands": 271,
+      "fallback": 0,
+      "predictions": 3,
+      "changes": [
+        [
+          231,
+          "melee"
+        ]
+      ]
+    },
+    {
+      "seed": 601,
+      "page": 9,
+      "seat": 1,
+      "variant": "probabilistic",
+      "name": "601-9-probabilistic-1",
+      "points": [
+        34,
+        67
+      ],
+      "margin": -33,
+      "delta": 0,
+      "commands": 272,
+      "fallback": 0,
+      "predictions": 13,
+      "changes": [
+        [
+          262,
+          "charge-retry"
+        ]
+      ]
+    },
+    {
+      "seed": 601,
+      "page": 9,
+      "seat": 2,
+      "variant": "probabilistic",
+      "name": "601-9-probabilistic-2",
+      "points": [
+        34,
+        67
+      ],
+      "margin": 33,
+      "delta": 0,
+      "commands": 271,
+      "fallback": 0,
+      "predictions": 3,
+      "changes": [
+        [
+          231,
+          "melee"
+        ]
+      ]
+    },
+    {
+      "seed": 653,
+      "page": 10,
+      "seat": 1,
+      "variant": "expected",
+      "name": "653-10-expected-1",
+      "points": [
+        43,
+        31
+      ],
+      "margin": 12,
+      "delta": 0,
+      "commands": 286,
+      "fallback": 0,
+      "predictions": 9,
+      "changes": []
+    },
+    {
+      "seed": 653,
+      "page": 10,
+      "seat": 2,
+      "variant": "expected",
+      "name": "653-10-expected-2",
+      "points": [
+        43,
+        31
+      ],
+      "margin": -12,
+      "delta": 0,
+      "commands": 286,
+      "fallback": 0,
+      "predictions": 7,
+      "changes": []
+    },
+    {
+      "seed": 653,
+      "page": 10,
+      "seat": 1,
+      "variant": "probabilistic",
+      "name": "653-10-probabilistic-1",
+      "points": [
+        43,
+        31
+      ],
+      "margin": 12,
+      "delta": 0,
+      "commands": 286,
+      "fallback": 0,
+      "predictions": 9,
+      "changes": []
+    },
+    {
+      "seed": 653,
+      "page": 10,
+      "seat": 2,
+      "variant": "probabilistic",
+      "name": "653-10-probabilistic-2",
+      "points": [
+        43,
+        31
+      ],
+      "margin": -12,
+      "delta": 0,
+      "commands": 286,
+      "fallback": 0,
+      "predictions": 7,
+      "changes": []
+    },
+    {
+      "seed": 701,
+      "page": 11,
+      "seat": 1,
+      "variant": "expected",
+      "name": "701-11-expected-1",
+      "points": [
+        49,
+        30
+      ],
+      "margin": 19,
+      "delta": -9,
+      "commands": 262,
+      "fallback": 0,
+      "predictions": 5,
+      "changes": [
+        [
+          79,
+          "shooting"
+        ],
+        [
+          125,
+          "shooting"
+        ]
+      ]
+    },
+    {
+      "seed": 701,
+      "page": 11,
+      "seat": 2,
+      "variant": "expected",
+      "name": "701-11-expected-2",
+      "points": [
+        59,
+        31
+      ],
+      "margin": -28,
+      "delta": 0,
+      "commands": 294,
+      "fallback": 0,
+      "predictions": 11,
+      "changes": []
+    },
+    {
+      "seed": 701,
+      "page": 11,
+      "seat": 1,
+      "variant": "probabilistic",
+      "name": "701-11-probabilistic-1",
+      "points": [
+        49,
+        30
+      ],
+      "margin": 19,
+      "delta": -9,
+      "commands": 262,
+      "fallback": 0,
+      "predictions": 5,
+      "changes": [
+        [
+          79,
+          "shooting"
+        ],
+        [
+          125,
+          "shooting"
+        ]
+      ]
+    },
+    {
+      "seed": 701,
+      "page": 11,
+      "seat": 2,
+      "variant": "probabilistic",
+      "name": "701-11-probabilistic-2",
+      "points": [
+        59,
+        31
+      ],
+      "margin": -28,
+      "delta": 0,
+      "commands": 294,
+      "fallback": 0,
+      "predictions": 11,
+      "changes": []
+    },
+    {
+      "seed": 743,
+      "page": 9,
+      "seat": 1,
+      "variant": "expected",
+      "name": "743-9-expected-1",
+      "points": [
+        33,
+        51
+      ],
+      "margin": -18,
+      "delta": -2,
+      "commands": 290,
+      "fallback": 0,
+      "predictions": 6,
+      "changes": [
+        [
+          258,
+          "charge-retry"
+        ]
+      ]
+    },
+    {
+      "seed": 743,
+      "page": 9,
+      "seat": 2,
+      "variant": "expected",
+      "name": "743-9-expected-2",
+      "points": [
+        33,
+        49
+      ],
+      "margin": 16,
+      "delta": 0,
+      "commands": 292,
+      "fallback": 0,
+      "predictions": 14,
+      "changes": [
+        [
+          280,
+          "charge-retry"
+        ]
+      ]
+    },
+    {
+      "seed": 743,
+      "page": 9,
+      "seat": 1,
+      "variant": "probabilistic",
+      "name": "743-9-probabilistic-1",
+      "points": [
+        33,
+        51
+      ],
+      "margin": -18,
+      "delta": -2,
+      "commands": 290,
+      "fallback": 0,
+      "predictions": 6,
+      "changes": [
+        [
+          258,
+          "charge-retry"
+        ]
+      ]
+    },
+    {
+      "seed": 743,
+      "page": 9,
+      "seat": 2,
+      "variant": "probabilistic",
+      "name": "743-9-probabilistic-2",
+      "points": [
+        33,
+        49
+      ],
+      "margin": 16,
+      "delta": 0,
+      "commands": 292,
+      "fallback": 0,
+      "predictions": 14,
+      "changes": [
+        [
+          280,
+          "charge-retry"
+        ]
+      ]
+    },
+    {
+      "seed": 797,
+      "page": 10,
+      "seat": 1,
+      "variant": "expected",
+      "name": "797-10-expected-1",
+      "points": [
+        46,
+        22
+      ],
+      "margin": 24,
+      "delta": 0,
+      "commands": 319,
+      "fallback": 0,
+      "predictions": 14,
+      "changes": [
+        [
+          273,
+          "charge-retry"
+        ]
+      ]
+    },
+    {
+      "seed": 797,
+      "page": 10,
+      "seat": 2,
+      "variant": "expected",
+      "name": "797-10-expected-2",
+      "points": [
+        41,
+        22
+      ],
+      "margin": -19,
+      "delta": 5,
+      "commands": 304,
+      "fallback": 0,
+      "predictions": 18,
+      "changes": [
+        [
+          125,
+          "shooting"
+        ],
+        [
+          178,
+          "charge"
+        ],
+        [
+          288,
+          "shooting"
+        ]
+      ]
+    },
+    {
+      "seed": 797,
+      "page": 10,
+      "seat": 1,
+      "variant": "probabilistic",
+      "name": "797-10-probabilistic-1",
+      "points": [
+        46,
+        22
+      ],
+      "margin": 24,
+      "delta": 0,
+      "commands": 319,
+      "fallback": 0,
+      "predictions": 14,
+      "changes": [
+        [
+          273,
+          "charge-retry"
+        ]
+      ]
+    },
+    {
+      "seed": 797,
+      "page": 10,
+      "seat": 2,
+      "variant": "probabilistic",
+      "name": "797-10-probabilistic-2",
+      "points": [
+        41,
+        22
+      ],
+      "margin": -19,
+      "delta": 5,
+      "commands": 304,
+      "fallback": 0,
+      "predictions": 18,
+      "changes": [
+        [
+          125,
+          "shooting"
+        ],
+        [
+          178,
+          "charge"
+        ],
+        [
+          288,
+          "shooting"
+        ]
+      ]
+    },
+    {
+      "seed": 839,
+      "page": 11,
+      "seat": 1,
+      "variant": "expected",
+      "name": "839-11-expected-1",
+      "points": [
+        55,
+        21
+      ],
+      "margin": 34,
+      "delta": 0,
+      "commands": 264,
+      "fallback": 0,
+      "predictions": 7,
+      "changes": []
+    },
+    {
+      "seed": 839,
+      "page": 11,
+      "seat": 2,
+      "variant": "expected",
+      "name": "839-11-expected-2",
+      "points": [
+        46,
+        28
+      ],
+      "margin": -18,
+      "delta": 16,
+      "commands": 290,
+      "fallback": 0,
+      "predictions": 12,
+      "changes": [
+        [
+          182,
+          "charge-retry"
+        ]
+      ]
+    },
+    {
+      "seed": 839,
+      "page": 11,
+      "seat": 1,
+      "variant": "probabilistic",
+      "name": "839-11-probabilistic-1",
+      "points": [
+        55,
+        21
+      ],
+      "margin": 34,
+      "delta": 0,
+      "commands": 264,
+      "fallback": 0,
+      "predictions": 7,
+      "changes": []
+    },
+    {
+      "seed": 839,
+      "page": 11,
+      "seat": 2,
+      "variant": "probabilistic",
+      "name": "839-11-probabilistic-2",
+      "points": [
+        46,
+        28
+      ],
+      "margin": -18,
+      "delta": 16,
+      "commands": 290,
+      "fallback": 0,
+      "predictions": 12,
+      "changes": [
+        [
+          182,
+          "charge-retry"
+        ]
+      ]
+    },
+    {
+      "seed": 887,
+      "page": 9,
+      "seat": 1,
+      "variant": "expected",
+      "name": "887-9-expected-1",
+      "points": [
+        33,
+        62
+      ],
+      "margin": -29,
+      "delta": 0,
+      "commands": 269,
+      "fallback": 0,
+      "predictions": 6,
+      "changes": []
+    },
+    {
+      "seed": 887,
+      "page": 9,
+      "seat": 2,
+      "variant": "expected",
+      "name": "887-9-expected-2",
+      "points": [
+        45,
+        54
+      ],
+      "margin": 9,
+      "delta": -20,
+      "commands": 288,
+      "fallback": 0,
+      "predictions": 4,
+      "changes": [
+        [
+          176,
+          "charge-retry"
+        ]
+      ]
+    },
+    {
+      "seed": 887,
+      "page": 9,
+      "seat": 1,
+      "variant": "probabilistic",
+      "name": "887-9-probabilistic-1",
+      "points": [
+        33,
+        62
+      ],
+      "margin": -29,
+      "delta": 0,
+      "commands": 269,
+      "fallback": 0,
+      "predictions": 6,
+      "changes": []
+    },
+    {
+      "seed": 887,
+      "page": 9,
+      "seat": 2,
+      "variant": "probabilistic",
+      "name": "887-9-probabilistic-2",
+      "points": [
+        45,
+        54
+      ],
+      "margin": 9,
+      "delta": -20,
+      "commands": 288,
+      "fallback": 0,
+      "predictions": 4,
+      "changes": [
+        [
+          176,
+          "charge-retry"
+        ]
+      ]
+    },
+    {
+      "seed": 941,
+      "page": 10,
+      "seat": 1,
+      "variant": "expected",
+      "name": "941-10-expected-1",
+      "points": [
+        24,
+        33
+      ],
+      "margin": -9,
+      "delta": 0,
+      "commands": 305,
+      "fallback": 0,
+      "predictions": 11,
+      "changes": []
+    },
+    {
+      "seed": 941,
+      "page": 10,
+      "seat": 2,
+      "variant": "expected",
+      "name": "941-10-expected-2",
+      "points": [
+        24,
+        33
+      ],
+      "margin": 9,
+      "delta": 0,
+      "commands": 308,
+      "fallback": 0,
+      "predictions": 16,
+      "changes": [
+        [
+          296,
+          "charge-retry"
+        ]
+      ]
+    },
+    {
+      "seed": 941,
+      "page": 10,
+      "seat": 1,
+      "variant": "probabilistic",
+      "name": "941-10-probabilistic-1",
+      "points": [
+        24,
+        33
+      ],
+      "margin": -9,
+      "delta": 0,
+      "commands": 305,
+      "fallback": 0,
+      "predictions": 11,
+      "changes": []
+    },
+    {
+      "seed": 941,
+      "page": 10,
+      "seat": 2,
+      "variant": "probabilistic",
+      "name": "941-10-probabilistic-2",
+      "points": [
+        24,
+        33
+      ],
+      "margin": 9,
+      "delta": 0,
+      "commands": 308,
+      "fallback": 0,
+      "predictions": 16,
+      "changes": [
+        [
+          296,
+          "charge-retry"
+        ]
+      ]
+    },
+    {
+      "seed": 997,
+      "page": 11,
+      "seat": 1,
+      "variant": "expected",
+      "name": "997-11-expected-1",
+      "points": [
+        41,
+        40
+      ],
+      "margin": 1,
+      "delta": 0,
+      "commands": 270,
+      "fallback": 0,
+      "predictions": 10,
+      "changes": []
+    },
+    {
+      "seed": 997,
+      "page": 11,
+      "seat": 2,
+      "variant": "expected",
+      "name": "997-11-expected-2",
+      "points": [
+        44,
+        45
+      ],
+      "margin": 1,
+      "delta": 2,
+      "commands": 260,
+      "fallback": 0,
+      "predictions": 5,
+      "changes": [
+        [
+          137,
+          "charge"
+        ]
+      ]
+    },
+    {
+      "seed": 997,
+      "page": 11,
+      "seat": 1,
+      "variant": "probabilistic",
+      "name": "997-11-probabilistic-1",
+      "points": [
+        41,
+        40
+      ],
+      "margin": 1,
+      "delta": 0,
+      "commands": 270,
+      "fallback": 0,
+      "predictions": 10,
+      "changes": []
+    },
+    {
+      "seed": 997,
+      "page": 11,
+      "seat": 2,
+      "variant": "probabilistic",
+      "name": "997-11-probabilistic-2",
+      "points": [
+        44,
+        45
+      ],
+      "margin": 1,
+      "delta": 2,
+      "commands": 260,
+      "fallback": 0,
+      "predictions": 5,
+      "changes": [
+        [
+          137,
+          "charge"
+        ]
+      ]
+    }
+  ]
+}
