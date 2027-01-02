@@ -1,3 +1,5 @@
+import {openingRisk} from '../../apps/server/practice/foresight.ts';
+import type {ResponseModel} from '../../apps/server/practice/preservation.ts';
 import {evaluatePracticeCandidate} from '../../apps/server/practice/policy.ts';
 import {assignActive,missionPlan} from '../../apps/server/practice/mission-planning.ts';
 import {predict} from '../../apps/server/practice/specialists.ts';
@@ -27,7 +29,7 @@ export function exploreOpening(s:Snapshot,seat:Seat,a:Grid,index:number,ordinal:
   return others.length?others[Math.floor(ordinal/3)%Math.min(others.length,4)]:a;
 }
 
-export function rankOpening(s:Snapshot,seat:Seat,a:Grid,weights:number[],prepared=false){
+export function rankOpening(s:Snapshot,seat:Seat,a:Grid,weights:number[],prepared=false,response?:ResponseModel,balanced=false,trade=false){
   const options=openingChoices(s,seat,a).flatMap(action=>{
     const next=evaluatePracticeCandidate(s,seat,action).next;
     const plan=missionPlan(next,seat);
@@ -35,17 +37,25 @@ export function rankOpening(s:Snapshot,seat:Seat,a:Grid,weights:number[],prepare
     const {features,pairs,first,second}=plan;
     const centre=[first['centre-ground']?.[0],second['centre-ground']?.[0]];
     const held=objectiveControlForState(next).flatMap((o,i)=>o.controller===seat?[i]:[]);
-    return [{action,features,pairs,centre,held,score:predict(weights,features)}];
+    const estimate=response?openingRisk(next,seat,response):undefined;
+    // No opposing placement left: mission features already include visible fire.
+    const forecast=trade&&!estimate?.replies.length?undefined:estimate;
+    return [{action,features,pairs,centre,held,forecast,score:predict(weights,features)-.25*(forecast?.expected??0)}];
   });
   const base=options[0];
   if(!base||base.action!==a)return;
-  const allowed=options.filter(o=>!prepared||base.held.every(i=>o.held.includes(i)));
+  const nominal=options.reduce((l,r)=>predict(weights,r.features)>predict(weights,l.features)?r:l);
+  // Do not trade away control relative to the mission policy merely to
+  // avoid a speculative threat. Keep its placement as a fallback.
+  const allowed=options.filter(o=>(!prepared||base.held.every(i=>o.held.includes(i)))&&
+    (!balanced||nominal.held.every(i=>o.held.includes(i)))&&
+    (!trade||o===nominal||!!o.forecast===!!nominal.forecast));
   const best=allowed.reduce((l,r)=>r.score>l.score?r:l);
   const gain=best.score-base.score;
   const changed=gain>.25;
   return {action:changed?best.action:a,trace:{unit:a.id,count:options.length,allowed:allowed.length,pairs:base.pairs,
     original:a.position,selected:best.action.position,base:base.features,features:best.features,
-    centre:best.centre,gain,changed}};
+    centre:best.centre,baselineRisk:base.forecast,forecast:best.forecast,gain,changed}};
 }
 
 // After the draw use only visible cards. Compare stationary end-of-turn
